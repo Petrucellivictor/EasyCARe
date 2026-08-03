@@ -1,3 +1,5 @@
+<img width="1024" height="1024" alt="LogoEasyCARe" src="https://github.com/user-attachments/assets/a9da82d9-8d19-4ab4-9e9f-8b8ff014a83a" />
+
 # EasyCARe
 
 Plataforma **web** que conecta proprietários de veículos e oficinas mecânicas — um prontuário digital do veículo com histórico de manutenção, orçamentos, serviços realizados e comunicação direta entre as partes.
