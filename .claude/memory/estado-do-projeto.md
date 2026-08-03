@@ -19,6 +19,7 @@
 - [x] 16 skills técnicas em `.claude/skills/`.
 - [x] Comandos reutilizáveis em `.claude/commands/`.
 - [x] Templates em `.claude/templates/`.
+- [x] Repositório Git inicializado e sincronizado com `https://github.com/Petrucellivictor/EasyCARe.git` (branches `main` e `develop`, fluxo Git Flow simplificado — features a partir de `develop` como `feat/<nome>`, seguindo `.claude/skills/git.skill.md`).
 - [ ] Nenhum código de `frontend/`, `backend/`, `database/` implementado ainda.
 
 ## Próxima Tarefa Sugerida
