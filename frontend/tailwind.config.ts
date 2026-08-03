@@ -6,9 +6,14 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#1D4ED8',
-          dark: '#1E3A8A',
-          light: '#DBEAFE',
+          DEFAULT: '#123C61',
+          dark: '#0B2A46',
+          light: '#E4ECF3',
+        },
+        accent: {
+          DEFAULT: '#14A487',
+          dark: '#0E7C64',
+          light: '#DFF7F0',
         },
         secondary: '#EA580C',
         success: '#16A34A',
@@ -47,6 +52,21 @@ export default {
       },
       minWidth: {
         touch: '44px',
+      },
+      keyframes: {
+        blob: {
+          '0%, 100%': { transform: 'translate(0, 0) scale(1)' },
+          '33%': { transform: 'translate(20px, -30px) scale(1.1)' },
+          '66%': { transform: 'translate(-15px, 15px) scale(0.95)' },
+        },
+        float: {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-10px)' },
+        },
+      },
+      animation: {
+        'blob-slow': 'blob 12s ease-in-out infinite',
+        float: 'float 5s ease-in-out infinite',
       },
     },
   },

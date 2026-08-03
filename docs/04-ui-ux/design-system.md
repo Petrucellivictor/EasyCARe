@@ -22,11 +22,16 @@ Confiabilidade técnica e transparência. Visual objetivo, orientado a dados (KM
 
 ## Cores
 
+Paleta alinhada à logo oficial (`assets/brand/LogoEasyCARe.png`, incorporada em 2026-08-03) — navy transmite segurança/confiança, verde-água (accent) transmite tecnologia/clareza. Substitui a paleta azul/laranja original desta seção, que precedia a logo.
+
 ```css
---color-primary: #1D4ED8;      /* confiança/tecnologia */
---color-primary-dark: #1E3A8A;
---color-primary-light: #DBEAFE;
---color-secondary: #EA580C;    /* ação/urgência */
+--color-primary: #123C61;      /* navy da logo — confiança/segurança */
+--color-primary-dark: #0B2A46;
+--color-primary-light: #E4ECF3;
+--color-accent: #14A487;       /* verde-água da logo — tecnologia/clareza */
+--color-accent-dark: #0E7C64;
+--color-accent-light: #DFF7F0;
+--color-secondary: #EA580C;    /* ação/urgência (alertas, ex: manutenção atrasada) */
 --color-success: #16A34A;
 --color-warning: #D97706;
 --color-danger: #DC2626;
