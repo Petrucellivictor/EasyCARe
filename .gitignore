@@ -38,4 +38,4 @@ Thumbs.db
 # Cache
 .cache/
 .eslintcache
-.tsbuildinfo
+*.tsbuildinfo

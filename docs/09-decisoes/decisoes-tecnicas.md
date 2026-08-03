@@ -42,6 +42,30 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 
 **Trade-off aceito:** risco de "pagamento por fora" sem registro — mitigado por incentivo de produto (valor do histórico completo), não por bloqueio técnico. Reavaliar ao evoluir para processamento real.
 
+## DT-006 — TanStack Query para estado de servidor no frontend
+
+**Contexto:** cada feature do MVP+V1.0 (veículos, oficinas, orçamentos, ordens de serviço, fotos, chat, notificações, relatórios) precisa de loading/erro/estado vazio consistentes (regra obrigatória do `CLAUDE.md`), o que geraria lógica de fetch/cache duplicada em ~15 hooks customizados se escrita manualmente a cada vez.
+
+**Decisão:** usar `@tanstack/react-query` **dentro** dos hooks customizados que a arquitetura já define (ex.: `useVehicles` chama `useQuery`/`useMutation` internamente) — a camada `features/<domínio>/hooks` continua sendo o único ponto de contato dos componentes com dados de servidor, sem expor a biblioteca diretamente.
+
+**Justificativa:** elimina repetição de loading/erro/cache/retry (DRY), sem violar a regra de "nenhuma lógica de negócio no frontend" (a biblioteca só gerencia estado de requisição, a decisão de negócio permanece no backend).
+
+## DT-007 — Storage de arquivos via adapter local (porta `StorageService`) em desenvolvimento
+
+**Contexto:** DT-002 já fixou storage S3-compatível para fotos/documentos, mas o ambiente de desenvolvimento local não tem Docker nem conta cloud configurada ainda.
+
+**Decisão:** implementar uma interface `StorageService` (porta) no backend, com um adapter de filesystem local para desenvolvimento — o backend serve os arquivos em `/uploads` e emite uma URL "assinada" (HMAC + expiração) seguindo exatamente o mesmo contrato (`upload-url` → upload direto → confirmação) que um adapter S3-compatível real usaria em produção.
+
+**Justificativa:** evita depender de infraestrutura adicional (Docker/MinIO/conta cloud) só para validar o fluxo de upload localmente (YAGNI), mantendo a troca futura para S3/Cloudflare R2 restrita a um novo adapter — nenhuma reescrita de contrato ou de camada de domínio.
+
+## DT-008 — Aceitar o advisory GHSA-qwww-vcr4-c8h2 do `react-router` sem upgrade de major version
+
+**Contexto:** `npm audit` reporta severidade alta em `react-router` (dependência de `react-router-dom`) — "RSC Mode CSRF Bypass Allows Action Execution Before 400 Response". A correção completa exigiria migrar para `react-router` 8.3+ (breaking change), já que toda a série `react-router-dom` 7.12–7.18 (a mais recente disponível) permanece na faixa vulnerável.
+
+**Decisão:** manter `react-router-dom` ^7.1 por ora. A vulnerabilidade é específica do **modo RSC/framework** (React Server Components, `action`/`loader` no servidor) — o EasyCARe usa roteamento puramente declarativo no cliente (`BrowserRouter`/`Routes`/`Route`/`Link`, SPA servida por Vite), sem framework mode nem RSC, tornando o vetor de ataque inaplicável ao nosso uso.
+
+**Justificativa:** evita um upgrade de major version com risco real de regressão sem ganho de segurança correspondente. Reavaliar se o projeto passar a usar `action`/`loader` do React Router ou modo framework.
+
 ---
 
-*Novas decisões devem ser adicionadas no formato acima, numeradas sequencialmente (DT-006, DT-007, ...).*
+*Novas decisões devem ser adicionadas no formato acima, numeradas sequencialmente (DT-009, ...).*
