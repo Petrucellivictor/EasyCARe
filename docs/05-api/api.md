@@ -13,9 +13,10 @@
 ```
 
 ## Autenticação
-- `POST /auth/register` `{ email, password, role, full_name }`
+- `POST /auth/register` `{ email, password, role, full_name, shop_name? }` — `shop_name` obrigatório quando `role = "shop_staff"` (cria a oficina e vincula o usuário como `owner`); ignorado quando `role = "vehicle_owner"`.
 - `POST /auth/login` `{ email, password }` → `{ access_token, expires_in }` + cookie `refresh_token`
 - `POST /auth/refresh` / `POST /auth/logout`
+- `GET /auth/me` (protegida) → `{ id, email, role, full_name }` do usuário autenticado
 
 ## Veículos
 - `POST /vehicles` `{ vehicle_type, brand, model, year, fuel_type, transmission_type, engine, current_km, avg_weekly_km }`
@@ -58,6 +59,7 @@
 |---|---|
 | `INVALID_CREDENTIALS` | E-mail ou senha incorretos |
 | `EMAIL_ALREADY_EXISTS` | E-mail já cadastrado |
+| `UNAUTHENTICATED` | Token de acesso ausente, inválido ou expirado |
 | `QUOTE_ALREADY_DECIDED` | Orçamento já foi aprovado/rejeitado |
 | `QUOTE_NOT_APPROVED` | Serviço criado a partir de orçamento não aprovado |
 | `SERVICE_ORDER_ALREADY_COMPLETED` | Conclusão de ordem já concluída |

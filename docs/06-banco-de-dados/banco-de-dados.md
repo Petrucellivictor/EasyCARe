@@ -61,4 +61,4 @@ erDiagram
 
 ## Migrations
 
-Numeradas, reversíveis (`up`/`down`), nunca editadas após aplicadas em produção. Local: `database/migrations/` (ver `docs/03-arquitetura/estrutura-de-pastas.md`).
+Numeradas, reversíveis (`up`/`down`), nunca editadas após aplicadas em produção. Local: `backend/src/migrations/` (ver `docs/03-arquitetura/estrutura-de-pastas.md`).

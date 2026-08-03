@@ -1,6 +1,7 @@
-import { Link } from 'react-router-dom';
-import { Logo } from '../../components/atoms/Logo';
+import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/atoms/Button';
+import { Logo } from '../../components/atoms/Logo';
+import { useAuth } from '../../contexts/AuthContext';
 import { useScrolled } from '../../hooks/useScrolled';
 
 const NAV_LINKS = [
@@ -11,6 +12,13 @@ const NAV_LINKS = [
 
 export function Header() {
   const scrolled = useScrolled();
+  const { user, isLoading, logout } = useAuth();
+  const navigate = useNavigate();
+
+  async function handleLogout(): Promise<void> {
+    await logout();
+    void navigate('/');
+  }
 
   return (
     <header
@@ -39,12 +47,31 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Button as={Link} to="/entrar" variant="ghost" className="hidden sm:inline-flex">
-            Entrar
-          </Button>
-          <Button as={Link} to="/cadastro" variant="primary">
-            Comece agora
-          </Button>
+          {isLoading ? null : user ? (
+            <>
+              <span className="hidden text-body font-medium text-text sm:inline">
+                Olá, {user.full_name.split(' ')[0]}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  void handleLogout();
+                }}
+              >
+                Sair
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button as={Link} to="/entrar" variant="ghost" className="hidden sm:inline-flex">
+                Entrar
+              </Button>
+              <Button as={Link} to="/cadastro" variant="primary">
+                Comece agora
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </header>
