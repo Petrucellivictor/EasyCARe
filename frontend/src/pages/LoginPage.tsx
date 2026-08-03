@@ -26,8 +26,8 @@ export function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      await login({ email, password });
-      void navigate('/');
+      const user = await login({ email, password });
+      void navigate(user.role === 'vehicle_owner' ? '/veiculos' : '/');
     } catch (err) {
       setError(
         err instanceof ApiRequestError

@@ -19,9 +19,10 @@
 - `GET /auth/me` (protegida) → `{ id, email, role, full_name }` do usuário autenticado
 
 ## Veículos
-- `POST /vehicles` `{ vehicle_type, brand, model, year, fuel_type, transmission_type, engine, current_km, avg_weekly_km }`
+- `POST /vehicles` `{ vehicle_type, brand, model, year, fuel_type, transmission_type, engine?, current_km, avg_weekly_km? }` (protegida, só `role=vehicle_owner`)
+  - `vehicle_type`: `car`|`motorcycle`|`truck`|`bus`. `fuel_type`: `gasoline`|`ethanol`|`flex`|`diesel`|`gnv`|`electric`|`hybrid`. `transmission_type`: `manual`|`automatic`|`cvt`.
 - `GET /vehicles` (proprietário — lista os próprios)
-- `GET /vehicles/:id` / `PATCH /vehicles/:id`
+- `GET /vehicles/:id` / `PATCH /vehicles/:id` (só o proprietário do veículo — `FORBIDDEN` caso contrário)
 
 ## Orçamentos
 - `POST /vehicles/:id/quote-requests` `{ shop_id, description }`

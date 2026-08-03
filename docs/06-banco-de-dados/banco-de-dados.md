@@ -46,7 +46,13 @@ erDiagram
 
 ## Campos-chave de `vehicles`
 
-`vehicle_type`, `brand`, `model`, `year`, `fuel_type`, `transmission_type`, `engine` (opcional), `current_km`, `avg_weekly_km` (opcional).
+`vehicle_type`, `brand`, `model`, `year`, `fuel_type`, `transmission_type`, `engine` (opcional), `current_km`, `avg_weekly_km` (opcional). Nenhum desses três enums estava com valores fechados na documentação original (PRD/regras de negócio só citavam os nomes dos campos) — definidos na Fase 2:
+
+- `vehicle_type`: `car` | `motorcycle` | `truck` | `bus` (corresponde a carro/moto/caminhão/ônibus do PRD).
+- `fuel_type`: `gasoline` | `ethanol` | `flex` | `diesel` | `gnv` | `electric` | `hybrid`.
+- `transmission_type`: `manual` | `automatic` | `cvt`.
+
+Placa do veículo **não faz parte do schema** — a documentação (API, banco, PRD) nunca a lista como campo; não implementada na Fase 2.
 
 ## Campos-chave de `service_orders`
 

@@ -36,14 +36,14 @@ export function RegisterPage() {
     setIsSubmitting(true);
 
     try {
-      await register({
+      const user = await register({
         email,
         password,
         role,
         full_name: fullName,
         shop_name: role === 'shop_staff' ? shopName : undefined,
       });
-      void navigate('/');
+      void navigate(user.role === 'vehicle_owner' ? '/veiculos' : '/');
     } catch (err) {
       setError(
         err instanceof ApiRequestError

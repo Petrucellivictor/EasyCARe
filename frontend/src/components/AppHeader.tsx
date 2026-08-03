@@ -1,16 +1,16 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Button } from '../../components/atoms/Button';
-import { Logo } from '../../components/atoms/Logo';
-import { useAuth } from '../../contexts/AuthContext';
-import { useScrolled } from '../../hooks/useScrolled';
+import { Button } from './atoms/Button';
+import { Logo } from './atoms/Logo';
+import { useAuth } from '../contexts/AuthContext';
+import { useScrolled } from '../hooks/useScrolled';
 
 const NAV_LINKS = [
-  { href: '#como-funciona', label: 'Como funciona' },
-  { href: '#para-oficinas', label: 'Para oficinas' },
-  { href: '#seguranca', label: 'Segurança' },
+  { href: '/#como-funciona', label: 'Como funciona' },
+  { href: '/#para-oficinas', label: 'Para oficinas' },
+  { href: '/#seguranca', label: 'Segurança' },
 ];
 
-export function Header() {
+export function AppHeader() {
   const scrolled = useScrolled();
   const { user, isLoading, logout } = useAuth();
   const navigate = useNavigate();
@@ -49,6 +49,11 @@ export function Header() {
         <div className="flex items-center gap-2">
           {isLoading ? null : user ? (
             <>
+              {user.role === 'vehicle_owner' && (
+                <Button as={Link} to="/veiculos" variant="ghost" className="hidden sm:inline-flex">
+                  Meus veículos
+                </Button>
+              )}
               <span className="hidden text-body font-medium text-text sm:inline">
                 Olá, {user.full_name.split(' ')[0]}
               </span>

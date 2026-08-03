@@ -12,8 +12,8 @@ import type { CurrentUser, LoginInput, RegisterInput, SessionResponse } from '..
 interface AuthContextValue {
   user: CurrentUser | null;
   isLoading: boolean;
-  login: (input: LoginInput) => Promise<void>;
-  register: (input: RegisterInput) => Promise<void>;
+  login: (input: LoginInput) => Promise<CurrentUser>;
+  register: (input: RegisterInput) => Promise<CurrentUser>;
   logout: () => Promise<void>;
 }
 
@@ -50,13 +50,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (input: LoginInput) => {
     const session = await apiPost<SessionResponse>('/auth/login', input);
     setAccessToken(session.access_token);
-    setUser(await loadCurrentUser());
+    const currentUser = await loadCurrentUser();
+    setUser(currentUser);
+    return currentUser;
   }, []);
 
   const register = useCallback(async (input: RegisterInput) => {
     const session = await apiPost<SessionResponse>('/auth/register', input);
     setAccessToken(session.access_token);
-    setUser(await loadCurrentUser());
+    const currentUser = await loadCurrentUser();
+    setUser(currentUser);
+    return currentUser;
   }, []);
 
   const logout = useCallback(async () => {
