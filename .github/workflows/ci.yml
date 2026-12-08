@@ -18,7 +18,9 @@ jobs:
       - run: npm run build
 
   database:
-    runs-on: ubuntu-latest
+    # ubuntu-24.04: o arquivo padrão dessa versão traz o pacote postgresql-16
+    # (o ubuntu-latest atual, 26.04, não traz).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Instalar PostgreSQL 16
