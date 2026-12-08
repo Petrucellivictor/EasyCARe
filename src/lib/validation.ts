@@ -95,6 +95,36 @@ export function dbErrorMessage(message: string | undefined): string {
   if (m.includes("KM_DECREASE")) return "A quilometragem informada é menor que a última registrada.";
   if (m.includes("FUTURE_DATE")) return "A data do serviço não pode estar no futuro.";
   if (m.includes("uq_vehicles_org_plate") || m.includes("duplicate key") && m.includes("plate")) return "Já existe um veículo ativo com esta placa.";
+  const known: [string, string][] = [
+    ["PLAN_MEMBER_LIMIT", "O plano desta conta não permite mais pessoas. Faça upgrade em Assinatura."],
+    ["INVITE_NOT_FOUND", "Convite não encontrado."],
+    ["INVITE_USED", "Este convite já foi utilizado."],
+    ["INVITE_EXPIRED", "Este convite expirou. Peça um novo convite."],
+    ["INVITE_EMAIL_MISMATCH", "Este convite foi enviado para outro e-mail. Entre com o e-mail convidado."],
+    ["uq_invite_pending", "Já existe um convite pendente para este e-mail."],
+    ["INVALID_EMAIL", "E-mail inválido."],
+    ["USER_NOT_FOUND", "Não há conta no EasyCARe com este e-mail. Peça para a pessoa se cadastrar primeiro."],
+    ["WORKSHOP_OWNER_LOCKED", "O responsável pela oficina não pode ser removido ou rebaixado."],
+    ["WORKSHOP_NOT_AVAILABLE", "Esta oficina ainda não está aprovada para receber agendamentos."],
+    ["APPOINTMENT_IN_PAST", "Escolha uma data e hora futuras."],
+    ["APPOINTMENT_PROPOSAL_REQUIRED", "Informe uma data e hora futuras para a proposta."],
+    ["APPOINTMENT_INVALID_TRANSITION", "Esta ação não é permitida no status atual do agendamento."],
+    ["NO_VEHICLE_GRANT", "O proprietário ainda não autorizou esta oficina a acessar o veículo."],
+    ["APPOINTMENT_MISMATCH", "O agendamento não corresponde a este veículo ou não está confirmado."],
+    ["SO_PENDING_APPROVAL", "Há itens aguardando aprovação do cliente. Nenhum serviço pode ser executado sem aprovação."],
+    ["SO_NO_PENDING_ITEMS", "Não há itens aguardando aprovação."],
+    ["SO_NOTHING_APPROVED", "Nenhum item foi aprovado pelo cliente."],
+    ["SO_DELIVER_VIA_FUNCTION", "Use o formulário de entrega para concluir a OS."],
+    ["SO_NOT_FINISHED", "Conclua o serviço antes de entregar o veículo."],
+    ["SO_CLOSED", "Esta OS já foi encerrada."],
+    ["ITEM_LOCKED", "Itens já decididos pelo cliente não podem ser alterados."],
+    ["APPROVAL_REQUIRES_CUSTOMER", "Somente o cliente pode aprovar o orçamento."],
+    ["NOTE_REQUIRED", "Escreva sua dúvida para a oficina."],
+    ["CHECKLIST_LOCKED", "Checklist já confirmado pelo cliente não pode ser alterado."],
+    ["REVIEW_NOT_ALLOWED", "Só é possível avaliar após a entrega do veículo."],
+    ["duplicate key", "Este registro já existe."],
+  ];
+  for (const [code, text] of known) if (m.includes(code)) return text;
   if (m.includes("FORBIDDEN") || m.includes("row-level security")) return "Você não tem permissão para esta ação.";
   return "Não foi possível salvar. Tente novamente.";
 }

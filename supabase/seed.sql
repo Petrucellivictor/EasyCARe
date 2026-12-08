@@ -66,6 +66,15 @@ begin
   v_rec := public.record_maintenance(v_moto, 'Troca de óleo (demo)', (current_date - 70), 12600, 'self',
             array[v_oil], null, 0, 4500, 'Feito em casa.', null, '[]');
   update public.maintenance_records set is_demo = true where id = v_rec;
+  -- Oficina de demonstração (aprovada) da própria conta demo, para explorar o módulo Oficina
+  insert into public.workshops (id, name, phone, city, state, district, description, specialties, vehicle_types, status, is_demo, created_by)
+  values ('22222222-2222-4222-8222-222222222222', 'Oficina Demo (exemplo)', '(11) 0000-0000', 'São Paulo', 'SP', 'Centro',
+          'Oficina fictícia para demonstração. Não é um estabelecimento real.', '{mecânica geral,freios,motos}', '{car,motorcycle,pickup}',
+          'approved', true, v_user);
+  insert into public.workshop_employees (workshop_id, user_id, role) values ('22222222-2222-4222-8222-222222222222', v_user, 'owner');
+  insert into public.workshop_services (workshop_id, catalog_id, name, description, duration_minutes) values
+    ('22222222-2222-4222-8222-222222222222', v_oil, 'Troca de óleo (demo)', 'Exemplo de serviço; preço sob orçamento.', 45),
+    ('22222222-2222-4222-8222-222222222222', v_pads, 'Revisão de freios (demo)', 'Exemplo de serviço; preço sob orçamento.', 90);
   perform set_config('request.jwt.claim.sub', '', true);
 end $$;
 

@@ -67,3 +67,16 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 ## DT-009 — Intervalos de manutenção sem valores universais
 
 **Decisão:** o catálogo traz apenas os itens. Intervalos vêm do catálogo técnico (por modelo/versão, com fonte e confiabilidade obrigatórias) ou do próprio usuário (fonte "Informado por você"). Sem intervalo, a manutenção aparece como "não configurada"; sem última realização, como "informe a última realização".
+
+## DT-010 — Fluxo Oficina ↔ Cliente (Etapa 3)
+
+**Decisões:**
+- A oficina só acessa um veículo com **autorização do proprietário**, criada ao pedir o agendamento (90 dias, revogável em "Agendamentos e OS"). Escopo básico por padrão; histórico só se o cliente marcar.
+- Agendar e autorizar oficinas exige papel titular/administrador/gestor (motoristas não concedem acesso a terceiros).
+- Transições de agendamento e de OS são validadas no banco. Execução (`in_service` em diante) é bloqueada enquanto houver item pendente de aprovação; itens decididos ficam travados; itens incluídos depois da decisão são marcados como adicionais.
+- A **entrega** só acontece pela função `deliver_service_order`, que grava o registro imutável no histórico do veículo (com peças, itens do plano e desconto) e a leitura de km de saída.
+- Checklist confirmado pelo cliente fica travado. A "assinatura" é a confirmação autenticada no app (data/hora e usuário), sem assinatura desenhada nesta fase.
+- Avaliação só por membro da conta dona do veículo, após OS entregue, uma por OS.
+- Horários de agenda são interpretados no horário de Brasília (UTC−03:00, sem horário de verão). Oficinas em outros fusos ficam para evolução futura.
+- Limite de pessoas por conta (`max_members` do plano) validado no banco, contando convites pendentes. Convite guarda só o hash do token e exige o mesmo e-mail.
+- Veículos são vinculados automaticamente ao catálogo técnico por nome de marca/modelo/versão (gatilho), e o Admin pode revincular após cadastrar modelos.

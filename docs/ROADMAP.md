@@ -15,7 +15,7 @@ Arquitetura, modelo de dados completo (todas as tabelas da especificação), RLS
 | Especificações técnicas com fonte | ✅ |
 | Quilometragem por leituras registradas (nunca editada direto) | ✅ |
 | Catálogo de manutenções por sistema (sem intervalos inventados) | ✅ |
-| Intervalos por veículo (usuário) e por modelo/versão (catálogo técnico, via banco) | ✅ / 🧱 tela de admin do catálogo técnico |
+| Intervalos por veículo (usuário) e por modelo/versão (catálogo técnico com fonte) | ✅ |
 | Motor km + tempo, primeiro limite, uso severo, status por cores | ✅ |
 | Registro de manutenção (oficina ou por conta própria), peças, garantias, anexos | ✅ |
 | Histórico imutável com anulação justificada, linha do tempo, filtros | ✅ |
@@ -26,13 +26,25 @@ Arquitetura, modelo de dados completo (todas as tabelas da especificação), RLS
 | Cobrança recorrente (Asaas) com webhook idempotente | ✅ código pronto; depende de credenciais e preços |
 | LGPD: termos, privacidade, consentimentos, exportação de dados, solicitações do titular | ✅ (textos são minutas para revisão jurídica) |
 | Painel do proprietário | ✅ |
-| Gestão de membros da família/frota (convites, papéis) | 🧱 |
+| Gestão de membros da família/frota (convites, papéis, várias contas) | ✅ (e-mail do convite depende do Resend; sem ele o link é exibido para envio manual) |
 
-## Etapa 3 — EasyCARe Oficina 🧱
-Banco e RLS prontos e testados (oficinas, funcionários, autorização por veículo, OS com número sequencial e histórico de status, itens com aprovação exclusiva do cliente, checklists, garantias, chat, avaliações). Telas: ⏳ cadastro de oficina, agenda, agendamentos, chat, OS, checklists de entrada/saída com assinatura, aprovação de orçamento, garantias, relatórios.
+## Etapa 3 — EasyCARe Oficina ✅
+| Item | Situação |
+|---|---|
+| Cadastro de oficina com análise/aprovação pelo Admin | ✅ |
+| Busca de oficinas aprovadas (cidade, UF, tipo de veículo), perfil, serviços e avaliações | ✅ |
+| Agendamento com autorização de acesso ao veículo (básico/histórico), confirmação, recusa e proposta de novo horário | ✅ |
+| Ordem de serviço: abertura, diagnóstico, técnico, previsão, status com histórico | ✅ |
+| Orçamento com aprovação total/parcial/recusa/dúvida só pelo cliente; adicionais marcados | ✅ |
+| Checklists de entrada e saída com confirmação do cliente (trava) | ✅ (assinatura = confirmação autenticada; sem desenho) |
+| Garantias de peças e serviços no veículo | ✅ |
+| Entrega gera registro imutável no histórico e atualiza km e plano | ✅ |
+| Chat cliente ↔ oficina por OS | ✅ (atualiza ao enviar/recarregar; tempo real fica para depois) |
+| Clientes (CRM mínimo), serviços e preços, equipe com funções | ✅ |
+| Relatórios da oficina | ⏳ |
 
 ## Etapa 4 — Admin 🧱
-✅ Visão geral (usuários, veículos, oficinas, MRR, cancelamentos, auditoria) e gestão de planos/preços. ⏳ Usuários, aprovação de oficinas, assinaturas/pagamentos, catálogo técnico e recomendações, moderação, níveis de acesso.
+✅ Visão geral, planos/preços (inclui limite de pessoas), aprovação de oficinas, catálogo de manutenção, base de veículos (marca/modelo/versão com vínculo automático) e intervalos técnicos com fonte obrigatória. ⏳ Usuários, assinaturas/pagamentos, moderação, níveis de acesso.
 
 ## Etapa 5 — Avançado ⏳
 Classificados (estrutura e criptografia de RENAVAM/chassi prontas), verificação documental, GPS/OBD-II (estrutura de telemetria e consentimento pronta), APIs externas, IA de apoio ao diagnóstico.

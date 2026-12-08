@@ -5,4 +5,5 @@ select pg_temp.assert((select count(*) from public.vehicles where is_demo) = 2, 
 select pg_temp.assert((select count(*) from public.vehicles v join public.organizations o on o.id = v.org_id where v.is_demo and not o.is_demo) = 0, 'demo isolado em organização demo');
 select pg_temp.assert((select count(*) from public.maintenance_records where is_demo) = 3, 'registros demo');
 select pg_temp.assert((select current_km from public.vehicles where plate = 'DEM0A01') = 48200, 'km do demo preservada');
+select pg_temp.assert((select count(*) from public.workshops where is_demo and status = 'approved') = 1, 'oficina demo');
 \echo '  ✓ dados de demonstração'

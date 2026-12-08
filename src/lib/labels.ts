@@ -1,5 +1,6 @@
 import type { MaintenanceStatus, RecommendationSource, ConfidenceLevel } from "@/lib/maintenance/engine";
 import type { DocumentType, FuelType, OrgRole, PerformerType, TransmissionType, UsageType, VehicleSystem, VehicleType } from "@/lib/types";
+import type { AppointmentStatus, ChecklistKind, GrantScope, QuoteDecision, ServiceOrderStatus, WorkshopRole, WorkshopStatus, ItemApprovalStatus } from "@/lib/types";
 
 export const VEHICLE_TYPE_LABEL: Record<VehicleType, string> = {
   car: "Carro", motorcycle: "Moto", pickup: "Picape", van: "Van / utilitário", truck: "Caminhão", bus: "Ônibus", other: "Outro",
@@ -53,4 +54,51 @@ export const STATUS_STYLE: Record<MaintenanceStatus, StatusStyle> = {
   overdue:        { label: "Vencida",       short: "Vencida",    dot: "bg-status-overdue",   badge: "bg-status-overdue/12 text-status-overdue-ink ring-status-overdue/30", ring: "ring-status-overdue",   text: "text-status-overdue-ink" },
   not_configured: { label: "Não configurada", short: "Sem dados", dot: "bg-slate-300",       badge: "bg-slate-100 text-slate-600 ring-slate-200",                          ring: "ring-slate-300",        text: "text-slate-600" },
   needs_baseline: { label: "Informe a última realização", short: "Sem histórico", dot: "bg-slate-400", badge: "bg-slate-100 text-slate-700 ring-slate-300",          ring: "ring-slate-400",        text: "text-slate-700" },
+};
+
+// ---------- Etapa 3 ----------
+
+export const WORKSHOP_STATUS_LABEL: Record<WorkshopStatus, string> = { pending: "Em análise", approved: "Aprovada", suspended: "Suspensa" };
+export const WORKSHOP_ROLE_LABEL: Record<WorkshopRole, string> = { owner: "Responsável", manager: "Gerente", mechanic: "Mecânico", attendant: "Atendente" };
+export const APPOINTMENT_STATUS_LABEL: Record<AppointmentStatus, string> = {
+  requested: "Aguardando oficina", confirmed: "Confirmado", reschedule_proposed: "Novo horário proposto",
+  declined: "Recusado", canceled: "Cancelado", completed: "Veículo recebido", no_show: "Não compareceu",
+};
+export const SO_STATUS_LABEL: Record<ServiceOrderStatus, string> = {
+  scheduled: "Agendada", awaiting_dropoff: "Aguardando entrega do veículo", received: "Veículo recebido", diagnosing: "Em diagnóstico",
+  awaiting_approval: "Aguardando aprovação", awaiting_parts: "Aguardando peças", in_service: "Em execução", testing: "Em teste",
+  completed: "Serviço concluído", ready_for_pickup: "Pronto para retirada", delivered: "Entregue", canceled: "Cancelada",
+};
+/** Próximos status que a oficina pode escolher manualmente (entrega é feita pelo formulário próprio). */
+export const SO_NEXT: Record<ServiceOrderStatus, ServiceOrderStatus[]> = {
+  scheduled: ["awaiting_dropoff", "received", "canceled"],
+  awaiting_dropoff: ["received", "canceled"],
+  received: ["diagnosing", "awaiting_approval", "canceled"],
+  diagnosing: ["awaiting_approval", "canceled"],
+  awaiting_approval: ["awaiting_parts", "in_service", "canceled"],
+  awaiting_parts: ["in_service", "awaiting_approval", "canceled"],
+  in_service: ["testing", "completed", "awaiting_approval", "awaiting_parts", "canceled"],
+  testing: ["in_service", "completed", "canceled"],
+  completed: ["ready_for_pickup", "canceled"],
+  ready_for_pickup: ["canceled"],
+  delivered: [],
+  canceled: [],
+};
+export const APPROVAL_LABEL: Record<ItemApprovalStatus, string> = { pending: "Aguardando aprovação", approved: "Aprovado", rejected: "Não aprovado" };
+export const QUOTE_DECISION_LABEL: Record<QuoteDecision, string> = {
+  approved_all: "Aprovou tudo", approved_partial: "Aprovou parcialmente", rejected: "Recusou", clarification_requested: "Pediu esclarecimento",
+};
+export const GRANT_SCOPE_LABEL: Record<GrantScope, string> = {
+  basic: "Dados básicos do veículo", history: "Dados básicos + histórico de manutenção", documents: "Básico + histórico + documentos",
+};
+export const CHECKLIST_KIND_LABEL: Record<ChecklistKind, string> = { check_in: "Checklist de entrada", check_out: "Checklist de saída" };
+/** Itens padrão sugeridos no checklist. A oficina pode marcar "não se aplica". */
+export const CHECKLIST_TEMPLATE: { section: string; items: string[] }[] = [
+  { section: "Externo", items: ["Para-choque dianteiro", "Para-choque traseiro", "Laterais e portas", "Teto e capô", "Vidros e para-brisa", "Retrovisores", "Faróis e lanternas"] },
+  { section: "Rodas e pneus", items: ["Pneus dianteiros", "Pneus traseiros", "Estepe", "Rodas"] },
+  { section: "Interno", items: ["Painel e luzes de alerta", "Bancos", "Tapetes", "Rádio / multimídia", "Ar-condicionado"] },
+  { section: "Itens obrigatórios", items: ["Triângulo", "Macaco e chave de roda", "Documento do veículo"] },
+];
+export const CHECKLIST_ITEM_STATUS: Record<"ok" | "attention" | "damaged" | "na", string> = {
+  ok: "OK", attention: "Atenção", damaged: "Avaria", na: "Não se aplica",
 };

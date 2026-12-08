@@ -129,3 +129,26 @@ export interface Plan {
   is_active: boolean;
   sort_order: number;
 }
+
+// ---------- Etapa 3: oficinas, agenda e OS ----------
+export type WorkshopStatus = "pending" | "approved" | "suspended";
+export type WorkshopRole = "owner" | "manager" | "mechanic" | "attendant";
+export type AppointmentStatus = "requested" | "confirmed" | "reschedule_proposed" | "declined" | "canceled" | "completed" | "no_show";
+export type ServiceOrderStatus =
+  | "scheduled" | "awaiting_dropoff" | "received" | "diagnosing" | "awaiting_approval" | "awaiting_parts"
+  | "in_service" | "testing" | "completed" | "ready_for_pickup" | "delivered" | "canceled";
+export type ItemApprovalStatus = "pending" | "approved" | "rejected";
+export type QuoteDecision = "approved_all" | "approved_partial" | "rejected" | "clarification_requested";
+export type GrantScope = "basic" | "history" | "documents";
+export type ChecklistKind = "check_in" | "check_out";
+
+export interface Workshop {
+  id: string; name: string; legal_name: string | null; cnpj: string | null; phone: string | null; email: string | null;
+  street: string | null; number: string | null; district: string | null; city: string | null; state: string | null; postal_code: string | null;
+  description: string | null; specialties: string[]; vehicle_types: VehicleType[]; status: WorkshopStatus; created_at: string;
+}
+export interface ServiceOrderItem {
+  id: string; service_order_id: string; kind: "part" | "labor"; catalog_id: string | null; description: string;
+  part_brand: string | null; part_reference: string | null; quantity: number; unit_price_cents: number;
+  is_additional: boolean; approval_status: ItemApprovalStatus; approved_at: string | null; created_at: string;
+}

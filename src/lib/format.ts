@@ -41,3 +41,32 @@ export function todayIso(): string {
   // data civil no Brasil (America/Sao_Paulo)
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 }
+
+const dtf = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+/** Timestamp → "dd/mm/aaaa, hh:mm" no horário de Brasília. */
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : dtf.format(d);
+}
+
+/**
+ * Valor de <input type="datetime-local"> interpretado no horário de Brasília (UTC−03:00,
+ * sem horário de verão desde 2019) → ISO UTC. Retorna null se inválido.
+ */
+export function brasiliaLocalToIso(value: string | null | undefined): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(value)) return null;
+  const d = new Date(`${value.length === 16 ? `${value}:00` : value}-03:00`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** ISO → valor para <input type="datetime-local"> no horário de Brasília. */
+export function isoToBrasiliaLocal(iso: string): string {
+  const d = new Date(new Date(iso).getTime() - 3 * 3600 * 1000);
+  return d.toISOString().slice(0, 16);
+}
+
+/** Total de um item de orçamento em centavos. */
+export function itemTotalCents(i: { quantity: number | string; unit_price_cents: number }): number {
+  return Math.round(Number(i.quantity) * i.unit_price_cents);
+}
