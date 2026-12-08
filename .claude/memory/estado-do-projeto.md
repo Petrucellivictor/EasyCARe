@@ -1,32 +1,18 @@
-# Estado do Projeto — EasyCARe WEB
+# Estado do Projeto — EasyCARe
 
-> Este arquivo deve ser atualizado ao final de cada etapa implementada, servindo de "memória" entre sessões diferentes de trabalho (Claude Code, Cowork, chat).
+> Atualize ao final de cada etapa.
 
-## Fase Atual
+## Fase atual
+**Etapa 2 concluída (MVP do proprietário)** em 08/12/2026. Stack: Next.js 16 + Supabase (DT-006).
 
-**Fundação** — estrutura de documentação, agentes, skills e organização do projeto criada. Nenhuma linha de código de produção foi escrita ainda.
+## O que existe
+- Banco completo (`supabase/migrations`): todas as tabelas da especificação, RLS, auditoria, regras de negócio em gatilhos, storage privado, planos e catálogo.
+- Testes: `npm test` (44 unitários) e `npm run test:db` (RLS e regras em PostgreSQL 16).
+- App do proprietário completo, Admin (visão geral e planos), página pública, termos e privacidade (minutas).
+- Integrações implementadas e desligadas até haver credenciais: Resend, Web Push, Asaas.
 
-## Decisões Confirmadas
+## Pendências de configuração
+Projeto Supabase, variáveis de ambiente, templates de e-mail com `token_hash`, primeiro super_admin, preços dos planos, credenciais Resend/VAPID/Asaas, revisão jurídica dos textos LGPD. Ver `docs/SETUP.md`.
 
-- Produto **exclusivamente web** (responsivo), sem app nativo. Ver `docs/09-decisoes/decisoes-tecnicas.md` (DT-001).
-- Stack: React + TypeScript strict + Tailwind (frontend); Node.js + Express + TypeScript + PostgreSQL (backend). Ver DT-002.
-- Pagamento é registro declarativo no MVP, sem gateway real. Ver DT-005.
-
-## O que já existe
-
-- [x] Documentação completa em `docs/00` a `docs/09`.
-- [x] 10 agentes especializados em `.claude/agents/`.
-- [x] 16 skills técnicas em `.claude/skills/`.
-- [x] Comandos reutilizáveis em `.claude/commands/`.
-- [x] Templates em `.claude/templates/`.
-- [ ] Nenhum código de `frontend/`, `backend/`, `database/` implementado ainda.
-
-## Próxima Tarefa Sugerida
-
-Ver `docs/07-roadmap/roadmap.md`, seção MVP — primeira tarefa: cadastro/login de proprietário e oficina (autenticação JWT).
-
-## Como retomar o trabalho em uma nova sessão
-
-1. Leia este arquivo primeiro.
-2. Leia `CLAUDE.md` (raiz do projeto).
-3. Use `.claude/commands/proxima-tarefa.md` para continuar de onde parou.
+## Próxima etapa
+Etapa 3 — telas do módulo Oficina (banco pronto). Antes: gestão de membros/convites (Família/Frota) e tela de catálogo técnico no Admin.

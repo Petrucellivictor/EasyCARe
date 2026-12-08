@@ -10,7 +10,7 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 
 **Decisão:** o EasyCARe é um produto **exclusivamente web**, responsivo (mobile-first), acessível de qualquer dispositivo via navegador — sem app nativo (iOS/Android) nesta fase.
 
-**Justificativa:** reduz superfície de manutenção (uma única base de código), acelera entrega do MVP, e cobre o uso real esperado (proprietários e mecânicos acessando pelo navegador do celular). App nativo pode ser reavaliado como extração futura se houver demanda comprovada (ver backlog em `docs/07-roadmap/`).
+**Justificativa:** reduz superfície de manutenção (uma única base de código), acelera entrega do MVP, e cobre o uso real esperado (proprietários e mecânicos acessando pelo navegador do celular). App nativo pode ser reavaliado como extração futura se houver demanda comprovada (ver backlog em `docs/legado/07-roadmap/`).
 
 ## DT-002 — Stack: React + TypeScript + Tailwind, Node.js + Express + PostgreSQL
 
@@ -38,10 +38,32 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 
 **Decisão:** no MVP, o sistema **registra** o meio de pagamento e o valor informados pela oficina ao concluir o serviço, calculando e armazenando a taxa da plataforma — sem custodiar ou processar dinheiro de fato.
 
-**Justificativa:** reduz risco regulatório e de implementação na primeira fase, permitindo validar o produto e o modelo de cobrança antes de investir em integração de gateway. Gateway real e split automático ficam no backlog (`docs/07-roadmap/`).
+**Justificativa:** reduz risco regulatório e de implementação na primeira fase, permitindo validar o produto e o modelo de cobrança antes de investir em integração de gateway. Gateway real e split automático ficam no backlog (`docs/legado/07-roadmap/`).
 
 **Trade-off aceito:** risco de "pagamento por fora" sem registro — mitigado por incentivo de produto (valor do histórico completo), não por bloqueio técnico. Reavaliar ao evoluir para processamento real.
 
 ---
 
 *Novas decisões devem ser adicionadas no formato acima, numeradas sequencialmente (DT-006, DT-007, ...).*
+
+---
+
+## DT-006 — Nova stack: Next.js + Supabase (substitui DT-002 e DT-003)
+
+**Contexto:** em 08/12/2026 o projeto foi reiniciado como SaaS completo (proprietário, oficina, admin, frotas), com exigência de RLS, MFA, storage privado e tarefas agendadas.
+
+**Decisão:** Next.js 16 (frontend e backend no mesmo projeto, Server Actions e Route Handlers REST) + Supabase (PostgreSQL 16, Auth com MFA, Storage privado). Express e JWT próprios deixam de ser usados.
+
+**Justificativa:** menos infraestrutura para operar, segurança por RLS no próprio banco (vale para web, futuros apps e API), Auth pronto com MFA e proteção contra abuso, e deploy simples na Vercel. O banco continua sendo Postgres padrão com migrations SQL versionadas, sem aprisionamento.
+
+## DT-007 — Monetização por assinatura (revisa DT-005)
+
+**Decisão:** o modelo principal passa a ser assinatura por organização (Gratuito, Família, Frota, Frota Pro), com preços configuráveis no Admin e cobrança recorrente via Asaas. A taxa de 15% por serviço da versão anterior fica como possibilidade futura para o módulo Oficina, sem implementação agora.
+
+## DT-008 — Regras críticas no banco
+
+**Decisão:** limite de veículos por plano, km só por leituras, histórico imutável (anulação com motivo), aprovação de orçamento só pelo cliente, selo de anúncio verificado só com verificação aprovada e número sequencial de OS são garantidos por gatilhos/RLS, testados em `supabase/tests`.
+
+## DT-009 — Intervalos de manutenção sem valores universais
+
+**Decisão:** o catálogo traz apenas os itens. Intervalos vêm do catálogo técnico (por modelo/versão, com fonte e confiabilidade obrigatórias) ou do próprio usuário (fonte "Informado por você"). Sem intervalo, a manutenção aparece como "não configurada"; sem última realização, como "informe a última realização".

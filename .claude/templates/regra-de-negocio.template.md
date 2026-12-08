@@ -1,6 +1,6 @@
 # Template: Nova Regra de Negócio
 
-Copie para `docs/02-regras-de-negocio/regras-de-negocio.md` ao documentar uma regra nova.
+Copie para `docs/legado/02-regras-de-negocio/regras-de-negocio.md` ao documentar uma regra nova.
 
 ```markdown
 ## [Área: Veículos | Orçamentos | Serviços | Pagamento | Notificações | Autorização]

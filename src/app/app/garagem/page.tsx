@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Plus, Warehouse } from "lucide-react";
+import { getContext, canManage } from "@/lib/auth";
+import { listVehiclesWithStatus } from "@/lib/queries";
+import { EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
+import { VehicleCard } from "@/components/vehicle/VehicleCard";
+import { StatusLegend } from "@/components/maintenance/status";
+
+export const metadata: Metadata = { title: "Minha garagem" };
+
+export default async function GaragePage({ searchParams }: { searchParams: Promise<{ arquivados?: string }> }) {
+  const { arquivados } = await searchParams;
+  const ctx = await getContext();
+  const archived = arquivados === "1";
+  const vehicles = await listVehiclesWithStatus(ctx.supabase, ctx.org.id, { archived });
+  const max = ctx.plan?.max_vehicles;
+  return (
+    <>
+      <PageHeader
+        eyebrow={ctx.org.name}
+        title={archived ? "Veículos arquivados" : "Minha garagem"}
+        description={<span className="num">{ctx.vehicleCount}{max != null ? ` de ${max}` : ""} veículo(s) ativo(s) no plano {ctx.plan?.name}</span>}
+        actions={canManage(ctx.role) && !archived ? <LinkButton href="/app/veiculos/novo"><Plus className="size-4" /> Cadastrar veículo</LinkButton> : undefined}
+      />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <StatusLegend />
+        <Link href={archived ? "/app/garagem" : "/app/garagem?arquivados=1"} className="text-sm text-brand-700 hover:underline">
+          {archived ? "Ver veículos ativos" : "Ver arquivados"}
+        </Link>
+      </div>
+      {vehicles.length === 0 ? (
+        <EmptyState icon={<Warehouse className="size-6" />} title={archived ? "Nenhum veículo arquivado" : "Sua garagem está vazia"}
+          description={archived ? undefined : "Cadastre seu primeiro veículo para receber o planejamento de manutenção preventiva."}
+          action={!archived && canManage(ctx.role) ? <LinkButton href="/app/veiculos/novo"><Plus className="size-4" /> Cadastrar veículo</LinkButton> : undefined} />
+      ) : (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {vehicles.map((v) => <VehicleCard key={v.id} v={v} />)}
+        </div>
+      )}
+    </>
+  );
+}

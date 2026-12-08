@@ -1,0 +1,100 @@
+import { z } from "zod";
+
+const optionalInt = (min: number, max: number, msg: string) =>
+  z.preprocess(
+    (v) => (v === "" || v == null ? null : Number(String(v).replace(/\./g, "").replace(",", "."))),
+    z.number().int(msg).min(min, msg).max(max, msg).nullable(),
+  );
+const optionalText = (max: number) =>
+  z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null), z.string().max(max).nullable());
+
+export const VEHICLE_TYPES = ["car", "motorcycle", "pickup", "van", "truck", "bus", "other"] as const;
+export const FUEL_TYPES = ["gasoline", "ethanol", "flex", "diesel", "cng", "electric", "hybrid", "other"] as const;
+export const TRANSMISSIONS = ["manual", "automatic", "automated", "cvt", "dct", "other"] as const;
+
+/** Placa antiga (ABC1234) ou Mercosul (ABC1D23). */
+export function normalizePlate(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const p = v.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return p === "" ? null : p;
+}
+
+export const vehicleSchema = z
+  .object({
+    vehicle_type: z.enum(VEHICLE_TYPES, { error: "Selecione o tipo de veículo." }),
+    make_name: z.string().trim().min(1, "Informe a marca.").max(60),
+    model_name: z.string().trim().min(1, "Informe o modelo.").max(80),
+    version_name: optionalText(120),
+    manufacture_year: optionalInt(1900, 2100, "Ano de fabricação inválido."),
+    model_year: optionalInt(1900, 2101, "Ano/modelo inválido."),
+    engine: optionalText(60),
+    fuel: z.preprocess((v) => (v === "" ? null : v), z.enum(FUEL_TYPES).nullable()),
+    transmission: z.preprocess((v) => (v === "" ? null : v), z.enum(TRANSMISSIONS).nullable()),
+    category: optionalText(60),
+    plate: z.preprocess(normalizePlate, z.string().regex(/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/, "Placa inválida (use ABC1234 ou ABC1D23).").nullable()),
+    color: optionalText(40),
+    current_km: z.preprocess((v) => Number(String(v ?? "").replace(/\./g, "")), z.number({ error: "Informe a quilometragem." }).int().min(0, "Quilometragem inválida.").max(5_000_000)),
+    weekly_km_avg: optionalInt(0, 50_000, "Média semanal inválida."),
+    usage_type: z.enum(["urban", "highway", "mixed"]),
+    severe_usage: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
+    severe_conditions: z.array(z.string().max(120)).max(20),
+    notes: optionalText(2000),
+  })
+  .refine((v) => v.model_year == null || v.manufacture_year == null || (v.model_year >= v.manufacture_year && v.model_year <= v.manufacture_year + 1), {
+    message: "O ano/modelo deve ser igual ou um ano após o ano de fabricação.",
+    path: ["model_year"],
+  });
+
+export const specsSchema = z.object({
+  oil_capacity_l: z.preprocess((v) => (v === "" || v == null ? null : Number(String(v).replace(",", "."))), z.number().positive().max(99).nullable()),
+  oil_spec: optionalText(120),
+  oil_filter: optionalText(120),
+  spark_plug_spec: optionalText(120),
+  fuel_system: optionalText(120),
+  cooling_system: optionalText(120),
+  transmission_spec: optionalText(160),
+  belts_components: optionalText(300),
+  tire_size_front: optionalText(40),
+  tire_size_rear: optionalText(40),
+  tire_pressure_front: optionalText(40),
+  tire_pressure_rear: optionalText(40),
+  source_reference: optionalText(200),
+});
+
+export const intervalSchema = z
+  .object({
+    km_interval: optionalInt(1, 2_000_000, "Intervalo de km inválido."),
+    months_interval: optionalInt(1, 240, "Intervalo em meses inválido."),
+    severe_km_interval: optionalInt(1, 2_000_000, "Intervalo severo de km inválido."),
+    severe_months_interval: optionalInt(1, 240, "Intervalo severo em meses inválido."),
+    technical_notes: optionalText(1000),
+  })
+  .refine((v) => v.km_interval != null || v.months_interval != null, { message: "Informe o intervalo em km, em meses ou ambos." });
+
+export const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"] as const;
+export const MAX_FILE_BYTES = 15 * 1024 * 1024;
+
+export function validateUpload(file: File): string | null {
+  if (!ALLOWED_MIME.includes(file.type as (typeof ALLOWED_MIME)[number])) return `Formato não permitido: ${file.name}. Use JPG, PNG, WEBP, HEIC ou PDF.`;
+  if (file.size > MAX_FILE_BYTES) return `Arquivo acima de 15 MB: ${file.name}.`;
+  if (file.size === 0) return `Arquivo vazio: ${file.name}.`;
+  return null;
+}
+
+export function safeFileName(name: string): string {
+  const base = name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/-+/g, "-");
+  return base.slice(-80) || "arquivo";
+}
+
+/** Traduz erros de regra de negócio vindos do banco. */
+export function dbErrorMessage(message: string | undefined): string {
+  const m = message ?? "";
+  if (m.includes("PLAN_VEHICLE_LIMIT")) return "Seu plano atingiu o limite de veículos ativos. Faça upgrade em Assinatura ou arquive um veículo.";
+  if (m.includes("PLAN_STORAGE_LIMIT")) return "A cota de armazenamento do seu plano foi atingida.";
+  if (m.includes("PLAN_DOWNGRADE_BLOCKED")) return "Não é possível mudar para um plano com menos veículos do que os ativos. Arquive veículos antes.";
+  if (m.includes("KM_DECREASE")) return "A quilometragem informada é menor que a última registrada.";
+  if (m.includes("FUTURE_DATE")) return "A data do serviço não pode estar no futuro.";
+  if (m.includes("uq_vehicles_org_plate") || m.includes("duplicate key") && m.includes("plate")) return "Já existe um veículo ativo com esta placa.";
+  if (m.includes("FORBIDDEN") || m.includes("row-level security")) return "Você não tem permissão para esta ação.";
+  return "Não foi possível salvar. Tente novamente.";
+}

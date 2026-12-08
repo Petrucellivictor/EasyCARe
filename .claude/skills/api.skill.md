@@ -3,7 +3,7 @@
 ## Conceitos
 - **Recurso:** substantivo no plural (`/vehicles`, `/service-orders`).
 - **Idempotência:** `GET`/`PUT`/`DELETE` idempotentes; `POST` cria algo novo a cada chamada.
-- **Envelope de resposta:** formato consistente conforme `docs/05-api/api.md`.
+- **Envelope de resposta:** formato consistente conforme `docs/legado/05-api/api.md`.
 
 ## Padrões
 - Versionamento desde o início: `/api/v1/...`.
@@ -12,7 +12,7 @@
 
 ## Regras
 - Nunca remover/renomear campo de resposta em uso sem depreciação.
-- Toda rota documentada em `docs/05-api/api.md` antes/junto da implementação.
+- Toda rota documentada em `docs/legado/05-api/api.md` antes/junto da implementação.
 
 ## Exemplos
 
@@ -35,6 +35,6 @@ POST /api/v1/quotes/:id/service-orders
 - Paginar listas que podem crescer sem limite.
 
 ## Checklist de Validação
-- [ ] Endpoint documentado em `docs/05-api/api.md`?
+- [ ] Endpoint documentado em `docs/legado/05-api/api.md`?
 - [ ] Segue o envelope de resposta padrão?
 - [ ] Erros de negócio têm `code` estável?

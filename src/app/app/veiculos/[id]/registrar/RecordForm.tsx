@@ -1,0 +1,104 @@
+"use client";
+import { useActionState, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { Field, FormError, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
+import { DOC_TYPE_LABEL, PERFORMER_LABEL, SYSTEM_LABEL } from "@/lib/labels";
+import type { CatalogItem, VehicleSystem } from "@/lib/types";
+import type { ActionState } from "../../actions";
+
+export function RecordForm({ action, catalog, today, currentKm, preselected }: {
+  action: (s: ActionState, f: FormData) => Promise<ActionState>;
+  catalog: CatalogItem[];
+  today: string;
+  currentKm: number;
+  preselected?: string;
+}) {
+  const [state, formAction] = useActionState(action, undefined);
+  const [performer, setPerformer] = useState("workshop");
+  const [parts, setParts] = useState<number[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set(preselected ? [preselected] : []));
+  const fe = state?.fieldErrors ?? {};
+  const systems = [...new Set(catalog.map((c) => c.system))] as VehicleSystem[];
+
+  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const suggestedTitle = catalog.filter((c) => selected.has(c.id)).map((c) => c.name).join(" + ");
+
+  return (
+    <form action={formAction} className="space-y-8">
+      <section>
+        <h2 className="mb-1 text-sm font-semibold">Quais itens foram feitos?</h2>
+        <p className="mb-3 text-xs text-slate-500">Cada item selecionado reinicia o seu ciclo de manutenção a partir desta data e quilometragem.</p>
+        <div className="space-y-4">
+          {systems.map((sys) => (
+            <div key={sys}>
+              <div className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-500">{SYSTEM_LABEL[sys]}</div>
+              <div className="flex flex-wrap gap-2">
+                {catalog.filter((c) => c.system === sys).map((c) => (
+                  <label key={c.id} className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ring-1 ring-inset transition ${selected.has(c.id) ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-slate-700 ring-slate-200 hover:ring-slate-300"}`}>
+                    <input type="checkbox" name="catalog_ids" value={c.id} checked={selected.has(c.id)} onChange={() => toggle(c.id)} className="sr-only" />
+                    {c.name}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="sm:col-span-2 lg:col-span-3">
+          <Field label="Título do serviço" htmlFor="title" required error={fe.title}>
+            <Input id="title" name="title" key={suggestedTitle} defaultValue={suggestedTitle} required maxLength={160} placeholder="Ex.: Revisão dos 40.000 km" />
+          </Field>
+        </div>
+        <Field label="Data" htmlFor="performed_at" required error={fe.performed_at}><Input id="performed_at" name="performed_at" type="date" max={today} defaultValue={today} required /></Field>
+        <Field label="Quilometragem no serviço" htmlFor="km" required error={fe.km} hint={`Atual: ${currentKm.toLocaleString("pt-BR")} km`}><Input id="km" name="km" inputMode="numeric" required className="num" defaultValue={currentKm} /></Field>
+        <Field label="Quem realizou" htmlFor="performer_type">
+          <Select id="performer_type" name="performer_type" value={performer} onChange={(e) => setPerformer(e.target.value)}>
+            {Object.entries(PERFORMER_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+        </Field>
+        {performer !== "self" && <Field label="Oficina ou profissional" htmlFor="provider_name"><Input id="provider_name" name="provider_name" maxLength={160} /></Field>}
+        <Field label="Mão de obra (R$)" htmlFor="labor_cost"><Input id="labor_cost" name="labor_cost" inputMode="decimal" className="num" placeholder="0,00" /></Field>
+        <Field label="Peças (R$)" htmlFor="parts_cost"><Input id="parts_cost" name="parts_cost" inputMode="decimal" className="num" placeholder="0,00" /></Field>
+        <div className="sm:col-span-2 lg:col-span-3"><Field label="Descrição do serviço" htmlFor="description"><Textarea id="description" name="description" maxLength={4000} /></Field></div>
+      </section>
+
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold">Peças utilizadas</h2>
+          <button type="button" onClick={() => setParts((p) => [...p, Date.now()])} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm text-brand-700 hover:bg-brand-50"><Plus className="size-4" /> Adicionar peça</button>
+        </div>
+        {parts.length === 0 && <p className="text-xs text-slate-500">Opcional: marca, referência e garantia ajudam no controle de garantias.</p>}
+        <div className="space-y-3">
+          {parts.map((key) => (
+            <div key={key} className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-[2fr_1fr_1fr_80px_100px_auto]">
+              <Input name="part_name" placeholder="Peça" aria-label="Peça" required />
+              <Input name="part_brand" placeholder="Marca" aria-label="Marca" />
+              <Input name="part_reference" placeholder="Código/ref." aria-label="Referência" />
+              <Input name="part_quantity" placeholder="Qtd" aria-label="Quantidade" defaultValue="1" className="num" />
+              <Input name="part_warranty" placeholder="Garantia (meses)" aria-label="Garantia em meses" inputMode="numeric" className="num" />
+              <button type="button" onClick={() => setParts((p) => p.filter((k) => k !== key))} className="grid min-h-11 place-items-center rounded-lg text-slate-500 hover:bg-white hover:text-status-overdue-ink" aria-label="Remover peça"><Trash2 className="size-4" /></button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-2">
+        <h2 className="text-sm font-semibold sm:col-span-2">Anexos</h2>
+        <Field label="Arquivos" htmlFor="files" hint="Notas fiscais, recibos, OS, laudos, fotos e garantias. PDF ou imagem, até 15 MB cada.">
+          <Input id="files" name="files" type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" />
+        </Field>
+        <Field label="Tipo principal dos anexos" htmlFor="doc_type">
+          <Select id="doc_type" name="doc_type" defaultValue="invoice">
+            {Object.entries(DOC_TYPE_LABEL).filter(([k]) => !["registration", "insurance"].includes(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
+        </Field>
+        <div className="sm:col-span-2"><Field label="Observações" htmlFor="notes"><Textarea id="notes" name="notes" maxLength={2000} className="min-h-16" /></Field></div>
+      </section>
+
+      <FormError message={state?.error} />
+      <div className="flex justify-end"><SubmitButton pendingText="Registrando…">Registrar manutenção</SubmitButton></div>
+    </form>
+  );
+}

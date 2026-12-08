@@ -1,0 +1,29 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar PostgreSQL 16
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y postgresql-16
+      - name: Migrations + testes de RLS e regras de negócio
+        run: sudo PGBIN=/usr/lib/postgresql/16/bin bash supabase/tests/run_db_tests.sh

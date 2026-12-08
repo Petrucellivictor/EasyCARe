@@ -2,7 +2,7 @@
 
 ## Conceitos
 - **Documentação viva:** atualizada junto com o código, nunca desatualizada "por design".
-- **Fonte única de verdade:** cada informação tem um lugar definido (contrato de API só em `docs/05-api/`).
+- **Fonte única de verdade:** cada informação tem um lugar definido (contrato de API só em `docs/legado/05-api/`).
 
 ## Padrões
 - Funcionalidade nova relevante: atualizar o documento correspondente em `docs/`.
