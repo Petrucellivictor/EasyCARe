@@ -5,6 +5,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { buttonClass } from "@/components/ui/primitives";
 import { DOC_TYPE_LABEL } from "@/lib/labels";
 import { DEADLINE_KINDS, DEADLINE_KIND_LABEL } from "@/lib/deadlines";
+import { FILL_FUELS, FILL_FUEL_LABEL, FILL_FUEL_UNIT, isFillFuel, type FillFuel } from "@/lib/fuel";
 
 type State = { error?: string; ok?: string } | undefined;
 type Act = (s: State, f: FormData) => Promise<State>;
@@ -171,5 +172,32 @@ export function DeadlineActions({ complete, reschedule, cancel, dueOn }: { compl
         </ActionForm>
       )}
     </div>
+  );
+}
+
+export function FuelForm({ action, currentKm, today }: { action: Act; currentKm: number; today: string }) {
+  const [fuel, setFuel] = useState<FillFuel>("gasoline");
+  const unit = FILL_FUEL_UNIT[fuel];
+  return (
+    <ActionForm action={action} submitLabel="Registrar abastecimento">
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Data" htmlFor="f_date" required><Input id="f_date" name="filled_at" type="date" required defaultValue={today} max={today} /></Field>
+        <Field label="Km no painel" htmlFor="f_km" required><Input id="f_km" name="km" inputMode="numeric" required placeholder={String(currentKm)} className="num" /></Field>
+      </div>
+      <Field label="Combustível" htmlFor="f_fuel" required>
+        <Select id="f_fuel" name="fuel" value={fuel} onChange={(e) => { const v = e.target.value; if (isFillFuel(v)) setFuel(v); }}>
+          {FILL_FUELS.map((f) => <option key={f} value={f}>{FILL_FUEL_LABEL[f]}</option>)}
+        </Select>
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={`Quantidade (${unit})`} htmlFor="f_qty" required><Input id="f_qty" name="quantity" inputMode="decimal" required placeholder="40,00" className="num" /></Field>
+        <Field label="Valor pago (R$)" htmlFor="f_total" required><Input id="f_total" name="total" inputMode="decimal" required placeholder="240,00" className="num" /></Field>
+      </div>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+        <input type="checkbox" name="full_tank" defaultChecked className="size-5 accent-[var(--color-accent-500)]" /> Completei o tanque
+      </label>
+      <p className="-mt-2 text-xs text-slate-500">O consumo é calculado entre dois tanques completos. Abastecimentos parciais entram na conta do trecho.</p>
+      <Field label="Posto (opcional)" htmlFor="f_station"><Input id="f_station" name="station" maxLength={120} /></Field>
+    </ActionForm>
   );
 }

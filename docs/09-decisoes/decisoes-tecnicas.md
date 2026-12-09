@@ -108,3 +108,9 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - Regras no banco (gatilho `tg_deadline_rules`): conta e autor vêm do veículo/sessão, tipo e origem imutáveis, prazo concluído/cancelado fica congelado, um prazo aberto por tipo e veículo (exceto "outro"). Sem política de exclusão: cancelamento exige motivo e fica no histórico. Auditoria por `tg_audit`.
 - `complete_deadline(prazo, próxima_data)` conclui e, se informado, cria a renovação ligada (`renews_id`) na mesma transação.
 - Avisos no job diário (`/api/cron/maintenance`): 30, 15, 7, 1 e 0 dias antes e a cada 7 dias depois de vencido, tipo `document_expiring`. A chave antiduplicação inclui a data, então corrigir a data reabre os avisos.
+
+## DT-014 — Abastecimentos, consumo e custo por km
+- Tabela `fuel_logs` (enum próprio `fill_fuel`, com Diesel S10; o `fuel_type` do veículo continua descrevendo o motor). Unidade derivada do combustível: L, m³ (GNV) ou kWh.
+- Registro imutável: só anulação com motivo (regra 6); sem delete. Km precisa respeitar a ordem dos abastecimentos válidos (`FUEL_KM_ORDER`); data futura recusada. Km acima da atual gera leitura do hodômetro (o veículo e o plano são recalculados).
+- Consumo pelo método tanque cheio a tanque cheio (`src/lib/fuel.ts`, testado): parciais entram no trecho; sem dois tanques cheios não há média (nada estimado); trechos que misturam unidades são descartados; mistura gasolina/etanol é sinalizada.
+- Custo total por km = (combustível + manutenção a partir do primeiro abastecimento) ÷ km acompanhada. "Gastos do mês" no Início soma manutenção e combustível.

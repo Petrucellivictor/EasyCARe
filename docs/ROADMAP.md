@@ -58,6 +58,8 @@ Visual "Marinho e verde-água" (DT-012): azul-marinho, azul-claro, verde-água e
 | Central de alertas com abas (manutenção, documentos, oficina, conta) | ✅ |
 | Boas-vindas em 3 passos para conta sem veículo | ✅ |
 | Painel da oficina com faturamento do mês (12 meses) e agenda de hoje | ✅ |
+| Ilustrações 3/4 de carro, moto, caminhão e ônibus (referência do Victor) | ✅ (picape e van ainda com perfil vetorial) |
+| Abastecimentos: consumo real, custo de combustível e custo total por km | ✅ (DT-014) |
 
 ## Etapa 5 — Avançado ⏳
 Classificados (estrutura e criptografia de RENAVAM/chassi prontas), verificação documental, GPS/OBD-II (estrutura de telemetria e consentimento pronta), APIs externas, IA de apoio ao diagnóstico.

@@ -116,7 +116,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
                 </div>
                 <Card className="mt-3 flex items-center gap-4 p-4">
                   <span className="grid size-11 place-items-center rounded-[14px] bg-slate-100 text-ink"><Wallet className="size-5" aria-hidden /></span>
-                  <div className="min-w-0 flex-1"><div className="text-xs text-slate-500">Gastos do mês</div><div className="num text-lg font-semibold">{formatBRL(monthSpend)}</div></div>
+                  <div className="min-w-0 flex-1"><div className="text-xs text-slate-500">Gastos do mês · manutenção e combustível</div><div className="num text-lg font-semibold">{formatBRL(monthSpend)}</div></div>
                   <Link href="/app/relatorios" className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-brand-700">Relatórios <ChevronRight className="size-4" aria-hidden /></Link>
                 </Card>
               </div>

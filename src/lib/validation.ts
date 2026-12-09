@@ -100,6 +100,8 @@ export function dbErrorMessage(message: string | undefined): string {
     ["LAST_SUPER_ADMIN", "A plataforma precisa de pelo menos um super administrador."],
     ["REVIEW_IMMUTABLE", "Avaliações não podem ser editadas, apenas ocultadas ou exibidas."],
     ["PLAN_NOT_FOUND", "Plano não encontrado ou inativo."],
+    ["FUEL_KM_ORDER", "A quilometragem não combina com os outros abastecimentos (deve ser maior que a do abastecimento anterior e menor que a do seguinte)."],
+    ["FUEL_IMMUTABLE", "Abastecimentos não podem ser editados. Anule com o motivo e lance de novo."],
     ["uq_deadline_open_kind", "Este veículo já tem um prazo aberto desse tipo. Conclua ou cancele o atual antes de criar outro."],
     ["DEADLINE_CLOSED", "Este prazo já foi concluído ou cancelado e não pode mais ser alterado."],
     ["NEXT_DUE_BEFORE_CURRENT", "A próxima data precisa ser depois do vencimento atual."],

@@ -80,6 +80,11 @@ begin
     (v_car, v_org, 'licensing', 'Licenciamento (demo)', current_date + 18, 'Data fictícia de demonstração.'),
     (v_car, v_org, 'insurance', 'Seguro (demo)', current_date + 120, 'Data fictícia de demonstração.'),
     (v_moto, v_org, 'ipva', 'IPVA (demo)', current_date + 5, 'Data fictícia de demonstração.');
+  -- Abastecimentos de demonstração (valores fictícios)
+  insert into public.fuel_logs (vehicle_id, org_id, filled_at, km, fuel, quantity, total_cents, full_tank, station, notes) values
+    (v_car, v_org, current_date - 40, 46900, 'gasoline', 38.000, 22800, true, 'Posto Demo', 'Valores fictícios de demonstração.'),
+    (v_car, v_org, current_date - 25, 47380, 'gasoline', 40.000, 24400, true, 'Posto Demo', 'Valores fictícios de demonstração.'),
+    (v_car, v_org, current_date - 10, 47860, 'ethanol', 42.500, 18700, true, 'Posto Demo', 'Valores fictícios de demonstração.');
   perform set_config('request.jwt.claim.sub', '', true);
 end $$;
 
