@@ -11,23 +11,38 @@ export function StatusBadge({ status, className = "" }: { status: MaintenanceSta
   );
 }
 
-/** Indicador circular de saúde preventiva (0–100). Não é laudo mecânico. */
-export function HealthGauge({ score, size = 120 }: { score: number | null; size?: number }) {
-  const r = 44;
+const RING_COLOR: Record<MaintenanceStatus, string> = {
+  ok: "var(--color-status-ok)", scheduled: "var(--color-status-scheduled)", soon: "var(--color-status-soon)",
+  urgent: "var(--color-status-urgent)", overdue: "var(--color-status-overdue)", not_configured: "var(--color-status-none)", needs_baseline: "var(--color-status-none)",
+};
+
+/**
+ * Anel de saúde preventiva: um segmento por item do plano, na cor do estado,
+ * desenhado em sequência. O centro mostra o indicador (0–100). Não é laudo mecânico.
+ */
+export function HealthGauge({ score, statuses = [], size = 120, light = false }: { score: number | null; statuses?: MaintenanceStatus[]; size?: number; light?: boolean }) {
+  const r = 42;
   const c = 2 * Math.PI * r;
-  const pct = score == null ? 0 : score / 100;
-  const color = score == null ? "#cbd5e1" : score >= 85 ? "#16a34a" : score >= 70 ? "#2563eb" : score >= 50 ? "#eab308" : score >= 30 ? "#f97316" : "#dc2626";
+  const n = statuses.length;
+  const seg = n ? c / n : c;
+  const gap = n > 1 ? Math.min(4, seg * 0.25) : 0;
   return (
-    <div className="relative" style={{ width: size, height: size }} role="img" aria-label={score == null ? "Indicador preventivo sem dados" : `Indicador preventivo ${score} de 100`}>
+    <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={score == null ? "Indicador preventivo sem dados" : `Indicador preventivo ${score} de 100`}>
       <svg viewBox="0 0 100 100" className="size-full -rotate-90">
-        <circle cx="50" cy="50" r={r} fill="none" stroke="#e2e8f0" strokeWidth="9" />
-        <circle cx="50" cy="50" r={r} fill="none" stroke={color} strokeWidth="9" strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - pct)} style={{ transition: "stroke-dashoffset .8s ease" }} />
+        <circle cx="50" cy="50" r={r} fill="none" stroke={light ? "rgba(255,255,255,.1)" : "var(--color-slate-200)"} strokeWidth="8" />
+        {n === 0 && score != null && (
+          <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-brand-500)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(c * score) / 100} ${c}`} style={{ animation: "ring-draw 1s var(--ease-out-soft) both" }} />
+        )}
+        {statuses.map((st, i) => (
+          <circle key={i} cx="50" cy="50" r={r} fill="none" stroke={RING_COLOR[st]} strokeWidth="8"
+            strokeDasharray={`${Math.max(0.5, seg - gap)} ${c}`} strokeDashoffset={-i * seg}
+            style={{ animation: `ring-draw .9s ${150 + i * 90}ms var(--ease-out-soft) both` }} />
+        ))}
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
-          <div className="num text-2xl font-semibold">{score ?? "—"}</div>
-          <div className="text-[10px] uppercase tracking-wider text-slate-500">preventivo</div>
+          <div className="num font-semibold" style={{ fontSize: size * 0.22 }}>{score ?? "—"}</div>
+          {size >= 96 && <div className={`text-[11px] ${light ? "text-white/60" : "text-slate-500"}`}>preventivo</div>}
         </div>
       </div>
     </div>
@@ -37,7 +52,7 @@ export function HealthGauge({ score, size = 120 }: { score: number | null; size?
 export function StatusLegend() {
   const order: MaintenanceStatus[] = ["ok", "scheduled", "soon", "urgent", "overdue"];
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600" aria-label="Legenda de status">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500" aria-label="Legenda de status">
       {order.map((s) => (
         <li key={s} className="inline-flex items-center gap-1.5">
           <span className={`size-2 rounded-full ${STATUS_STYLE[s].dot}`} aria-hidden />

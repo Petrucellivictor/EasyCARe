@@ -1,17 +1,12 @@
+/** Marca: mostrador de painel com ponteiro laranja. */
 export function LogoMark({ className = "size-8" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id="ec-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#3b6cf5" />
-          <stop offset="1" stopColor="#1d4ed8" />
-        </linearGradient>
-      </defs>
-      <rect width="40" height="40" rx="11" fill="url(#ec-g)" />
-      {/* velocímetro + check: cuidado inteligente */}
-      <path d="M9 25a11 11 0 1 1 22 0" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="3" strokeLinecap="round" />
-      <path d="M9 25a11 11 0 0 1 15.5-10" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-      <path d="M15.5 24.5l3.2 3.2 7-7.5" fill="none" stroke="#f97316" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox="0 0 30 30" className={className} aria-hidden="true">
+      <rect width="30" height="30" rx="8" fill="#0a0d14" />
+      <circle cx="15" cy="16" r="9.5" fill="none" stroke="#2a3348" strokeWidth="3" strokeDasharray="44.8 15" transform="rotate(135 15 16)" strokeLinecap="round" />
+      <circle cx="15" cy="16" r="9.5" fill="none" stroke="#5b86ff" strokeWidth="3" strokeDasharray="27 33" transform="rotate(135 15 16)" strokeLinecap="round" />
+      <path d="M15 16 L20.5 11" stroke="#ff7a2f" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="15" cy="16" r="2.2" fill="#fff" />
     </svg>
   );
 }
@@ -20,8 +15,8 @@ export function Logo({ className = "", light = false }: { className?: string; li
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <LogoMark />
-      <span className={`text-lg font-semibold tracking-tight ${light ? "text-white" : "text-ink"}`}>
-        Easy<span className="text-brand-500">CAR</span><span className={light ? "text-white/80" : "text-slate-500"}>e</span>
+      <span className={`text-[19px] font-bold tracking-[-0.02em] ${light ? "text-white" : "text-ink"}`}>
+        Easy<span className="text-[#ff7a2f]">CARe</span>
       </span>
     </span>
   );

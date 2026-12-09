@@ -80,3 +80,15 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - Horários de agenda são interpretados no horário de Brasília (UTC−03:00, sem horário de verão). Oficinas em outros fusos ficam para evolução futura.
 - Limite de pessoas por conta (`max_members` do plano) validado no banco, contando convites pendentes. Convite guarda só o hash do token e exige o mesmo e-mail.
 - Veículos são vinculados automaticamente ao catálogo técnico por nome de marca/modelo/versão (gatilho), e o Admin pode revincular após cadastrar modelos.
+
+## DT-011 — Design system "Painel de instrumentos"
+
+**Contexto:** a primeira versão tinha visual genérico. Victor aprovou em 2026-12-09 uma nova direção (protótipo navegável publicado como artefato).
+
+**Decisões:**
+- Conceito: o app se comporta como o painel de um veículo. Azul "ponteiro" para o que a pessoa controla, laranja "sinal" para o que pede ação, luzes de estado com ícone do sistema (motor, freios...). Urgente e vencida pulsam.
+- Temas claro e escuro. Cada token em `globals.css` é `light-dark(claro, escuro)`; o `<html>` segue o sistema e `data-theme` (salvo em `localStorage`, aplicado antes da pintura) força um tema. A barra lateral e os palcos de veículo são escuros nos dois temas.
+- Tipografia: Instrument Sans (texto e títulos de 32–64 px, tracking negativo) e JetBrains Mono (km, placas, valores).
+- Componentes próprios: placa Mercosul, odômetro com dígitos rolantes, anel de saúde segmentado por item do plano, "estrada da manutenção" em escala real de km, luz de estado, busca rápida Ctrl K.
+- Movimento: entradas em sequência (600 ms, +70 ms), troca de tela com `<ViewTransition>` do React (veículo "voa" do cartão para o cabeçalho), curva `cubic-bezier(.2,.8,.2,1)`. Tudo desliga com "reduzir movimento".
+- Laranja de botão escurecido (`#c2410c`) para manter contraste AA com texto branco.

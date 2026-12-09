@@ -32,7 +32,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
       <PageHeader title="Manutenções" description="Planejamento preventivo de todos os veículos, pelo primeiro limite atingido: quilometragem ou tempo." />
       <div className="mb-5 flex flex-wrap items-center gap-2">
         {FILTERS.map((f) => (
-          <Link key={f.id} href={qs(f.id, sp.veiculo)} className={`rounded-full px-3.5 py-1.5 text-sm ring-1 ring-inset ${f.id === filter.id ? "bg-ink text-white ring-ink" : "bg-white ring-slate-200 hover:ring-slate-300"}`}>{f.label}</Link>
+          <Link key={f.id} href={qs(f.id, sp.veiculo)} className={`rounded-full px-3.5 py-1.5 text-sm ring-1 ring-inset ${f.id === filter.id ? "bg-brand-600 text-white ring-brand-600" : "bg-panel ring-slate-200 hover:ring-slate-300"}`}>{f.label}</Link>
         ))}
         {vehicles.length > 1 && (
           <div className="ml-auto flex flex-wrap gap-2 text-sm">
@@ -51,7 +51,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
             <thead className="hidden bg-slate-50 text-left text-xs text-slate-500 md:table-header-group">
               <tr><th className="px-5 py-3 font-medium">Manutenção</th><th className="px-3 py-3 font-medium">Veículo</th><th className="px-3 py-3 font-medium">Previsão</th><th className="px-3 py-3 font-medium">Km restante</th><th className="px-5 py-3 text-right font-medium">Status</th></tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200">
               {rows.map((r) => (
                 <tr key={`${r.vehicle.id}-${r.catalog_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 md:table-row md:p-0">
                   <td className="w-full md:w-auto md:px-5 md:py-3"><Link href={`/app/veiculos/${r.vehicle.id}?aba=manutencoes`} className="flex items-center gap-2 font-medium hover:underline"><span className={`size-2 rounded-full ${STATUS_STYLE[r.status].dot}`} aria-hidden />{r.maintenance_catalog.name}</Link></td>

@@ -7,6 +7,8 @@ import {
   MapPin, CalendarClock, Users, Store, ClipboardList, Contact, Tags, UserCog, Building, type LucideIcon,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
+import { ThemeSwitch } from "@/components/theme/ThemeSwitch";
+import { CommandPalette, type PaletteVehicle } from "./CommandPalette";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean };
 const NAV: NavItem[] = [
@@ -32,8 +34,8 @@ const WORKSHOP_NAV: NavItem[] = [
   { href: "/app/oficina/perfil", label: "Dados da oficina", icon: Building },
 ];
 
-export function Sidebar({ orgName, planName, unread, isStaff, workshopName, signOutAction }: {
-  orgName: string; planName: string; unread: number; isStaff: boolean; workshopName: string | null; signOutAction: () => Promise<void>;
+export function Sidebar({ orgName, planName, unread, isStaff, workshopName, signOutAction, vehicles }: {
+  orgName: string; planName: string; unread: number; isStaff: boolean; workshopName: string | null; signOutAction: () => Promise<void>; vehicles: PaletteVehicle[];
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -44,11 +46,12 @@ export function Sidebar({ orgName, planName, unread, isStaff, workshopName, sign
     return (
       <li key={href}>
         <Link href={href} onClick={() => setOpen(false)} aria-current={isActive ? "page" : undefined}
-          className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors ${isActive ? "bg-white/10 font-medium text-white" : "text-white/70 hover:bg-white/5 hover:text-white"}`}>
-          <Icon className={`size-[18px] ${isActive ? "text-brand-300" : ""}`} aria-hidden />
+          className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors duration-200 ${isActive ? "bg-[#5b86ff]/[0.16] font-semibold text-white" : "text-white/70 hover:bg-white/[0.06] hover:text-white"}`}>
+          {isActive && <span aria-hidden className="absolute top-1/2 -left-3 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#5b86ff]" />}
+          <Icon className={`size-[18px] transition-colors ${isActive ? "text-[#8fa9ff]" : ""}`} aria-hidden />
           <span className="flex-1">{label}</span>
           {href === "/app/notificacoes" && unread > 0 && (
-            <span className="num rounded-full bg-accent-600 px-1.5 text-[11px] font-semibold text-white">{unread > 99 ? "99+" : unread}</span>
+            <span className="num rounded-full bg-[#c9440c] px-1.5 text-[11px] font-semibold text-white">{unread > 99 ? "99+" : unread}</span>
           )}
         </Link>
       </li>
@@ -58,13 +61,13 @@ export function Sidebar({ orgName, planName, unread, isStaff, workshopName, sign
   const nav = (
     <nav className="flex h-full flex-col overflow-hidden" aria-label="Menu principal">
       <div className="px-5 pt-5 pb-6"><Link href="/app" onClick={() => setOpen(false)}><Logo light /></Link></div>
-      <Link href="/app/conta" onClick={() => setOpen(false)} className="mx-3 mb-4 block rounded-xl bg-white/5 px-3 py-2.5 ring-1 ring-white/10 hover:bg-white/10" title="Trocar de conta ou gerenciar membros">
+      <Link href="/app/conta" onClick={() => setOpen(false)} className="mx-3 mb-4 block rounded-xl px-3 py-2.5 ring-1 ring-white/10 transition-colors hover:bg-white/[0.06]" title="Trocar de conta ou gerenciar membros">
         <div className="truncate text-sm font-medium text-white">{orgName}</div>
         <div className="text-xs text-white/60">Plano {planName} · trocar conta</div>
       </Link>
       <ul className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">
         {NAV.map(item)}
-        <li role="presentation" className="truncate px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/40">{workshopName ?? "Para oficinas"}</li>
+        <li role="presentation" className="truncate px-3 pt-5 pb-1.5 text-xs font-medium text-white/45">{workshopName ?? "Para oficinas"}</li>
         {workshopName ? WORKSHOP_NAV.map(item) : item({ href: "/app/oficina/cadastro", label: "Cadastrar minha oficina", icon: Store })}
         {isStaff && (
           <li className="pt-3">
@@ -74,7 +77,10 @@ export function Sidebar({ orgName, planName, unread, isStaff, workshopName, sign
           </li>
         )}
       </ul>
-      <form action={signOutAction} className="p-3">
+      <div className="space-y-2 border-t border-white/[0.08] p-3">
+        <ThemeSwitch />
+      </div>
+      <form action={signOutAction} className="px-3 pb-3">
         <button className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-white/60 hover:bg-white/5 hover:text-white">
           <LogOut className="size-[18px]" aria-hidden /> Sair
         </button>
@@ -84,17 +90,18 @@ export function Sidebar({ orgName, planName, unread, isStaff, workshopName, sign
 
   return (
     <>
-      <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/10 bg-brand-950 px-4 lg:hidden">
+      <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/10 bg-rail px-4 lg:hidden">
         <Link href="/app"><Logo light /></Link>
+        <span className="ml-auto"><CommandPalette vehicles={vehicles} hasWorkshop={!!workshopName} variant="icon" /></span>
         <button onClick={() => setOpen(true)} className="grid size-11 place-items-center rounded-xl text-white" aria-label="Abrir menu" aria-expanded={open}>
           <Menu className="size-5" />
         </button>
       </header>
-      <aside className="no-print fixed inset-y-0 left-0 z-20 hidden w-64 bg-brand-950 lg:block">{nav}</aside>
+      <aside className="no-print fixed inset-y-0 left-0 z-20 hidden w-64 bg-rail lg:block">{nav}</aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-72 animate-fade-up bg-brand-950">
+          <div className="absolute inset-y-0 left-0 w-72 animate-[drawer-in_.35s_var(--ease-out-soft)_both] bg-rail">
             <button onClick={() => setOpen(false)} className="absolute top-3 right-3 grid size-11 place-items-center text-white" aria-label="Fechar menu"><X className="size-5" /></button>
             {nav}
           </div>

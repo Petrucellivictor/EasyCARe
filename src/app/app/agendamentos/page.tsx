@@ -42,7 +42,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
         <Card className="p-5">
           <h2 className="mb-3 font-semibold">Agendamentos</h2>
           {apList.length === 0 ? <EmptyState icon={<CalendarClock className="size-6" />} title="Nenhum agendamento" /> : (
-            <ul className="divide-y divide-slate-100 text-sm">
+            <ul className="divide-y divide-slate-200 text-sm">
               {[...active, ...past.slice(0, 10)].map((a) => (
                 <li key={a.id} className="py-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -69,7 +69,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
         <Card className="p-5">
           <h2 className="mb-3 font-semibold">Ordens de serviço</h2>
           {soList.length === 0 ? <p className="text-sm text-slate-500">Quando a oficina receber seu veículo, a OS aparece aqui com orçamento, andamento e conversa.</p> : (
-            <ul className="divide-y divide-slate-100 text-sm">
+            <ul className="divide-y divide-slate-200 text-sm">
               {soList.map((s) => (
                 <li key={s.id}>
                   <Link href={`/app/agendamentos/os/${s.id}`} className="flex min-h-11 items-center justify-between gap-3 py-2.5 hover:bg-slate-50">
@@ -88,7 +88,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
         <h2 className="mb-1 font-semibold">Oficinas com acesso aos seus veículos</h2>
         <p className="mb-3 text-sm text-slate-600">Você controla o que cada oficina vê. Revogar impede novas consultas; o que já foi registrado na OS permanece.</p>
         {grantList.length === 0 ? <p className="text-sm text-slate-500">Nenhuma autorização ativa.</p> : (
-          <ul className="divide-y divide-slate-100 text-sm">
+          <ul className="divide-y divide-slate-200 text-sm">
             {grantList.map((g) => (
               <li key={g.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0"><div className="font-medium">{g.workshops?.name}</div>

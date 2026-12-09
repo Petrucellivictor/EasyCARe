@@ -44,7 +44,7 @@ export default async function CatalogAdmin() {
     <>
       <PageHeader title="Catálogo de manutenção" description="Itens de manutenção sem intervalos. Intervalos só entram com fonte técnica, em Intervalos técnicos." />
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="divide-y divide-slate-100 lg:col-span-2">
+        <Card className="divide-y divide-slate-200 lg:col-span-2">
           {list.map((i) => (
             <details key={i.id} className={`p-4 ${i.is_active ? "" : "opacity-60"}`}>
               <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-sm">

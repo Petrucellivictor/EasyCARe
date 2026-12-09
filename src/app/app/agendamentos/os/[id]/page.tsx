@@ -82,7 +82,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
               </>
             )}
             {(quotes ?? []).length > 0 && (
-              <ul className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-sm">
+              <ul className="mt-4 space-y-1 border-t border-slate-200 pt-3 text-sm">
                 {((quotes ?? []) as { id: string; decision: QuoteDecision; note: string | null; decided_at: string }[]).map((q) => (
                   <li key={q.id}><span className="num text-slate-500">{formatDateTime(q.decided_at)}</span> · {QUOTE_DECISION_LABEL[q.decision]}{q.note && <> · “{q.note}”</>}</li>
                 ))}

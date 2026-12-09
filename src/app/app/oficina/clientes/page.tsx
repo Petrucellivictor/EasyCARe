@@ -24,7 +24,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       <form className="mb-4 max-w-md" role="search">
         <label htmlFor="q" className="sr-only">Buscar cliente</label>
         <input id="q" name="q" defaultValue={q ?? ""} placeholder="Buscar por nome, telefone ou e-mail"
-          className="block min-h-11 w-full rounded-xl bg-white px-3.5 text-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+          className="block min-h-11 w-full rounded-xl bg-panel px-3.5 text-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none" />
       </form>
       {list.length === 0 ? <EmptyState icon={<Contact className="size-6" />} title={term ? "Nenhum cliente encontrado" : "Nenhum cliente ainda"} /> : (
         <Card className="overflow-x-auto">
@@ -32,7 +32,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr><th className="px-4 py-3">Nome</th><th className="px-4 py-3">Contato</th><th className="px-4 py-3">Cliente desde</th><th className="px-4 py-3">Ordens de serviço</th></tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200">
               {list.map((c) => (
                 <tr key={c.id}>
                   <td className="px-4 py-3 font-medium">{c.name}</td>

@@ -4,12 +4,12 @@ import { buttonClass } from "@/components/ui/primitives";
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh bg-white">
-      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur">
+    <div className="min-h-dvh bg-surface">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-rail/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/"><Logo /></Link>
+          <Link href="/"><Logo light /></Link>
           <nav className="flex items-center gap-2">
-            <Link href="/entrar" className={buttonClass("ghost")}>Entrar</Link>
+            <Link href="/entrar" className="inline-flex min-h-11 items-center rounded-[13px] px-4 text-sm font-semibold text-white/80 transition hover:bg-white/10 hover:text-white">Entrar</Link>
             <Link href="/cadastro" className={buttonClass("primary")}>Criar conta grátis</Link>
           </nav>
         </div>

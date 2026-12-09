@@ -28,7 +28,7 @@ export function VehicleForm({ action, vehicle, submitLabel }: {
         <legend className="mb-3 text-sm font-semibold">Tipo de veículo</legend>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-7">
           {(Object.keys(VEHICLE_TYPE_LABEL) as VehicleType[]).map((t) => (
-            <label key={t} className={`flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl p-2 text-center text-xs ring-1 ring-inset transition ${type === t ? "bg-brand-50 font-medium text-brand-800 ring-2 ring-brand-500" : "bg-white text-slate-700 ring-slate-200 hover:ring-slate-300"}`}>
+            <label key={t} className={`flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl p-2 text-center text-xs ring-1 ring-inset transition ${type === t ? "bg-brand-50 font-medium text-brand-800 ring-2 ring-brand-500" : "bg-panel text-slate-700 ring-slate-200 hover:ring-slate-300"}`}>
               <input type="radio" name="vehicle_type" value={t} checked={type === t} onChange={() => setType(t)} className="sr-only" />
               <VehicleTypeIcon type={t} className="size-6" />
               {VEHICLE_TYPE_LABEL[t]}

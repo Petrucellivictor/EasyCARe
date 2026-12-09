@@ -55,7 +55,7 @@ export function MfaSection() {
         <div className="space-y-3 rounded-xl bg-slate-50 p-4">
           <p>Escaneie o QR code no seu aplicativo autenticador e digite o código gerado.</p>
           {/* eslint-disable-next-line @next/next/no-img-element -- SVG data URL gerado pelo Supabase */}
-          <img src={enroll.qr} alt="QR code para o autenticador" className="size-40 rounded-lg bg-white p-2" />
+          <img src={enroll.qr} alt="QR code para o autenticador" className="size-40 rounded-lg bg-panel p-2" />
           <p className="num text-xs break-all text-slate-500">Chave manual: {enroll.secret}</p>
           <div className="flex gap-2"><Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={6} placeholder="000000" className="num max-w-36" aria-label="Código" /><Button onClick={verify}>Confirmar</Button></div>
         </div>

@@ -42,7 +42,7 @@ export default async function AdminHome() {
       </Card>
       <Card className="mt-6 p-5">
         <h2 className="mb-3 font-semibold">Auditoria recente</h2>
-        <ul className="divide-y divide-slate-100 text-sm">{(audit ?? []).map((a: { action: string; entity_type: string; created_at: string; actor_id: string | null }, i: number) => (
+        <ul className="divide-y divide-slate-200 text-sm">{(audit ?? []).map((a: { action: string; entity_type: string; created_at: string; actor_id: string | null }, i: number) => (
           <li key={i} className="flex justify-between py-2"><span>{a.entity_type} · {a.action}</span><span className="num text-xs text-slate-500">{formatDate(a.created_at)} · {a.actor_id?.slice(0, 8) ?? "sistema"}</span></li>
         ))}</ul>
       </Card>

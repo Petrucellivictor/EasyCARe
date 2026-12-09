@@ -43,7 +43,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader title="Relatórios de gastos" description="Despesas com manutenção por mês, categoria, veículo e oficina."
         actions={<div className="flex gap-1 rounded-xl bg-slate-100 p-1">{[year - 1, year, year + 1].filter((y) => y <= Number(todayIso().slice(0, 4))).map((y) => (
-          <Link key={y} href={`/app/relatorios?ano=${y}`} className={`num rounded-lg px-3 py-1.5 text-sm ${y === year ? "bg-white font-medium shadow-sm" : "text-slate-600"}`}>{y}</Link>
+          <Link key={y} href={`/app/relatorios?ano=${y}`} className={`num rounded-lg px-3 py-1.5 text-sm ${y === year ? "bg-panel font-medium shadow-sm" : "text-slate-600"}`}>{y}</Link>
         ))}</div>} />
       {rows.length === 0 ? (
         <EmptyState icon={<ChartColumn className="size-6" />} title={`Sem gastos registrados em ${year}`} description="Os relatórios são montados a partir dos serviços registrados com valores." />

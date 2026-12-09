@@ -47,7 +47,7 @@ export default async function SettingsPage() {
             <Field label="Avisar quando faltarem (km)" htmlFor="km_before" hint="Padrão: 1000, 500, 200."><Input id="km_before" name="km_before" defaultValue={(prefs?.km_before ?? []).join(", ")} className="num" /></Field>
             <Field label="Após o vencimento, lembrar a cada (dias)" htmlFor="overdue_repeat_days"><Input id="overdue_repeat_days" name="overdue_repeat_days" defaultValue={prefs?.overdue_repeat_days ?? 7} className="num max-w-24" /></Field>
           </ActionForm>
-          <div className="mt-5 border-t border-slate-100 pt-4"><h3 className="mb-2 text-sm font-medium">Push neste dispositivo</h3><PushSection vapidKey={env.vapidPublicKey ?? null} /></div>
+          <div className="mt-5 border-t border-slate-200 pt-4"><h3 className="mb-2 text-sm font-medium">Push neste dispositivo</h3><PushSection vapidKey={env.vapidPublicKey ?? null} /></div>
         </Card>
 
         <Card className="p-5">
@@ -66,7 +66,7 @@ export default async function SettingsPage() {
           <h2 className="mb-1 font-semibold">Privacidade e dados (LGPD)</h2>
           <p className="mb-4 text-sm text-slate-600">Seus documentos ficam em armazenamento privado e nunca são usados para treinar IA.</p>
           <a href="/api/me/export" className={buttonClass("secondary")}>Baixar meus dados (JSON)</a>
-          <div className="mt-5 border-t border-slate-100 pt-4">
+          <div className="mt-5 border-t border-slate-200 pt-4">
             <h3 className="mb-2 text-sm font-medium">Solicitações ao encarregado de dados</h3>
             <ActionForm action={requestDataSubject} submitLabel="Enviar solicitação" variant="secondary">
               <Field label="Tipo" htmlFor="kind"><Select id="kind" name="kind"><option value="access">Acesso aos dados</option><option value="correction">Correção</option><option value="portability">Portabilidade</option><option value="deletion">Exclusão da conta e dados</option></Select></Field>
@@ -74,7 +74,7 @@ export default async function SettingsPage() {
             </ActionForm>
             {(requests ?? []).length > 0 && <ul className="mt-3 space-y-1 text-xs text-slate-600">{(requests ?? []).map((r: { kind: string; status: string; created_at: string }, i: number) => <li key={i}>{formatDate(r.created_at)} · {r.kind} · {r.status}</li>)}</ul>}
           </div>
-          <div className="mt-5 border-t border-slate-100 pt-4">
+          <div className="mt-5 border-t border-slate-200 pt-4">
             <h3 className="mb-2 text-sm font-medium">Consentimentos</h3>
             <ul className="space-y-1 text-xs text-slate-600">{(consents ?? []).map((c: { kind: string; version: string; granted: boolean; created_at: string }, i: number) => <li key={i}>{c.kind} v{c.version} · {c.granted ? "aceito" : "revogado"} em {formatDate(c.created_at)}</li>)}</ul>
           </div>

@@ -1,0 +1,112 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CornerDownLeft, Search } from "lucide-react";
+import { formatPlate } from "@/lib/format";
+
+export type PaletteVehicle = { id: string; name: string; plate: string | null };
+type Cmd = { id: string; label: string; hint: string; href: string; keywords?: string };
+
+const BASE: Cmd[] = [
+  { id: "home", label: "Início", hint: "Tela", href: "/app" },
+  { id: "garage", label: "Minha garagem", hint: "Tela", href: "/app/garagem" },
+  { id: "new", label: "Cadastrar veículo", hint: "Ação", href: "/app/veiculos/novo", keywords: "novo adicionar carro moto" },
+  { id: "maint", label: "Manutenções", hint: "Tela", href: "/app/manutencoes", keywords: "plano vencidas próximas" },
+  { id: "hist", label: "Histórico", hint: "Tela", href: "/app/historico" },
+  { id: "find", label: "Encontrar oficinas", hint: "Tela", href: "/app/oficinas", keywords: "mecânico agendar" },
+  { id: "appt", label: "Agendamentos e OS", hint: "Tela", href: "/app/agendamentos", keywords: "orçamento ordem de serviço aprovar" },
+  { id: "rep", label: "Relatórios", hint: "Tela", href: "/app/relatorios", keywords: "gastos custos" },
+  { id: "notif", label: "Notificações", hint: "Tela", href: "/app/notificacoes" },
+  { id: "acc", label: "Conta e membros", hint: "Tela", href: "/app/conta", keywords: "convidar família frota" },
+  { id: "sub", label: "Assinatura", hint: "Tela", href: "/app/assinatura", keywords: "plano pagamento" },
+  { id: "cfg", label: "Configurações", hint: "Tela", href: "/app/configuracoes", keywords: "senha segurança mfa" },
+];
+const WORKSHOP: Cmd[] = [
+  { id: "ws", label: "Painel da oficina", hint: "Oficina", href: "/app/oficina" },
+  { id: "ws-os", label: "Ordens de serviço", hint: "Oficina", href: "/app/oficina/os" },
+  { id: "ws-new", label: "Abrir nova OS", hint: "Oficina", href: "/app/oficina/os/nova" },
+  { id: "ws-ag", label: "Agenda da oficina", hint: "Oficina", href: "/app/oficina/agenda" },
+];
+
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Busca rápida (Ctrl K / ⌘ K): telas, ações e veículos da conta. */
+export function CommandPalette({ vehicles, hasWorkshop, variant = "bar" }: { vehicles: PaletteVehicle[]; hasWorkshop: boolean; variant?: "bar" | "icon" }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+
+  const all = useMemo<Cmd[]>(() => [
+    ...vehicles.map((v) => ({ id: `v-${v.id}`, label: v.name, hint: v.plate ? formatPlate(v.plate) : "Veículo", href: `/app/veiculos/${v.id}`, keywords: v.plate ?? "" })),
+    ...BASE,
+    ...(hasWorkshop ? WORKSHOP : []),
+  ], [vehicles, hasWorkshop]);
+  const list = useMemo(() => {
+    const t = norm(q.trim());
+    return t ? all.filter((c) => norm(`${c.label} ${c.hint} ${c.keywords ?? ""}`).includes(t)) : all;
+  }, [all, q]);
+
+  const show = useCallback(() => { opener.current = document.activeElement as HTMLElement | null; setQ(""); setSel(0); setOpen(true); }, []);
+  const close = useCallback(() => { setOpen(false); opener.current?.focus?.(); }, []);
+
+  useEffect(() => {
+    if (variant !== "bar") return; // só uma instância escuta o atalho
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (open) close(); else show(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, show, close, variant]);
+  useEffect(() => { if (open) input.current?.focus(); }, [open]);
+
+  const run = (c: Cmd | undefined) => { if (!c) return; setOpen(false); router.push(c.href); };
+
+  return (
+    <>
+      {variant === "bar" ? (
+        <button type="button" onClick={show} className="group flex min-h-11 w-full max-w-md items-center gap-2.5 rounded-[14px] bg-panel px-3.5 text-sm text-slate-500 ring-1 ring-slate-200 transition hover:ring-slate-300">
+          <Search className="size-4" aria-hidden />
+          <span className="flex-1 text-left">Buscar placa, tela ou ação</span>
+          <kbd className="num rounded-md px-1.5 py-0.5 text-[11px] ring-1 ring-slate-200">Ctrl K</kbd>
+        </button>
+      ) : (
+        <button type="button" onClick={show} aria-label="Buscar" className="grid size-11 place-items-center rounded-xl text-white"><Search className="size-5" /></button>
+      )}
+      {open && (
+        <div className="fixed inset-0 z-50 bg-black/50 px-4 pt-[12vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+          <div role="dialog" aria-modal="true" aria-label="Busca rápida" className="mx-auto w-full max-w-xl animate-pop overflow-hidden rounded-[20px] bg-panel shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)] ring-1 ring-slate-200">
+            <div className="flex items-center gap-3 border-b border-slate-200 px-4">
+              <Search className="size-5 text-slate-400" aria-hidden />
+              <input ref={input} value={q} aria-label="Buscar" placeholder="Buscar placa, tela ou ação"
+                role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-activedescendant={list[sel] ? `cmd-${list[sel].id}` : undefined}
+                onChange={(e) => { setQ(e.target.value); setSel(0); }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") close();
+                  else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(list.length - 1, s + 1)); }
+                  else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
+                  else if (e.key === "Enter") { e.preventDefault(); run(list[sel]); }
+                }}
+                className="min-h-14 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-slate-400" />
+            </div>
+            <ul id="cmd-list" role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
+              {list.length === 0 && <li className="px-3 py-6 text-center text-sm text-slate-500">Nada encontrado para “{q}”.</li>}
+              {list.map((c, i) => (
+                <li key={c.id} id={`cmd-${c.id}`} role="option" aria-selected={i === sel}>
+                  <button type="button" onMouseEnter={() => setSel(i)} onClick={() => run(c)}
+                    className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm transition-colors ${i === sel ? "bg-slate-100" : ""}`}>
+                    <span className="flex-1 font-medium">{c.label}</span>
+                    <span className={`text-xs text-slate-500 ${c.id.startsWith("v-") ? "num" : ""}`}>{c.hint}</span>
+                    {i === sel && <CornerDownLeft className="size-3.5 text-slate-400" aria-hidden />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

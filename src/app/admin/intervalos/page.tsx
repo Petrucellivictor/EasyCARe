@@ -41,7 +41,7 @@ export default async function IntervalsAdmin() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
           {list.length === 0 ? <EmptyState title="Nenhum intervalo técnico publicado" description="Cadastre marca e modelo em Base de veículos e depois publique aqui o intervalo com a referência da fonte." /> : (
-            <Card className="divide-y divide-slate-100">
+            <Card className="divide-y divide-slate-200">
               {list.map((r) => (
                 <div key={r.id} className="flex flex-wrap items-start justify-between gap-3 p-4 text-sm">
                   <div className="min-w-0">

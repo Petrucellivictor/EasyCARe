@@ -53,7 +53,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               <span className="num text-sm text-slate-600">{used}{maxMembers != null ? ` de ${maxMembers}` : ""} no plano {ctx.plan?.name}</span>
             </div>
             {membersError ? <Notice tone="error">Não foi possível carregar os membros.</Notice> : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-slate-200">
                 {memberList.map((m) => (
                   <li key={m.user_id} className="flex flex-wrap items-center gap-3 py-3">
                     <div className="min-w-0 flex-1">
@@ -85,7 +85,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             {inviteList.length > 0 && (
               <>
                 <h3 className="mt-5 mb-2 text-sm font-medium">Convites pendentes</h3>
-                <ul className="divide-y divide-slate-100 text-sm">
+                <ul className="divide-y divide-slate-200 text-sm">
                   {inviteList.map((i) => {
                     const expired = new Date(i.expires_at) <= new Date();
                     return (

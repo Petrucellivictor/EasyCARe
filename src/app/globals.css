@@ -1,58 +1,113 @@
 @import "tailwindcss";
 
 /* =====================================================================
-   EasyCARe — Design tokens
-   Azul (confiança/tecnologia) + laranja (ação), números em fonte mono.
-   Estados de manutenção: verde, azul, amarelo, laranja, vermelho.
+   EasyCARe — Design system "Painel de instrumentos" (DT-011)
+   Ponteiro azul = o que a pessoa controla · Sinal laranja = o que pede ação.
+   Temas claro e escuro: cada cor é light-dark(claro, escuro) e segue
+   o color-scheme do <html> (sistema por padrão; data-theme força um tema).
+   Estados de manutenção: verde, azul, amarelo, laranja, vermelho, cinza.
    ===================================================================== */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 @theme {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-geist-mono), "SF Mono", "Roboto Mono", ui-monospace, monospace;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains), "SF Mono", "Roboto Mono", ui-monospace, monospace;
 
-  --color-brand-50: #eff5ff;
-  --color-brand-100: #dbe8fe;
-  --color-brand-200: #bfd5fe;
-  --color-brand-300: #93b7fd;
-  --color-brand-400: #608ff9;
-  --color-brand-500: #3b6cf5;
-  --color-brand-600: #1d4ed8;
-  --color-brand-700: #1e40af;
-  --color-brand-800: #1e3a8a;
-  --color-brand-900: #172554;
-  --color-brand-950: #0b1430;
+  /* Neutros: no escuro a escala se inverte (grafite). */
+  --color-slate-50: light-dark(#f6f7f9, #121722);
+  --color-slate-100: light-dark(#eef0f4, #171d29);
+  --color-slate-200: light-dark(#e3e7ed, #1f2634);
+  --color-slate-300: light-dark(#cbd2dc, #2b3445);
+  --color-slate-400: light-dark(#8f98a8, #6e788a);
+  --color-slate-500: light-dark(#5b6474, #9aa4b6);
+  --color-slate-600: light-dark(#4a5363, #aab3c4);
+  --color-slate-700: light-dark(#353d4b, #c4cbd7);
+  --color-slate-800: light-dark(#222935, #dce1ea);
+  --color-slate-900: light-dark(#141922, #eef1f7);
 
-  --color-accent-500: #f97316;
-  --color-accent-600: #ea580c;
-  --color-accent-700: #c2410c;
+  --color-ink: light-dark(#0a0d14, #eef1f7);
+  --color-surface: light-dark(#f7f8fa, #07090e);
+  --color-panel: light-dark(#ffffff, #0f131c);
+  --color-rail: #0a0d14;
 
-  --color-ink: #0b1220;
-  --color-surface: #f6f8fc;
+  /* Ponteiro (azul) */
+  --color-brand-50: light-dark(#eef3ff, #121b36);
+  --color-brand-100: light-dark(#dde7ff, #172246);
+  --color-brand-200: light-dark(#c1d3ff, #22305f);
+  --color-brand-300: light-dark(#93b2ff, #8fa9ff);
+  --color-brand-400: light-dark(#6b90ff, #7c9dff);
+  --color-brand-500: light-dark(#3d6bf5, #6a8eff);
+  --color-brand-600: light-dark(#1d4ed8, #3a63f2);
+  --color-brand-700: light-dark(#1e40af, #9bb4ff);
+  --color-brand-800: light-dark(#1e3a8a, #b9cbff);
+  --color-brand-900: light-dark(#172554, #d5e0ff);
+  --color-brand-950: #0a0d14;
 
-  --color-status-ok: #16a34a;
-  --color-status-ok-ink: #15803d;
-  --color-status-scheduled: #2563eb;
-  --color-status-scheduled-ink: #1d4ed8;
-  --color-status-soon: #eab308;
-  --color-status-soon-ink: #854d0e;
-  --color-status-urgent: #f97316;
-  --color-status-urgent-ink: #c2410c;
-  --color-status-overdue: #dc2626;
-  --color-status-overdue-ink: #b91c1c;
+  /* Sinal (laranja). 600 é o fundo de botão: contraste AA com texto branco. */
+  --color-accent-500: light-dark(#f97316, #ff7a2f);
+  --color-accent-600: light-dark(#c2410c, #c9440c);
+  --color-accent-700: light-dark(#9a3412, #a8380a);
 
-  --animate-fade-up: fade-up 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  @keyframes fade-up {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: none; }
+  /* Avisos */
+  --color-red-50: light-dark(#fef2f2, #2a1215);
+  --color-red-200: light-dark(#fecaca, #5c2328);
+  --color-red-700: light-dark(#b91c1c, #ff8a8a);
+  --color-red-900: light-dark(#7f1d1d, #ffd4d4);
+  --color-green-50: light-dark(#f0fdf4, #0f2419);
+  --color-green-200: light-dark(#bbf7d0, #1d4a31);
+  --color-green-800: light-dark(#166534, #8ef0b5);
+  --color-green-900: light-dark(#14532d, #c9f7da);
+  --color-amber-50: light-dark(#fffbeb, #261f0c);
+  --color-amber-100: light-dark(#fef3c7, #33290d);
+  --color-amber-200: light-dark(#fde68a, #4d3d12);
+  --color-amber-400: light-dark(#fbbf24, #f5c542);
+  --color-amber-600: light-dark(#b45309, #f5c542);
+  --color-amber-700: light-dark(#a16207, #f5c542);
+  --color-amber-800: light-dark(#92400e, #f8d77a);
+  --color-amber-900: light-dark(#78350f, #fbe6a8);
+  --color-orange-50: light-dark(#fff7ed, #2a1708);
+
+  /* Luzes de estado da manutenção */
+  --color-status-ok: light-dark(#16a34a, #3ddc84);
+  --color-status-ok-ink: light-dark(#15803d, #5be39a);
+  --color-status-scheduled: light-dark(#2563eb, #6a8eff);
+  --color-status-scheduled-ink: light-dark(#1d4ed8, #9bb4ff);
+  --color-status-soon: light-dark(#eab308, #f5c542);
+  --color-status-soon-ink: light-dark(#854d0e, #f5c542);
+  --color-status-urgent: light-dark(#f97316, #ff7a2f);
+  --color-status-urgent-ink: light-dark(#c2410c, #ff9a5c);
+  --color-status-overdue: light-dark(#dc2626, #ff5c5c);
+  --color-status-overdue-ink: light-dark(#b91c1c, #ff8a8a);
+  --color-status-none: light-dark(#8f98a8, #6e788a);
+
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade-up: fade-up 0.6s var(--ease-out-soft) both;
+  --animate-pop: pop 0.5s var(--ease-out-soft) both;
+  --animate-signal: signal 2s ease-out infinite;
+  --animate-lane: lane 1.4s linear 2;
+  @keyframes fade-up { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.85); } }
+  @keyframes signal {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); }
+    60% { box-shadow: 0 0 0 9px transparent; }
   }
+  @keyframes lane { to { background-position: -112px 0; } }
+  @keyframes ring-draw { from { stroke-dasharray: 0 999; } }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
 }
 
 @layer base {
+  :root { color-scheme: light dark; }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
   html { -webkit-tap-highlight-color: transparent; }
   body {
     @apply bg-surface text-ink antialiased;
-    font-feature-settings: "cv11", "ss01";
+    transition: background-color 0.4s, color 0.4s;
   }
+  h1, h2, h3 { letter-spacing: -0.015em; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+  ::selection { background: color-mix(in srgb, var(--color-brand-500) 30%, transparent); }
 }
 
 @utility num {
@@ -62,14 +117,47 @@
 }
 
 @utility card {
-  @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)];
+  @apply rounded-[20px] border border-slate-200 bg-panel;
+  box-shadow: 0 1px 2px light-dark(rgba(10, 13, 20, 0.04), transparent);
 }
 
+/* Cartão interativo: sobe 2px e acende a borda com o ponteiro. */
+@utility card-hover {
+  transition: transform 0.3s var(--ease-out-soft), border-color 0.3s, box-shadow 0.3s;
+  &:hover, &:focus-visible {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--color-brand-500) 55%, var(--color-slate-200));
+    box-shadow: 0 14px 36px -20px color-mix(in srgb, var(--color-brand-500) 70%, transparent);
+  }
+}
+
+/* Entrada em sequência dos filhos diretos. */
+@utility stagger {
+  & > * { animation: fade-up 0.6s var(--ease-out-soft) both; }
+  & > *:nth-child(2) { animation-delay: 70ms; }
+  & > *:nth-child(3) { animation-delay: 140ms; }
+  & > *:nth-child(4) { animation-delay: 210ms; }
+  & > *:nth-child(5) { animation-delay: 280ms; }
+  & > *:nth-child(n + 6) { animation-delay: 340ms; }
+}
+
+/* Transição entre telas (React <ViewTransition default="page">). */
+::view-transition-old(.page) { animation: 140ms ease-in both vt-out; }
+::view-transition-new(.page) { animation: 340ms var(--ease-out-soft) both vt-in; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(12px); } }
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
 @media print {
   .no-print { display: none !important; }
+  :root { color-scheme: light; }
   body { background: white; }
 }
+
+@keyframes drawer-in { from { transform: translateX(-100%); } }
+@keyframes road-car { from { opacity: 0; transform: translateX(-140px); } }
+::view-transition-group(.morph) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }

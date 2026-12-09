@@ -34,7 +34,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
               <div className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-500">{SYSTEM_LABEL[sys]}</div>
               <div className="flex flex-wrap gap-2">
                 {catalog.filter((c) => c.system === sys).map((c) => (
-                  <label key={c.id} className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ring-1 ring-inset transition ${selected.has(c.id) ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-slate-700 ring-slate-200 hover:ring-slate-300"}`}>
+                  <label key={c.id} className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ring-1 ring-inset transition ${selected.has(c.id) ? "bg-brand-600 text-white ring-brand-600" : "bg-panel text-slate-700 ring-slate-200 hover:ring-slate-300"}`}>
                     <input type="checkbox" name="catalog_ids" value={c.id} checked={selected.has(c.id)} onChange={() => toggle(c.id)} className="sr-only" />
                     {c.name}
                   </label>
@@ -78,7 +78,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
               <Input name="part_reference" placeholder="Código/ref." aria-label="Referência" />
               <Input name="part_quantity" placeholder="Qtd" aria-label="Quantidade" defaultValue="1" className="num" />
               <Input name="part_warranty" placeholder="Garantia (meses)" aria-label="Garantia em meses" inputMode="numeric" className="num" />
-              <button type="button" onClick={() => setParts((p) => p.filter((k) => k !== key))} className="grid min-h-11 place-items-center rounded-lg text-slate-500 hover:bg-white hover:text-status-overdue-ink" aria-label="Remover peça"><Trash2 className="size-4" /></button>
+              <button type="button" onClick={() => setParts((p) => p.filter((k) => k !== key))} className="grid min-h-11 place-items-center rounded-lg text-slate-500 hover:bg-panel hover:text-status-overdue-ink" aria-label="Remover peça"><Trash2 className="size-4" /></button>
             </div>
           ))}
         </div>

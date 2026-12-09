@@ -31,7 +31,7 @@ export function SoItemsTable({ items, discountCents, soId, editable, selectable 
             <th className="py-2 pr-2 text-right">Total</th><th className="py-2 pr-2">Situação</th>{editable && <th className="w-10" />}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-slate-200">
           {items.map((i) => (
             <tr key={i.id} className="align-top">
               {selectable && (

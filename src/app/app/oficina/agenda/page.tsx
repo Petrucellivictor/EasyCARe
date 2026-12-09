@@ -59,7 +59,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
               {a.response_note && <p className="mt-1 text-sm"><span className="text-slate-500">Sua observação:</span> {a.response_note}</p>}
 
               {a.status === "requested" && (
-                <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 md:grid-cols-3">
+                <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 md:grid-cols-3">
                   <ActionForm action={respondAppointment} submitLabel="Confirmar horário" pendingText="Confirmando…">
                     <input type="hidden" name="id" value={a.id} /><input type="hidden" name="action" value="confirm" />
                   </ActionForm>
@@ -75,7 +75,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                 </div>
               )}
               {a.status === "confirmed" && (
-                <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-slate-100 pt-4">
+                <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-slate-200 pt-4">
                   <LinkButton href={`/app/oficina/os/nova?agendamento=${a.id}`}>Receber veículo e abrir OS</LinkButton>
                   <ActionForm action={respondAppointment} submitLabel="Não compareceu" variant="secondary">
                     <input type="hidden" name="id" value={a.id} /><input type="hidden" name="action" value="no_show" />

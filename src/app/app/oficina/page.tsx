@@ -56,7 +56,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
         <Card className="p-5">
           <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Próximos agendamentos</h2><Link href="/app/oficina/agenda" className="text-sm text-brand-700 hover:underline">Ver agenda</Link></div>
           {apList.length === 0 ? <EmptyState title="Nenhum agendamento pendente" /> : (
-            <ul className="divide-y divide-slate-100 text-sm">
+            <ul className="divide-y divide-slate-200 text-sm">
               {apList.slice(0, 8).map((a) => (
                 <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0">
@@ -72,7 +72,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
         <Card className="p-5">
           <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Ordens de serviço em aberto</h2><Link href="/app/oficina/os" className="text-sm text-brand-700 hover:underline">Ver todas</Link></div>
           {soList.length === 0 ? <EmptyState title="Nenhuma OS em aberto" /> : (
-            <ul className="divide-y divide-slate-100 text-sm">
+            <ul className="divide-y divide-slate-200 text-sm">
               {soList.slice(0, 8).map((s) => (
                 <li key={s.id}>
                   <Link href={`/app/oficina/os/${s.id}`} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:bg-slate-50">

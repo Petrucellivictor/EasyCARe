@@ -71,7 +71,7 @@ export default async function SubscriptionPage() {
                   isAdmin && current?.code !== "free" && <ActionForm action={downgradeToFree} submitLabel="Voltar ao Gratuito" variant="secondary" submitClassName="w-full" />
                 ) : isAdmin && integrations.payments && priced ? (
                   <details>
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl bg-brand-600 text-sm font-medium text-white hover:bg-brand-700">Contratar {p.name}</summary>
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl bg-brand-600 text-sm font-medium text-white hover:brightness-110">Contratar {p.name}</summary>
                     <div className="mt-3">
                       <ActionForm action={startCheckout.bind(null, p.code)} submitLabel="Ir para pagamento" pendingText="Gerando cobrança…" submitClassName="w-full">
                         <Field label="CPF ou CNPJ do titular" htmlFor={`doc-${p.code}`}><Input id={`doc-${p.code}`} name="cpf_cnpj" inputMode="numeric" required /></Field>
@@ -92,7 +92,7 @@ export default async function SubscriptionPage() {
       {(payments ?? []).length > 0 && (
         <Card className="mt-8 p-5">
           <h2 className="mb-3 font-semibold">Pagamentos</h2>
-          <ul className="divide-y divide-slate-100 text-sm">
+          <ul className="divide-y divide-slate-200 text-sm">
             {(payments ?? []).map((p: { id: string; amount_cents: number; status: string; due_date: string | null; invoice_url: string | null }) => (
               <li key={p.id} className="flex justify-between py-2"><span className="num">{formatDate(p.due_date)}</span><span>{p.status}</span>
                 <span className="num">{formatBRL(p.amount_cents)}</span>{p.invoice_url && <a href={p.invoice_url} target="_blank" rel="noopener" className="text-brand-700 hover:underline">Fatura</a>}</li>

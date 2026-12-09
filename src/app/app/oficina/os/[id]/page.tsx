@@ -66,7 +66,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
             {!closed && (
               <details className="mt-4 rounded-xl ring-1 ring-slate-200">
                 <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium text-brand-700">Adicionar item</summary>
-                <div className="border-t border-slate-100 p-4">
+                <div className="border-t border-slate-200 p-4">
                   <ActionForm action={addSoItem} submitLabel="Adicionar ao orçamento">
                     <input type="hidden" name="id" value={so.id} />
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -85,7 +85,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
               </details>
             )}
             {(quotes ?? []).length > 0 && (
-              <div className="mt-5 border-t border-slate-100 pt-4">
+              <div className="mt-5 border-t border-slate-200 pt-4">
                 <h3 className="mb-2 text-sm font-medium">Respostas do cliente</h3>
                 <ul className="space-y-1.5 text-sm">
                   {((quotes ?? []) as { id: string; decision: QuoteDecision; note: string | null; decided_at: string }[]).map((q) => (
@@ -125,7 +125,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
                   {!closed && !ck?.customer_confirmed_at && (
                     <details className="mt-3 rounded-xl ring-1 ring-slate-200" open={!ck}>
                       <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium text-brand-700">{ck ? "Editar checklist" : "Preencher checklist"}</summary>
-                      <div className="border-t border-slate-100 p-4">
+                      <div className="border-t border-slate-200 p-4">
                         <ActionForm action={saveChecklist} submitLabel="Salvar checklist" variant="secondary">
                           <input type="hidden" name="id" value={so.id} /><input type="hidden" name="kind" value={kind} />
                           <div className="grid grid-cols-2 gap-3">
@@ -229,7 +229,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
             {so.status !== "canceled" && (
               <details className="rounded-xl ring-1 ring-slate-200">
                 <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium text-brand-700">Registrar garantia</summary>
-                <div className="border-t border-slate-100 p-4">
+                <div className="border-t border-slate-200 p-4">
                   <ActionForm action={addWarranty} submitLabel="Registrar" variant="secondary">
                     <input type="hidden" name="id" value={so.id} />
                     <Field label="Item vinculado" htmlFor="service_order_item_id">

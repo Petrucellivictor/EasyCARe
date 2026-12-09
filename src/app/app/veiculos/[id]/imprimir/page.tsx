@@ -19,7 +19,7 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
   const records = (data ?? []) as (MaintenanceRecord & { maintenance_record_items: { maintenance_catalog: { name: string } }[]; maintenance_record_parts: { name: string; brand: string | null; reference: string | null; warranty_until: string | null }[] })[];
   const total = records.reduce((a, r) => a + r.total_cost_cents, 0);
   return (
-    <div className="mx-auto max-w-3xl bg-white p-8 text-sm print:p-0">
+    <div className="mx-auto max-w-3xl bg-panel p-8 text-sm print:p-0">
       <div className="no-print mb-6 flex justify-end"><PrintButton /></div>
       <header className="flex items-start justify-between border-b pb-4">
         <Logo />

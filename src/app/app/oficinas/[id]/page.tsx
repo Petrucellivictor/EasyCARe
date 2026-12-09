@@ -49,7 +49,7 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
           <Card className="p-5">
             <h2 className="mb-3 font-semibold">Serviços</h2>
             {svc.length === 0 ? <p className="text-sm text-slate-500">A oficina ainda não publicou a lista de serviços.</p> : (
-              <ul className="divide-y divide-slate-100 text-sm">
+              <ul className="divide-y divide-slate-200 text-sm">
                 {svc.map((s) => <li key={s.id} className="flex justify-between gap-3 py-2.5"><div><div className="font-medium">{s.name}</div>{s.description && <div className="text-xs text-slate-500">{s.description}</div>}</div>
                   <div className="num shrink-0 text-right">{s.price_from_cents != null ? `a partir de ${formatBRL(s.price_from_cents)}` : "sob orçamento"}</div></li>)}
               </ul>

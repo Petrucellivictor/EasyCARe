@@ -21,7 +21,7 @@ export default async function TeamPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-2">
           {error ? <Notice tone="error">Não foi possível carregar a equipe.</Notice> : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-slate-200">
               {team.map((t) => (
                 <li key={t.user_id} className={`flex flex-wrap items-center gap-3 py-3 ${t.is_active ? "" : "opacity-60"}`}>
                   <div className="min-w-0 flex-1"><div className="truncate font-medium">{t.full_name ?? "Sem nome"}{!t.is_active && " (inativo)"}</div><div className="truncate text-xs text-slate-500">{t.email}</div></div>

@@ -26,7 +26,7 @@ export default async function NotificationsPage() {
       {items.length === 0 ? (
         <EmptyState icon={<Bell className="size-6" />} title="Nenhuma notificação" description="Você será avisado 30, 20, 15, 7 e 1 dia antes, no dia do vencimento e quando estiver perto da quilometragem limite." />
       ) : (
-        <Card className="divide-y divide-slate-100">
+        <Card className="divide-y divide-slate-200">
           {items.map((n) => (
             <Link key={n.id} href={`/app/notificacoes/abrir?id=${n.id}`} prefetch={false} className={`flex gap-3 p-4 hover:bg-slate-50 ${n.read_at ? "" : "bg-brand-50/40"}`}>
               <span className={`mt-1.5 size-2 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : n.kind === "maintenance_overdue" ? "bg-status-overdue" : "bg-brand-600"}`} aria-hidden />

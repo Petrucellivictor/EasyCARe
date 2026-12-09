@@ -1,49 +1,48 @@
 import Link from "next/link";
-import { Gauge, CalendarClock } from "lucide-react";
+import { ViewTransition } from "react";
 import type { VehicleWithStatus } from "@/lib/queries";
-import { formatDate, formatKm, formatPlate, relativeDays } from "@/lib/format";
+import { formatDate, formatKm, relativeDays } from "@/lib/format";
 import { STATUS_STYLE, VEHICLE_TYPE_LABEL } from "@/lib/labels";
-import { StatusBadge } from "@/components/maintenance/status";
-import { VehicleTypeIcon } from "./VehicleTypeIcon";
+import { HealthGauge } from "@/components/maintenance/status";
+import { StatusLight } from "@/components/maintenance/StatusLight";
+import { Plate } from "./Plate";
+import { Silhouette } from "./Silhouette";
 
 export function VehicleCard({ v }: { v: VehicleWithStatus }) {
-  const s = STATUS_STYLE[v.worst];
+  const enabled = v.schedules.filter((s) => s.is_enabled && s.status !== "not_configured");
   return (
-    <Link href={`/app/veiculos/${v.id}`} className="card group block overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:-translate-y-0.5">
-      <div className="relative h-36 overflow-hidden bg-gradient-to-br from-brand-950 via-brand-900 to-brand-700">
-        {v.photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
-          <img src={v.photoUrl} alt="" className="size-full object-cover opacity-90 transition group-hover:scale-[1.02]" />
-        ) : (
-          <div className="grid size-full place-items-center text-white/25"><VehicleTypeIcon type={v.vehicle_type} className="size-16" /></div>
-        )}
-        <div className={`absolute inset-x-0 bottom-0 h-1 ${s.dot}`} aria-hidden />
-        <div className="absolute top-3 left-3 rounded-lg bg-black/40 px-2 py-1 text-[11px] font-medium text-white backdrop-blur">{VEHICLE_TYPE_LABEL[v.vehicle_type]}</div>
-        {v.is_demo && <div className="absolute top-3 right-3 rounded-lg bg-accent-600 px-2 py-1 text-[11px] font-semibold text-white">DEMO</div>}
-      </div>
-      <div className="p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="truncate font-semibold">{v.make_name} {v.model_name}</h3>
-            <p className="truncate text-xs text-slate-500">{[v.version_name, v.model_year].filter(Boolean).join(" · ") || "—"}</p>
-          </div>
-          <StatusBadge status={v.worst} />
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <div className="flex items-center gap-2 text-slate-600"><Gauge className="size-4" aria-hidden /><span className="num">{formatKm(v.current_km)}</span></div>
-          <div className="num text-right text-slate-600">{formatPlate(v.plate)}</div>
-        </div>
-        <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs">
-          {v.next ? (
-            <div className="flex items-center gap-2">
-              <CalendarClock className={`size-4 shrink-0 ${STATUS_STYLE[v.next.status].text}`} aria-hidden />
-              <span className="min-w-0 flex-1 truncate"><span className="font-medium">{v.next.maintenance_catalog.name}</span></span>
-              <span className="num shrink-0 text-slate-600" title={formatDate(v.next.estimated_due_date)}>{relativeDays(v.next.remaining_days)}</span>
-            </div>
+    <Link href={`/app/veiculos/${v.id}`} className="card card-hover group block overflow-hidden">
+      <ViewTransition name={`vehicle-${v.id}`} share="morph" default="none">
+        <div className="relative h-32 overflow-hidden bg-rail">
+          {v.photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
+            <img src={v.photoUrl} alt="" className="size-full object-cover opacity-90 transition duration-500 group-hover:scale-[1.03]" />
           ) : (
-            <span className="text-slate-500">Configure o plano de manutenção para ver previsões.</span>
+            <Silhouette type={v.vehicle_type} tone="night" className="absolute right-[-6%] bottom-[-8px] w-[78%] transition duration-500 ease-out-soft group-hover:translate-x-[-4px]" />
           )}
+          <div className="absolute top-3 left-3 rounded-lg bg-white/10 px-2 py-1 text-xs font-medium text-white backdrop-blur">{VEHICLE_TYPE_LABEL[v.vehicle_type]}</div>
+          {v.is_demo && <div className="absolute top-3 right-3 rounded-lg bg-[#c9440c] px-2 py-1 text-xs font-semibold text-white">DEMO</div>}
+          <div className={`absolute inset-x-0 bottom-0 h-1 ${STATUS_STYLE[v.worst].dot}`} aria-hidden />
         </div>
+      </ViewTransition>
+      <div className="flex items-center gap-4 p-4">
+        <HealthGauge score={v.health} statuses={enabled.map((s) => s.status)} size={68} />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-[17px] font-semibold">{v.make_name} {v.model_name}</h3>
+          <p className="truncate text-sm text-slate-500">{[v.version_name, v.model_year].filter(Boolean).join(" · ") || VEHICLE_TYPE_LABEL[v.vehicle_type]}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2.5"><Plate plate={v.plate} size="sm" /><span className="num text-sm">{formatKm(v.current_km)}</span></div>
+        </div>
+      </div>
+      <div className="mx-4 mb-4 flex items-center gap-3 rounded-[14px] bg-slate-50 p-2.5 pr-3.5 text-sm">
+        {v.next ? (
+          <>
+            <StatusLight status={v.next.status} system={v.next.maintenance_catalog.system} size="sm" />
+            <span className="min-w-0 flex-1 truncate font-medium">{v.next.maintenance_catalog.name}</span>
+            <span className={`num shrink-0 text-xs font-semibold ${STATUS_STYLE[v.next.status].text}`} title={formatDate(v.next.estimated_due_date)}>{relativeDays(v.next.remaining_days)}</span>
+          </>
+        ) : (
+          <span className="px-1 text-slate-500">Configure o plano para ver previsões.</span>
+        )}
       </div>
     </Link>
   );

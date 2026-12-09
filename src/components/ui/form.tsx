@@ -5,12 +5,12 @@ import { Loader2 } from "lucide-react";
 import { buttonClass } from "./primitives";
 
 const INPUT =
-  "block w-full min-h-11 rounded-xl border-0 bg-white px-3.5 py-2.5 text-sm text-ink ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 focus:outline-none disabled:bg-slate-50";
+  "block w-full min-h-12 rounded-[13px] border-0 bg-slate-50 px-3.5 py-2.5 text-base text-ink ring-1 ring-inset ring-slate-200 transition-[box-shadow,background-color] duration-200 placeholder:text-slate-400 hover:ring-slate-300 focus:bg-panel focus:ring-2 focus:ring-brand-500 focus:outline-none disabled:opacity-60 sm:text-sm";
 
 export function Field({ label, hint, error, children, htmlFor, required }: { label: string; hint?: ReactNode; error?: string; children: ReactNode; htmlFor?: string; required?: boolean }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium text-slate-800">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold text-slate-800">
         {label} {required && <span className="text-accent-600" aria-hidden>*</span>}
       </label>
       {children}
@@ -45,5 +45,5 @@ export function SubmitButton({ children, pendingText = "Salvando…", variant = 
 
 export function FormError({ message }: { message?: string | null }) {
   if (!message) return null;
-  return <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-900 ring-1 ring-inset ring-red-200">{message}</p>;
+  return <p role="alert" className="animate-fade-up rounded-[14px] bg-red-50 px-4 py-3 text-sm text-red-900 ring-1 ring-inset ring-red-200">{message}</p>;
 }
