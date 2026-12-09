@@ -9,7 +9,8 @@ create table auth.users (
   email text unique, encrypted_password text, email_confirmed_at timestamptz,
   raw_app_meta_data jsonb, raw_user_meta_data jsonb not null default '{}'::jsonb,
   created_at timestamptz default now(), updated_at timestamptz,
-  confirmation_token text, recovery_token text, email_change text, email_change_token_new text
+  confirmation_token text, recovery_token text, email_change text, email_change_token_new text,
+  last_sign_in_at timestamptz, banned_until timestamptz
 );
 create table auth.identities (
   id uuid primary key, user_id uuid references auth.users(id), provider_id text, identity_data jsonb,
