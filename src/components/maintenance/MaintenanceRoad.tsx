@@ -38,7 +38,7 @@ export function MaintenanceRoad({ currentKm, weeklyKm, stops, tone = "auto" }: {
       aria-label={`Hoje ${fmt(currentKm)} km. ${stations.map((s) => `${s.label} aos ${fmt(s.km)} km, ${STATUS_STYLE[s.worst].label.toLowerCase()}`).join(". ")}`}>
       <div className="relative h-[232px] min-w-[640px]" aria-hidden>
         <div className={`absolute inset-x-0 top-[98px] h-[46px] overflow-hidden rounded-full ${night ? "bg-[#14213a] ring-1 ring-white/10" : "bg-[#0e1a2b] dark:bg-[#1d2b44]"}`}>
-          {windowKm > 0 && <div className="absolute inset-y-0 bg-[#f2b43a]/30" style={{ left: pct(currentKm), width: `${((windowKm / span) * 100).toFixed(2)}%` }} />}
+          {windowKm > 0 && <div className="absolute inset-y-0 bg-[#2ec4b6]/30" style={{ left: pct(currentKm), width: `${((windowKm / span) * 100).toFixed(2)}%` }} />}
           <div className="absolute inset-x-0 top-[21px] h-[3px] animate-lane bg-[repeating-linear-gradient(90deg,#3c465b_0_30px,transparent_30px_56px)]" />
         </div>
         {ticks.map((t) => (
@@ -54,9 +54,9 @@ export function MaintenanceRoad({ currentKm, weeklyKm, stops, tone = "auto" }: {
           </div>
         ))}
         <div className="absolute top-[103px] -translate-x-1/2" style={{ left: pct(currentKm), animation: "road-car 1.2s var(--ease-out-soft) both" }}>
-          <svg width="58" height="36" viewBox="0 0 58 36"><rect x="3" y="5" width="52" height="26" rx="9" fill="#fff" /><rect x="30" y="8" width="11" height="20" rx="3" fill="#f2b43a" /><rect x="10" y="9" width="8" height="18" rx="3" fill="#c9d3e6" /><rect x="50" y="8" width="4" height="6" rx="2" fill="#ffe08a" /><rect x="50" y="22" width="4" height="6" rx="2" fill="#ffe08a" /></svg>
+          <svg width="58" height="36" viewBox="0 0 58 36"><rect x="3" y="5" width="52" height="26" rx="9" fill="#fff" /><rect x="30" y="8" width="11" height="20" rx="3" fill="#2ec4b6" /><rect x="10" y="9" width="8" height="18" rx="3" fill="#c9d3e6" /><rect x="50" y="8" width="4" height="6" rx="2" fill="#ffe08a" /><rect x="50" y="22" width="4" height="6" rx="2" fill="#ffe08a" /></svg>
         </div>
-        <div className={`absolute top-[188px] -translate-x-1/2 text-sm font-semibold whitespace-nowrap ${night ? "text-[#f2b43a]" : "text-brand-700"}`} style={{ left: pct(currentKm) }}>Hoje · <span className="num">{fmt(currentKm)}</span> km</div>
+        <div className={`absolute top-[188px] -translate-x-1/2 text-sm font-semibold whitespace-nowrap ${night ? "text-[#2ec4b6]" : "text-brand-700"}`} style={{ left: pct(currentKm) }}>Hoje · <span className="num">{fmt(currentKm)}</span> km</div>
       </div>
     </div>
   );

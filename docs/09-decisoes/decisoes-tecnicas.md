@@ -93,11 +93,11 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - Movimento: entradas em sequência (600 ms, +70 ms), troca de tela com `<ViewTransition>` do React (veículo "voa" do cartão para o cabeçalho), curva `cubic-bezier(.2,.8,.2,1)`. Tudo desliga com "reduzir movimento".
 - Laranja de botão escurecido (`#c2410c`) para manter contraste AA com texto branco.
 
-## DT-012 — Visual "Marinho e dourado" (evolui o DT-011)
+## DT-012 — Visual "Marinho e verde-água" (evolui o DT-011)
 - Origem: imagem de referência do Victor (11 telas mobile) e prévia aprovada em 2026-12-09 (https://claude.ai/artifact/EyFjFEvw9vnukoYUk6Fg1Z).
-- Paleta: marinho `#0e1a2b` (marca, botões principais, cartões de destaque, menu lateral) e dourado `#f2b43a` (o que pede ação). Fundo claro `#f5f6f8`; tema escuro em azul-noite. Substitui o azul `#1d4ed8` e o laranja `#ea580c`.
-- Contraste: dourado é sempre preenchimento com texto marinho; como texto sobre fundo claro usa `#9a5b00`/`#7a4e00` (AA). Links ganham sublinhado dourado para não depender só da cor.
+- Paleta (ajustada pelo Victor no mesmo dia): azul-marinho `#0e1a2b` (marca, botões, cartões de destaque, menu lateral), azul-claro `#7cc4f5` (apoio, fundo `#eaf3fb`, abas ativas), verde-água `#2ec4b6` (o que pede ação) e branco só em detalhes. Substitui o azul `#1d4ed8` e o laranja `#ea580c`.
+- Contraste: verde-água é preenchimento com texto marinho; como texto sobre fundo claro usa `#0d6b63` (AA). Links em `#1b4f8a` com sublinhado verde-água para não depender só da cor.
 - Tipografia: Plus Jakarta Sans (títulos em 800) + JetBrains Mono para km, placas e valores.
 - Celular: cabeçalho claro com busca e alertas e menu inferior fixo (Início, Veículos, Histórico, Alertas, Mais). Na área da oficina o menu troca para Painel, Agenda, Serviços e Clientes.
-- Veículos ilustrados em "estúdio" (carroceria prata, vidros marinho, farol dourado) até o dono enviar foto.
+- Veículos ilustrados em "estúdio" (carroceria prata, vidros marinho, farol verde-água) até o dono enviar foto.
 - As cores de estado da manutenção (verde, azul, amarelo, laranja, vermelho, cinza) não mudam.

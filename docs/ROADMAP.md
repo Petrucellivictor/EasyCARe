@@ -48,7 +48,7 @@ Visão geral, planos/preços (inclui limite de pessoas), aprovação de oficinas
 
 ## Design system ✅
 "Painel de instrumentos" (DT-011): temas claro/escuro, animações e transições, componentes próprios.
-Visual "Marinho e dourado" (DT-012): paleta marinho/dourado da referência do Victor, menu inferior no celular, veículos em estúdio.
+Visual "Marinho e verde-água" (DT-012): azul-marinho, azul-claro, verde-água e branco da referência do Victor, menu inferior no celular, veículos em estúdio.
 
 ## Etapa 5 — Avançado ⏳
 Classificados (estrutura e criptografia de RENAVAM/chassi prontas), verificação documental, GPS/OBD-II (estrutura de telemetria e consentimento pronta), APIs externas, IA de apoio ao diagnóstico.

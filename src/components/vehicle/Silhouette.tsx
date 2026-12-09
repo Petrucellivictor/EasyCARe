@@ -22,7 +22,7 @@ export function Silhouette({ type, tone = "auto", className = "" }: { type: Vehi
   return (
     <svg viewBox="0 0 240 100" className={className} aria-hidden="true">
       <ellipse cx="120" cy="94" rx="112" ry="4.5" fill="#0b1220" opacity={tone === "night" ? 0.45 : 0.16} />
-      <path d={s.body} fill={moto ? "#2c3b55" : "#e6eaf0"} stroke={moto ? "#f2b43a" : "#c3cbd6"} strokeWidth="1.5" strokeLinejoin="round" />
+      <path d={s.body} fill={moto ? "#2c3b55" : "#e6eaf0"} stroke={moto ? "#2ec4b6" : "#c3cbd6"} strokeWidth="1.5" strokeLinejoin="round" />
       <path d={s.glass} fill="#1b2638" />
       {s.wheels.map((x) => (
         <g key={x}>

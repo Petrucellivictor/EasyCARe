@@ -22,7 +22,7 @@ export default function Home() {
         <div className="relative mx-auto max-w-6xl px-4 pt-16 pb-14 sm:px-6 lg:pt-24">
           <div className="grid items-end gap-10 lg:grid-cols-[1.15fr_1fr]">
             <div className="animate-fade-up">
-              <p className="mb-5 text-sm font-medium text-[#f2b43a]">Carros, motos, picapes, vans, caminhões e ônibus</p>
+              <p className="mb-5 text-sm font-medium text-[#2ec4b6]">Carros, motos, picapes, vans, caminhões e ônibus</p>
               <h1 className="text-[40px] leading-[1.03] font-extrabold tracking-[-0.035em] sm:text-[56px] lg:text-[64px]">Saiba exatamente quando seu veículo precisa de manutenção.</h1>
               <p className="mt-6 max-w-xl text-lg text-white/70">O EasyCARe transforma o manual do fabricante, a sua quilometragem e o histórico de serviços em um plano preventivo personalizado, com alertas antecipados.</p>
               <div className="mt-8 flex flex-wrap gap-3">

@@ -108,7 +108,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-white/65">
               <span className="inline-flex items-center gap-1.5"><VehicleTypeIcon type={v.vehicle_type} className="size-4" /> {VEHICLE_TYPE_LABEL[v.vehicle_type]}</span>
               {v.category && <span>· {v.category}</span>}
-              {v.is_demo && <span className="rounded-md bg-[#f2b43a] px-1.5 py-0.5 text-xs font-semibold text-[#0e1a2b]">DEMO</span>}
+              {v.is_demo && <span className="rounded-md bg-[#2ec4b6] px-1.5 py-0.5 text-xs font-semibold text-[#0e1a2b]">DEMO</span>}
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
               <h1 className="text-[32px] leading-[1.05] font-extrabold tracking-[-0.03em] sm:text-[42px]">{v.make_name} {v.model_name}</h1>
@@ -124,7 +124,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                 <div className="mt-2 text-xs text-white/55">Atualizado em {formatDate(v.current_km_updated_at)}</div>
               </div>
               <div className="flex flex-wrap gap-2 no-print">
-                {log && <Link href={`/app/veiculos/${v.id}?aba=visao#km`} className="inline-flex min-h-11 items-center gap-2 rounded-[14px] bg-[#f2b43a] px-4 text-sm font-bold text-[#0e1a2b] transition hover:brightness-105 active:scale-[0.98]"><Gauge className="size-4" /> Atualizar km</Link>}
+                {log && <Link href={`/app/veiculos/${v.id}?aba=visao#km`} className="inline-flex min-h-11 items-center gap-2 rounded-[14px] bg-[#2ec4b6] px-4 text-sm font-bold text-[#0e1a2b] transition hover:brightness-105 active:scale-[0.98]"><Gauge className="size-4" /> Atualizar km</Link>}
                 {log && <Link href={`/app/veiculos/${v.id}/registrar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15 active:scale-[0.98]"><Wrench className="size-4" /> Registrar manutenção</Link>}
                 {manage && <Link href={`/app/veiculos/${v.id}/editar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] px-3 text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"><Pencil className="size-4" /> Editar</Link>}
               </div>

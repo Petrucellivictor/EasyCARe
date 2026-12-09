@@ -12,9 +12,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="relative mt-auto max-w-md">
           <h2 className="text-[36px] leading-[1.05] font-extrabold tracking-[-0.03em]">Seu veículo sempre um passo à frente da próxima manutenção.</h2>
           <ul className="mt-8 space-y-4 text-sm text-white/80">
-            <li className="flex gap-3"><Gauge className="size-5 shrink-0 text-[#f2b43a]" /> Planejamento por quilometragem e tempo, o que vencer primeiro.</li>
-            <li className="flex gap-3"><Bell className="size-5 shrink-0 text-[#f2b43a]" /> Alertas antecipados, sem notificações repetidas.</li>
-            <li className="flex gap-3"><ShieldCheck className="size-5 shrink-0 text-[#f2b43a]" /> Dados protegidos conforme a LGPD, com acesso controlado.</li>
+            <li className="flex gap-3"><Gauge className="size-5 shrink-0 text-[#2ec4b6]" /> Planejamento por quilometragem e tempo, o que vencer primeiro.</li>
+            <li className="flex gap-3"><Bell className="size-5 shrink-0 text-[#2ec4b6]" /> Alertas antecipados, sem notificações repetidas.</li>
+            <li className="flex gap-3"><ShieldCheck className="size-5 shrink-0 text-[#2ec4b6]" /> Dados protegidos conforme a LGPD, com acesso controlado.</li>
           </ul>
         </div>
       </aside>

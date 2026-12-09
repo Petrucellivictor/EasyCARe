@@ -79,21 +79,21 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
                     <h2 className="truncate text-xl font-extrabold">{hero.make_name} {hero.model_name}{hero.model_year ? ` ${hero.model_year}` : ""}</h2>
                     <p className="num mt-0.5 text-xs text-[#c8d3e3]">{[hero.plate, hero.current_km != null ? formatKm(hero.current_km) : null].filter(Boolean).join(" · ")}</p>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${hero.worst === "ok" || hero.worst === "scheduled" ? "bg-status-ok text-brand-950" : "bg-accent-500 text-brand-950"}`}>{STATUS_STYLE[hero.worst].short}</span>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-brand-950"><span aria-hidden className={`size-2 rounded-full ${STATUS_STYLE[hero.worst].dot}`} />{STATUS_STYLE[hero.worst].short}</span>
                 </div>
                 {heroNext ? (
                   <div className="mt-4 rounded-[14px] border border-white/10 bg-white/[0.06] p-3">
                     <div className="flex items-center justify-between gap-3 text-sm"><b className="truncate">{heroNext.maintenance_catalog.name}</b>
-                      <span className="num shrink-0 text-[#f2b43a]">{heroNext.remaining_km != null && heroNext.due_by === "km" ? `em ${formatKm(heroNext.remaining_km)}` : relativeDays(heroNext.remaining_days)}</span></div>
+                      <span className="num shrink-0 text-[#2ec4b6]">{heroNext.remaining_km != null && heroNext.due_by === "km" ? `em ${formatKm(heroNext.remaining_km)}` : relativeDays(heroNext.remaining_days)}</span></div>
                     {windowPct != null && (
                       <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.12]" role="img" aria-label={`Prevista para ${formatDate(heroNext.estimated_due_date)}`}>
-                        <div className="h-full origin-left animate-[bar-grow_1s_var(--ease-out-soft)_both] rounded-full bg-gradient-to-r from-[#f2b43a] to-[#ffd27a]" style={{ width: `${windowPct}%` }} />
+                        <div className="h-full origin-left animate-[bar-grow_1s_var(--ease-out-soft)_both] rounded-full bg-gradient-to-r from-[#2ec4b6] to-[#7cc4f5]" style={{ width: `${windowPct}%` }} />
                       </div>
                     )}
                     <p className="mt-1.5 text-xs text-[#9fb0c8]">Previsão: <span className="num">{formatDate(heroNext.estimated_due_date)}</span> · por {heroNext.due_by === "km" ? "quilometragem" : "tempo"}, o que vier primeiro</p>
                   </div>
                 ) : <p className="mt-4 text-sm text-[#9fb0c8]">Configure o plano de manutenção para ver a próxima parada.</p>}
-                <div className="relative mx-[-20px] mt-auto flex h-32 shrink-0 items-end pt-2 justify-center bg-[radial-gradient(60%_80%_at_50%_100%,rgba(242,180,58,.2),transparent)] sm:mx-[-24px]">
+                <div className="relative mx-[-20px] mt-auto flex h-32 shrink-0 items-end pt-2 justify-center bg-[radial-gradient(60%_80%_at_50%_100%,rgba(46,196,182,.2),transparent)] sm:mx-[-24px]">
                   {hero.photoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
                     <img src={hero.photoUrl} alt="" className="h-28 w-[80%] rounded-t-[16px] object-cover" />

@@ -47,12 +47,12 @@ export function Sidebar({ orgName, planName, unread, isStaff, workshopName, sign
     return (
       <li key={href}>
         <Link href={href} onClick={() => setOpen(false)} aria-current={isActive ? "page" : undefined}
-          className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors duration-200 ${isActive ? "bg-[#f2b43a]/[0.16] font-semibold text-white" : "text-white/70 hover:bg-white/[0.06] hover:text-white"}`}>
-          {isActive && <span aria-hidden className="absolute top-1/2 -left-3 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#f2b43a]" />}
-          <Icon className={`size-[18px] transition-colors ${isActive ? "text-[#f2b43a]" : ""}`} aria-hidden />
+          className={`relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors duration-200 ${isActive ? "bg-[#2ec4b6]/[0.16] font-semibold text-white" : "text-white/70 hover:bg-white/[0.06] hover:text-white"}`}>
+          {isActive && <span aria-hidden className="absolute top-1/2 -left-3 h-5 w-1 -translate-y-1/2 rounded-r-full bg-[#2ec4b6]" />}
+          <Icon className={`size-[18px] transition-colors ${isActive ? "text-[#2ec4b6]" : ""}`} aria-hidden />
           <span className="flex-1">{label}</span>
           {href === "/app/notificacoes" && unread > 0 && (
-            <span className="num rounded-full bg-[#f2b43a] px-1.5 text-[11px] font-semibold text-[#0e1a2b]">{unread > 99 ? "99+" : unread}</span>
+            <span className="num rounded-full bg-[#2ec4b6] px-1.5 text-[11px] font-semibold text-[#0e1a2b]">{unread > 99 ? "99+" : unread}</span>
           )}
         </Link>
       </li>

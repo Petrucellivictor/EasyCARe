@@ -12,7 +12,7 @@
 - Módulo Oficina em `/app/oficina` (cadastro com aprovação, agenda, OS, orçamento, checklists, garantias, entrega para o histórico, clientes, serviços, equipe).
 - Admin: visão geral, usuários e níveis de acesso, assinaturas, planos, oficinas, moderação/LGPD, catálogo, base de veículos, intervalos técnicos e auditoria (menu por papel).
 - Relatórios da oficina em `/app/oficina/relatorios`.
-- Design system "marinho e dourado" (DT-012, sobre a base do DT-011; `globals.css`, `components/dashboard`, componentes em `components/vehicle`, `components/maintenance`, `components/theme`).
+- Design system "marinho e verde-água" (DT-012, sobre a base do DT-011; `globals.css`, `components/dashboard`, componentes em `components/vehicle`, `components/maintenance`, `components/theme`).
 - Integrações implementadas e desligadas até haver credenciais: Resend, Web Push, Asaas.
 
 ## Pendências de configuração
