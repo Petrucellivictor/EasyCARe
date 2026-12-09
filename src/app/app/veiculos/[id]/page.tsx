@@ -108,10 +108,10 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-white/65">
               <span className="inline-flex items-center gap-1.5"><VehicleTypeIcon type={v.vehicle_type} className="size-4" /> {VEHICLE_TYPE_LABEL[v.vehicle_type]}</span>
               {v.category && <span>· {v.category}</span>}
-              {v.is_demo && <span className="rounded-md bg-[#c9440c] px-1.5 py-0.5 text-xs font-semibold text-white">DEMO</span>}
+              {v.is_demo && <span className="rounded-md bg-[#f2b43a] px-1.5 py-0.5 text-xs font-semibold text-[#0e1a2b]">DEMO</span>}
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-              <h1 className="text-[32px] leading-[1.05] font-semibold tracking-[-0.03em] sm:text-[42px]">{v.make_name} {v.model_name}</h1>
+              <h1 className="text-[32px] leading-[1.05] font-extrabold tracking-[-0.03em] sm:text-[42px]">{v.make_name} {v.model_name}</h1>
               <Plate plate={v.plate} size="lg" />
             </div>
             <p className="mt-3 text-[15px] text-white/70">
@@ -124,7 +124,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                 <div className="mt-2 text-xs text-white/55">Atualizado em {formatDate(v.current_km_updated_at)}</div>
               </div>
               <div className="flex flex-wrap gap-2 no-print">
-                {log && <Link href={`/app/veiculos/${v.id}?aba=visao#km`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] bg-[#3a63f2] px-4 text-sm font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"><Gauge className="size-4" /> Atualizar km</Link>}
+                {log && <Link href={`/app/veiculos/${v.id}?aba=visao#km`} className="inline-flex min-h-11 items-center gap-2 rounded-[14px] bg-[#f2b43a] px-4 text-sm font-bold text-[#0e1a2b] transition hover:brightness-105 active:scale-[0.98]"><Gauge className="size-4" /> Atualizar km</Link>}
                 {log && <Link href={`/app/veiculos/${v.id}/registrar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15 active:scale-[0.98]"><Wrench className="size-4" /> Registrar manutenção</Link>}
                 {manage && <Link href={`/app/veiculos/${v.id}/editar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] px-3 text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"><Pencil className="size-4" /> Editar</Link>}
               </div>
@@ -151,7 +151,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
 
       {tab === "visao" && v.current_km != null && roadStops.length > 0 && (
         <Card className="mb-6 animate-fade-up p-5 sm:p-6">
-          <h2 className="mb-2 text-lg font-semibold">Estrada da manutenção</h2>
+          <h2 className="mb-2 text-lg font-bold">Estrada da manutenção</h2>
           <MaintenanceRoad currentKm={v.current_km} weeklyKm={v.weekly_km_avg} stops={roadStops} />
         </Card>
       )}
@@ -160,8 +160,8 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
           <Card className="p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-semibold">Próximas manutenções</h2>
-              <Link href={`/app/veiculos/${v.id}?aba=manutencoes`} className="text-sm text-brand-700 hover:underline">Ver plano completo</Link>
+              <h2 className="font-bold">Próximas manutenções</h2>
+              <Link href={`/app/veiculos/${v.id}?aba=manutencoes`} className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver plano completo</Link>
             </div>
             {actionable.length === 0 ? (
               <EmptyState icon={<CalendarClock className="size-6" />} title="Nenhuma manutenção configurada"
@@ -177,12 +177,12 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           <div className="space-y-6">
             {log && (
               <Card className="p-5" id="km">
-                <h2 className="mb-3 font-semibold">Atualizar quilometragem</h2>
+                <h2 className="mb-3 font-bold">Atualizar quilometragem</h2>
                 <OdometerForm action={addOdometerReading.bind(null, v.id)} currentKm={v.current_km} weekly={v.weekly_km_avg} />
               </Card>
             )}
             <Card className="p-5">
-              <h2 className="mb-3 font-semibold">Identificação</h2>
+              <h2 className="mb-3 font-bold">Identificação</h2>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                 <Info2 label="Combustível" value={v.fuel ? FUEL_LABEL[v.fuel] : "—"} icon={<Fuel className="size-3.5" />} />
                 <Info2 label="Transmissão" value={v.transmission ? TRANSMISSION_LABEL[v.transmission] : "—"} icon={<Cog className="size-3.5" />} />
@@ -194,13 +194,13 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               {v.severe_conditions.length > 0 && <p className="mt-3 text-xs text-slate-600">{v.severe_conditions.join(" · ")}</p>}
             </Card>
             <Card className="p-5">
-              <h2 className="mb-3 flex items-center gap-2 font-semibold"><Store className="size-4 text-slate-400" /> Oficinas utilizadas</h2>
+              <h2 className="mb-3 flex items-center gap-2 font-bold"><Store className="size-4 text-slate-400" /> Oficinas utilizadas</h2>
               {providers.length === 0 ? <p className="text-sm text-slate-500">Nenhuma oficina registrada ainda.</p> : (
                 <ul className="space-y-1 text-sm">{providers.map((p) => <li key={p}>{p}</li>)}</ul>
               )}
             </Card>
             <Card className="p-5">
-              <h2 className="mb-3 font-semibold">Leituras de quilometragem</h2>
+              <h2 className="mb-3 font-bold">Leituras de quilometragem</h2>
               <ul className="space-y-1.5 text-sm">
                 {(readingsRes.data ?? []).map((r: { km: number; read_at: string; source: string; note: string | null }, i: number) => (
                   <li key={i} className="flex justify-between gap-3"><span className="text-slate-500">{formatDate(r.read_at)}{r.note ? ` · ${r.note}` : ""}</span><span className="num">{formatKm(r.km)}</span></li>
@@ -283,7 +283,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           <div className="space-y-6">
             {docs.some((d) => d.doc_type === "photo") && (
               <Card className="p-5">
-                <h2 className="mb-3 font-semibold">Fotos</h2>
+                <h2 className="mb-3 font-bold">Fotos</h2>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {docs.filter((d) => d.doc_type === "photo").map((d) => (
                     <a key={d.id} href={`/api/arquivos?path=${encodeURIComponent(d.storage_path)}`} target="_blank" rel="noopener" className="block aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
@@ -295,7 +295,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               </Card>
             )}
             <Card className="p-5">
-              <h2 className="mb-3 font-semibold">Documentos</h2>
+              <h2 className="mb-3 font-bold">Documentos</h2>
               {docs.filter((d) => d.doc_type !== "photo").length === 0 ? <p className="text-sm text-slate-500">Nenhum documento enviado. Documentos ficam em armazenamento privado, acessíveis apenas por links temporários.</p> : (
                 <ul className="divide-y divide-slate-200">
                   {docs.filter((d) => d.doc_type !== "photo").map((d) => (
@@ -311,7 +311,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               )}
             </Card>
           </div>
-          {log && <Card className="p-5"><h2 className="mb-3 font-semibold">Enviar documento</h2><DocumentForm action={uploadDocument.bind(null, v.id)} /></Card>}
+          {log && <Card className="p-5"><h2 className="mb-3 font-bold">Enviar documento</h2><DocumentForm action={uploadDocument.bind(null, v.id)} /></Card>}
         </div>
       )}
 
@@ -370,7 +370,7 @@ function ScheduleTab({ vehicleId, schedules, manage }: { vehicleId: string; sche
       {schedules.length === 0 && <Notice tone="warn">As previsões ainda não foram calculadas. Elas são geradas pelo servidor; verifique a configuração SUPABASE_SECRET_KEY.</Notice>}
       {order.filter((o) => systems.includes(o)).map((sys) => (
         <Card key={sys} className="overflow-hidden">
-          <h2 className="border-b border-slate-200 px-5 py-3.5 text-base font-semibold">{SYSTEM_LABEL[sys]}</h2>
+          <h2 className="border-b border-slate-200 px-5 py-3.5 text-base font-bold">{SYSTEM_LABEL[sys]}</h2>
           <ul className="divide-y divide-slate-200">
             {schedules.filter((s) => s.maintenance_catalog.system === sys).sort((a, b) => a.maintenance_catalog.sort_order - b.maintenance_catalog.sort_order).map((s) => {
               const i = s.maintenance_intervals;
@@ -395,7 +395,7 @@ function ScheduleTab({ vehicleId, schedules, manage }: { vehicleId: string; sche
                   </div>
                   {manage && (
                     <details className="group mt-3">
-                      <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm font-semibold text-brand-700 hover:underline">
+                      <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm font-semibold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">
                         {i?.vehicle_id ? "Editar meu intervalo" : i ? "Usar outro intervalo para este veículo" : "Configurar intervalo"}
                       </summary>
                       <div className="mt-3 max-w-xl animate-fade-up rounded-[16px] bg-slate-50 p-4 ring-1 ring-slate-200">
@@ -430,7 +430,7 @@ function ExpensesTab({ records }: { records: MaintenanceRecord[] }) {
     <div className="grid gap-6 md:grid-cols-3">
       <Card className="p-5"><div className="text-sm text-slate-600">Total acumulado</div><div className="num mt-1 text-2xl font-semibold">{formatBRL(total)}</div><div className="mt-1 text-xs text-slate-500">{records.length} serviço(s)</div></Card>
       <Card className="p-5 md:col-span-2">
-        <h2 className="mb-3 font-semibold">Por ano</h2>
+        <h2 className="mb-3 font-bold">Por ano</h2>
         {years.length === 0 ? <p className="text-sm text-slate-500">Sem despesas registradas.</p> : (
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs text-slate-500"><th className="pb-2 font-medium">Ano</th><th className="pb-2 text-right font-medium">Mão de obra</th><th className="pb-2 text-right font-medium">Peças</th><th className="pb-2 text-right font-medium">Total</th></tr></thead>
@@ -439,7 +439,7 @@ function ExpensesTab({ records }: { records: MaintenanceRecord[] }) {
             </tbody>
           </table>
         )}
-        <p className="mt-4 text-xs text-slate-500"><Link href="/app/relatorios" className="text-brand-700 hover:underline">Relatórios completos</Link> por mês, categoria, veículo e oficina.</p>
+        <p className="mt-4 text-xs text-slate-500"><Link href="/app/relatorios" className="text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Relatórios completos</Link> por mês, categoria, veículo e oficina.</p>
       </Card>
     </div>
   );

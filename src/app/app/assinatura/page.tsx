@@ -53,7 +53,7 @@ export default async function SubscriptionPage() {
           const priced = p.price_monthly_cents > 0 || p.price_yearly_cents > 0;
           return (
             <Card key={p.id} className={`flex flex-col p-5 ${isCurrent ? "ring-2 ring-brand-500" : ""}`}>
-              <div className="flex items-center justify-between"><h2 className="text-lg font-semibold">{p.name}</h2>{isCurrent && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs text-white">Atual</span>}</div>
+              <div className="flex items-center justify-between"><h2 className="text-lg font-bold">{p.name}</h2>{isCurrent && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs text-white">Atual</span>}</div>
               <p className="mt-1 text-sm text-slate-600">{p.description}</p>
               <div className="mt-4">
                 {p.code === "free" ? <div className="num text-2xl font-semibold">R$ 0</div>
@@ -91,11 +91,11 @@ export default async function SubscriptionPage() {
 
       {(payments ?? []).length > 0 && (
         <Card className="mt-8 p-5">
-          <h2 className="mb-3 font-semibold">Pagamentos</h2>
+          <h2 className="mb-3 font-bold">Pagamentos</h2>
           <ul className="divide-y divide-slate-200 text-sm">
             {(payments ?? []).map((p: { id: string; amount_cents: number; status: string; due_date: string | null; invoice_url: string | null }) => (
               <li key={p.id} className="flex justify-between py-2"><span className="num">{formatDate(p.due_date)}</span><span>{p.status}</span>
-                <span className="num">{formatBRL(p.amount_cents)}</span>{p.invoice_url && <a href={p.invoice_url} target="_blank" rel="noopener" className="text-brand-700 hover:underline">Fatura</a>}</li>
+                <span className="num">{formatBRL(p.amount_cents)}</span>{p.invoice_url && <a href={p.invoice_url} target="_blank" rel="noopener" className="text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Fatura</a>}</li>
             ))}
           </ul>
         </Card>

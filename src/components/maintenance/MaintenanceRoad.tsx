@@ -37,8 +37,8 @@ export function MaintenanceRoad({ currentKm, weeklyKm, stops, tone = "auto" }: {
     <div className="-mx-2 overflow-x-auto px-2" role="img"
       aria-label={`Hoje ${fmt(currentKm)} km. ${stations.map((s) => `${s.label} aos ${fmt(s.km)} km, ${STATUS_STYLE[s.worst].label.toLowerCase()}`).join(". ")}`}>
       <div className="relative h-[232px] min-w-[640px]" aria-hidden>
-        <div className={`absolute inset-x-0 top-[98px] h-[46px] overflow-hidden rounded-full ${night ? "bg-[#1a2130] ring-1 ring-white/10" : "bg-[#161c28]"}`}>
-          {windowKm > 0 && <div className="absolute inset-y-0 bg-[#5b86ff]/30" style={{ left: pct(currentKm), width: `${((windowKm / span) * 100).toFixed(2)}%` }} />}
+        <div className={`absolute inset-x-0 top-[98px] h-[46px] overflow-hidden rounded-full ${night ? "bg-[#14213a] ring-1 ring-white/10" : "bg-[#0e1a2b] dark:bg-[#1d2b44]"}`}>
+          {windowKm > 0 && <div className="absolute inset-y-0 bg-[#f2b43a]/30" style={{ left: pct(currentKm), width: `${((windowKm / span) * 100).toFixed(2)}%` }} />}
           <div className="absolute inset-x-0 top-[21px] h-[3px] animate-lane bg-[repeating-linear-gradient(90deg,#3c465b_0_30px,transparent_30px_56px)]" />
         </div>
         {ticks.map((t) => (
@@ -48,15 +48,15 @@ export function MaintenanceRoad({ currentKm, weeklyKm, stops, tone = "auto" }: {
           <div key={s.km} className="absolute flex -translate-x-1/2 flex-col items-center" style={{ left: pct(s.km), top: s.up ? 22 : 102, animation: `pop .6s ${300 + i * 140}ms var(--ease-out-soft) both` }}>
             {s.up && <StationLabel label={s.label} km={s.km} color={s.color} />}
             {s.up && <span className="h-[22px] w-0.5" style={{ background: s.color }} />}
-            <span className="size-4 rounded-full border-[3px] border-[#161c28]" style={{ background: s.color, color: s.color, animation: ["overdue", "urgent"].includes(s.worst) ? "signal 2s ease-out infinite" : undefined }} />
+            <span className="size-4 rounded-full border-[3px] border-[#0e1a2b]" style={{ background: s.color, color: s.color, animation: ["overdue", "urgent"].includes(s.worst) ? "signal 2s ease-out infinite" : undefined }} />
             {!s.up && <span className="h-[22px] w-0.5" style={{ background: s.color }} />}
             {!s.up && <StationLabel label={s.label} km={s.km} color={s.color} />}
           </div>
         ))}
         <div className="absolute top-[103px] -translate-x-1/2" style={{ left: pct(currentKm), animation: "road-car 1.2s var(--ease-out-soft) both" }}>
-          <svg width="58" height="36" viewBox="0 0 58 36"><rect x="3" y="5" width="52" height="26" rx="9" fill="#fff" /><rect x="30" y="8" width="11" height="20" rx="3" fill="#5b86ff" /><rect x="10" y="9" width="8" height="18" rx="3" fill="#c9d3e6" /><rect x="50" y="8" width="4" height="6" rx="2" fill="#ffe08a" /><rect x="50" y="22" width="4" height="6" rx="2" fill="#ffe08a" /></svg>
+          <svg width="58" height="36" viewBox="0 0 58 36"><rect x="3" y="5" width="52" height="26" rx="9" fill="#fff" /><rect x="30" y="8" width="11" height="20" rx="3" fill="#f2b43a" /><rect x="10" y="9" width="8" height="18" rx="3" fill="#c9d3e6" /><rect x="50" y="8" width="4" height="6" rx="2" fill="#ffe08a" /><rect x="50" y="22" width="4" height="6" rx="2" fill="#ffe08a" /></svg>
         </div>
-        <div className={`absolute top-[188px] -translate-x-1/2 text-sm font-semibold whitespace-nowrap ${night ? "text-[#8fa9ff]" : "text-brand-700"}`} style={{ left: pct(currentKm) }}>Hoje · <span className="num">{fmt(currentKm)}</span> km</div>
+        <div className={`absolute top-[188px] -translate-x-1/2 text-sm font-semibold whitespace-nowrap ${night ? "text-[#f2b43a]" : "text-brand-700"}`} style={{ left: pct(currentKm) }}>Hoje · <span className="num">{fmt(currentKm)}</span> km</div>
       </div>
     </div>
   );
@@ -64,7 +64,7 @@ export function MaintenanceRoad({ currentKm, weeklyKm, stops, tone = "auto" }: {
 
 function StationLabel({ label, km, color }: { label: string; km: number; color: string }) {
   return (
-    <span className="rounded-[10px] border bg-panel px-2.5 py-1.5 text-sm font-semibold whitespace-nowrap shadow-sm" style={{ borderColor: color }}>
+    <span className="rounded-[10px] border bg-panel px-2.5 py-1.5 text-sm font-semibold whitespace-nowrap text-ink shadow-sm" style={{ borderColor: color }}>
       {label} <span className="num font-medium text-slate-500">{fmt(km)}</span>
     </span>
   );

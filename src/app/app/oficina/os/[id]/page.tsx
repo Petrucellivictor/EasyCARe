@@ -61,7 +61,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card className="p-5">
-            <h2 className="mb-3 font-semibold">Orçamento</h2>
+            <h2 className="mb-3 font-bold">Orçamento</h2>
             <SoItemsTable items={itemList} discountCents={so.discount_cents} soId={so.id} editable={!closed} />
             {!closed && (
               <details className="mt-4 rounded-xl ring-1 ring-slate-200">
@@ -97,7 +97,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
           </Card>
 
           <Card className="p-5">
-            <h2 className="mb-3 font-semibold">Diagnóstico e prazo</h2>
+            <h2 className="mb-3 font-bold">Diagnóstico e prazo</h2>
             {so.requested_services && <p className="mb-3 text-sm"><span className="text-slate-500">Solicitado pelo cliente:</span> {so.requested_services}</p>}
             <ActionForm action={updateSoDetails} submitLabel="Salvar" variant="secondary">
               <input type="hidden" name="id" value={so.id} />
@@ -120,7 +120,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
               const ck = ckList.find((c) => c.kind === kind);
               return (
                 <Card key={kind} className="p-5">
-                  <h2 className="mb-3 font-semibold">{CHECKLIST_KIND_LABEL[kind]}</h2>
+                  <h2 className="mb-3 font-bold">{CHECKLIST_KIND_LABEL[kind]}</h2>
                   {ck && <ChecklistView checklist={ck} />}
                   {!closed && !ck?.customer_confirmed_at && (
                     <details className="mt-3 rounded-xl ring-1 ring-slate-200" open={!ck}>
@@ -166,7 +166,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
 
         <div className="space-y-6">
           <Card className="p-5 text-sm">
-            <h2 className="mb-3 font-semibold">Cliente e veículo</h2>
+            <h2 className="mb-3 font-bold">Cliente e veículo</h2>
             <p className="font-medium">{so.workshop_customers?.name ?? "—"}</p>
             {so.workshop_customers?.phone && <p><a className="num text-brand-700 underline" href={`tel:${so.workshop_customers.phone}`}>{so.workshop_customers.phone}</a></p>}
             {so.workshop_customers?.email && <p className="truncate text-slate-600">{so.workshop_customers.email}</p>}
@@ -189,7 +189,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
 
           {!closed && SO_NEXT[so.status].length > 0 && (
             <Card className="p-5">
-              <h2 className="mb-3 font-semibold">Andamento</h2>
+              <h2 className="mb-3 font-bold">Andamento</h2>
               <ActionForm action={setSoStatus} submitLabel="Atualizar status" variant="secondary">
                 <input type="hidden" name="id" value={so.id} />
                 <Field label="Próximo status" htmlFor="status">
@@ -202,7 +202,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
 
           {(so.status === "completed" || so.status === "ready_for_pickup") && (
             <Card className="p-5 ring-2 ring-brand-200">
-              <h2 className="mb-1 font-semibold">Entregar veículo</h2>
+              <h2 className="mb-1 font-bold">Entregar veículo</h2>
               <p className="mb-3 text-sm text-slate-600">Registra os itens aprovados ({formatBRL(approvedItems.reduce((s, i) => s + Math.round(Number(i.quantity) * i.unit_price_cents), 0) - so.discount_cents)}) no histórico do cliente e atualiza o plano de manutenção.</p>
               <ActionForm action={deliverServiceOrder} submitLabel="Confirmar entrega" pendingText="Registrando…">
                 <input type="hidden" name="id" value={so.id} />
@@ -218,7 +218,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
           )}
 
           <Card className="p-5">
-            <h2 className="mb-3 font-semibold">Garantias</h2>
+            <h2 className="mb-3 font-bold">Garantias</h2>
             {(warranties ?? []).length === 0 ? <p className="mb-3 text-sm text-slate-500">Nenhuma garantia registrada.</p> : (
               <ul className="mb-3 space-y-1.5 text-sm">
                 {((warranties ?? []) as { id: string; part_name: string; manufacturer: string | null; installed_at: string; warranty_until: string | null; km_limit: number | null }[]).map((g) => (
@@ -252,7 +252,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
           </Card>
 
           <Card className="p-5">
-            <h2 className="mb-3 font-semibold">Histórico de status</h2>
+            <h2 className="mb-3 font-bold">Histórico de status</h2>
             <ol className="space-y-1.5 text-sm">
               {((history ?? []) as { id: number; to_status: ServiceOrderStatus; created_at: string }[]).map((h) => (
                 <li key={h.id} className="flex justify-between gap-2"><span>{SO_STATUS_LABEL[h.to_status]}</span><span className="num text-slate-500">{formatDateTime(h.created_at)}</span></li>

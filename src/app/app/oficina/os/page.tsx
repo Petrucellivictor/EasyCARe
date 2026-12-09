@@ -33,7 +33,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             <tbody className="divide-y divide-slate-200">
               {list.map((s) => (
                 <tr key={s.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3"><Link href={`/app/oficina/os/${s.id}`} className="num font-semibold text-brand-700 hover:underline">#{s.number}</Link></td>
+                  <td className="px-4 py-3"><Link href={`/app/oficina/os/${s.id}`} className="num font-semibold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">#{s.number}</Link></td>
                   <td className="px-4 py-3">{s.vehicles ? vehicleLabel(s.vehicles) : "—"} <span className="num text-slate-500">{formatPlate(s.vehicles?.plate)}</span></td>
                   <td className="px-4 py-3">{s.workshop_customers?.name ?? "—"}</td>
                   <td className="num px-4 py-3">{formatDate(s.created_at)}</td>

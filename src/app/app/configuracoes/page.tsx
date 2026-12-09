@@ -23,7 +23,7 @@ export default async function SettingsPage() {
       <PageHeader title="Configurações" />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <h2 className="mb-4 font-semibold">Perfil</h2>
+          <h2 className="mb-4 font-bold">Perfil</h2>
           <ActionForm action={saveProfile} submitLabel="Salvar perfil">
             <Field label="Nome" htmlFor="full_name"><Input id="full_name" name="full_name" defaultValue={ctx.profile?.full_name ?? ""} required /></Field>
             <Field label="Telefone" htmlFor="phone"><Input id="phone" name="phone" defaultValue={ctx.profile?.phone ?? ""} /></Field>
@@ -32,7 +32,7 @@ export default async function SettingsPage() {
         </Card>
 
         <Card className="p-5">
-          <h2 className="mb-4 font-semibold">Notificações</h2>
+          <h2 className="mb-4 font-bold">Notificações</h2>
           <ActionForm action={saveNotificationPrefs} submitLabel="Salvar preferências">
             <fieldset className="space-y-2 text-sm">
               <legend className="mb-1 font-medium">Canais</legend>
@@ -51,7 +51,7 @@ export default async function SettingsPage() {
         </Card>
 
         <Card className="p-5">
-          <h2 className="mb-4 font-semibold">Segurança</h2>
+          <h2 className="mb-4 font-bold">Segurança</h2>
           <h3 className="mb-2 text-sm font-medium">Verificação em duas etapas (MFA)</h3>
           <MfaSection />
           <h3 className="mt-6 mb-2 text-sm font-medium">Sessões</h3>
@@ -59,11 +59,11 @@ export default async function SettingsPage() {
             <ActionForm action={signOutOthers} submitLabel="Encerrar outras sessões" variant="secondary" />
             <ActionForm action={signOutEverywhere} submitLabel="Sair de todos os dispositivos" variant="danger" />
           </div>
-          <p className="mt-4 text-sm"><a href="/redefinir-senha" className="text-brand-700 hover:underline">Alterar senha</a></p>
+          <p className="mt-4 text-sm"><a href="/redefinir-senha" className="text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Alterar senha</a></p>
         </Card>
 
         <Card className="p-5">
-          <h2 className="mb-1 font-semibold">Privacidade e dados (LGPD)</h2>
+          <h2 className="mb-1 font-bold">Privacidade e dados (LGPD)</h2>
           <p className="mb-4 text-sm text-slate-600">Seus documentos ficam em armazenamento privado e nunca são usados para treinar IA.</p>
           <a href="/api/me/export" className={buttonClass("secondary")}>Baixar meus dados (JSON)</a>
           <div className="mt-5 border-t border-slate-200 pt-4">

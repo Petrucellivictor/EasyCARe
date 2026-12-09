@@ -57,7 +57,7 @@ export default async function IntervalsAdmin() {
           )}
         </div>
         <Card className="h-fit p-5">
-          <h2 className="mb-3 font-semibold">Publicar intervalo</h2>
+          <h2 className="mb-3 font-bold">Publicar intervalo</h2>
           {ml.length === 0 ? <Notice tone="info">Cadastre ao menos um modelo em Base de veículos.</Notice> : (
             <ActionForm action={saveInterval} submitLabel="Publicar" pendingText="Publicando…">
               <Field label="Item de manutenção" htmlFor="catalog_id" required><Select id="catalog_id" name="catalog_id" required defaultValue=""><option value="" disabled>Selecione</option>{((catalog ?? []) as { id: string; name: string }[]).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>

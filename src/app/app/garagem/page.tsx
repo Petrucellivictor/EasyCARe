@@ -25,7 +25,7 @@ export default async function GaragePage({ searchParams }: { searchParams: Promi
       />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <StatusLegend />
-        <Link href={archived ? "/app/garagem" : "/app/garagem?arquivados=1"} className="text-sm text-brand-700 hover:underline">
+        <Link href={archived ? "/app/garagem" : "/app/garagem?arquivados=1"} className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">
           {archived ? "Ver veículos ativos" : "Ver arquivados"}
         </Link>
       </div>

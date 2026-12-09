@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /* =====================================================================
-   EasyCARe — Design system "Painel de instrumentos" (DT-011)
-   Ponteiro azul = o que a pessoa controla · Sinal laranja = o que pede ação.
+   EasyCARe — Design system "Marinho e dourado" (DT-012, evolui o DT-011)
+   Marinho = marca e ações principais · Dourado = o que pede ação.
    Temas claro e escuro: cada cor é light-dark(claro, escuro) e segue
    o color-scheme do <html> (sistema por padrão; data-theme força um tema).
    Estados de manutenção: verde, azul, amarelo, laranja, vermelho, cinza.
@@ -10,43 +10,46 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 @theme {
-  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-jetbrains), "SF Mono", "Roboto Mono", ui-monospace, monospace;
 
-  /* Neutros: no escuro a escala se inverte (grafite). */
-  --color-slate-50: light-dark(#f6f7f9, #121722);
-  --color-slate-100: light-dark(#eef0f4, #171d29);
-  --color-slate-200: light-dark(#e3e7ed, #1f2634);
-  --color-slate-300: light-dark(#cbd2dc, #2b3445);
-  --color-slate-400: light-dark(#8f98a8, #6e788a);
-  --color-slate-500: light-dark(#5b6474, #9aa4b6);
-  --color-slate-600: light-dark(#4a5363, #aab3c4);
-  --color-slate-700: light-dark(#353d4b, #c4cbd7);
-  --color-slate-800: light-dark(#222935, #dce1ea);
-  --color-slate-900: light-dark(#141922, #eef1f7);
+  /* Neutros: no escuro a escala vira azul-noite. */
+  --color-slate-50: light-dark(#f5f6f8, #101a2b);
+  --color-slate-100: light-dark(#eef1f5, #142036);
+  --color-slate-200: light-dark(#e6e8ec, #1d2b44);
+  --color-slate-300: light-dark(#d9dde3, #2a3a57);
+  --color-slate-400: light-dark(#8a93a1, #6f7f9a);
+  --color-slate-500: light-dark(#5b6472, #9fb0c8);
+  --color-slate-600: light-dark(#4a5361, #b2c0d4);
+  --color-slate-700: light-dark(#343c4a, #c8d3e3);
+  --color-slate-800: light-dark(#1d2533, #dfe6f0);
+  --color-slate-900: light-dark(#0b1220, #eef2f8);
 
-  --color-ink: light-dark(#0a0d14, #eef1f7);
-  --color-surface: light-dark(#f7f8fa, #07090e);
-  --color-panel: light-dark(#ffffff, #0f131c);
-  --color-rail: #0a0d14;
+  --color-ink: light-dark(#0b1220, #eef2f8);
+  --color-surface: light-dark(#f5f6f8, #0a1120);
+  --color-panel: light-dark(#ffffff, #111b2d);
+  --color-rail: light-dark(#0e1a2b, #070d18);
 
-  /* Ponteiro (azul) */
-  --color-brand-50: light-dark(#eef3ff, #121b36);
-  --color-brand-100: light-dark(#dde7ff, #172246);
-  --color-brand-200: light-dark(#c1d3ff, #22305f);
-  --color-brand-300: light-dark(#93b2ff, #8fa9ff);
-  --color-brand-400: light-dark(#6b90ff, #7c9dff);
-  --color-brand-500: light-dark(#3d6bf5, #6a8eff);
-  --color-brand-600: light-dark(#1d4ed8, #3a63f2);
-  --color-brand-700: light-dark(#1e40af, #9bb4ff);
-  --color-brand-800: light-dark(#1e3a8a, #b9cbff);
-  --color-brand-900: light-dark(#172554, #d5e0ff);
-  --color-brand-950: #0a0d14;
+  /* Marinho: a cor da marca, dos botões principais e dos cartões de destaque.
+     No escuro, links e realces viram dourado para manter contraste. */
+  --color-brand-50: light-dark(#eef1f6, #16233a);
+  --color-brand-100: light-dark(#e2e7ef, #1b2a44);
+  --color-brand-200: light-dark(#c9d2e0, #2a3d60);
+  --color-brand-300: light-dark(#9aa9c2, #f7cb70);
+  --color-brand-400: light-dark(#5d7298, #f5bf52);
+  --color-brand-500: light-dark(#2c4a7a, #f2b43a);
+  --color-brand-600: light-dark(#0e1a2b, #22406e);
+  --color-brand-700: light-dark(#1b3358, #f2b43a);
+  --color-brand-800: light-dark(#14253f, #f7cb70);
+  --color-brand-900: light-dark(#0e1a2b, #fbe0a6);
+  --color-brand-950: #0e1a2b;
 
-  /* Sinal (laranja). 600 é o fundo de botão: contraste AA com texto branco. */
-  --color-accent-500: light-dark(#f97316, #ff7a2f);
-  --color-accent-600: light-dark(#c2410c, #c9440c);
-  --color-accent-700: light-dark(#9a3412, #a8380a);
+  /* Dourado: o sinal do que pede ação. 500 é preenchimento (texto marinho por cima);
+     600/700 são texto dourado com contraste AA sobre fundo claro. */
+  --color-accent-50: light-dark(#fdf1d6, #2b2210);
+  --color-accent-500: #f2b43a;
+  --color-accent-600: light-dark(#9a5b00, #f2b43a);
+  --color-accent-700: light-dark(#7a4e00, #f7cb70);
 
   /* Avisos */
   --color-red-50: light-dark(#fef2f2, #2a1215);
@@ -117,7 +120,7 @@
 }
 
 @utility card {
-  @apply rounded-[20px] border border-slate-200 bg-panel;
+  @apply rounded-[18px] border border-slate-200 bg-panel;
   box-shadow: 0 1px 2px light-dark(rgba(10, 13, 20, 0.04), transparent);
 }
 
@@ -129,6 +132,14 @@
     border-color: color-mix(in srgb, var(--color-brand-500) 55%, var(--color-slate-200));
     box-shadow: 0 14px 36px -20px color-mix(in srgb, var(--color-brand-500) 70%, transparent);
   }
+}
+
+/* Fundo de "estúdio" para a ilustração ou foto do veículo. */
+@utility studio {
+  background: radial-gradient(120% 95% at 50% 15%, light-dark(#ffffff, #22324d) 0%, light-dark(#eceff3, #14213a) 62%, light-dark(#dadfe6, #0e1a2b) 100%);
+}
+@utility studio-night {
+  background: radial-gradient(110% 90% at 50% 10%, #22324d 0%, #14213a 55%, #0e1a2b 100%);
 }
 
 /* Entrada em sequência dos filhos diretos. */
@@ -158,6 +169,7 @@
   body { background: white; }
 }
 
+@keyframes bar-grow { from { transform: scaleX(0); } }
 @keyframes drawer-in { from { transform: translateX(-100%); } }
 @keyframes road-car { from { opacity: 0; transform: translateX(-140px); } }
 ::view-transition-group(.morph) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }

@@ -54,7 +54,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Próximos agendamentos</h2><Link href="/app/oficina/agenda" className="text-sm text-brand-700 hover:underline">Ver agenda</Link></div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Próximos agendamentos</h2><Link href="/app/oficina/agenda" className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver agenda</Link></div>
           {apList.length === 0 ? <EmptyState title="Nenhum agendamento pendente" /> : (
             <ul className="divide-y divide-slate-200 text-sm">
               {apList.slice(0, 8).map((a) => (
@@ -70,7 +70,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
           )}
         </Card>
         <Card className="p-5">
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Ordens de serviço em aberto</h2><Link href="/app/oficina/os" className="text-sm text-brand-700 hover:underline">Ver todas</Link></div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Ordens de serviço em aberto</h2><Link href="/app/oficina/os" className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver todas</Link></div>
           {soList.length === 0 ? <EmptyState title="Nenhuma OS em aberto" /> : (
             <ul className="divide-y divide-slate-200 text-sm">
               {soList.slice(0, 8).map((s) => (

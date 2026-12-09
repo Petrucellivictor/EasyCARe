@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar orgName={ctx.org.name} planName={ctx.plan?.name ?? "Gratuito"} unread={count ?? 0}
         isStaff={(ctx.profile?.platform_role ?? "user") !== "user"} workshopName={workshopName} signOutAction={doSignOut} vehicles={vehicles} />
       <main className="lg:pl-64">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <div className="mx-auto max-w-6xl px-4 pt-5 pb-28 sm:px-6 lg:px-10 lg:py-8">
           <div className="no-print mb-8 hidden items-center gap-3 lg:flex">
             <CommandPalette vehicles={vehicles} hasWorkshop={!!workshopName} />
           </div>

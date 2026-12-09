@@ -11,19 +11,24 @@ const SHAPES: Record<VehicleType, { body: string; glass: string; wheels: number[
   other: { body: "M8 72 L12 54 Q16 47 30 45 L70 41 L100 23 Q108 18 120 18 L160 18 Q172 18 182 26 L206 43 Q228 47 232 57 L232 72 Z", glass: "M106 27 L94 41 L146 41 L146 27 Z M152 27 L152 41 L198 41 L180 28 Z", wheels: [62, 186], r: 17 },
 };
 
+/**
+ * Ilustração do veículo em "estúdio": carroceria prata, vidros marinho, rodas escuras
+ * e farol dourado. Fica bem sobre fundo claro e escuro; `tone` só ajusta a sombra.
+ */
 export function Silhouette({ type, tone = "auto", className = "" }: { type: VehicleType; tone?: "auto" | "night"; className?: string }) {
   const s = SHAPES[type];
-  const night = tone === "night";
   const wy = type === "motorcycle" ? 72 : 76;
+  const moto = type === "motorcycle";
   return (
     <svg viewBox="0 0 240 100" className={className} aria-hidden="true">
-      <ellipse cx="120" cy="94" rx="112" ry="4" fill={night ? "#000" : "var(--color-slate-200)"} opacity={night ? 0.35 : 1} />
-      <path d={s.body} fill={night ? "#151b29" : "var(--color-slate-100)"} stroke={night ? "#2c3650" : "var(--color-slate-400)"} strokeWidth="2.5" strokeLinejoin="round" />
-      <path d={s.glass} fill={night ? "#1c2a57" : "var(--color-brand-100)"} stroke={night ? "#5b86ff" : "var(--color-brand-500)"} strokeWidth="1.6" />
+      <ellipse cx="120" cy="94" rx="112" ry="4.5" fill="#0b1220" opacity={tone === "night" ? 0.45 : 0.16} />
+      <path d={s.body} fill={moto ? "#2c3b55" : "#e6eaf0"} stroke={moto ? "#f2b43a" : "#c3cbd6"} strokeWidth="1.5" strokeLinejoin="round" />
+      <path d={s.glass} fill="#1b2638" />
       {s.wheels.map((x) => (
         <g key={x}>
-          <circle cx={x} cy={wy} r={s.r} fill={night ? "#07090e" : "var(--color-surface)"} stroke={night ? "#3a4560" : "var(--color-ink)"} strokeWidth="5" />
-          <circle cx={x} cy={wy} r={s.r * 0.32} fill={night ? "#3a4560" : "var(--color-slate-400)"} />
+          <circle cx={x} cy={wy} r={s.r} fill="#141b26" />
+          <circle cx={x} cy={wy} r={s.r * 0.58} fill="#aeb6c2" />
+          <circle cx={x} cy={wy} r={s.r * 0.2} fill="#5b6472" />
         </g>
       ))}
     </svg>

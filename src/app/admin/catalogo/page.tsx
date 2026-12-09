@@ -55,7 +55,7 @@ export default async function CatalogAdmin() {
             </details>
           ))}
         </Card>
-        <Card className="h-fit p-5"><h2 className="mb-3 font-semibold">Novo item</h2><ItemForm /></Card>
+        <Card className="h-fit p-5"><h2 className="mb-3 font-bold">Novo item</h2><ItemForm /></Card>
       </div>
     </>
   );

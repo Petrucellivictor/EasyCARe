@@ -13,22 +13,22 @@ export function VehicleCard({ v }: { v: VehicleWithStatus }) {
   return (
     <Link href={`/app/veiculos/${v.id}`} className="card card-hover group block overflow-hidden">
       <ViewTransition name={`vehicle-${v.id}`} share="morph" default="none">
-        <div className="relative h-32 overflow-hidden bg-rail">
+        <div className="studio relative h-36 overflow-hidden">
           {v.photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
-            <img src={v.photoUrl} alt="" className="size-full object-cover opacity-90 transition duration-500 group-hover:scale-[1.03]" />
+            <img src={v.photoUrl} alt="" className="size-full object-cover transition duration-500 group-hover:scale-[1.03]" />
           ) : (
-            <Silhouette type={v.vehicle_type} tone="night" className="absolute right-[-6%] bottom-[-8px] w-[78%] transition duration-500 ease-out-soft group-hover:translate-x-[-4px]" />
+            <Silhouette type={v.vehicle_type} className="absolute bottom-1 left-1/2 w-[76%] -translate-x-1/2 transition duration-500 ease-out-soft group-hover:-translate-x-[52%]" />
           )}
-          <div className="absolute top-3 left-3 rounded-lg bg-white/10 px-2 py-1 text-xs font-medium text-white backdrop-blur">{VEHICLE_TYPE_LABEL[v.vehicle_type]}</div>
-          {v.is_demo && <div className="absolute top-3 right-3 rounded-lg bg-[#c9440c] px-2 py-1 text-xs font-semibold text-white">DEMO</div>}
+          <div className="absolute top-3 left-3 rounded-full bg-panel/90 px-2.5 py-1 text-xs font-bold text-ink shadow-sm backdrop-blur">{VEHICLE_TYPE_LABEL[v.vehicle_type]}</div>
+          {v.is_demo && <div className="absolute top-3 right-3 rounded-full bg-accent-500 px-2.5 py-1 text-xs font-bold text-brand-950">DEMO</div>}
           <div className={`absolute inset-x-0 bottom-0 h-1 ${STATUS_STYLE[v.worst].dot}`} aria-hidden />
         </div>
       </ViewTransition>
       <div className="flex items-center gap-4 p-4">
         <HealthGauge score={v.health} statuses={enabled.map((s) => s.status)} size={68} />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[17px] font-semibold">{v.make_name} {v.model_name}</h3>
+          <h3 className="truncate text-[17px] font-bold">{v.make_name} {v.model_name}</h3>
           <p className="truncate text-sm text-slate-500">{[v.version_name, v.model_year].filter(Boolean).join(" · ") || VEHICLE_TYPE_LABEL[v.vehicle_type]}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2.5"><Plate plate={v.plate} size="sm" /><span className="num text-sm">{formatKm(v.current_km)}</span></div>
         </div>

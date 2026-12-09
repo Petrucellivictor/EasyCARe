@@ -46,14 +46,14 @@ export default async function VehicleBaseAdmin() {
         </Card>
         <div className="space-y-6">
           <Card className="p-5">
-            <h2 className="mb-3 font-semibold">Nova marca</h2>
+            <h2 className="mb-3 font-bold">Nova marca</h2>
             <ActionForm action={saveMake} submitLabel="Cadastrar marca" variant="secondary">
               <Field label="Nome" htmlFor="make_name" required><Input id="make_name" name="name" required /></Field>
               <fieldset className="text-sm"><legend className="mb-1 font-medium">Tipos</legend><div className="flex flex-wrap gap-3">{TYPES.map((t) => <label key={t} className="flex items-center gap-1.5"><input type="checkbox" name="vehicle_types" value={t} className="size-4" />{VEHICLE_TYPE_LABEL[t]}</label>)}</div></fieldset>
             </ActionForm>
           </Card>
           <Card className="p-5">
-            <h2 className="mb-3 font-semibold">Novo modelo</h2>
+            <h2 className="mb-3 font-bold">Novo modelo</h2>
             <ActionForm action={saveModel} submitLabel="Cadastrar modelo" variant="secondary">
               <Field label="Marca" htmlFor="make_id" required><Select id="make_id" name="make_id" required defaultValue=""><option value="" disabled>Selecione</option>{makes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select></Field>
               <Field label="Nome do modelo" htmlFor="model_name" required><Input id="model_name" name="name" required /></Field>
@@ -61,7 +61,7 @@ export default async function VehicleBaseAdmin() {
             </ActionForm>
           </Card>
           <Card className="p-5">
-            <h2 className="mb-3 font-semibold">Nova versão</h2>
+            <h2 className="mb-3 font-bold">Nova versão</h2>
             <ActionForm action={saveVersion} submitLabel="Cadastrar versão" variant="secondary">
               <Field label="Modelo" htmlFor="model_id" required><Select id="model_id" name="model_id" required defaultValue=""><option value="" disabled>Selecione</option>{models.map((m) => <option key={m.id} value={m.id}>{m.make} {m.name}</option>)}</Select></Field>
               <Field label="Nome da versão" htmlFor="version_name" required hint="Igual ao que o usuário digita em “versão” para vincular."><Input id="version_name" name="name" required /></Field>

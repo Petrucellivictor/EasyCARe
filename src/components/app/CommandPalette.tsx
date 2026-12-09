@@ -74,7 +74,7 @@ export function CommandPalette({ vehicles, hasWorkshop, variant = "bar" }: { veh
           <kbd className="num rounded-md px-1.5 py-0.5 text-[11px] ring-1 ring-slate-200">Ctrl K</kbd>
         </button>
       ) : (
-        <button type="button" onClick={show} aria-label="Buscar" className="grid size-11 place-items-center rounded-xl text-white"><Search className="size-5" /></button>
+        <button type="button" onClick={show} aria-label="Buscar" className="grid size-11 place-items-center rounded-[14px] border border-slate-200 bg-panel text-ink"><Search className="size-5" aria-hidden /></button>
       )}
       {open && (
         <div className="fixed inset-0 z-50 bg-black/50 px-4 pt-[12vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>

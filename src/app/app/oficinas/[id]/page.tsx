@@ -47,7 +47,7 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
             {w.phone && <p className="mt-3 flex items-center gap-1.5 text-sm"><Phone className="size-4" aria-hidden /><a href={`tel:${w.phone}`} className="num text-brand-700 underline">{w.phone}</a></p>}
           </Card>
           <Card className="p-5">
-            <h2 className="mb-3 font-semibold">Serviços</h2>
+            <h2 className="mb-3 font-bold">Serviços</h2>
             {svc.length === 0 ? <p className="text-sm text-slate-500">A oficina ainda não publicou a lista de serviços.</p> : (
               <ul className="divide-y divide-slate-200 text-sm">
                 {svc.map((s) => <li key={s.id} className="flex justify-between gap-3 py-2.5"><div><div className="font-medium">{s.name}</div>{s.description && <div className="text-xs text-slate-500">{s.description}</div>}</div>
@@ -56,7 +56,7 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
             )}
           </Card>
           <Card className="p-5">
-            <h2 className="mb-3 font-semibold">Avaliações de clientes</h2>
+            <h2 className="mb-3 font-bold">Avaliações de clientes</h2>
             {(reviews ?? []).length === 0 ? <p className="text-sm text-slate-500">Ainda sem avaliações. Só quem teve o veículo entregue pela oficina pode avaliar.</p> : (
               <ul className="space-y-3 text-sm">
                 {((reviews ?? []) as { id: string; rating: number; comment: string | null; created_at: string }[]).map((rv) => (
@@ -67,7 +67,7 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
           </Card>
         </div>
         <Card className="h-fit p-5">
-          <h2 className="mb-3 font-semibold">Pedir agendamento</h2>
+          <h2 className="mb-3 font-bold">Pedir agendamento</h2>
           {!canManage(ctx.role) ? <Notice tone="info">Peça a um titular, administrador ou gestor da conta para agendar.</Notice>
             : compatible.length === 0 ? <Notice tone="info">{vList.length === 0 ? "Cadastre um veículo para agendar." : "Esta oficina não atende os tipos de veículo da sua garagem."}</Notice> : (
             <ActionForm action={requestAppointment} submitLabel="Enviar pedido" pendingText="Enviando…">

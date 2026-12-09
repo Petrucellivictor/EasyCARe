@@ -10,7 +10,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
           <Link href="/"><Logo light /></Link>
           <nav className="flex items-center gap-2">
             <Link href="/entrar" className="inline-flex min-h-11 items-center rounded-[13px] px-4 text-sm font-semibold text-white/80 transition hover:bg-white/10 hover:text-white">Entrar</Link>
-            <Link href="/cadastro" className={buttonClass("primary")}>Criar conta grátis</Link>
+            <Link href="/cadastro" className={buttonClass("accent")}>Criar conta grátis</Link>
           </nav>
         </div>
       </header>

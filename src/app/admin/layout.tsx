@@ -26,7 +26,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="min-h-dvh">
       <header className="border-b border-white/10 bg-rail text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
-          <Link href="/admin" className="flex items-center gap-2"><Logo light /><span className="rounded-md bg-[#c9440c] px-1.5 py-0.5 text-[11px] font-semibold">ADMIN</span></Link>
+          <Link href="/admin" className="flex items-center gap-2"><Logo light /><span className="rounded-md bg-[#f2b43a] text-[#0e1a2b] px-1.5 py-0.5 text-[11px] font-semibold">ADMIN</span></Link>
           <span className="ml-auto text-sm text-white/60">{ctx.profile?.full_name} · {PLATFORM_ROLE_LABEL[role]}</span>
           <div className="w-60"><ThemeSwitch /></div>
           <Link href="/app" className="text-sm font-semibold text-white/75 hover:text-white">Voltar ao app</Link>

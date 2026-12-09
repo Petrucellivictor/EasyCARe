@@ -33,7 +33,7 @@ export default async function AdminHome() {
         <Stat label="Agendamentos / anúncios" value={`${appts} / ${listings}`} />
       </div>
       <Card className="mt-6 p-5">
-        <h2 className="mb-3 font-semibold">Integrações</h2>
+        <h2 className="mb-3 font-bold">Integrações</h2>
         <ul className="grid gap-2 text-sm sm:grid-cols-2">
           {[["E-mail transacional (Resend)", integrations.email], ["Push (VAPID)", integrations.push], ["Pagamentos (Asaas)", integrations.payments], ["WhatsApp", false]].map(([n, ok]) => (
             <li key={String(n)} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2"><span>{n}</span><span className={ok ? "text-status-ok-ink" : "text-slate-500"}>{ok ? "Configurado" : "Pendente"}</span></li>
@@ -41,7 +41,7 @@ export default async function AdminHome() {
         </ul>
       </Card>
       <Card className="mt-6 p-5">
-        <h2 className="mb-3 font-semibold">Auditoria recente</h2>
+        <h2 className="mb-3 font-bold">Auditoria recente</h2>
         <ul className="divide-y divide-slate-200 text-sm">{(audit ?? []).map((a: { action: string; entity_type: string; created_at: string; actor_id: string | null }, i: number) => (
           <li key={i} className="flex justify-between py-2"><span>{a.entity_type} · {a.action}</span><span className="num text-xs text-slate-500">{formatDate(a.created_at)} · {a.actor_id?.slice(0, 8) ?? "sistema"}</span></li>
         ))}</ul>

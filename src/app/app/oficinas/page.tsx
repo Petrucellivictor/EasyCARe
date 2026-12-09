@@ -52,7 +52,7 @@ export default async function WorkshopsSearchPage({ searchParams }: { searchPara
               <Link key={w.id} href={`/app/oficinas/${w.id}`} className="block focus-visible:outline-none">
                 <Card className="h-full p-5 transition-shadow hover:shadow-md">
                   <div className="flex items-start justify-between gap-2">
-                    <h2 className="font-semibold">{w.name}</h2>
+                    <h2 className="font-bold">{w.name}</h2>
                     <span className="num flex shrink-0 items-center gap-1 text-sm text-amber-600"><Star className="size-4 fill-current" aria-hidden />{r ? `${r.avg_rating} (${r.review_count})` : "novo"}</span>
                   </div>
                   <p className="mt-1 flex items-center gap-1 text-sm text-slate-600"><MapPin className="size-4" aria-hidden /> {[w.district, w.city, w.state].filter(Boolean).join(", ")}</p>

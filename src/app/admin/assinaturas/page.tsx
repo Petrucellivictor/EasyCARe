@@ -89,7 +89,7 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
       {canChange && (
         <div className="mt-6 grid gap-5 lg:grid-cols-2">
           <Card className="p-5">
-            <h2 className="mb-3 text-lg font-semibold">Pagamentos recentes</h2>
+            <h2 className="mb-3 text-lg font-bold">Pagamentos recentes</h2>
             {payments.length === 0 ? <p className="text-sm text-slate-500">Nenhum pagamento registrado.</p> : (
               <ul className="divide-y divide-slate-200 text-sm">{payments.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
@@ -99,7 +99,7 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
             )}
           </Card>
           <Card className="p-5">
-            <h2 className="mb-3 text-lg font-semibold">Histórico de assinaturas</h2>
+            <h2 className="mb-3 text-lg font-bold">Histórico de assinaturas</h2>
             {events.length === 0 ? <p className="text-sm text-slate-500">Nenhum evento registrado.</p> : (
               <ul className="divide-y divide-slate-200 text-sm">{events.map((e) => (
                 <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">

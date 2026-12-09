@@ -58,7 +58,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card className="p-5">
-            <h2 className="mb-3 font-semibold">Orçamento</h2>
+            <h2 className="mb-3 font-bold">Orçamento</h2>
             {pending.length > 0 && decider && !closed ? (
               <ActionForm action={decideQuote} submitLabel="Enviar decisão" pendingText="Enviando…">
                 <input type="hidden" name="so" value={so.id} />
@@ -104,7 +104,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
         <div className="space-y-6">
           {ckList.map((ck) => (
             <Card key={ck.id} className="p-5">
-              <h2 className="mb-2 font-semibold">{CHECKLIST_KIND_LABEL[ck.kind]}</h2>
+              <h2 className="mb-2 font-bold">{CHECKLIST_KIND_LABEL[ck.kind]}</h2>
               <ChecklistView checklist={ck} />
               {!ck.customer_confirmed_at && (
                 <form action={confirmChecklist} className="mt-3">
@@ -118,7 +118,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
 
           {so.status === "delivered" && decider && (
             <Card className="p-5">
-              <h2 className="mb-3 font-semibold">Avaliar atendimento</h2>
+              <h2 className="mb-3 font-bold">Avaliar atendimento</h2>
               {review ? <p className="text-sm">Sua nota: <span className="text-amber-600">{"★".repeat((review as { rating: number }).rating)}</span></p> : (
                 <ActionForm action={submitReview} submitLabel="Enviar avaliação">
                   <input type="hidden" name="so" value={so.id} />
@@ -137,7 +137,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
           )}
 
           <Card className="p-5 text-sm">
-            <h2 className="mb-2 font-semibold">Oficina</h2>
+            <h2 className="mb-2 font-bold">Oficina</h2>
             <p className="font-medium">{so.workshops?.name}</p>
             {so.workshops?.phone && <a href={`tel:${so.workshops.phone}`} className="num text-brand-700 underline">{so.workshops.phone}</a>}
             <p className="mt-2 text-slate-600">Km na entrada: <span className="num">{formatKm(so.entry_km)}</span></p>

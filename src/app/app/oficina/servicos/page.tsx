@@ -44,14 +44,14 @@ export default async function ServicesPage() {
           {list.length === 0 ? <EmptyState title="Nenhum serviço cadastrado" /> : list.map((s) => (
             <Card key={s.id} className={`p-5 ${s.is_active ? "" : "opacity-60"}`}>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <div><h3 className="font-semibold">{s.name}</h3><p className="num text-sm text-slate-600">{s.price_from_cents != null ? `a partir de ${formatBRL(s.price_from_cents)}` : "sob orçamento"}{s.duration_minutes ? ` · ${s.duration_minutes} min` : ""}</p></div>
+                <div><h3 className="font-bold">{s.name}</h3><p className="num text-sm text-slate-600">{s.price_from_cents != null ? `a partir de ${formatBRL(s.price_from_cents)}` : "sob orçamento"}{s.duration_minutes ? ` · ${s.duration_minutes} min` : ""}</p></div>
                 {manage && <form action={toggleService}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="active" value={s.is_active ? "0" : "1"} /><button className={buttonClass("ghost")}>{s.is_active ? "Desativar" : "Reativar"}</button></form>}
               </div>
               {manage && <details><summary className="cursor-pointer text-sm text-brand-700">Editar</summary><div className="mt-3"><ServiceForm s={s} catalog={cat} /></div></details>}
             </Card>
           ))}
         </div>
-        {manage && <Card className="h-fit p-5"><h2 className="mb-3 font-semibold">Novo serviço</h2><ServiceForm catalog={cat} /></Card>}
+        {manage && <Card className="h-fit p-5"><h2 className="mb-3 font-bold">Novo serviço</h2><ServiceForm catalog={cat} /></Card>}
       </div>
     </>
   );

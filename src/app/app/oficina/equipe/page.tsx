@@ -41,7 +41,7 @@ export default async function TeamPage() {
         </Card>
         {isOwner && (
           <Card className="h-fit p-5">
-            <h2 className="mb-1 font-semibold">Adicionar pessoa</h2>
+            <h2 className="mb-1 font-bold">Adicionar pessoa</h2>
             <p className="mb-3 text-sm text-slate-600">A pessoa precisa ter uma conta no EasyCARe com este e-mail.</p>
             <ActionForm action={addEmployee} submitLabel="Adicionar">
               <Field label="E-mail" htmlFor="email" required><Input id="email" name="email" type="email" required /></Field>

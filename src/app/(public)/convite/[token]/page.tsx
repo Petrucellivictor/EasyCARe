@@ -31,12 +31,12 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
       <Card className="p-6">
         {!inv ? (
           <>
-            <h1 className="mb-2 text-xl font-semibold">Convite não encontrado</h1>
+            <h1 className="mb-2 text-xl font-extrabold">Convite não encontrado</h1>
             <p className="text-sm text-slate-600">O link pode estar incompleto ou o convite foi cancelado. Peça um novo convite a quem enviou.</p>
           </>
         ) : (
           <>
-            <h1 className="mb-2 text-xl font-semibold">Convite para {inv.org_name}</h1>
+            <h1 className="mb-2 text-xl font-extrabold">Convite para {inv.org_name}</h1>
             <p className="mb-4 text-sm text-slate-600">
               {inv.inviter_name ?? "Um membro"} convidou <strong>{inv.email}</strong> para participar como <strong>{ROLE_LABEL[inv.role]}</strong>.
             </p>

@@ -59,12 +59,12 @@ export default async function WorkshopReports() {
       ) : (
         <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <Card className="p-5 sm:p-6">
-            <h2 className="mb-1 text-lg font-semibold">Faturamento por mês</h2>
+            <h2 className="mb-1 text-lg font-bold">Faturamento por mês</h2>
             <p className="mb-4 text-sm text-slate-500">Mão de obra e peças de OS entregues.</p>
             <MonthlyBars data={chart} />
           </Card>
           <Card className="p-5 sm:p-6">
-            <h2 className="mb-4 text-lg font-semibold">Ordens em andamento</h2>
+            <h2 className="mb-4 text-lg font-bold">Ordens em andamento</h2>
             <ul className="space-y-3">
               {pipeline.map(({ s, n }) => (
                 <li key={s} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm">
@@ -75,7 +75,7 @@ export default async function WorkshopReports() {
             </ul>
           </Card>
           <Card className="p-5 sm:p-6 lg:col-span-2">
-            <h2 className="mb-4 text-lg font-semibold">Serviços que mais faturam</h2>
+            <h2 className="mb-4 text-lg font-bold">Serviços que mais faturam</h2>
             {topServices.length === 0 ? <p className="text-sm text-slate-500">Sem serviços entregues no período.</p> : <HorizontalBars data={topServices} />}
           </Card>
         </div>

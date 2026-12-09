@@ -38,7 +38,7 @@ export function VehicleForm({ action, vehicle, submitLabel }: {
       </fieldset>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <h2 className="col-span-full text-sm font-semibold">Identificação</h2>
+        <h2 className="col-span-full text-sm font-bold">Identificação</h2>
         <Field label="Marca" htmlFor="make_name" required error={fe.make_name}><Input id="make_name" name="make_name" defaultValue={vehicle?.make_name} required maxLength={60} placeholder="Ex.: Volkswagen" /></Field>
         <Field label="Modelo" htmlFor="model_name" required error={fe.model_name}><Input id="model_name" name="model_name" defaultValue={vehicle?.model_name} required maxLength={80} placeholder="Ex.: Gol" /></Field>
         <Field label="Versão" htmlFor="version_name" error={fe.version_name}><Input id="version_name" name="version_name" defaultValue={vehicle?.version_name ?? ""} maxLength={120} placeholder="Ex.: 1.0 MPI Trendline" /></Field>
@@ -64,7 +64,7 @@ export function VehicleForm({ action, vehicle, submitLabel }: {
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <h2 className="col-span-full text-sm font-semibold">Uso e quilometragem</h2>
+        <h2 className="col-span-full text-sm font-bold">Uso e quilometragem</h2>
         {isEdit ? (
           <input type="hidden" name="current_km" value={vehicle!.current_km} />
         ) : (

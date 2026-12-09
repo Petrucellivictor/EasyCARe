@@ -9,11 +9,11 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const { next, erro } = await searchParams;
   return (
     <>
-      <h1 className="text-[32px] leading-[1.05] font-semibold tracking-[-0.03em]">Entrar</h1>
+      <h1 className="text-[32px] leading-[1.05] font-extrabold tracking-[-0.03em]">Entrar</h1>
       <p className="mt-1 mb-6 text-sm text-slate-600">Acesse sua garagem EasyCARe.</p>
       {erro && <div className="mb-4"><Notice tone="error">O link expirou ou é inválido. Solicite um novo.</Notice></div>}
       <SignInForm next={next} />
-      <p className="mt-6 text-center text-sm text-slate-600">Ainda não tem conta? <Link href="/cadastro" className="font-medium text-brand-700 hover:underline">Criar conta grátis</Link></p>
+      <p className="mt-6 text-center text-sm text-slate-600">Ainda não tem conta? <Link href="/cadastro" className="font-medium text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Criar conta grátis</Link></p>
     </>
   );
 }

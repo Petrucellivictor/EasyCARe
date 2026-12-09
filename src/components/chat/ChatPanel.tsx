@@ -19,7 +19,7 @@ export async function ChatPanel({ supabase, serviceOrderId, userId, otherLabel, 
   const messages = (data ?? []) as Msg[];
   return (
     <Card className="p-5">
-      <h2 className="mb-3 flex items-center gap-2 font-semibold"><MessageSquare className="size-5 text-brand-600" aria-hidden /> Conversa</h2>
+      <h2 className="mb-3 flex items-center gap-2 font-bold"><MessageSquare className="size-5 text-brand-600" aria-hidden /> Conversa</h2>
       {messages.length === 0 ? <p className="mb-4 text-sm text-slate-500">Nenhuma mensagem ainda.</p> : (
         <ol className="mb-4 max-h-96 space-y-2 overflow-y-auto pr-1" aria-label="Mensagens">
           {messages.map((m) => {

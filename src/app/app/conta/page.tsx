@@ -49,7 +49,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <div className="space-y-6 lg:col-span-2">
           <Card className="p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 font-semibold"><Users className="size-5 text-brand-600" aria-hidden /> Pessoas em {ctx.org.name}</h2>
+              <h2 className="flex items-center gap-2 font-bold"><Users className="size-5 text-brand-600" aria-hidden /> Pessoas em {ctx.org.name}</h2>
               <span className="num text-sm text-slate-600">{used}{maxMembers != null ? ` de ${maxMembers}` : ""} no plano {ctx.plan?.name}</span>
             </div>
             {membersError ? <Notice tone="error">Não foi possível carregar os membros.</Notice> : (
@@ -105,7 +105,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
           {isAdmin && (
             <Card className="p-5">
-              <h2 className="mb-1 font-semibold">Convidar pessoa</h2>
+              <h2 className="mb-1 font-bold">Convidar pessoa</h2>
               <p className="mb-4 text-sm text-slate-600">A pessoa precisa entrar (ou se cadastrar) com o mesmo e-mail convidado.</p>
               {full ? (
                 <Notice tone="warn">O plano {ctx.plan?.name} permite até {maxMembers} pessoa(s) nesta conta. Faça upgrade em <Link className="underline" href="/app/assinatura">Assinatura</Link> para convidar mais.</Notice>
@@ -127,7 +127,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
         <div className="space-y-6">
           <Card className="p-5">
-            <h2 className="mb-3 flex items-center gap-2 font-semibold"><Building2 className="size-5 text-brand-600" aria-hidden /> Suas contas</h2>
+            <h2 className="mb-3 flex items-center gap-2 font-bold"><Building2 className="size-5 text-brand-600" aria-hidden /> Suas contas</h2>
             <ul className="space-y-2">
               {ctx.memberships.map((m) => {
                 const active = m.org_id === ctx.org.id;
@@ -153,7 +153,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
           {isAdmin && (
             <Card className="p-5">
-              <h2 className="mb-3 font-semibold">Nome da conta</h2>
+              <h2 className="mb-3 font-bold">Nome da conta</h2>
               <ActionForm action={renameOrg} submitLabel="Salvar" variant="secondary">
                 <Field label="Nome" htmlFor="org_name"><Input id="org_name" name="name" defaultValue={ctx.org.name} required /></Field>
               </ActionForm>
@@ -161,7 +161,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           )}
 
           <Card className="p-5">
-            <h2 className="mb-1 font-semibold">Nova conta</h2>
+            <h2 className="mb-1 font-bold">Nova conta</h2>
             <p className="mb-3 text-sm text-slate-600">Para separar os veículos da família ou da empresa, cada uma com seu plano.</p>
             <ActionForm action={createOrg} submitLabel="Criar conta" variant="secondary">
               <Field label="Nome" htmlFor="new_org_name" required><Input id="new_org_name" name="name" placeholder="Ex.: Transportes Silva" required /></Field>

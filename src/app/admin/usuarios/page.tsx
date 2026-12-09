@@ -51,7 +51,7 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
                   const self = u.id === ctx.user.id;
                   return (
                     <tr key={u.id} className="align-top transition-colors hover:bg-slate-50">
-                      <td className="px-4 py-3"><div className="font-semibold">{u.full_name || "Sem nome"} {u.is_demo && <span className="ml-1 rounded bg-accent-600 px-1.5 text-[11px] font-semibold text-white">DEMO</span>}</div>
+                      <td className="px-4 py-3"><div className="font-semibold">{u.full_name || "Sem nome"} {u.is_demo && <span className="ml-1 rounded bg-accent-500 px-1.5 text-[11px] font-semibold text-brand-950">DEMO</span>}</div>
                         <div className="text-slate-500">{u.email}</div><div className="text-xs text-slate-500">desde {formatDate(u.created_at)}</div></td>
                       <td className="px-4 py-3">
                         {isSuper && !self ? (
@@ -68,7 +68,7 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
                       <td className="px-4 py-3">
                         {!self && !u.deleted_at && (
                           <details className="group">
-                            <summary className="inline-flex min-h-10 cursor-pointer list-none items-center text-sm font-semibold text-brand-700 hover:underline">{banned ? "Liberar acesso" : "Bloquear acesso"}</summary>
+                            <summary className="inline-flex min-h-10 cursor-pointer list-none items-center text-sm font-semibold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">{banned ? "Liberar acesso" : "Bloquear acesso"}</summary>
                             <div className="mt-2 w-72 animate-fade-up rounded-[14px] bg-slate-50 p-3 ring-1 ring-slate-200">
                               <ActionForm action={setUserAccess} submitLabel={banned ? "Liberar" : "Bloquear"} variant={banned ? "primary" : "danger"}>
                                 <input type="hidden" name="id" value={u.id} /><input type="hidden" name="block" value={banned ? "0" : "1"} />

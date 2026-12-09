@@ -40,7 +40,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <h2 className="mb-3 font-semibold">Agendamentos</h2>
+          <h2 className="mb-3 font-bold">Agendamentos</h2>
           {apList.length === 0 ? <EmptyState icon={<CalendarClock className="size-6" />} title="Nenhum agendamento" /> : (
             <ul className="divide-y divide-slate-200 text-sm">
               {[...active, ...past.slice(0, 10)].map((a) => (
@@ -67,7 +67,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
         </Card>
 
         <Card className="p-5">
-          <h2 className="mb-3 font-semibold">Ordens de serviço</h2>
+          <h2 className="mb-3 font-bold">Ordens de serviço</h2>
           {soList.length === 0 ? <p className="text-sm text-slate-500">Quando a oficina receber seu veículo, a OS aparece aqui com orçamento, andamento e conversa.</p> : (
             <ul className="divide-y divide-slate-200 text-sm">
               {soList.map((s) => (
@@ -85,7 +85,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
       </div>
 
       <Card className="mt-6 p-5">
-        <h2 className="mb-1 font-semibold">Oficinas com acesso aos seus veículos</h2>
+        <h2 className="mb-1 font-bold">Oficinas com acesso aos seus veículos</h2>
         <p className="mb-3 text-sm text-slate-600">Você controla o que cada oficina vê. Revogar impede novas consultas; o que já foi registrado na OS permanece.</p>
         {grantList.length === 0 ? <p className="text-sm text-slate-500">Nenhuma autorização ativa.</p> : (
           <ul className="divide-y divide-slate-200 text-sm">

@@ -12,7 +12,7 @@ export function SignInForm({ next }: { next?: string }) {
       <input type="hidden" name="next" value={next ?? "/app"} />
       <Field label="E-mail" htmlFor="email"><Input id="email" name="email" type="email" autoComplete="email" required /></Field>
       <Field label="Senha" htmlFor="password"><Input id="password" name="password" type="password" autoComplete="current-password" required /></Field>
-      <div className="text-right text-sm"><Link href="/recuperar-senha" className="text-brand-700 hover:underline">Esqueci minha senha</Link></div>
+      <div className="text-right text-sm"><Link href="/recuperar-senha" className="text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Esqueci minha senha</Link></div>
       <FormError message={state?.error} />
       <SubmitButton className="w-full" pendingText="Entrando…">Entrar</SubmitButton>
     </form>

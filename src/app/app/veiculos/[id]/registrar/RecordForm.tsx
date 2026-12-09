@@ -26,7 +26,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
   return (
     <form action={formAction} className="space-y-8">
       <section>
-        <h2 className="mb-1 text-sm font-semibold">Quais itens foram feitos?</h2>
+        <h2 className="mb-1 text-sm font-bold">Quais itens foram feitos?</h2>
         <p className="mb-3 text-xs text-slate-500">Cada item selecionado reinicia o seu ciclo de manutenção a partir desta data e quilometragem.</p>
         <div className="space-y-4">
           {systems.map((sys) => (
@@ -66,7 +66,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
 
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Peças utilizadas</h2>
+          <h2 className="text-sm font-bold">Peças utilizadas</h2>
           <button type="button" onClick={() => setParts((p) => [...p, Date.now()])} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm text-brand-700 hover:bg-brand-50"><Plus className="size-4" /> Adicionar peça</button>
         </div>
         {parts.length === 0 && <p className="text-xs text-slate-500">Opcional: marca, referência e garantia ajudam no controle de garantias.</p>}
@@ -85,7 +85,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">
-        <h2 className="text-sm font-semibold sm:col-span-2">Anexos</h2>
+        <h2 className="text-sm font-bold sm:col-span-2">Anexos</h2>
         <Field label="Arquivos" htmlFor="files" hint="Notas fiscais, recibos, OS, laudos, fotos e garantias. PDF ou imagem, até 15 MB cada.">
           <Input id="files" name="files" type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" />
         </Field>

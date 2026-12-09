@@ -27,7 +27,7 @@ export default async function AdminWorkshops({ searchParams }: { searchParams: P
           {list.map((w) => (
             <Card key={w.id} className="flex flex-wrap items-start justify-between gap-4 p-5 text-sm">
               <div className="min-w-0">
-                <h2 className="font-semibold">{w.name} {w.legal_name && <span className="font-normal text-slate-500">· {w.legal_name}</span>}</h2>
+                <h2 className="font-bold">{w.name} {w.legal_name && <span className="font-normal text-slate-500">· {w.legal_name}</span>}</h2>
                 <p className="num text-slate-600">CNPJ {w.cnpj ? w.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : "não informado"}</p>
                 <p className="text-slate-600">{[w.street, w.number, w.district, w.city, w.state].filter(Boolean).join(", ")} · {w.phone ?? "sem telefone"} · {w.email ?? "sem e-mail"}</p>
                 <p className="text-xs text-slate-500">Atende: {w.vehicle_types.map((t) => VEHICLE_TYPE_LABEL[t]).join(", ")} · cadastrada em {formatDate(w.created_at)}</p>

@@ -88,7 +88,16 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 **Decisões:**
 - Conceito: o app se comporta como o painel de um veículo. Azul "ponteiro" para o que a pessoa controla, laranja "sinal" para o que pede ação, luzes de estado com ícone do sistema (motor, freios...). Urgente e vencida pulsam.
 - Temas claro e escuro. Cada token em `globals.css` é `light-dark(claro, escuro)`; o `<html>` segue o sistema e `data-theme` (salvo em `localStorage`, aplicado antes da pintura) força um tema. A barra lateral e os palcos de veículo são escuros nos dois temas.
-- Tipografia: Instrument Sans (texto e títulos de 32–64 px, tracking negativo) e JetBrains Mono (km, placas, valores).
+- Tipografia (substituída no DT-012): Instrument Sans (texto e títulos de 32–64 px, tracking negativo) e JetBrains Mono (km, placas, valores).
 - Componentes próprios: placa Mercosul, odômetro com dígitos rolantes, anel de saúde segmentado por item do plano, "estrada da manutenção" em escala real de km, luz de estado, busca rápida Ctrl K.
 - Movimento: entradas em sequência (600 ms, +70 ms), troca de tela com `<ViewTransition>` do React (veículo "voa" do cartão para o cabeçalho), curva `cubic-bezier(.2,.8,.2,1)`. Tudo desliga com "reduzir movimento".
 - Laranja de botão escurecido (`#c2410c`) para manter contraste AA com texto branco.
+
+## DT-012 — Visual "Marinho e dourado" (evolui o DT-011)
+- Origem: imagem de referência do Victor (11 telas mobile) e prévia aprovada em 2026-12-09 (https://claude.ai/artifact/EyFjFEvw9vnukoYUk6Fg1Z).
+- Paleta: marinho `#0e1a2b` (marca, botões principais, cartões de destaque, menu lateral) e dourado `#f2b43a` (o que pede ação). Fundo claro `#f5f6f8`; tema escuro em azul-noite. Substitui o azul `#1d4ed8` e o laranja `#ea580c`.
+- Contraste: dourado é sempre preenchimento com texto marinho; como texto sobre fundo claro usa `#9a5b00`/`#7a4e00` (AA). Links ganham sublinhado dourado para não depender só da cor.
+- Tipografia: Plus Jakarta Sans (títulos em 800) + JetBrains Mono para km, placas e valores.
+- Celular: cabeçalho claro com busca e alertas e menu inferior fixo (Início, Veículos, Histórico, Alertas, Mais). Na área da oficina o menu troca para Painel, Agenda, Serviços e Clientes.
+- Veículos ilustrados em "estúdio" (carroceria prata, vidros marinho, farol dourado) até o dono enviar foto.
+- As cores de estado da manutenção (verde, azul, amarelo, laranja, vermelho, cinza) não mudam.
