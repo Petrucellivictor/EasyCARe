@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { recomputeVehicleSchedules } from "@/lib/maintenance/service";
 import { buildMaintenanceMessage, dedupeKey, notificationTrigger, DEFAULT_PREFS, type NotificationPrefs } from "@/lib/maintenance/notifications";
 import { sendEmail, sendPush } from "./channels";
-import { vehicleLabel } from "@/lib/format";
+import { todayIso, vehicleLabel } from "@/lib/format";
+import { deadlineDedupeKey, deadlineMessage, deadlineStatus, deadlineTrigger } from "@/lib/deadlines";
 
 interface Prefs { user_id: string; in_app: boolean; email: boolean; push: boolean; days_before: number[]; km_before: number[]; overdue_repeat_days: number }
 
@@ -74,6 +75,59 @@ async function processVehicle(admin: SupabaseClient, vehicleId: string, orgId: s
     }
   }
   return out;
+}
+
+interface OpenDeadline {
+  id: string; org_id: string; vehicle_id: string; title: string; due_on: string;
+  vehicles: { make_name: string; model_name: string; model_year: number | null; archived_at: string | null } | null;
+}
+
+/**
+ * Avisos de prazos (licenciamento, IPVA, seguro...): 30, 15, 7, 1 e 0 dias antes
+ * e a cada 7 dias depois de vencido. Sem duplicar (dedupe_key único no banco).
+ */
+export async function runDeadlinesJob(admin: SupabaseClient, today: string = todayIso()) {
+  const summary = { deadlines: 0, notifications: 0, emails: 0, pushes: 0, skipped: 0, errors: [] as string[] };
+  const horizon = new Date(Date.parse(`${today}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
+  const { data, error } = await admin.from("vehicle_deadlines")
+    .select("id, org_id, vehicle_id, title, due_on, vehicles(make_name, model_name, model_year, archived_at)")
+    .is("completed_at", null).is("canceled_at", null).lte("due_on", horizon).order("due_on").limit(5000);
+  if (error) throw error;
+  const memberCache = new Map<string, string[]>();
+  for (const d of (data ?? []) as unknown as OpenDeadline[]) {
+    if (!d.vehicles || d.vehicles.archived_at) continue;
+    summary.deadlines++;
+    const { days } = deadlineStatus(d.due_on, today);
+    const code = deadlineTrigger(days);
+    if (!code) continue;
+    try {
+      let userIds = memberCache.get(d.org_id);
+      if (!userIds) {
+        const { data: members } = await admin.from("organization_members").select("user_id").eq("org_id", d.org_id).in("role", ["owner", "admin", "manager", "driver"]);
+        userIds = (members ?? []).map((m: { user_id: string }) => m.user_id);
+        memberCache.set(d.org_id, userIds);
+      }
+      const msg = deadlineMessage({ title: d.title, vehicleLabel: vehicleLabel(d.vehicles), dueOn: d.due_on, days });
+      const link = `/app/veiculos/${d.vehicle_id}?aba=prazos`;
+      for (const userId of userIds) {
+        const { data: inserted, error: insErr } = await admin.from("notifications").insert({
+          user_id: userId, org_id: d.org_id, vehicle_id: d.vehicle_id, deadline_id: d.id, kind: "document_expiring",
+          title: msg.title, body: msg.body, link, dedupe_key: deadlineDedupeKey(userId, d.id, d.due_on, code),
+          data: { trigger: code, due_on: d.due_on },
+        }).select("id").single();
+        if (insErr) {
+          if (insErr.code === "23505") continue;
+          throw insErr;
+        }
+        summary.notifications++;
+        const { data: p } = await admin.from("notification_preferences").select("*").eq("user_id", userId).maybeSingle();
+        await deliver(admin, inserted.id as string, userId, (p as Prefs | null) ?? undefined, msg, link, summary);
+      }
+    } catch (e) {
+      summary.errors.push(`${d.id}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return summary;
 }
 
 async function deliver(

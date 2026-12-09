@@ -75,6 +75,11 @@ begin
   insert into public.workshop_services (workshop_id, catalog_id, name, description, duration_minutes) values
     ('22222222-2222-4222-8222-222222222222', v_oil, 'Troca de óleo (demo)', 'Exemplo de serviço; preço sob orçamento.', 45),
     ('22222222-2222-4222-8222-222222222222', v_pads, 'Revisão de freios (demo)', 'Exemplo de serviço; preço sob orçamento.', 90);
+  -- Prazos de demonstração (datas fictícias, relativas a hoje)
+  insert into public.vehicle_deadlines (vehicle_id, org_id, kind, title, due_on, notes) values
+    (v_car, v_org, 'licensing', 'Licenciamento (demo)', current_date + 18, 'Data fictícia de demonstração.'),
+    (v_car, v_org, 'insurance', 'Seguro (demo)', current_date + 120, 'Data fictícia de demonstração.'),
+    (v_moto, v_org, 'ipva', 'IPVA (demo)', current_date + 5, 'Data fictícia de demonstração.');
   perform set_config('request.jwt.claim.sub', '', true);
 end $$;
 

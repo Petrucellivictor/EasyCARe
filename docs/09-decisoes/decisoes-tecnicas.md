@@ -101,3 +101,10 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - Celular: cabeçalho claro com busca e alertas e menu inferior fixo (Início, Veículos, Histórico, Alertas, Mais). Na área da oficina o menu troca para Painel, Agenda, Serviços e Clientes.
 - Veículos ilustrados em "estúdio" (carroceria prata, vidros marinho, farol verde-água) até o dono enviar foto.
 - As cores de estado da manutenção (verde, azul, amarelo, laranja, vermelho, cinza) não mudam.
+
+## DT-013 — Prazos do veículo (licenciamento, IPVA, seguro, inspeção)
+- Tabela `vehicle_deadlines` separada de `vehicle_documents`: um prazo existe mesmo sem arquivo (ex.: data do licenciamento pelo calendário do Detran). Pode apontar para um documento enviado.
+- Datas sempre informadas pelo dono; nada é estimado (regra 5).
+- Regras no banco (gatilho `tg_deadline_rules`): conta e autor vêm do veículo/sessão, tipo e origem imutáveis, prazo concluído/cancelado fica congelado, um prazo aberto por tipo e veículo (exceto "outro"). Sem política de exclusão: cancelamento exige motivo e fica no histórico. Auditoria por `tg_audit`.
+- `complete_deadline(prazo, próxima_data)` conclui e, se informado, cria a renovação ligada (`renews_id`) na mesma transação.
+- Avisos no job diário (`/api/cron/maintenance`): 30, 15, 7, 1 e 0 dias antes e a cada 7 dias depois de vencido, tipo `document_expiring`. A chave antiduplicação inclui a data, então corrigir a data reabre os avisos.

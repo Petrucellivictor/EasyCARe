@@ -16,7 +16,7 @@ const BASE: Cmd[] = [
   { id: "find", label: "Encontrar oficinas", hint: "Tela", href: "/app/oficinas", keywords: "mecânico agendar" },
   { id: "appt", label: "Agendamentos e OS", hint: "Tela", href: "/app/agendamentos", keywords: "orçamento ordem de serviço aprovar" },
   { id: "rep", label: "Relatórios", hint: "Tela", href: "/app/relatorios", keywords: "gastos custos" },
-  { id: "notif", label: "Notificações", hint: "Tela", href: "/app/notificacoes" },
+  { id: "notif", label: "Alertas", hint: "Tela", href: "/app/notificacoes" },
   { id: "acc", label: "Conta e membros", hint: "Tela", href: "/app/conta", keywords: "convidar família frota" },
   { id: "sub", label: "Assinatura", hint: "Tela", href: "/app/assinatura", keywords: "plano pagamento" },
   { id: "cfg", label: "Configurações", hint: "Tela", href: "/app/configuracoes", keywords: "senha segurança mfa" },

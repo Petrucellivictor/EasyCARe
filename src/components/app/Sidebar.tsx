@@ -19,7 +19,7 @@ const NAV: NavItem[] = [
   { href: "/app/oficinas", label: "Encontrar oficinas", icon: MapPin },
   { href: "/app/agendamentos", label: "Agendamentos e OS", icon: CalendarClock },
   { href: "/app/relatorios", label: "Relatórios", icon: ChartColumn },
-  { href: "/app/notificacoes", label: "Notificações", icon: Bell },
+  { href: "/app/notificacoes", label: "Alertas", icon: Bell },
   { href: "/app/conta", label: "Conta e membros", icon: Users },
   { href: "/app/assinatura", label: "Assinatura", icon: CreditCard },
   { href: "/app/configuracoes", label: "Configurações", icon: Settings },

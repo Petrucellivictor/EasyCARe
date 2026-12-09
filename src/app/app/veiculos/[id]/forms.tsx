@@ -4,6 +4,7 @@ import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { buttonClass } from "@/components/ui/primitives";
 import { DOC_TYPE_LABEL } from "@/lib/labels";
+import { DEADLINE_KINDS, DEADLINE_KIND_LABEL } from "@/lib/deadlines";
 
 type State = { error?: string; ok?: string } | undefined;
 type Act = (s: State, f: FormData) => Promise<State>;
@@ -116,5 +117,59 @@ export function ToggleSwitch({ action, enabled, label }: { action: (v: boolean) 
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${on ? "bg-brand-600" : "bg-slate-300"}`}>
       <span className={`inline-block size-5 rounded-full bg-panel shadow transition ${on ? "translate-x-5" : "translate-x-0.5"}`} />
     </button>
+  );
+}
+
+export function DeadlineForm({ action, documents }: { action: Act; documents: { id: string; title: string }[] }) {
+  return (
+    <ActionForm action={action} submitLabel="Cadastrar prazo">
+      <Field label="Tipo" htmlFor="dl_kind" required>
+        <Select id="dl_kind" name="kind" defaultValue="licensing">
+          {DEADLINE_KINDS.map((k) => <option key={k} value={k}>{DEADLINE_KIND_LABEL[k]}</option>)}
+        </Select>
+      </Field>
+      <Field label="Nome (opcional)" htmlFor="dl_title" hint="Ex.: Licenciamento 2027. Sem nome, usamos o tipo."><Input id="dl_title" name="title" maxLength={120} /></Field>
+      <Field label="Vence em" htmlFor="dl_due" required hint="Use a data do documento ou do calendário do Detran."><Input id="dl_due" name="due_on" type="date" required /></Field>
+      {documents.length > 0 && (
+        <Field label="Documento relacionado (opcional)" htmlFor="dl_doc">
+          <Select id="dl_doc" name="document_id" defaultValue="">
+            <option value="">Nenhum</option>
+            {documents.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+          </Select>
+        </Field>
+      )}
+      <Field label="Observações (opcional)" htmlFor="dl_notes"><Textarea id="dl_notes" name="notes" rows={2} maxLength={500} /></Field>
+    </ActionForm>
+  );
+}
+
+export function DeadlineActions({ complete, reschedule, cancel, dueOn }: { complete: Act; reschedule: Act; cancel: Act; dueOn: string }) {
+  const [mode, setMode] = useState<"none" | "done" | "date" | "cancel">("none");
+  const btn = "inline-flex min-h-11 items-center rounded-[12px] px-3 text-sm font-semibold transition-colors";
+  return (
+    <div className="w-full">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ações do prazo">
+        <button type="button" aria-expanded={mode === "done"} onClick={() => setMode(mode === "done" ? "none" : "done")} className={`${btn} ${mode === "done" ? "bg-accent-500 text-brand-950" : "bg-accent-50 text-accent-700 hover:brightness-95"}`}>Concluir</button>
+        <button type="button" aria-expanded={mode === "date"} onClick={() => setMode(mode === "date" ? "none" : "date")} className={`${btn} text-slate-600 hover:bg-slate-100`}>Corrigir data</button>
+        <button type="button" aria-expanded={mode === "cancel"} onClick={() => setMode(mode === "cancel" ? "none" : "cancel")} className={`${btn} text-slate-600 hover:bg-slate-100`}>Cancelar</button>
+      </div>
+      {mode === "done" && (
+        <ActionForm action={complete} submitLabel="Confirmar conclusão" variant="accent" className="mt-3 rounded-[14px] bg-slate-50 p-3">
+          <Field label="Próximo vencimento (opcional)" htmlFor="next_due" hint="Informe para já criar o prazo do próximo período.">
+            <Input id="next_due" name="next_due" type="date" min={dueOn} />
+          </Field>
+        </ActionForm>
+      )}
+      {mode === "date" && (
+        <ActionForm action={reschedule} submitLabel="Salvar data" variant="secondary" className="mt-3 rounded-[14px] bg-slate-50 p-3">
+          <Field label="Nova data" htmlFor="due_fix"><Input id="due_fix" name="due_on" type="date" required defaultValue={dueOn} /></Field>
+        </ActionForm>
+      )}
+      {mode === "cancel" && (
+        <ActionForm action={cancel} submitLabel="Cancelar prazo" variant="danger" className="mt-3 rounded-[14px] bg-red-50/50 p-3">
+          <Field label="Motivo" htmlFor="dl_reason" hint="O prazo continua no histórico, marcado como cancelado."><Input id="dl_reason" name="reason" required minLength={5} /></Field>
+        </ActionForm>
+      )}
+    </div>
   );
 }

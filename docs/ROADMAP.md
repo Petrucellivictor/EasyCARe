@@ -50,5 +50,14 @@ Visão geral, planos/preços (inclui limite de pessoas), aprovação de oficinas
 "Painel de instrumentos" (DT-011): temas claro/escuro, animações e transições, componentes próprios.
 Visual "Marinho e verde-água" (DT-012): azul-marinho, azul-claro, verde-água e branco da referência do Victor, menu inferior no celular, veículos em estúdio.
 
+## Melhorias de 09/12 ✅
+| Item | Situação |
+|---|---|
+| Prazos do veículo (licenciamento, IPVA, seguro, inspeção, tacógrafo, ANTT, extintor) com conclusão, renovação e cancelamento justificado | ✅ (DT-013) |
+| Avisos de vencimento de prazos sem duplicidade | ✅ (e-mail/push dependem de credenciais) |
+| Central de alertas com abas (manutenção, documentos, oficina, conta) | ✅ |
+| Boas-vindas em 3 passos para conta sem veículo | ✅ |
+| Painel da oficina com faturamento do mês (12 meses) e agenda de hoje | ✅ |
+
 ## Etapa 5 — Avançado ⏳
 Classificados (estrutura e criptografia de RENAVAM/chassi prontas), verificação documental, GPS/OBD-II (estrutura de telemetria e consentimento pronta), APIs externas, IA de apoio ao diagnóstico.

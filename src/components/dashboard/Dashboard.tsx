@@ -1,20 +1,25 @@
 /** Tela inicial do proprietário. Recebe os dados já carregados (a página busca no Supabase). */
 import Link from "next/link";
-import { Plus, Wrench, Gauge, Warehouse, Wallet, ScrollText, FileText, MapPin, ChevronRight } from "lucide-react";
+import { CalendarClock, Plus, Wrench, Gauge, Wallet, ScrollText, FileText, MapPin, ChevronRight } from "lucide-react";
 import { nextDue, type VehicleWithStatus } from "@/lib/queries";
-import { Card, EmptyState, LinkButton, Notice } from "@/components/ui/primitives";
+import { Card, LinkButton, Notice } from "@/components/ui/primitives";
 import { StatusBadge, StatusLegend } from "@/components/maintenance/status";
 import { StatusLight } from "@/components/maintenance/StatusLight";
 import { MaintenanceRoad } from "@/components/maintenance/MaintenanceRoad";
 import { STATUS_SEVERITY } from "@/lib/maintenance/engine";
 import { VehicleCard } from "@/components/vehicle/VehicleCard";
 import { Silhouette } from "@/components/vehicle/Silhouette";
+import { Welcome } from "./Welcome";
 import { STATUS_STYLE } from "@/lib/labels";
+import { deadlineStatus } from "@/lib/deadlines";
 import { formatBRL, formatDate, formatKm, relativeDays, todayIso, vehicleLabel } from "@/lib/format";
 
-export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, canAddVehicle }: {
-  senha: boolean; firstName?: string; vehicles: VehicleWithStatus[]; awaiting: number; monthSpend: number; canAddVehicle: boolean;
+export interface DashboardDeadline { id: string; title: string; due_on: string; vehicle_id: string; vehicleName: string }
+
+export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, canAddVehicle, deadlines = [] }: {
+  senha: boolean; firstName?: string; vehicles: VehicleWithStatus[]; awaiting: number; monthSpend: number; canAddVehicle: boolean; deadlines?: DashboardDeadline[];
 }) {
+  const todayStr = todayIso();
   const all = vehicles.flatMap((v) => v.schedules.filter((s) => s.is_enabled).map((s) => ({ ...s, vehicle: v })));
   const count = (st: string[]) => all.filter((s) => st.includes(s.status)).length;
   const next = nextDue(all);
@@ -65,9 +70,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
       </header>
 
       {vehicles.length === 0 ? (
-        <EmptyState icon={<Warehouse className="size-6" />} title="Bem-vindo ao EasyCARe"
-          description="Cadastre seu primeiro veículo (carro, moto, caminhão, ônibus...) e informe a quilometragem. Em seguida, configure o plano de manutenção com os intervalos do manual."
-          action={canAddVehicle ? <LinkButton href="/app/veiculos/novo"><Plus className="size-4" /> Cadastrar veículo</LinkButton> : undefined} />
+        <Welcome canAddVehicle={canAddVehicle} />
       ) : (
         <div className="stagger space-y-5">
           {hero && (
@@ -158,6 +161,27 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
               )}
             </Card>
             <div className="space-y-5">
+              <Card className="p-5">
+                <div className="mb-2 flex items-center justify-between gap-3"><h2 className="text-lg font-extrabold">Prazos e documentos</h2><CalendarClock className="size-5 text-slate-400" aria-hidden /></div>
+                {deadlines.length === 0 ? (
+                  <p className="text-sm text-slate-500">Cadastre licenciamento, IPVA e seguro na aba <b>Prazos</b> de cada veículo para receber avisos.</p>
+                ) : (
+                  <ul className="-mx-2">
+                    {deadlines.slice(0, 4).map((d) => {
+                      const { status, days } = deadlineStatus(d.due_on, todayStr);
+                      return (
+                        <li key={d.id}>
+                          <Link href={`/app/veiculos/${d.vehicle_id}?aba=prazos`} className="flex min-h-11 items-center gap-3 rounded-[12px] px-2 py-2 hover:bg-slate-50">
+                            <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${STATUS_STYLE[status].dot}`} />
+                            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{d.title}</span><span className="block truncate text-xs text-slate-500">{d.vehicleName}</span></span>
+                            <span className={`num shrink-0 text-xs font-semibold ${STATUS_STYLE[status].text}`} title={formatDate(d.due_on)}>{relativeDays(days)}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </Card>
               <Card className="grid grid-cols-3 divide-x divide-slate-200 py-4">
                 {lights.map((l) => (
                   <div key={l.label} className="px-3 text-center">

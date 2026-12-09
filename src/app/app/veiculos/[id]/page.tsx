@@ -16,6 +16,7 @@ import { Plate } from "@/components/vehicle/Plate";
 import { Odometer } from "@/components/vehicle/Odometer";
 import { StatusLight } from "@/components/maintenance/StatusLight";
 import { MaintenanceRoad } from "@/components/maintenance/MaintenanceRoad";
+import { DeadlinesPanel, type DeadlineRow } from "@/components/vehicle/DeadlinesPanel";
 import {
   CONFIDENCE_LABEL, DOC_TYPE_LABEL, FUEL_LABEL, PERFORMER_LABEL, SOURCE_LABEL, SYSTEM_LABEL,
   TRANSMISSION_LABEL, USAGE_LABEL, VEHICLE_TYPE_LABEL,
@@ -29,10 +30,11 @@ import { ConfirmButton, DocumentForm, IntervalForm, OdometerForm, SpecsForm, Tog
 
 export const metadata: Metadata = { title: "Veículo" };
 
-type Tab = "visao" | "manutencoes" | "historico" | "despesas" | "documentos" | "especificacoes";
+type Tab = "visao" | "manutencoes" | "prazos" | "historico" | "despesas" | "documentos" | "especificacoes";
 const TABS: { id: Tab; label: string }[] = [
   { id: "visao", label: "Visão geral" },
   { id: "manutencoes", label: "Plano de manutenção" },
+  { id: "prazos", label: "Prazos" },
   { id: "historico", label: "Histórico" },
   { id: "despesas", label: "Despesas" },
   { id: "documentos", label: "Documentos e fotos" },
@@ -55,7 +57,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const manage = canManage(ctx.role) && !v.archived_at;
   const log = canLog(ctx.role) && !v.archived_at;
 
-  const [schedRes, recRes, docsRes, specsRes, readingsRes] = await Promise.all([
+  const [schedRes, recRes, docsRes, specsRes, readingsRes, deadlinesRes] = await Promise.all([
     ctx.supabase.from("maintenance_schedules").select("*, maintenance_catalog(*), maintenance_intervals(*)").eq("vehicle_id", v.id),
     ctx.supabase.from("maintenance_records")
       .select("*, maintenance_record_items(maintenance_catalog(name)), maintenance_record_parts(id, name, brand, reference, quantity, warranty_until), maintenance_attachments(id, file_name, storage_path, doc_type, mime_type)")
@@ -63,7 +65,9 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
     ctx.supabase.from("vehicle_documents").select("*").eq("vehicle_id", v.id).order("created_at", { ascending: false }),
     ctx.supabase.from("vehicle_specifications").select("*").eq("vehicle_id", v.id).maybeSingle(),
     ctx.supabase.from("vehicle_odometer_readings").select("km, read_at, source, note").eq("vehicle_id", v.id).order("read_at", { ascending: false }).limit(8),
+    ctx.supabase.from("vehicle_deadlines").select("id, kind, title, due_on, notes, document_id, completed_at, canceled_at, cancel_reason, renews_id").eq("vehicle_id", v.id).order("due_on"),
   ]);
+  const deadlines = (deadlinesRes.data ?? []) as DeadlineRow[];
   const schedules = ((schedRes.data ?? []) as ScheduleFull[]).sort((a, b) =>
     STATUS_SEVERITY[b.status] - STATUS_SEVERITY[a.status] || (a.estimated_due_date ?? "9999").localeCompare(b.estimated_due_date ?? "9999") || a.maintenance_catalog.sort_order - b.maintenance_catalog.sort_order);
   const records = (recRes.data ?? []) as RecordFull[];
@@ -216,6 +220,11 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             )}
           </div>
         </div>
+      )}
+
+      {tab === "prazos" && (
+        <DeadlinesPanel vehicleId={v.id} deadlines={deadlines} manage={manage}
+          documents={docs.filter((d) => d.doc_type !== "photo").map((d) => ({ id: d.id, title: d.title }))} />
       )}
 
       {tab === "manutencoes" && <ScheduleTab vehicleId={v.id} schedules={schedules} manage={manage} />}
