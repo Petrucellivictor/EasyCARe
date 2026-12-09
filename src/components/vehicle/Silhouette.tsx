@@ -15,7 +15,21 @@ const SHAPES: Record<VehicleType, { body: string; glass: string; wheels: number[
  * Ilustração do veículo em "estúdio": carroceria prata, vidros marinho, rodas escuras
  * e farol dourado. Fica bem sobre fundo claro e escuro; `tone` só ajusta a sombra.
  */
+/** Ilustrações em 3/4 enviadas pelo Victor (public/vehicles). Tipos sem arte própria usam o perfil vetorial. */
+const ART: Partial<Record<VehicleType, string>> = {
+  car: "/vehicles/car.webp",
+  motorcycle: "/vehicles/motorcycle.webp",
+  truck: "/vehicles/truck.webp",
+  bus: "/vehicles/bus.webp",
+};
+
 export function Silhouette({ type, tone = "auto", className = "" }: { type: VehicleType; tone?: "auto" | "night"; className?: string }) {
+  const art = ART[type];
+  if (art) {
+    // Mesma proporção do desenho vetorial (240×100) para não mudar o layout; a arte fica contida.
+    // eslint-disable-next-line @next/next/no-img-element -- arte estática local, já otimizada em WebP
+    return <img src={art} alt="" aria-hidden="true" draggable={false} loading="lazy" decoding="async" className={`select-none ${className}`} style={{ aspectRatio: "240 / 100", objectFit: "contain", objectPosition: "bottom" }} />;
+  }
   const s = SHAPES[type];
   const wy = type === "motorcycle" ? 72 : 76;
   const moto = type === "motorcycle";

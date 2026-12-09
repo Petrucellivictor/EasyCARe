@@ -99,7 +99,7 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - Contraste: verde-água é preenchimento com texto marinho; como texto sobre fundo claro usa `#0d6b63` (AA). Links em `#1b4f8a` com sublinhado verde-água para não depender só da cor.
 - Tipografia: Plus Jakarta Sans (títulos em 800) + JetBrains Mono para km, placas e valores.
 - Celular: cabeçalho claro com busca e alertas e menu inferior fixo (Início, Veículos, Histórico, Alertas, Mais). Na área da oficina o menu troca para Painel, Agenda, Serviços e Clientes.
-- Veículos ilustrados em "estúdio" (carroceria prata, vidros marinho, farol verde-água) até o dono enviar foto.
+- Veículos ilustrados em "estúdio" até o dono enviar foto: carro, moto, caminhão e ônibus usam as ilustrações 3/4 enviadas pelo Victor (`public/vehicles/*.webp`); picape, van e outros usam o perfil vetorial.
 - As cores de estado da manutenção (verde, azul, amarelo, laranja, vermelho, cinza) não mudam.
 
 ## DT-013 — Prazos do veículo (licenciamento, IPVA, seguro, inspeção)
