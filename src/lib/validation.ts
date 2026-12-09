@@ -96,6 +96,10 @@ export function dbErrorMessage(message: string | undefined): string {
   if (m.includes("FUTURE_DATE")) return "A data do serviço não pode estar no futuro.";
   if (m.includes("uq_vehicles_org_plate") || m.includes("duplicate key") && m.includes("plate")) return "Já existe um veículo ativo com esta placa.";
   const known: [string, string][] = [
+    ["CANNOT_CHANGE_OWN_ROLE", "Você não pode alterar o seu próprio nível de acesso."],
+    ["LAST_SUPER_ADMIN", "A plataforma precisa de pelo menos um super administrador."],
+    ["REVIEW_IMMUTABLE", "Avaliações não podem ser editadas, apenas ocultadas ou exibidas."],
+    ["PLAN_NOT_FOUND", "Plano não encontrado ou inativo."],
     ["PLAN_MEMBER_LIMIT", "O plano desta conta não permite mais pessoas. Faça upgrade em Assinatura."],
     ["INVITE_NOT_FOUND", "Convite não encontrado."],
     ["INVITE_USED", "Este convite já foi utilizado."],

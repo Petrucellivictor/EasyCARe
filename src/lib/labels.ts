@@ -1,6 +1,6 @@
 import type { MaintenanceStatus, RecommendationSource, ConfidenceLevel } from "@/lib/maintenance/engine";
 import type { DocumentType, FuelType, OrgRole, PerformerType, TransmissionType, UsageType, VehicleSystem, VehicleType } from "@/lib/types";
-import type { AppointmentStatus, ChecklistKind, GrantScope, QuoteDecision, ServiceOrderStatus, WorkshopRole, WorkshopStatus, ItemApprovalStatus } from "@/lib/types";
+import type { AppointmentStatus, ChecklistKind, GrantScope, QuoteDecision, ServiceOrderStatus, WorkshopRole, WorkshopStatus, ItemApprovalStatus, PlatformRole } from "@/lib/types";
 
 export const VEHICLE_TYPE_LABEL: Record<VehicleType, string> = {
   car: "Carro", motorcycle: "Moto", pickup: "Picape", van: "Van / utilitário", truck: "Caminhão", bus: "Ônibus", other: "Outro",
@@ -102,3 +102,21 @@ export const CHECKLIST_TEMPLATE: { section: string; items: string[] }[] = [
 export const CHECKLIST_ITEM_STATUS: Record<"ok" | "attention" | "damaged" | "na", string> = {
   ok: "OK", attention: "Atenção", damaged: "Avaria", na: "Não se aplica",
 };
+
+// ---------- Etapa 4 (admin) ----------
+export const PLATFORM_ROLE_LABEL: Record<PlatformRole, string> = {
+  user: "Usuário", support: "Suporte", moderator: "Moderação", finance: "Financeiro", admin: "Administrador", super_admin: "Super administrador",
+};
+export const SUB_STATUS_LABEL: Record<"trialing" | "active" | "past_due" | "canceled" | "expired", string> = {
+  trialing: "Em teste", active: "Ativa", past_due: "Em atraso", canceled: "Cancelada", expired: "Expirada",
+};
+export const PAYMENT_STATUS_LABEL: Record<string, string> = {
+  pending: "Pendente", confirmed: "Confirmado", received: "Recebido", overdue: "Vencido", refunded: "Estornado", failed: "Falhou", canceled: "Cancelado",
+};
+export const DSR_KIND_LABEL: Record<"access" | "correction" | "portability" | "deletion", string> = {
+  access: "Acesso aos dados", correction: "Correção", portability: "Portabilidade", deletion: "Exclusão",
+};
+export const DSR_STATUS_LABEL: Record<"open" | "in_progress" | "completed" | "rejected", string> = {
+  open: "Aberto", in_progress: "Em andamento", completed: "Concluído", rejected: "Recusado",
+};
+export const REPORT_STATUS_LABEL: Record<"open" | "dismissed" | "actioned", string> = { open: "Aberta", dismissed: "Descartada", actioned: "Procedente" };

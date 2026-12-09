@@ -30,6 +30,7 @@ const WORKSHOP_NAV: NavItem[] = [
   { href: "/app/oficina/os", label: "Ordens de serviço", icon: ClipboardList },
   { href: "/app/oficina/clientes", label: "Clientes", icon: Contact },
   { href: "/app/oficina/servicos", label: "Serviços e preços", icon: Tags },
+  { href: "/app/oficina/relatorios", label: "Relatórios", icon: ChartColumn },
   { href: "/app/oficina/equipe", label: "Equipe", icon: UserCog },
   { href: "/app/oficina/perfil", label: "Dados da oficina", icon: Building },
 ];

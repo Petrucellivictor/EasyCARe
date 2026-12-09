@@ -70,3 +70,4 @@ export function isoToBrasiliaLocal(iso: string): string {
 export function itemTotalCents(i: { quantity: number | string; unit_price_cents: number }): number {
   return Math.round(Number(i.quantity) * i.unit_price_cents);
 }
+export const nowMs = () => Date.now();

@@ -43,8 +43,11 @@ Arquitetura, modelo de dados completo (todas as tabelas da especificação), RLS
 | Clientes (CRM mínimo), serviços e preços, equipe com funções | ✅ |
 | Relatórios da oficina | ⏳ |
 
-## Etapa 4 — Admin 🧱
-✅ Visão geral, planos/preços (inclui limite de pessoas), aprovação de oficinas, catálogo de manutenção, base de veículos (marca/modelo/versão com vínculo automático) e intervalos técnicos com fonte obrigatória. ⏳ Usuários, assinaturas/pagamentos, moderação, níveis de acesso.
+## Etapa 4 — Admin ✅
+Visão geral, planos/preços (inclui limite de pessoas), aprovação de oficinas, catálogo de manutenção, base de veículos e intervalos técnicos com fonte. Usuários e níveis de acesso (só super_admin altera; bloqueio de login com motivo auditado), contas e assinaturas (mudança de plano validada no banco, pagamentos e histórico), moderação (avaliações, denúncias, pedidos LGPD com prazo), auditoria com filtros, menu por papel. Relatórios da oficina (faturamento mensal, ticket médio, aprovação, andamento, serviços que mais faturam).
+
+## Design system ✅
+"Painel de instrumentos" (DT-011): temas claro/escuro, animações e transições, componentes próprios.
 
 ## Etapa 5 — Avançado ⏳
 Classificados (estrutura e criptografia de RENAVAM/chassi prontas), verificação documental, GPS/OBD-II (estrutura de telemetria e consentimento pronta), APIs externas, IA de apoio ao diagnóstico.

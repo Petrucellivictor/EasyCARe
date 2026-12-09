@@ -171,3 +171,90 @@ export async function deactivateInterval(form: FormData) {
   if (data?.version_id) await recomputeWhere("version_id", data.version_id);
   revalidatePath("/admin/intervalos");
 }
+
+// ---------- Etapa 4: usuários e níveis de acesso -------------------------------
+const ROLES = ["user", "support", "moderator", "finance", "admin", "super_admin"] as const;
+
+export async function setPlatformRole(_: State, form: FormData): Promise<State> {
+  const ctx = await requireStaff(["super_admin"]);
+  const p = z.object({ id: z.uuid(), role: z.enum(ROLES) }).safeParse({ id: form.get("id"), role: form.get("role") });
+  if (!p.success) return { error: "Dados inválidos." };
+  // A função no banco só aceita super_admin, bloqueia o próprio usuário e o último super_admin; a troca é auditada por gatilho.
+  const { error } = await ctx.supabase.rpc("admin_set_platform_role", { p_user: p.data.id, p_role: p.data.role });
+  if (error) return { error: dbErrorMessage(error.message) };
+  revalidatePath("/admin/usuarios");
+  return { ok: "Nível de acesso atualizado." };
+}
+
+/** Bloqueia ou libera o acesso (login) pelo Auth do Supabase, com motivo registrado na auditoria. */
+export async function setUserAccess(_: State, form: FormData): Promise<State> {
+  const ctx = await requireStaff(["admin", "support"]);
+  const p = z.object({ id: z.uuid(), block: z.enum(["1", "0"]), reason: z.string().trim().min(5, "Informe o motivo (mínimo 5 caracteres).").max(500) })
+    .safeParse({ id: form.get("id"), block: form.get("block"), reason: form.get("reason") ?? "" });
+  if (!p.success) return { error: p.error.issues[0]?.message ?? "Dados inválidos." };
+  if (p.data.id === ctx.user.id) return { error: "Você não pode bloquear o seu próprio acesso." };
+  const admin = createAdminClient(); // papel já verificado acima
+  const { data: target } = await admin.from("profiles").select("platform_role").eq("id", p.data.id).maybeSingle();
+  if (!target) return { error: "Usuário não encontrado." };
+  if ((target as { platform_role: string }).platform_role !== "user" && ctx.profile?.platform_role !== "super_admin") return { error: "Só o super administrador bloqueia contas da equipe." };
+  // Auditoria primeiro: se o registro falhar, nada é alterado.
+  const block = p.data.block === "1";
+  const { error: auditError } = await ctx.supabase.rpc("admin_log_action", {
+    p_action: block ? "user.access_blocked" : "user.access_restored", p_entity: "auth.users", p_entity_id: p.data.id, p_meta: { reason: p.data.reason },
+  });
+  if (auditError) return { error: dbErrorMessage(auditError.message) };
+  const { error } = await admin.auth.admin.updateUserById(p.data.id, { ban_duration: block ? "876000h" : "none" });
+  if (error) return { error: "Não foi possível alterar o acesso no serviço de autenticação." };
+  revalidatePath("/admin/usuarios");
+  return { ok: block ? "Acesso bloqueado. As sessões atuais expiram em até 1 hora." : "Acesso liberado." };
+}
+
+// ---------- Etapa 4: assinaturas -------------------------------------------------
+export async function changeOrgPlan(_: State, form: FormData): Promise<State> {
+  const ctx = await requireStaff(["admin", "finance"]);
+  const p = z.object({ org: z.uuid(), plan: z.string().regex(/^[a-z0-9_]{2,40}$/) }).safeParse({ org: form.get("org"), plan: form.get("plan") });
+  if (!p.success) return { error: "Dados inválidos." };
+  const { error } = await ctx.supabase.rpc("change_org_plan", { p_org: p.data.org, p_plan_code: p.data.plan, p_actor: ctx.user.id });
+  if (error) {
+    const m = error.message.match(/PLAN_DOWNGRADE_BLOCKED:\s*(.*)$/);
+    return { error: m ? `Não é possível mudar: ${m[1]}.` : dbErrorMessage(error.message) };
+  }
+  revalidatePath("/admin/assinaturas");
+  return { ok: "Plano alterado e registrado no histórico da assinatura." };
+}
+
+// ---------- Etapa 4: moderação e LGPD ------------------------------------------
+export async function setReviewHidden(form: FormData) {
+  const ctx = await requireStaff(["moderator", "admin"]);
+  const p = z.object({ id: z.uuid(), hidden: z.enum(["1", "0"]) }).safeParse({ id: form.get("id"), hidden: form.get("hidden") });
+  if (!p.success) return;
+  await ctx.supabase.from("reviews").update({ is_hidden: p.data.hidden === "1" }).eq("id", p.data.id);
+  revalidatePath("/admin/moderacao");
+}
+
+export async function handleListingReport(form: FormData) {
+  const ctx = await requireStaff(["moderator", "admin"]);
+  const p = z.object({ id: z.uuid(), status: z.enum(["dismissed", "actioned", "open"]) }).safeParse({ id: form.get("id"), status: form.get("status") });
+  if (!p.success) return;
+  await ctx.supabase.from("listing_reports").update({ status: p.data.status }).eq("id", p.data.id);
+  revalidatePath("/admin/moderacao");
+}
+
+export async function answerDataRequest(_: State, form: FormData): Promise<State> {
+  const ctx = await requireStaff(["support", "admin"]);
+  const p = z.object({ id: z.uuid(), status: z.enum(["in_progress", "completed", "rejected"]), response: z.string().trim().max(4000) })
+    .safeParse({ id: form.get("id"), status: form.get("status"), response: form.get("response") ?? "" });
+  if (!p.success) return { error: "Dados inválidos." };
+  if (p.data.status !== "in_progress" && p.data.response.length < 10) return { error: "Escreva a resposta enviada ao titular (mínimo 10 caracteres)." };
+  const { data: req } = await ctx.supabase.from("data_subject_requests").select("user_id, kind").eq("id", p.data.id).single();
+  const { error } = await ctx.supabase.from("data_subject_requests").update({ status: p.data.status, response: p.data.response || null }).eq("id", p.data.id);
+  if (error) return { error: dbErrorMessage(error.message) };
+  if (req && p.data.status !== "in_progress") {
+    await notifyUsers([(req as { user_id: string }).user_id], {
+      kind: "system", title: p.data.status === "completed" ? "Sua solicitação de dados foi concluída" : "Sua solicitação de dados foi respondida",
+      body: p.data.response.slice(0, 300), link: "/app/configuracoes",
+    });
+  }
+  revalidatePath("/admin/moderacao");
+  return { ok: "Solicitação atualizada." };
+}
