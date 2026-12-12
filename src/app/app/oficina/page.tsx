@@ -95,7 +95,9 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Pedidos de agendamento" value={requested} icon={<CalendarClock className="size-4" />} tone="bg-brand-50 text-brand-700" />
+        <Link href="/app/oficina/solicitacoes?aba=pedidos" className="block rounded-[20px] transition duration-200 hover:-translate-y-0.5" aria-label={`${requested} pedido(s) de agendamento: abrir solicitações`}>
+          <Stat label="Pedidos de agendamento" value={requested} hint={requested ? "Responder agora" : undefined} icon={<CalendarClock className="size-4" />} tone="bg-brand-50 text-brand-700" />
+        </Link>
         <Stat label="OS em aberto" value={soList.length} icon={<ClipboardList className="size-4" />} />
         <Stat label="Aguardando aprovação" value={soList.filter((s) => s.status === "awaiting_approval").length} icon={<Hourglass className="size-4" />} tone="bg-accent-50 text-accent-700" />
         <Stat label="Avaliação média" value={rating ? `${rating.avg_rating} ★` : "—"} hint={rating ? `${rating.review_count} avaliação(ões)` : "Sem avaliações ainda"} icon={<Star className="size-4" />} />

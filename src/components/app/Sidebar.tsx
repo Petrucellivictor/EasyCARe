@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutDashboard, Warehouse, Wrench, ScrollText, ChartColumn, Bell, CreditCard, Settings, ShieldCheck, Menu, X, LogOut,
-  MapPin, CalendarClock, Users, Store, ClipboardList, Contact, Tags, UserCog, Building, House, CarFront, type LucideIcon,
+  MapPin, CalendarClock, Users, Store, ClipboardList, Contact, Tags, UserCog, Building, House, CarFront, Inbox, type LucideIcon,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { ThemeSwitch } from "@/components/theme/ThemeSwitch";
@@ -26,6 +26,7 @@ const NAV: NavItem[] = [
 ];
 const WORKSHOP_NAV: NavItem[] = [
   { href: "/app/oficina", label: "Painel da oficina", icon: Store, exact: true },
+  { href: "/app/oficina/solicitacoes", label: "Solicitações", icon: Inbox },
   { href: "/app/oficina/agenda", label: "Agenda", icon: CalendarClock },
   { href: "/app/oficina/os", label: "Ordens de serviço", icon: ClipboardList },
   { href: "/app/oficina/clientes", label: "Clientes", icon: Contact },
@@ -93,9 +94,9 @@ export function Sidebar({ orgName, planName, unread, isStaff, workshopName, sign
   const TABS: NavItem[] = inWorkshop
     ? [
         { href: "/app/oficina", label: "Painel", icon: Store, exact: true },
+        { href: "/app/oficina/solicitacoes", label: "Pedidos", icon: Inbox },
         { href: "/app/oficina/agenda", label: "Agenda", icon: CalendarClock },
         { href: "/app/oficina/os", label: "Serviços", icon: ClipboardList },
-        { href: "/app/oficina/clientes", label: "Clientes", icon: Contact },
       ]
     : [
         { href: "/app", label: "Início", icon: House, exact: true },

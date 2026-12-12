@@ -61,5 +61,12 @@ Visual "Marinho e verde-água" (DT-012): azul-marinho, azul-claro, verde-água e
 | Ilustrações 3/4 de carro, moto, caminhão e ônibus (referência do Victor) | ✅ (picape e van ainda com perfil vetorial) |
 | Abastecimentos: consumo real, custo de combustível e custo total por km | ✅ (DT-014) |
 
+## Melhorias de 12/12 ✅
+| Item | Situação |
+|---|---|
+| Histórico para venda: link público com validade, revogação, contador de visualizações e placa parcial | ✅ (DT-015) |
+| Checklist pré-viagem por tipo de veículo, com aviso aos gestores | ✅ (DT-016) |
+| Caixa de solicitações da oficina, tempo de resposta e mensagens lidas | ✅ (DT-017) |
+
 ## Etapa 5 — Avançado ⏳
 Classificados (estrutura e criptografia de RENAVAM/chassi prontas), verificação documental, GPS/OBD-II (estrutura de telemetria e consentimento pronta), APIs externas, IA de apoio ao diagnóstico.

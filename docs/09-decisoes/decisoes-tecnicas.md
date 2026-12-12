@@ -98,7 +98,7 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - Paleta (ajustada pelo Victor no mesmo dia): azul-marinho `#0e1a2b` (marca, botões, cartões de destaque, menu lateral), azul-claro `#7cc4f5` (apoio, fundo `#eaf3fb`, abas ativas), verde-água `#2ec4b6` (o que pede ação) e branco só em detalhes. Substitui o azul `#1d4ed8` e o laranja `#ea580c`.
 - Contraste: verde-água é preenchimento com texto marinho; como texto sobre fundo claro usa `#0d6b63` (AA). Links em `#1b4f8a` com sublinhado verde-água para não depender só da cor.
 - Tipografia: Plus Jakarta Sans (títulos em 800) + JetBrains Mono para km, placas e valores.
-- Celular: cabeçalho claro com busca e alertas e menu inferior fixo (Início, Veículos, Histórico, Alertas, Mais). Na área da oficina o menu troca para Painel, Agenda, Serviços e Clientes.
+- Celular: cabeçalho claro com busca e alertas e menu inferior fixo (Início, Veículos, Histórico, Alertas, Mais). Na área da oficina o menu troca para Painel, Pedidos (caixa de solicitações), Agenda e Serviços.
 - Veículos ilustrados em "estúdio" até o dono enviar foto: carro, moto, caminhão e ônibus usam as ilustrações 3/4 enviadas pelo Victor (`public/vehicles/*.webp`); picape, van e outros usam o perfil vetorial.
 - As cores de estado da manutenção (verde, azul, amarelo, laranja, vermelho, cinza) não mudam.
 
@@ -114,3 +114,18 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - Registro imutável: só anulação com motivo (regra 6); sem delete. Km precisa respeitar a ordem dos abastecimentos válidos (`FUEL_KM_ORDER`); data futura recusada. Km acima da atual gera leitura do hodômetro (o veículo e o plano são recalculados).
 - Consumo pelo método tanque cheio a tanque cheio (`src/lib/fuel.ts`, testado): parciais entram no trecho; sem dois tanques cheios não há média (nada estimado); trechos que misturam unidades são descartados; mistura gasolina/etanol é sinalizada.
 - Custo total por km = (combustível + manutenção a partir do primeiro abastecimento) ÷ km acompanhada. "Gastos do mês" no Início soma manutenção e combustível.
+
+## DT-015 — Histórico para venda (link público)
+- Tabela `vehicle_share_links`: só o hash SHA-256 do token fica no banco; o link aparece uma única vez, ao ser criado. Validade obrigatória entre 1 hora e 180 dias (o app oferece 7, 30 e 90), no máximo 5 links ativos por veículo, revogação definitiva e sem exclusão (auditoria em criação e revogação).
+- Leitura pública só pela função `shared_vehicle_report(hash)` (SECURITY DEFINER, liberada para `anon`), que monta uma lista fechada de campos: dados do modelo, km, serviços válidos, itens e peças. Nunca saem RENAVAM, chassi, documentos, anexos, observações, nomes de pessoas ou ids internos. Valores e placa completa só se o dono marcar; por padrão a placa aparece parcial.
+- A página `/historico/[token]` não é indexada e usa `referrer: no-referrer`. Mostra se cada serviço foi lançado pela própria oficina (ordem de serviço no EasyCARe) ou informado pelo dono, e aponta quilometragem que diminui com o tempo.
+
+## DT-016 — Checklist pré-viagem
+- Tabela `vehicle_checklists`, só inserção (sem update/delete). Resultado calculado no banco: qualquer "problema" vira `blocked`, "atenção" vira `attention`. Itens validados (formato, status, chaves únicas) no gatilho.
+- Itens definidos em `src/lib/checklist.ts` por tipo de veículo (moto, caminhão, ônibus etc.). São verificações visuais, sem valores técnicos (regra 5). O servidor monta os itens a partir do tipo do veículo; o cliente só envia o status e a nota.
+- Resultado diferente de OK cria aviso `vehicle_check` para responsável, administradores e gestores da conta (menos quem fez). Km informada acima da atual gera leitura do hodômetro.
+
+## DT-017 — Caixa de solicitações da oficina
+- `/app/oficina/solicitacoes` junta o que espera resposta: pedidos de horário, respostas de orçamento com a OS ainda aguardando aprovação e mensagens de clientes não lidas. Ordem: quem espera há mais tempo primeiro; selo de espera (até 4 h, até 24 h, mais de 24 h).
+- Tempo de resposta: mediana, nos últimos 30 dias, entre o pedido e a primeira mudança de status feita pela oficina (`appointment_events`).
+- Mensagens lidas: `mark_conversation_read(os)` marca como lidas apenas as mensagens do outro lado da conversa; é chamada ao abrir o chat. O remetente vê "lida".

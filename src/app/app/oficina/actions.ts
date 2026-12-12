@@ -168,6 +168,7 @@ export async function respondAppointment(_: State, form: FormData): Promise<Stat
   };
   await notifyUsers([data.requested_by], { kind: "appointment", title: "Agendamento atualizado", body: msg[data.status] ?? "Seu agendamento foi atualizado.", link: "/app/agendamentos", orgId: data.org_id, vehicleId: data.vehicle_id });
   revalidatePath("/app/oficina/agenda");
+  revalidatePath("/app/oficina/solicitacoes");
   return { ok: "Agendamento atualizado." };
 }
 
