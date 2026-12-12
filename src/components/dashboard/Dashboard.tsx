@@ -1,6 +1,6 @@
 /** Tela inicial do proprietário. Recebe os dados já carregados (a página busca no Supabase). */
 import Link from "next/link";
-import { CalendarClock, Plus, Wrench, Gauge, Wallet, ScrollText, FileText, MapPin, ChevronRight } from "lucide-react";
+import { CalendarClock, ClipboardCheck, Plus, Wrench, Gauge, Wallet, ScrollText, FileText, MapPin, ChevronRight } from "lucide-react";
 import { nextDue, type VehicleWithStatus } from "@/lib/queries";
 import { Card, LinkButton, Notice } from "@/components/ui/primitives";
 import { StatusBadge, StatusLegend } from "@/components/maintenance/status";
@@ -36,7 +36,9 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
   const windowPct = heroNext?.remaining_days != null ? Math.max(4, Math.min(100, Math.round(((30 - heroNext.remaining_days) / 30) * 100))) : null;
   const today = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(new Date(`${todayIso()}T12:00:00`));
   const quick = [
-    { href: "/app/historico", label: "Histórico", hint: "Serviços registrados", icon: ScrollText },
+    hero
+      ? { href: `/app/veiculos/${hero.id}/checklist`, label: "Checklist", hint: "Antes de pegar a estrada", icon: ClipboardCheck }
+      : { href: "/app/historico", label: "Histórico", hint: "Serviços registrados", icon: ScrollText },
     { href: "/app/manutencoes", label: "Manutenções", hint: attnCount ? `${attnCount} pedem atenção` : "Plano em dia", icon: Wrench, warn: attnCount > 0 },
     { href: "/app/agendamentos", label: "Orçamentos e OS", hint: awaiting ? `${awaiting} aguardando você` : "Nada aguardando", icon: FileText, warn: awaiting > 0 },
     { href: "/app/oficinas", label: "Oficinas", hint: "Encontrar e agendar", icon: MapPin },

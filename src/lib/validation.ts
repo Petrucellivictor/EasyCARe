@@ -101,6 +101,8 @@ export function dbErrorMessage(message: string | undefined): string {
     ["REVIEW_IMMUTABLE", "Avaliações não podem ser editadas, apenas ocultadas ou exibidas."],
     ["PLAN_NOT_FOUND", "Plano não encontrado ou inativo."],
     ["FUEL_KM_ORDER", "A quilometragem não combina com os outros abastecimentos (deve ser maior que a do abastecimento anterior e menor que a do seguinte)."],
+    ["CHECKLIST_INVALID", "Checklist inválido. Recarregue a página e tente de novo."],
+    ["CHECKLIST_EMPTY", "Marque pelo menos um item como verificado."],
     ["SHARE_EXPIRY_INVALID", "A validade do link precisa ficar entre 1 hora e 180 dias."],
     ["SHARE_LIMIT", "Este veículo já tem 5 links ativos. Revogue um antes de criar outro."],
     ["SHARE_IMMUTABLE", "Links não podem ser editados. Revogue e crie um novo."],

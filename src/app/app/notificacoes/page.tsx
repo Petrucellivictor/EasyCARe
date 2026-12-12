@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
-import { Bell, CalendarClock, CreditCard, FileText, MessageSquare, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
+import { Bell, CalendarClock, ClipboardCheck, CreditCard, FileText, MessageSquare, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Alertas" };
 
-type Kind = "maintenance_due" | "maintenance_overdue" | "warranty_expiring" | "document_expiring" | "appointment" | "chat" | "service_order" | "billing" | "system";
+type Kind = "maintenance_due" | "maintenance_overdue" | "warranty_expiring" | "document_expiring" | "appointment" | "chat" | "service_order" | "billing" | "system" | "vehicle_check";
 const GROUPS = [
   { id: "todos", label: "Todos", kinds: null },
-  { id: "manutencao", label: "Manutenção", kinds: ["maintenance_due", "maintenance_overdue"] },
+  { id: "manutencao", label: "Manutenção", kinds: ["maintenance_due", "maintenance_overdue", "vehicle_check"] },
   { id: "documentos", label: "Documentos", kinds: ["document_expiring", "warranty_expiring"] },
   { id: "oficina", label: "Oficina", kinds: ["appointment", "service_order", "chat"] },
   { id: "conta", label: "Conta", kinds: ["billing", "system"] },
@@ -27,6 +27,7 @@ const KIND_STYLE: Record<Kind, { icon: LucideIcon; tag: string; cls: string }> =
   service_order: { icon: FileText, tag: "Ordem de serviço", cls: "bg-accent-50 text-accent-700" },
   chat: { icon: MessageSquare, tag: "Mensagem", cls: "bg-accent-50 text-accent-700" },
   billing: { icon: CreditCard, tag: "Assinatura", cls: "bg-slate-100 text-slate-700" },
+  vehicle_check: { icon: ClipboardCheck, tag: "Checklist", cls: "bg-status-urgent/12 text-status-urgent-ink" },
   system: { icon: Bell, tag: "EasyCARe", cls: "bg-slate-100 text-slate-700" },
 };
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import type { Metadata } from "next";
 import {
-  Gauge, Wrench, Pencil, FileText, Paperclip, CalendarClock, Fuel, Cog, MapPin, Info, Printer, Store,
+  Gauge, Wrench, Pencil, ClipboardCheck, FileText, Paperclip, CalendarClock, Fuel, Cog, MapPin, Info, Printer, Store,
 } from "lucide-react";
 import { getContext, canLog, canManage } from "@/lib/auth";
 import { getVehicleOr404 } from "@/lib/vehicles";
@@ -139,6 +139,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               <div className="flex flex-wrap gap-2 no-print">
                 {log && <Link href={`/app/veiculos/${v.id}?aba=visao#km`} className="inline-flex min-h-11 items-center gap-2 rounded-[14px] bg-[#2ec4b6] px-4 text-sm font-bold text-[#0e1a2b] transition hover:brightness-105 active:scale-[0.98]"><Gauge className="size-4" /> Atualizar km</Link>}
                 {log && <Link href={`/app/veiculos/${v.id}/registrar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15 active:scale-[0.98]"><Wrench className="size-4" /> Registrar manutenção</Link>}
+                {log && <Link href={`/app/veiculos/${v.id}/checklist`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15 active:scale-[0.98]"><ClipboardCheck className="size-4" /> Checklist</Link>}
                 {manage && <Link href={`/app/veiculos/${v.id}/editar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] px-3 text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"><Pencil className="size-4" /> Editar</Link>}
               </div>
             </div>
