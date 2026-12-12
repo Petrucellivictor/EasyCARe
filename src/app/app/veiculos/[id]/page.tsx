@@ -1,0 +1,472 @@
+import Link from "next/link";
+import { ViewTransition } from "react";
+import type { Metadata } from "next";
+import {
+  Gauge, Wrench, Pencil, ClipboardCheck, FileText, Paperclip, CalendarClock, Fuel, Cog, MapPin, Info, Printer, Store,
+} from "lucide-react";
+import { getContext, canLog, canManage } from "@/lib/auth";
+import { getVehicleOr404 } from "@/lib/vehicles";
+import { signedUrls } from "@/lib/queries";
+import { computeHealthIndex, STATUS_SEVERITY, worstStatus } from "@/lib/maintenance/engine";
+import { Card, EmptyState, LinkButton, Notice } from "@/components/ui/primitives";
+import { HealthGauge, StatusBadge, StatusLegend } from "@/components/maintenance/status";
+import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
+import { Silhouette } from "@/components/vehicle/Silhouette";
+import { Plate } from "@/components/vehicle/Plate";
+import { Odometer } from "@/components/vehicle/Odometer";
+import { StatusLight } from "@/components/maintenance/StatusLight";
+import { MaintenanceRoad } from "@/components/maintenance/MaintenanceRoad";
+import { DeadlinesPanel, type DeadlineRow } from "@/components/vehicle/DeadlinesPanel";
+import { FuelPanel, type FuelRow } from "@/components/vehicle/FuelPanel";
+import { SharePanel, type ShareLinkRow } from "@/components/vehicle/SharePanel";
+import {
+  CONFIDENCE_LABEL, DOC_TYPE_LABEL, FUEL_LABEL, PERFORMER_LABEL, SOURCE_LABEL, SYSTEM_LABEL,
+  TRANSMISSION_LABEL, USAGE_LABEL, VEHICLE_TYPE_LABEL,
+} from "@/lib/labels";
+import { formatBRL, formatDate, formatKm, relativeDays, vehicleLabel } from "@/lib/format";
+import type { CatalogItem, DocumentType, IntervalRow, MaintenanceRecord, ScheduleRow, VehicleSystem } from "@/lib/types";
+import {
+  addOdometerReading, deleteDocument, removeUserInterval, saveSpecs, saveUserInterval, setArchived, toggleSchedule, uploadDocument, voidRecord,
+} from "../actions";
+import { ConfirmButton, DocumentForm, IntervalForm, OdometerForm, SpecsForm, ToggleSwitch, VoidForm } from "./forms";
+
+export const metadata: Metadata = { title: "Veículo" };
+
+type Tab = "visao" | "manutencoes" | "prazos" | "abastecimentos" | "historico" | "despesas" | "documentos" | "especificacoes";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "visao", label: "Visão geral" },
+  { id: "manutencoes", label: "Plano de manutenção" },
+  { id: "prazos", label: "Prazos" },
+  { id: "abastecimentos", label: "Abastecimentos" },
+  { id: "historico", label: "Histórico" },
+  { id: "despesas", label: "Despesas" },
+  { id: "documentos", label: "Documentos e fotos" },
+  { id: "especificacoes", label: "Especificações" },
+];
+
+type ScheduleFull = ScheduleRow & { maintenance_catalog: CatalogItem; maintenance_intervals: IntervalRow | null };
+type RecordFull = MaintenanceRecord & {
+  maintenance_record_items: { maintenance_catalog: { name: string } }[];
+  maintenance_record_parts: { id: string; name: string; brand: string | null; reference: string | null; quantity: number; warranty_until: string | null }[];
+  maintenance_attachments: { id: string; file_name: string; storage_path: string; doc_type: DocumentType; mime_type: string }[];
+};
+
+export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; novo?: string; registrado?: string }> }) {
+  const { id } = await params;
+  const sp = await searchParams;
+  const tab: Tab = (TABS.find((t) => t.id === sp.aba)?.id ?? "visao");
+  const ctx = await getContext();
+  const v = await getVehicleOr404(ctx.supabase, id);
+  const manage = canManage(ctx.role) && !v.archived_at;
+  const log = canLog(ctx.role) && !v.archived_at;
+
+  const [schedRes, recRes, docsRes, specsRes, readingsRes, deadlinesRes, fuelRes, sharesRes] = await Promise.all([
+    ctx.supabase.from("maintenance_schedules").select("*, maintenance_catalog(*), maintenance_intervals(*)").eq("vehicle_id", v.id),
+    ctx.supabase.from("maintenance_records")
+      .select("*, maintenance_record_items(maintenance_catalog(name)), maintenance_record_parts(id, name, brand, reference, quantity, warranty_until), maintenance_attachments(id, file_name, storage_path, doc_type, mime_type)")
+      .eq("vehicle_id", v.id).order("performed_at", { ascending: false }).order("created_at", { ascending: false }),
+    ctx.supabase.from("vehicle_documents").select("*").eq("vehicle_id", v.id).order("created_at", { ascending: false }),
+    ctx.supabase.from("vehicle_specifications").select("*").eq("vehicle_id", v.id).maybeSingle(),
+    ctx.supabase.from("vehicle_odometer_readings").select("km, read_at, source, note").eq("vehicle_id", v.id).order("read_at", { ascending: false }).limit(8),
+    ctx.supabase.from("vehicle_deadlines").select("id, kind, title, due_on, notes, document_id, completed_at, canceled_at, cancel_reason, renews_id").eq("vehicle_id", v.id).order("due_on"),
+    ctx.supabase.from("fuel_logs").select("id, filled_at, km, fuel, quantity, total_cents, full_tank, station, voided_at, void_reason").eq("vehicle_id", v.id).order("km").limit(1000),
+    tab === "historico"
+      ? ctx.supabase.from("vehicle_share_links").select("id, label, include_costs, show_plate, expires_at, revoked_at, created_at, view_count, last_viewed_at").eq("vehicle_id", v.id).order("created_at", { ascending: false }).limit(20)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const shareLinks = (sharesRes.data ?? []) as ShareLinkRow[];
+  const fuelLogs = ((fuelRes.data ?? []) as FuelRow[]).map((l) => ({ ...l, quantity: Number(l.quantity), total_cents: Number(l.total_cents) }));
+  const deadlines = (deadlinesRes.data ?? []) as DeadlineRow[];
+  const schedules = ((schedRes.data ?? []) as ScheduleFull[]).sort((a, b) =>
+    STATUS_SEVERITY[b.status] - STATUS_SEVERITY[a.status] || (a.estimated_due_date ?? "9999").localeCompare(b.estimated_due_date ?? "9999") || a.maintenance_catalog.sort_order - b.maintenance_catalog.sort_order);
+  const records = (recRes.data ?? []) as RecordFull[];
+  const docs = (docsRes.data ?? []) as { id: string; title: string; doc_type: DocumentType; storage_path: string; mime_type: string; expires_at: string | null; created_at: string }[];
+  const enabled = schedules.filter((s) => s.is_enabled);
+  const health = computeHealthIndex(enabled.map((s) => s.status));
+  const worst = worstStatus(enabled.map((s) => s.status));
+  const actionable = enabled.filter((s) => ["overdue", "urgent", "soon", "scheduled", "ok"].includes(s.status));
+  const pendingConfig = enabled.filter((s) => s.status === "needs_baseline").length;
+  const validRecords = records.filter((r) => !r.voided_at);
+  const totalSpent = validRecords.reduce((acc, r) => acc + r.total_cost_cents, 0);
+  const photoUrls = await signedUrls(ctx.supabase, [v.photo_path ?? "", ...docs.filter((d) => d.doc_type === "photo").map((d) => d.storage_path)]);
+  const heroUrl = v.photo_path ? photoUrls.get(v.photo_path) : null;
+  const roadStops = enabled
+    .filter((s) => s.due_km != null && ["ok", "scheduled", "soon", "urgent", "overdue"].includes(s.status))
+    .map((s) => ({ key: s.id, name: s.maintenance_catalog.name, dueKm: s.due_km as number, status: s.status }));
+  const providers = [...new Set(validRecords.filter((r) => r.performer_type !== "self" && r.provider_name).map((r) => r.provider_name!))];
+
+  return (
+    <>
+      {sp.novo && <div className="mb-4"><Notice tone="success">Veículo cadastrado! Agora configure o plano de manutenção com os intervalos do manual e registre as últimas manutenções realizadas.</Notice></div>}
+      {sp.registrado && <div className="mb-4"><Notice tone="success">Manutenção registrada. O ciclo foi reiniciado e as previsões foram recalculadas.</Notice></div>}
+      {v.archived_at && <div className="mb-4"><Notice tone="warn">Veículo arquivado em {formatDate(v.archived_at)}. O histórico está preservado; reative para voltar a receber alertas.</Notice></div>}
+
+      {/* Cabeçalho do veículo: palco escuro nos dois temas, como a cabine. */}
+      <section className="relative mb-6 animate-fade-up overflow-hidden rounded-[26px] bg-rail text-white">
+        <ViewTransition name={`vehicle-${v.id}`} share="morph" default="none">
+          <div className="absolute inset-0">
+            {heroUrl ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária */}
+                <img src={heroUrl} alt={`Foto de ${vehicleLabel(v)}`} className="size-full object-cover opacity-45" />
+                <div className="absolute inset-0 bg-gradient-to-r from-rail via-rail/80 to-transparent" />
+              </>
+            ) : (
+              <Silhouette type={v.vehicle_type} tone="night" className="absolute right-[-4%] bottom-[-14px] w-[min(560px,68%)] opacity-95" />
+            )}
+          </div>
+        </ViewTransition>
+        <div className="relative flex flex-col gap-6 p-6 sm:p-8 lg:flex-row lg:items-end">
+          <div className="min-w-0 flex-1">
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-white/65">
+              <span className="inline-flex items-center gap-1.5"><VehicleTypeIcon type={v.vehicle_type} className="size-4" /> {VEHICLE_TYPE_LABEL[v.vehicle_type]}</span>
+              {v.category && <span>· {v.category}</span>}
+              {v.is_demo && <span className="rounded-md bg-[#2ec4b6] px-1.5 py-0.5 text-xs font-semibold text-[#0e1a2b]">DEMO</span>}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              <h1 className="text-[32px] leading-[1.05] font-extrabold tracking-[-0.03em] sm:text-[42px]">{v.make_name} {v.model_name}</h1>
+              <Plate plate={v.plate} size="lg" />
+            </div>
+            <p className="mt-3 text-[15px] text-white/70">
+              {[v.version_name, v.engine, v.manufacture_year && v.model_year ? `${v.manufacture_year}/${v.model_year}` : v.model_year].filter(Boolean).join(" · ")}
+              {v.weekly_km_avg != null && <> · cerca de <span className="num">{v.weekly_km_avg.toLocaleString("pt-BR")}</span> km por semana</>}
+            </p>
+            <div className="mt-6 flex flex-wrap items-end gap-x-6 gap-y-4">
+              <div>
+                <Odometer km={v.current_km} className="text-[32px] sm:text-[40px]" />
+                <div className="mt-2 text-xs text-white/55">Atualizado em {formatDate(v.current_km_updated_at)}</div>
+              </div>
+              <div className="flex flex-wrap gap-2 no-print">
+                {log && <Link href={`/app/veiculos/${v.id}?aba=visao#km`} className="inline-flex min-h-11 items-center gap-2 rounded-[14px] bg-[#2ec4b6] px-4 text-sm font-bold text-[#0e1a2b] transition hover:brightness-105 active:scale-[0.98]"><Gauge className="size-4" /> Atualizar km</Link>}
+                {log && <Link href={`/app/veiculos/${v.id}/registrar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15 active:scale-[0.98]"><Wrench className="size-4" /> Registrar manutenção</Link>}
+                {log && <Link href={`/app/veiculos/${v.id}/checklist`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15 active:scale-[0.98]"><ClipboardCheck className="size-4" /> Checklist</Link>}
+                {manage && <Link href={`/app/veiculos/${v.id}/editar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] px-3 text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"><Pencil className="size-4" /> Editar</Link>}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-4 rounded-[20px] bg-black/30 p-4 ring-1 ring-white/10 backdrop-blur lg:flex-col lg:text-center">
+            <HealthGauge score={health.score} statuses={enabled.filter((s) => s.status !== "not_configured").map((s) => s.status)} size={112} light />
+            <div><StatusBadge status={worst} /><p className="mt-1.5 max-w-40 text-xs leading-snug text-white/55">Indicador preventivo. Não é laudo mecânico.</p></div>
+          </div>
+        </div>
+      </section>
+
+      {/* Abas */}
+      <nav className="no-print -mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="Seções do veículo">
+        <ul className="flex min-w-max gap-1 rounded-[14px] bg-slate-100 p-1">
+          {TABS.map((t) => (
+            <li key={t.id}>
+              <Link href={`/app/veiculos/${v.id}?aba=${t.id}`} aria-current={tab === t.id ? "page" : undefined}
+                className={`inline-flex min-h-10 items-center rounded-[10px] px-3.5 text-sm font-medium transition-[background-color,color,box-shadow] duration-200 ${tab === t.id ? "bg-panel text-ink shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-ink"}`}>{t.label}</Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      {tab === "visao" && v.current_km != null && roadStops.length > 0 && (
+        <Card className="mb-6 animate-fade-up p-5 sm:p-6">
+          <h2 className="mb-2 text-lg font-bold">Estrada da manutenção</h2>
+          <MaintenanceRoad currentKm={v.current_km} weeklyKm={v.weekly_km_avg} stops={roadStops} />
+        </Card>
+      )}
+
+      {tab === "visao" && (
+        <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+          <Card className="p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-bold">Próximas manutenções</h2>
+              <Link href={`/app/veiculos/${v.id}?aba=manutencoes`} className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver plano completo</Link>
+            </div>
+            {actionable.length === 0 ? (
+              <EmptyState icon={<CalendarClock className="size-6" />} title="Nenhuma manutenção configurada"
+                description={pendingConfig > 0 ? `Há ${pendingConfig} item(ns) com intervalo definido aguardando a data da última realização.` : "Informe os intervalos do manual do veículo no plano de manutenção."}
+                action={<LinkButton href={`/app/veiculos/${v.id}?aba=manutencoes`} variant="secondary">Configurar plano</LinkButton>} />
+            ) : (
+              <ul className="divide-y divide-slate-200">
+                {actionable.slice(0, 6).map((s) => <ScheduleLine key={s.id} s={s} />)}
+              </ul>
+            )}
+            <div className="mt-4 border-t border-slate-200 pt-3"><StatusLegend /></div>
+          </Card>
+          <div className="space-y-6">
+            {log && (
+              <Card className="p-5" id="km">
+                <h2 className="mb-3 font-bold">Atualizar quilometragem</h2>
+                <OdometerForm action={addOdometerReading.bind(null, v.id)} currentKm={v.current_km} weekly={v.weekly_km_avg} />
+              </Card>
+            )}
+            <Card className="p-5">
+              <h2 className="mb-3 font-bold">Identificação</h2>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                <Info2 label="Combustível" value={v.fuel ? FUEL_LABEL[v.fuel] : "—"} icon={<Fuel className="size-3.5" />} />
+                <Info2 label="Transmissão" value={v.transmission ? TRANSMISSION_LABEL[v.transmission] : "—"} icon={<Cog className="size-3.5" />} />
+                <Info2 label="Utilização" value={USAGE_LABEL[v.usage_type]} icon={<MapPin className="size-3.5" />} />
+                <Info2 label="Uso severo" value={v.severe_usage ? "Sim" : "Não"} />
+                <Info2 label="Cor" value={v.color ?? "—"} />
+                <Info2 label="Gastos registrados" value={formatBRL(totalSpent)} />
+              </dl>
+              {v.severe_conditions.length > 0 && <p className="mt-3 text-xs text-slate-600">{v.severe_conditions.join(" · ")}</p>}
+            </Card>
+            <Card className="p-5">
+              <h2 className="mb-3 flex items-center gap-2 font-bold"><Store className="size-4 text-slate-400" /> Oficinas utilizadas</h2>
+              {providers.length === 0 ? <p className="text-sm text-slate-500">Nenhuma oficina registrada ainda.</p> : (
+                <ul className="space-y-1 text-sm">{providers.map((p) => <li key={p}>{p}</li>)}</ul>
+              )}
+            </Card>
+            <Card className="p-5">
+              <h2 className="mb-3 font-bold">Leituras de quilometragem</h2>
+              <ul className="space-y-1.5 text-sm">
+                {(readingsRes.data ?? []).map((r: { km: number; read_at: string; source: string; note: string | null }, i: number) => (
+                  <li key={i} className="flex justify-between gap-3"><span className="text-slate-500">{formatDate(r.read_at)}{r.note ? ` · ${r.note}` : ""}</span><span className="num">{formatKm(r.km)}</span></li>
+                ))}
+              </ul>
+            </Card>
+            {canManage(ctx.role) && (
+              <div className="flex justify-end no-print">
+                {v.archived_at
+                  ? <ConfirmButton action={setArchived.bind(null, v.id, false)} label="Reativar veículo" confirmLabel="Confirmar reativação" />
+                  : <ConfirmButton action={setArchived.bind(null, v.id, true)} label="Arquivar veículo" confirmLabel="Arquivar (histórico preservado)" variant="ghost" />}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "abastecimentos" && (
+        <FuelPanel vehicleId={v.id} logs={fuelLogs} currentKm={v.current_km} canLogFuel={log} manage={manage}
+          maintenanceCents={validRecords.filter((r) => fuelLogs.length > 0 && r.km != null && r.km >= Math.min(...fuelLogs.map((l) => l.km))).reduce((a, r) => a + r.total_cost_cents, 0)} />
+      )}
+
+      {tab === "prazos" && (
+        <DeadlinesPanel vehicleId={v.id} deadlines={deadlines} manage={manage}
+          documents={docs.filter((d) => d.doc_type !== "photo").map((d) => ({ id: d.id, title: d.title }))} />
+      )}
+
+      {tab === "manutencoes" && <ScheduleTab vehicleId={v.id} schedules={schedules} manage={manage} />}
+
+      {tab === "historico" && (
+        <div>
+          <SharePanel vehicleId={v.id} links={shareLinks} manage={canManage(ctx.role)} />
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-600"><span className="num">{validRecords.length}</span> serviço(s) registrado(s). Registros não são apagados: correções são feitas por anulação.</p>
+            <div className="flex gap-2 no-print">
+              <LinkButton href={`/app/veiculos/${v.id}/imprimir`} variant="secondary"><Printer className="size-4" /> Exportar PDF</LinkButton>
+              {log && <LinkButton href={`/app/veiculos/${v.id}/registrar`}><Wrench className="size-4" /> Registrar</LinkButton>}
+            </div>
+          </div>
+          {records.length === 0 ? (
+            <EmptyState icon={<Wrench className="size-6" />} title="Nenhum serviço registrado" description="Registre as manutenções já feitas para que o EasyCARe calcule os próximos ciclos." />
+          ) : (
+            <ol className="relative space-y-4 border-l-2 border-slate-200 pl-6">
+              {records.map((r) => (
+                <li key={r.id} className="relative">
+                  <span className={`absolute -left-[33px] top-5 size-4 rounded-full ring-4 ring-surface ${r.voided_at ? "bg-slate-300" : "bg-brand-600"}`} aria-hidden />
+                  <Card className={`p-4 sm:p-5 ${r.voided_at ? "opacity-60" : ""}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="text-xs text-slate-500"><span className="num">{formatDate(r.performed_at)}</span> · <span className="num">{formatKm(r.km)}</span> · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}</div>
+                        <h3 className={`mt-0.5 font-semibold ${r.voided_at ? "line-through" : ""}`}>{r.title}</h3>
+                      </div>
+                      <div className="text-right"><div className="num font-semibold">{formatBRL(r.total_cost_cents)}</div>
+                        <div className="num text-xs text-slate-500">MO {formatBRL(r.labor_cost_cents)} · Peças {formatBRL(r.parts_cost_cents)}</div></div>
+                    </div>
+                    {r.voided_at && <p className="mt-2 text-xs text-status-overdue-ink">Anulado em {formatDate(r.voided_at)}: {r.void_reason}</p>}
+                    {r.maintenance_record_items.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">{r.maintenance_record_items.map((i, k) => <span key={k} className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs text-brand-800">{i.maintenance_catalog.name}</span>)}</div>
+                    )}
+                    {r.description && <p className="mt-3 text-sm whitespace-pre-line text-slate-700">{r.description}</p>}
+                    {r.maintenance_record_parts.length > 0 && (
+                      <ul className="mt-3 space-y-1 text-xs text-slate-600">
+                        {r.maintenance_record_parts.map((p) => (
+                          <li key={p.id}>• {p.name}{p.brand ? ` — ${p.brand}` : ""}{p.reference ? ` (${p.reference})` : ""} · qtd <span className="num">{p.quantity}</span>{p.warranty_until ? ` · garantia até ${formatDate(p.warranty_until)}` : ""}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {r.maintenance_attachments.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {r.maintenance_attachments.map((a) => (
+                          <a key={a.id} href={`/api/arquivos?path=${encodeURIComponent(a.storage_path)}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs hover:bg-slate-200">
+                            <Paperclip className="size-3.5" /> {DOC_TYPE_LABEL[a.doc_type]}: {a.file_name}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {r.notes && <p className="mt-2 text-xs text-slate-500">Obs.: {r.notes}</p>}
+                    {!r.voided_at && manage && <div className="mt-3 no-print"><VoidForm action={voidRecord.bind(null, v.id, r.id)} /></div>}
+                  </Card>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+
+      {tab === "despesas" && <ExpensesTab records={validRecords} />}
+
+      {tab === "documentos" && (
+        <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+          <div className="space-y-6">
+            {docs.some((d) => d.doc_type === "photo") && (
+              <Card className="p-5">
+                <h2 className="mb-3 font-bold">Fotos</h2>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {docs.filter((d) => d.doc_type === "photo").map((d) => (
+                    <a key={d.id} href={`/api/arquivos?path=${encodeURIComponent(d.storage_path)}`} target="_blank" rel="noopener" className="block aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária */}
+                      {photoUrls.get(d.storage_path) && <img src={photoUrls.get(d.storage_path)} alt={d.title} className="size-full object-cover" />}
+                    </a>
+                  ))}
+                </div>
+              </Card>
+            )}
+            <Card className="p-5">
+              <h2 className="mb-3 font-bold">Documentos</h2>
+              {docs.filter((d) => d.doc_type !== "photo").length === 0 ? <p className="text-sm text-slate-500">Nenhum documento enviado. Documentos ficam em armazenamento privado, acessíveis apenas por links temporários.</p> : (
+                <ul className="divide-y divide-slate-200">
+                  {docs.filter((d) => d.doc_type !== "photo").map((d) => (
+                    <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <a href={`/api/arquivos?path=${encodeURIComponent(d.storage_path)}`} target="_blank" rel="noopener" className="flex min-w-0 items-center gap-3 hover:underline">
+                        <FileText className="size-5 shrink-0 text-slate-400" />
+                        <span className="min-w-0"><span className="block truncate text-sm font-medium">{d.title}</span><span className="text-xs text-slate-500">{DOC_TYPE_LABEL[d.doc_type]}{d.expires_at ? ` · validade ${formatDate(d.expires_at)}` : ""}</span></span>
+                      </a>
+                      {manage && <ConfirmButton action={deleteDocument.bind(null, v.id, d.id)} label="Excluir" confirmLabel="Excluir definitivamente" variant="ghost" />}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+          {log && <Card className="p-5"><h2 className="mb-3 font-bold">Enviar documento</h2><DocumentForm action={uploadDocument.bind(null, v.id)} /></Card>}
+        </div>
+      )}
+
+      {tab === "especificacoes" && (
+        <Card className="p-5 sm:p-6">
+          <div className="mb-4 flex gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><Info className="size-5 shrink-0 text-brand-600" />
+            <p>Preencha com dados do manual do proprietário ou de fonte confiável e informe a fonte. O EasyCARe não inventa especificações técnicas.</p></div>
+          {manage ? (
+            <SpecsForm action={saveSpecs.bind(null, v.id)} values={(specsRes.data ?? {}) as Record<string, string | number | null>} />
+          ) : (
+            <pre className="text-sm">{specsRes.data ? JSON.stringify(specsRes.data, null, 2) : "Sem especificações cadastradas."}</pre>
+          )}
+        </Card>
+      )}
+    </>
+  );
+}
+
+function Info2({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
+  return (
+    <div><dt className="flex items-center gap-1 text-xs text-slate-500">{icon}{label}</dt><dd className="font-medium">{value}</dd></div>
+  );
+}
+
+function dueText(s: ScheduleRow) {
+  if (s.status === "needs_baseline") return "Informe a última realização";
+  if (s.status === "not_configured") return "Sem intervalo configurado";
+  const parts: string[] = [];
+  if (s.estimated_due_date) parts.push(`${formatDate(s.estimated_due_date)} (${relativeDays(s.remaining_days)})`);
+  if (s.remaining_km != null) parts.push(s.remaining_km >= 0 ? `faltam ${formatKm(s.remaining_km)}` : `${formatKm(-s.remaining_km)} além do limite`);
+  return parts.join(" · ");
+}
+
+function ScheduleLine({ s }: { s: ScheduleFull }) {
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <StatusLight status={s.status} system={s.maintenance_catalog.system} />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[15px] font-semibold">{s.maintenance_catalog.name}</div>
+        <div className="num truncate text-xs text-slate-500">{dueText(s)}{s.due_by ? ` · vence por ${s.due_by === "km" ? "km" : "tempo"}` : ""}</div>
+      </div>
+      <StatusBadge status={s.status} />
+    </li>
+  );
+}
+
+function ScheduleTab({ vehicleId, schedules, manage }: { vehicleId: string; schedules: ScheduleFull[]; manage: boolean }) {
+  const systems = [...new Set(schedules.map((s) => s.maintenance_catalog.system))] as VehicleSystem[];
+  const order: VehicleSystem[] = ["engine", "transmission", "brakes", "cooling", "suspension_steering", "electrical", "tires", "other"];
+  return (
+    <div className="space-y-6">
+      <Notice tone="info">
+        Os intervalos dependem do fabricante e das condições de uso, por isso o EasyCARe não usa valores universais. Para cada item,
+        informe o intervalo do manual do seu veículo (ou use o do catálogo técnico, quando disponível, com a fonte indicada) e registre a última realização.
+      </Notice>
+      {schedules.length === 0 && <Notice tone="warn">As previsões ainda não foram calculadas. Elas são geradas pelo servidor; verifique a configuração SUPABASE_SECRET_KEY.</Notice>}
+      {order.filter((o) => systems.includes(o)).map((sys) => (
+        <Card key={sys} className="overflow-hidden">
+          <h2 className="border-b border-slate-200 px-5 py-3.5 text-base font-bold">{SYSTEM_LABEL[sys]}</h2>
+          <ul className="divide-y divide-slate-200">
+            {schedules.filter((s) => s.maintenance_catalog.system === sys).sort((a, b) => a.maintenance_catalog.sort_order - b.maintenance_catalog.sort_order).map((s) => {
+              const i = s.maintenance_intervals;
+              return (
+                <li key={s.id} className={`px-5 py-4 ${s.is_enabled ? "" : "opacity-60"}`}>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <StatusLight status={s.status} system={s.maintenance_catalog.system} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">{s.maintenance_catalog.name}</span>
+                        {s.maintenance_catalog.conditional_note && <span className="text-xs text-slate-500">({s.maintenance_catalog.conditional_note})</span>}</div>
+                      <div className="num mt-0.5 text-xs text-slate-500">{dueText(s)}</div>
+                      {i && (
+                        <div className="mt-1 text-xs text-slate-600">
+                          Intervalo: {[i.km_interval ? formatKm(i.km_interval) : null, i.months_interval ? `${i.months_interval} meses` : null].filter(Boolean).join(" ou ")}
+                          {(i.severe_km_interval || i.severe_months_interval) && ` · severo: ${[i.severe_km_interval ? formatKm(i.severe_km_interval) : null, i.severe_months_interval ? `${i.severe_months_interval} meses` : null].filter(Boolean).join(" ou ")}`}
+                          {" · "}Fonte: {SOURCE_LABEL[i.source_type]}{i.source_reference ? ` (${i.source_reference})` : ""}{i.technical_notes ? ` — ${i.technical_notes}` : ""} · confiabilidade {CONFIDENCE_LABEL[i.confidence].toLowerCase()}
+                        </div>
+                      )}
+                    </div>
+                    <StatusBadge status={s.status} />
+                    {manage && <ToggleSwitch action={toggleSchedule.bind(null, vehicleId, s.catalog_id)} enabled={s.is_enabled} label={`Acompanhar ${s.maintenance_catalog.name}`} />}
+                  </div>
+                  {manage && (
+                    <details className="group mt-3">
+                      <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm font-semibold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">
+                        {i?.vehicle_id ? "Editar meu intervalo" : i ? "Usar outro intervalo para este veículo" : "Configurar intervalo"}
+                      </summary>
+                      <div className="mt-3 max-w-xl animate-fade-up rounded-[16px] bg-slate-50 p-4 ring-1 ring-slate-200">
+                        <IntervalForm action={saveUserInterval.bind(null, vehicleId, s.catalog_id)}
+                          defaults={i?.vehicle_id ? { km: i.km_interval, months: i.months_interval, skm: i.severe_km_interval, smonths: i.severe_months_interval, notes: i.technical_notes } : undefined} />
+                        {i?.vehicle_id && <div className="mt-3"><ConfirmButton action={removeUserInterval.bind(null, vehicleId, i.id)} label="Remover meu intervalo" confirmLabel="Remover" variant="ghost" /></div>}
+                        {s.status === "needs_baseline" && <p className="mt-3 text-xs text-slate-600">Para iniciar a contagem, <Link href={`/app/veiculos/${vehicleId}/registrar?item=${s.catalog_id}`} className="text-brand-700 underline">registre a última vez</Link> que este serviço foi feito.</p>}
+                      </div>
+                    </details>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function ExpensesTab({ records }: { records: MaintenanceRecord[] }) {
+  const byYear = new Map<string, { labor: number; parts: number }>();
+  for (const r of records) {
+    const y = r.performed_at.slice(0, 4);
+    const cur = byYear.get(y) ?? { labor: 0, parts: 0 };
+    cur.labor += r.labor_cost_cents; cur.parts += r.parts_cost_cents;
+    byYear.set(y, cur);
+  }
+  const total = records.reduce((a, r) => a + r.total_cost_cents, 0);
+  const years = [...byYear.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  return (
+    <div className="grid gap-6 md:grid-cols-3">
+      <Card className="p-5"><div className="text-sm text-slate-600">Total acumulado</div><div className="num mt-1 text-2xl font-semibold">{formatBRL(total)}</div><div className="mt-1 text-xs text-slate-500">{records.length} serviço(s)</div></Card>
+      <Card className="p-5 md:col-span-2">
+        <h2 className="mb-3 font-bold">Por ano</h2>
+        {years.length === 0 ? <p className="text-sm text-slate-500">Sem despesas registradas.</p> : (
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs text-slate-500"><th className="pb-2 font-medium">Ano</th><th className="pb-2 text-right font-medium">Mão de obra</th><th className="pb-2 text-right font-medium">Peças</th><th className="pb-2 text-right font-medium">Total</th></tr></thead>
+            <tbody className="divide-y divide-slate-200">
+              {years.map(([y, c]) => <tr key={y}><td className="num py-2">{y}</td><td className="num py-2 text-right">{formatBRL(c.labor)}</td><td className="num py-2 text-right">{formatBRL(c.parts)}</td><td className="num py-2 text-right font-medium">{formatBRL(c.labor + c.parts)}</td></tr>)}
+            </tbody>
+          </table>
+        )}
+        <p className="mt-4 text-xs text-slate-500"><Link href="/app/relatorios" className="text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Relatórios completos</Link> por mês, categoria, veículo e oficina.</p>
+      </Card>
+    </div>
+  );
+}
+

@@ -1,6 +1,6 @@
 # Glossário Rápido (memória de contexto)
 
-Ver versão completa em `docs/00-visao-geral/glossario.md`. Resumo para consulta rápida:
+Ver versão completa em `docs/legado/00-visao-geral/glossario.md`. Resumo para consulta rápida:
 
 - **Proprietário** = vehicle_owner
 - **Oficina** = repair_shop

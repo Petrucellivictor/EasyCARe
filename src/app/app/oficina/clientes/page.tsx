@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Contact } from "lucide-react";
+import { requireWorkshop } from "@/lib/workshop";
+import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { formatDate } from "@/lib/format";
+
+export const metadata: Metadata = { title: "Clientes da oficina" };
+
+interface Customer { id: string; name: string; phone: string | null; email: string | null; created_at: string; service_orders: { id: string; number: number; created_at: string }[] }
+
+export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q } = await searchParams;
+  const w = await requireWorkshop();
+  let query = w.supabase.from("workshop_customers").select("id, name, phone, email, created_at, service_orders(id, number, created_at)")
+    .eq("workshop_id", w.workshop.id).order("name").limit(300);
+  const term = (q ?? "").trim().replace(/[,%()]/g, "");
+  if (term) query = query.or(`name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%`);
+  const { data } = await query;
+  const list = (data ?? []) as Customer[];
+  return (
+    <>
+      <PageHeader eyebrow={w.workshop.name} title="Clientes" description="Clientes são criados automaticamente ao abrir uma OS. Usamos só os dados necessários para o atendimento." />
+      <form className="mb-4 max-w-md" role="search">
+        <label htmlFor="q" className="sr-only">Buscar cliente</label>
+        <input id="q" name="q" defaultValue={q ?? ""} placeholder="Buscar por nome, telefone ou e-mail"
+          className="block min-h-11 w-full rounded-xl bg-panel px-3.5 text-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+      </form>
+      {list.length === 0 ? <EmptyState icon={<Contact className="size-6" />} title={term ? "Nenhum cliente encontrado" : "Nenhum cliente ainda"} /> : (
+        <Card className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+              <tr><th className="px-4 py-3">Nome</th><th className="px-4 py-3">Contato</th><th className="px-4 py-3">Cliente desde</th><th className="px-4 py-3">Ordens de serviço</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {list.map((c) => (
+                <tr key={c.id}>
+                  <td className="px-4 py-3 font-medium">{c.name}</td>
+                  <td className="px-4 py-3">{c.phone && <a className="num text-brand-700 underline" href={`tel:${c.phone}`}>{c.phone}</a>}<div className="text-xs text-slate-500">{c.email}</div></td>
+                  <td className="num px-4 py-3">{formatDate(c.created_at)}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {c.service_orders.sort((a, b) => b.number - a.number).slice(0, 6).map((s) => <Link key={s.id} href={`/app/oficina/os/${s.id}`} className="num rounded bg-slate-100 px-1.5 py-0.5 text-xs hover:bg-brand-50">#{s.number}</Link>)}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+    </>
+  );
+}

@@ -1,8 +1,7 @@
-# Premissas Assumidas (a validar com o usuário quando possível)
+# Premissas assumidas (validar com o Victor)
 
-- Antecedência mínima para cancelamento sem penalidade: ainda não definida — sugestão inicial de 2h, a validar com oficinas reais (ver `docs/02-regras-de-negocio/`).
-- Regras de manutenção preventiva (troca de óleo a cada 10.000km/12 meses, revisão anual) são sugestões iniciais, não validadas com dados reais de oficinas.
-- Valor da licença mensal/anual para oficinas ainda não definido (mencionado como "a definir" no briefing original).
-- Object storage específico (S3, R2, etc.) ainda não escolhido — apenas definido que será "S3-compatível".
-
-> Sempre que uma dessas premissas for validada ou alterada pelo usuário, atualizar este arquivo e o documento de origem correspondente em `docs/`.
+- Preços dos planos pagos: não definidos (ficam R$ 0 e não contratáveis até o Admin definir).
+- Faixas de status: urgente ≤ 7 dias / ≤ 3% do intervalo; próxima ≤ 30 dias / ≤ 10%; programada ≤ 60 dias ou com agendamento.
+- Gateway: Asaas (Pix, boleto, cartão). Trocar exige só um novo provedor em `src/lib/payments`.
+- Antecedência de cancelamento de agendamento na oficina: ainda não definida.
+- Taxa de 15% por serviço (modelo antigo): fora do escopo atual (DT-007).

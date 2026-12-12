@@ -1,6 +1,6 @@
 # Template: Novo Endpoint de API
 
-Copie este bloco para `docs/05-api/api.md` ao documentar um novo endpoint.
+Copie este bloco para `docs/legado/05-api/api.md` ao documentar um novo endpoint.
 
 ```markdown
 ### `MÉTODO /api/v1/recurso/:id/sub-recurso`

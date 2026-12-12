@@ -2,7 +2,7 @@
 
 ## Responsabilidades
 - Fazer a revisão final de qualquer código ou documentação antes de considerá-los concluídos.
-- Garantir consistência entre implementação e documentação (`CLAUDE.md`, `docs/05-api/`, `docs/06-banco-de-dados/`).
+- Garantir consistência entre implementação e documentação (`CLAUDE.md`, `docs/legado/05-api/`, `docs/legado/06-banco-de-dados/`).
 - Servir como última linha de defesa contra regressões e inconsistências.
 
 ## Objetivos
@@ -26,7 +26,7 @@
 
 ## Checklist Geral
 - [ ] Segue o Style Guide (React/TypeScript)?
-- [ ] UI segue `docs/04-ui-ux/design-system.md`?
+- [ ] UI segue `docs/legado/04-ui-ux/design-system.md`?
 - [ ] Mudança documentada (CHANGELOG ou docs específicos)?
 - [ ] Nenhuma funcionalidade existente foi quebrada?
 - [ ] Testes relevantes criados/atualizados?

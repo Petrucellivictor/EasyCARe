@@ -1,0 +1,104 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { CalendarClock } from "lucide-react";
+import { canManage, getContext } from "@/lib/auth";
+import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { APPOINTMENT_STATUS_LABEL, GRANT_SCOPE_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
+import { formatDate, formatDateTime, formatPlate, vehicleLabel } from "@/lib/format";
+import type { AppointmentStatus, GrantScope, ServiceOrderStatus } from "@/lib/types";
+import { revokeGrant, updateMyAppointment } from "./actions";
+
+export const metadata: Metadata = { title: "Agendamentos e OS" };
+type V = { make_name: string; model_name: string; model_year: number | null; plate: string | null } | null;
+
+export default async function MyAppointmentsPage({ searchParams }: { searchParams: Promise<{ pedido?: string }> }) {
+  const { pedido } = await searchParams;
+  const ctx = await getContext();
+  const { data: vehicles } = await ctx.supabase.from("vehicles").select("id").eq("org_id", ctx.org.id);
+  const vehicleIds = ((vehicles ?? []) as { id: string }[]).map((v) => v.id);
+  const now = new Date().toISOString();
+  const [{ data: appts }, { data: orders }, { data: grants }] = await Promise.all([
+    ctx.supabase.from("appointments").select("id, status, requested_start, confirmed_start, response_note, workshops(id, name), vehicles(make_name, model_name, model_year, plate)")
+      .eq("org_id", ctx.org.id).order("requested_start", { ascending: false }).limit(50),
+    vehicleIds.length ? ctx.supabase.from("service_orders").select("id, number, status, created_at, workshops(name), vehicles(make_name, model_name, model_year, plate)")
+      .in("vehicle_id", vehicleIds).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
+    vehicleIds.length ? ctx.supabase.from("vehicle_access_grants").select("id, scope, expires_at, created_at, workshops(name), vehicles(make_name, model_name, model_year, plate)")
+      .in("vehicle_id", vehicleIds).is("revoked_at", null).or(`expires_at.is.null,expires_at.gt.${now}`).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+  ]);
+  const apList = (appts ?? []) as unknown as { id: string; status: AppointmentStatus; requested_start: string; confirmed_start: string | null; response_note: string | null; workshops: { id: string; name: string } | null; vehicles: V }[];
+  const soList = (orders ?? []) as unknown as { id: string; number: number; status: ServiceOrderStatus; created_at: string; workshops: { name: string } | null; vehicles: V }[];
+  const grantList = (grants ?? []) as unknown as { id: string; scope: GrantScope; expires_at: string | null; workshops: { name: string } | null; vehicles: V }[];
+  const active = apList.filter((a) => ["requested", "reschedule_proposed", "confirmed"].includes(a.status));
+  const past = apList.filter((a) => !active.includes(a));
+  const awaiting = soList.filter((s) => s.status === "awaiting_approval");
+
+  return (
+    <>
+      <PageHeader title="Agendamentos e ordens de serviço" actions={<LinkButton href="/app/oficinas">Agendar em uma oficina</LinkButton>} />
+      {pedido && <div className="mb-4"><Notice tone="success">Pedido enviado. Você será avisado quando a oficina responder.</Notice></div>}
+      {awaiting.length > 0 && <div className="mb-4"><Notice tone="warn">{awaiting.length} orçamento(s) aguardando sua aprovação: {awaiting.map((s) => <Link key={s.id} href={`/app/agendamentos/os/${s.id}`} className="num ml-1 font-semibold underline">OS #{s.number}</Link>)}</Notice></div>}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="p-5">
+          <h2 className="mb-3 font-bold">Agendamentos</h2>
+          {apList.length === 0 ? <EmptyState icon={<CalendarClock className="size-6" />} title="Nenhum agendamento" /> : (
+            <ul className="divide-y divide-slate-200 text-sm">
+              {[...active, ...past.slice(0, 10)].map((a) => (
+                <li key={a.id} className="py-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium">{a.workshops?.name ?? "Oficina"}</div>
+                      <div className="text-xs text-slate-500">{a.vehicles ? vehicleLabel(a.vehicles) : ""} · <span className="num">{formatDateTime(a.confirmed_start ?? a.requested_start)}</span></div>
+                      {a.response_note && <div className="mt-1 text-xs text-slate-600">Oficina: {a.response_note}</div>}
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{APPOINTMENT_STATUS_LABEL[a.status]}</span>
+                  </div>
+                  {active.includes(a) && (
+                    <form action={updateMyAppointment} className="mt-2 flex flex-wrap gap-2">
+                      <input type="hidden" name="id" value={a.id} />
+                      {a.status === "reschedule_proposed" && <button name="action" value="accept" className={buttonClass("primary")}>Aceitar {formatDateTime(a.confirmed_start)}</button>}
+                      <button name="action" value="cancel" className={buttonClass("danger")}>Cancelar</button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="mb-3 font-bold">Ordens de serviço</h2>
+          {soList.length === 0 ? <p className="text-sm text-slate-500">Quando a oficina receber seu veículo, a OS aparece aqui com orçamento, andamento e conversa.</p> : (
+            <ul className="divide-y divide-slate-200 text-sm">
+              {soList.map((s) => (
+                <li key={s.id}>
+                  <Link href={`/app/agendamentos/os/${s.id}`} className="flex min-h-11 items-center justify-between gap-3 py-2.5 hover:bg-slate-50">
+                    <span className="min-w-0"><span className="block truncate font-medium">{s.workshops?.name} · <span className="num">OS #{s.number}</span></span>
+                      <span className="text-xs text-slate-500">{s.vehicles ? vehicleLabel(s.vehicles) : ""} · {formatDate(s.created_at)}</span></span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${s.status === "awaiting_approval" ? "bg-amber-100 text-amber-900" : "bg-slate-100"}`}>{SO_STATUS_LABEL[s.status]}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <Card className="mt-6 p-5">
+        <h2 className="mb-1 font-bold">Oficinas com acesso aos seus veículos</h2>
+        <p className="mb-3 text-sm text-slate-600">Você controla o que cada oficina vê. Revogar impede novas consultas; o que já foi registrado na OS permanece.</p>
+        {grantList.length === 0 ? <p className="text-sm text-slate-500">Nenhuma autorização ativa.</p> : (
+          <ul className="divide-y divide-slate-200 text-sm">
+            {grantList.map((g) => (
+              <li key={g.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0"><div className="font-medium">{g.workshops?.name}</div>
+                  <div className="text-xs text-slate-500">{g.vehicles ? vehicleLabel(g.vehicles) : ""} <span className="num">{formatPlate(g.vehicles?.plate)}</span> · {GRANT_SCOPE_LABEL[g.scope]} · {g.expires_at ? `até ${formatDate(g.expires_at)}` : "sem prazo"}</div></div>
+                {canManage(ctx.role) && <form action={revokeGrant}><input type="hidden" name="id" value={g.id} /><button className={buttonClass("danger")}>Revogar</button></form>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
+  );
+}

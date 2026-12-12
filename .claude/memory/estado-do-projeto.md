@@ -1,32 +1,23 @@
-# Estado do Projeto — EasyCARe WEB
+# Estado do Projeto — EasyCARe
 
-> Este arquivo deve ser atualizado ao final de cada etapa implementada, servindo de "memória" entre sessões diferentes de trabalho (Claude Code, Cowork, chat).
+> Atualize ao final de cada etapa.
 
-## Fase Atual
+## Fase atual
+**Etapa 4 concluída (Admin + relatórios da oficina) e novo design system (DT-011)** em 09/12/2026. Stack: Next.js 16 + Supabase (DT-006).
 
-**Fundação** — estrutura de documentação, agentes, skills e organização do projeto criada. Nenhuma linha de código de produção foi escrita ainda.
+## O que existe
+- Banco completo (`supabase/migrations`): todas as tabelas da especificação, RLS, auditoria, regras de negócio em gatilhos, storage privado, planos e catálogo.
+- Testes: `npm test` (76 unitários) e `npm run test:db` (RLS e regras em PostgreSQL 16, testes 10 a 17 e seed).
+- App do proprietário completo, membros/convites e várias contas, busca de oficinas, agendamento, aprovação de orçamento, checklist, chat e avaliação.
+- Módulo Oficina em `/app/oficina` (cadastro com aprovação, agenda, OS, orçamento, checklists, garantias, entrega para o histórico, clientes, serviços, equipe).
+- Admin: visão geral, usuários e níveis de acesso, assinaturas, planos, oficinas, moderação/LGPD, catálogo, base de veículos, intervalos técnicos e auditoria (menu por papel).
+- Relatórios da oficina em `/app/oficina/relatorios`.
+- 12/12: histórico para venda (`/historico/[token]`, DT-015), checklist pré-viagem (`/app/veiculos/[id]/checklist`, DT-016), caixa de solicitações da oficina (`/app/oficina/solicitacoes`, DT-017).
+- Design system "marinho e verde-água" (DT-012, sobre a base do DT-011; `globals.css`, `components/dashboard`, componentes em `components/vehicle`, `components/maintenance`, `components/theme`).
+- Integrações implementadas e desligadas até haver credenciais: Resend, Web Push, Asaas.
 
-## Decisões Confirmadas
+## Pendências de configuração
+Projeto Supabase, variáveis de ambiente, templates de e-mail com `token_hash`, primeiro super_admin, preços dos planos, credenciais Resend/VAPID/Asaas, revisão jurídica dos textos LGPD. Ver `docs/SETUP.md`.
 
-- Produto **exclusivamente web** (responsivo), sem app nativo. Ver `docs/09-decisoes/decisoes-tecnicas.md` (DT-001).
-- Stack: React + TypeScript strict + Tailwind (frontend); Node.js + Express + TypeScript + PostgreSQL (backend). Ver DT-002.
-- Pagamento é registro declarativo no MVP, sem gateway real. Ver DT-005.
-
-## O que já existe
-
-- [x] Documentação completa em `docs/00` a `docs/09`.
-- [x] 10 agentes especializados em `.claude/agents/`.
-- [x] 16 skills técnicas em `.claude/skills/`.
-- [x] Comandos reutilizáveis em `.claude/commands/`.
-- [x] Templates em `.claude/templates/`.
-- [ ] Nenhum código de `frontend/`, `backend/`, `database/` implementado ainda.
-
-## Próxima Tarefa Sugerida
-
-Ver `docs/07-roadmap/roadmap.md`, seção MVP — primeira tarefa: cadastro/login de proprietário e oficina (autenticação JWT).
-
-## Como retomar o trabalho em uma nova sessão
-
-1. Leia este arquivo primeiro.
-2. Leia `CLAUDE.md` (raiz do projeto).
-3. Use `.claude/commands/proxima-tarefa.md` para continuar de onde parou.
+## Próxima etapa
+Etapa 5 — classificados, GPS/OBD. Antes disso: configurar Supabase e testar ponta a ponta.

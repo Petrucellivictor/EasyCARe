@@ -8,7 +8,7 @@
 ## Padrões
 - Elementos interativos nativamente focáveis (`<button>`, `<a href>`, `<input>`).
 - Toda imagem informativa com `alt` descritivo.
-- Contraste mínimo 4.5:1 (tokens já calibrados em `docs/04-ui-ux/design-system.md`).
+- Contraste mínimo 4.5:1 (tokens já calibrados em `docs/legado/04-ui-ux/design-system.md`).
 
 ## Regras
 - Formulários com `<label>` associado, nunca só `placeholder`.

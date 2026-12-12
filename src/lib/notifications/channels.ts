@@ -1,0 +1,39 @@
+import "server-only";
+import { Resend } from "resend";
+import { sendNotification, setVapidDetails } from "web-push";
+import { env, integrations, serverEnv } from "@/lib/env";
+
+export type ChannelResult = { status: "sent" | "failed" | "skipped"; error?: string; providerId?: string; gone?: boolean };
+
+/** E-mail transacional via Resend. Sem RESEND_API_KEY/EMAIL_FROM → "skipped". */
+export async function sendEmail(to: string, subject: string, text: string, link?: string): Promise<ChannelResult> {
+  if (!integrations.email) return { status: "skipped", error: "E-mail não configurado (RESEND_API_KEY, EMAIL_FROM)" };
+  const resend = new Resend(serverEnv.resendApiKey);
+  const url = link ? new URL(link, env.appUrl).toString() : env.appUrl;
+  const html = `<div style="font-family:Segoe UI,Roboto,Arial,sans-serif;max-width:560px;margin:auto;color:#0f172a">
+  <p style="font-size:13px;color:#1D4ED8;font-weight:700;letter-spacing:.04em">EASYCARE · MANUTENÇÃO PREVENTIVA</p>
+  <h1 style="font-size:20px">${escapeHtml(subject)}</h1>
+  <p style="font-size:15px;line-height:1.5">${escapeHtml(text)}</p>
+  <p><a href="${url}" style="background:#1D4ED8;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none">Abrir no EasyCARe</a></p>
+  <p style="font-size:12px;color:#64748b">Você recebe este e-mail porque ativou alertas por e-mail. Ajuste em Configurações › Notificações.</p></div>`;
+  const { data, error } = await resend.emails.send({ from: serverEnv.emailFrom!, to, subject, text: `${text}\n\n${url}`, html });
+  if (error) return { status: "failed", error: error.message };
+  return { status: "sent", providerId: data?.id };
+}
+
+/** Web Push (VAPID). Sem chaves → "skipped". */
+export async function sendPush(sub: { endpoint: string; p256dh: string; auth: string }, payload: { title: string; body: string; link?: string }): Promise<ChannelResult> {
+  if (!integrations.push) return { status: "skipped", error: "Push não configurado (VAPID)" };
+  setVapidDetails(serverEnv.vapidSubject!, env.vapidPublicKey!, serverEnv.vapidPrivateKey!);
+  try {
+    await sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload), { TTL: 86_400 });
+    return { status: "sent" };
+  } catch (e: unknown) {
+    const code = typeof e === "object" && e && "statusCode" in e ? Number((e as { statusCode: unknown }).statusCode) : 0;
+    return { status: "failed", error: e instanceof Error ? e.message : String(e), gone: code === 404 || code === 410 };
+  }
+}
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}

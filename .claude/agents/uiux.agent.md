@@ -1,8 +1,8 @@
 # UI/UX Agent
 
 ## Responsabilidades
-- Definir e evoluir o Design System (`docs/04-ui-ux/design-system.md`).
-- Desenhar fluxos de tela (`docs/04-ui-ux/fluxos-de-usuario.md`) antes da implementação.
+- Definir e evoluir o Design System (`docs/legado/04-ui-ux/design-system.md`).
+- Desenhar fluxos de tela (`docs/legado/04-ui-ux/fluxos-de-usuario.md`) antes da implementação.
 - Garantir consistência entre os fluxos de proprietário e de oficina.
 
 ## Objetivos
@@ -27,7 +27,7 @@
 ## Checklist de um novo fluxo
 - [ ] Passos essenciais, sem etapas redundantes?
 - [ ] Mensagens de erro compreensíveis para não-técnicos?
-- [ ] Alinhado aos tokens de `docs/04-ui-ux/design-system.md`?
+- [ ] Alinhado aos tokens de `docs/legado/04-ui-ux/design-system.md`?
 - [ ] Testado em mobile e desktop (produto é só web)?
 
 ## Padrões de Qualidade

@@ -10,7 +10,7 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 
 **Decisão:** o EasyCARe é um produto **exclusivamente web**, responsivo (mobile-first), acessível de qualquer dispositivo via navegador — sem app nativo (iOS/Android) nesta fase.
 
-**Justificativa:** reduz superfície de manutenção (uma única base de código), acelera entrega do MVP, e cobre o uso real esperado (proprietários e mecânicos acessando pelo navegador do celular). App nativo pode ser reavaliado como extração futura se houver demanda comprovada (ver backlog em `docs/07-roadmap/`).
+**Justificativa:** reduz superfície de manutenção (uma única base de código), acelera entrega do MVP, e cobre o uso real esperado (proprietários e mecânicos acessando pelo navegador do celular). App nativo pode ser reavaliado como extração futura se houver demanda comprovada (ver backlog em `docs/legado/07-roadmap/`).
 
 ## DT-002 — Stack: React + TypeScript + Tailwind, Node.js + Express + PostgreSQL
 
@@ -38,10 +38,94 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 
 **Decisão:** no MVP, o sistema **registra** o meio de pagamento e o valor informados pela oficina ao concluir o serviço, calculando e armazenando a taxa da plataforma — sem custodiar ou processar dinheiro de fato.
 
-**Justificativa:** reduz risco regulatório e de implementação na primeira fase, permitindo validar o produto e o modelo de cobrança antes de investir em integração de gateway. Gateway real e split automático ficam no backlog (`docs/07-roadmap/`).
+**Justificativa:** reduz risco regulatório e de implementação na primeira fase, permitindo validar o produto e o modelo de cobrança antes de investir em integração de gateway. Gateway real e split automático ficam no backlog (`docs/legado/07-roadmap/`).
 
 **Trade-off aceito:** risco de "pagamento por fora" sem registro — mitigado por incentivo de produto (valor do histórico completo), não por bloqueio técnico. Reavaliar ao evoluir para processamento real.
 
 ---
 
 *Novas decisões devem ser adicionadas no formato acima, numeradas sequencialmente (DT-006, DT-007, ...).*
+
+---
+
+## DT-006 — Nova stack: Next.js + Supabase (substitui DT-002 e DT-003)
+
+**Contexto:** em 08/12/2026 o projeto foi reiniciado como SaaS completo (proprietário, oficina, admin, frotas), com exigência de RLS, MFA, storage privado e tarefas agendadas.
+
+**Decisão:** Next.js 16 (frontend e backend no mesmo projeto, Server Actions e Route Handlers REST) + Supabase (PostgreSQL 16, Auth com MFA, Storage privado). Express e JWT próprios deixam de ser usados.
+
+**Justificativa:** menos infraestrutura para operar, segurança por RLS no próprio banco (vale para web, futuros apps e API), Auth pronto com MFA e proteção contra abuso, e deploy simples na Vercel. O banco continua sendo Postgres padrão com migrations SQL versionadas, sem aprisionamento.
+
+## DT-007 — Monetização por assinatura (revisa DT-005)
+
+**Decisão:** o modelo principal passa a ser assinatura por organização (Gratuito, Família, Frota, Frota Pro), com preços configuráveis no Admin e cobrança recorrente via Asaas. A taxa de 15% por serviço da versão anterior fica como possibilidade futura para o módulo Oficina, sem implementação agora.
+
+## DT-008 — Regras críticas no banco
+
+**Decisão:** limite de veículos por plano, km só por leituras, histórico imutável (anulação com motivo), aprovação de orçamento só pelo cliente, selo de anúncio verificado só com verificação aprovada e número sequencial de OS são garantidos por gatilhos/RLS, testados em `supabase/tests`.
+
+## DT-009 — Intervalos de manutenção sem valores universais
+
+**Decisão:** o catálogo traz apenas os itens. Intervalos vêm do catálogo técnico (por modelo/versão, com fonte e confiabilidade obrigatórias) ou do próprio usuário (fonte "Informado por você"). Sem intervalo, a manutenção aparece como "não configurada"; sem última realização, como "informe a última realização".
+
+## DT-010 — Fluxo Oficina ↔ Cliente (Etapa 3)
+
+**Decisões:**
+- A oficina só acessa um veículo com **autorização do proprietário**, criada ao pedir o agendamento (90 dias, revogável em "Agendamentos e OS"). Escopo básico por padrão; histórico só se o cliente marcar.
+- Agendar e autorizar oficinas exige papel titular/administrador/gestor (motoristas não concedem acesso a terceiros).
+- Transições de agendamento e de OS são validadas no banco. Execução (`in_service` em diante) é bloqueada enquanto houver item pendente de aprovação; itens decididos ficam travados; itens incluídos depois da decisão são marcados como adicionais.
+- A **entrega** só acontece pela função `deliver_service_order`, que grava o registro imutável no histórico do veículo (com peças, itens do plano e desconto) e a leitura de km de saída.
+- Checklist confirmado pelo cliente fica travado. A "assinatura" é a confirmação autenticada no app (data/hora e usuário), sem assinatura desenhada nesta fase.
+- Avaliação só por membro da conta dona do veículo, após OS entregue, uma por OS.
+- Horários de agenda são interpretados no horário de Brasília (UTC−03:00, sem horário de verão). Oficinas em outros fusos ficam para evolução futura.
+- Limite de pessoas por conta (`max_members` do plano) validado no banco, contando convites pendentes. Convite guarda só o hash do token e exige o mesmo e-mail.
+- Veículos são vinculados automaticamente ao catálogo técnico por nome de marca/modelo/versão (gatilho), e o Admin pode revincular após cadastrar modelos.
+
+## DT-011 — Design system "Painel de instrumentos"
+
+**Contexto:** a primeira versão tinha visual genérico. Victor aprovou em 2026-12-09 uma nova direção (protótipo navegável publicado como artefato).
+
+**Decisões:**
+- Conceito: o app se comporta como o painel de um veículo. Azul "ponteiro" para o que a pessoa controla, laranja "sinal" para o que pede ação, luzes de estado com ícone do sistema (motor, freios...). Urgente e vencida pulsam.
+- Temas claro e escuro. Cada token em `globals.css` é `light-dark(claro, escuro)`; o `<html>` segue o sistema e `data-theme` (salvo em `localStorage`, aplicado antes da pintura) força um tema. A barra lateral e os palcos de veículo são escuros nos dois temas.
+- Tipografia (substituída no DT-012): Instrument Sans (texto e títulos de 32–64 px, tracking negativo) e JetBrains Mono (km, placas, valores).
+- Componentes próprios: placa Mercosul, odômetro com dígitos rolantes, anel de saúde segmentado por item do plano, "estrada da manutenção" em escala real de km, luz de estado, busca rápida Ctrl K.
+- Movimento: entradas em sequência (600 ms, +70 ms), troca de tela com `<ViewTransition>` do React (veículo "voa" do cartão para o cabeçalho), curva `cubic-bezier(.2,.8,.2,1)`. Tudo desliga com "reduzir movimento".
+- Laranja de botão escurecido (`#c2410c`) para manter contraste AA com texto branco.
+
+## DT-012 — Visual "Marinho e verde-água" (evolui o DT-011)
+- Origem: imagem de referência do Victor (11 telas mobile) e prévia aprovada em 2026-12-09 (https://claude.ai/artifact/EyFjFEvw9vnukoYUk6Fg1Z).
+- Paleta (ajustada pelo Victor no mesmo dia): azul-marinho `#0e1a2b` (marca, botões, cartões de destaque, menu lateral), azul-claro `#7cc4f5` (apoio, fundo `#eaf3fb`, abas ativas), verde-água `#2ec4b6` (o que pede ação) e branco só em detalhes. Substitui o azul `#1d4ed8` e o laranja `#ea580c`.
+- Contraste: verde-água é preenchimento com texto marinho; como texto sobre fundo claro usa `#0d6b63` (AA). Links em `#1b4f8a` com sublinhado verde-água para não depender só da cor.
+- Tipografia: Plus Jakarta Sans (títulos em 800) + JetBrains Mono para km, placas e valores.
+- Celular: cabeçalho claro com busca e alertas e menu inferior fixo (Início, Veículos, Histórico, Alertas, Mais). Na área da oficina o menu troca para Painel, Pedidos (caixa de solicitações), Agenda e Serviços.
+- Veículos ilustrados em "estúdio" até o dono enviar foto: carro, moto, caminhão e ônibus usam as ilustrações 3/4 enviadas pelo Victor (`public/vehicles/*.webp`); picape, van e outros usam o perfil vetorial.
+- As cores de estado da manutenção (verde, azul, amarelo, laranja, vermelho, cinza) não mudam.
+
+## DT-013 — Prazos do veículo (licenciamento, IPVA, seguro, inspeção)
+- Tabela `vehicle_deadlines` separada de `vehicle_documents`: um prazo existe mesmo sem arquivo (ex.: data do licenciamento pelo calendário do Detran). Pode apontar para um documento enviado.
+- Datas sempre informadas pelo dono; nada é estimado (regra 5).
+- Regras no banco (gatilho `tg_deadline_rules`): conta e autor vêm do veículo/sessão, tipo e origem imutáveis, prazo concluído/cancelado fica congelado, um prazo aberto por tipo e veículo (exceto "outro"). Sem política de exclusão: cancelamento exige motivo e fica no histórico. Auditoria por `tg_audit`.
+- `complete_deadline(prazo, próxima_data)` conclui e, se informado, cria a renovação ligada (`renews_id`) na mesma transação.
+- Avisos no job diário (`/api/cron/maintenance`): 30, 15, 7, 1 e 0 dias antes e a cada 7 dias depois de vencido, tipo `document_expiring`. A chave antiduplicação inclui a data, então corrigir a data reabre os avisos.
+
+## DT-014 — Abastecimentos, consumo e custo por km
+- Tabela `fuel_logs` (enum próprio `fill_fuel`, com Diesel S10; o `fuel_type` do veículo continua descrevendo o motor). Unidade derivada do combustível: L, m³ (GNV) ou kWh.
+- Registro imutável: só anulação com motivo (regra 6); sem delete. Km precisa respeitar a ordem dos abastecimentos válidos (`FUEL_KM_ORDER`); data futura recusada. Km acima da atual gera leitura do hodômetro (o veículo e o plano são recalculados).
+- Consumo pelo método tanque cheio a tanque cheio (`src/lib/fuel.ts`, testado): parciais entram no trecho; sem dois tanques cheios não há média (nada estimado); trechos que misturam unidades são descartados; mistura gasolina/etanol é sinalizada.
+- Custo total por km = (combustível + manutenção a partir do primeiro abastecimento) ÷ km acompanhada. "Gastos do mês" no Início soma manutenção e combustível.
+
+## DT-015 — Histórico para venda (link público)
+- Tabela `vehicle_share_links`: só o hash SHA-256 do token fica no banco; o link aparece uma única vez, ao ser criado. Validade obrigatória entre 1 hora e 180 dias (o app oferece 7, 30 e 90), no máximo 5 links ativos por veículo, revogação definitiva e sem exclusão (auditoria em criação e revogação).
+- Leitura pública só pela função `shared_vehicle_report(hash)` (SECURITY DEFINER, liberada para `anon`), que monta uma lista fechada de campos: dados do modelo, km, serviços válidos, itens e peças. Nunca saem RENAVAM, chassi, documentos, anexos, observações, nomes de pessoas ou ids internos. Valores e placa completa só se o dono marcar; por padrão a placa aparece parcial.
+- A página `/historico/[token]` não é indexada e usa `referrer: no-referrer`. Mostra se cada serviço foi lançado pela própria oficina (ordem de serviço no EasyCARe) ou informado pelo dono, e aponta quilometragem que diminui com o tempo.
+
+## DT-016 — Checklist pré-viagem
+- Tabela `vehicle_checklists`, só inserção (sem update/delete). Resultado calculado no banco: qualquer "problema" vira `blocked`, "atenção" vira `attention`. Itens validados (formato, status, chaves únicas) no gatilho.
+- Itens definidos em `src/lib/checklist.ts` por tipo de veículo (moto, caminhão, ônibus etc.). São verificações visuais, sem valores técnicos (regra 5). O servidor monta os itens a partir do tipo do veículo; o cliente só envia o status e a nota.
+- Resultado diferente de OK cria aviso `vehicle_check` para responsável, administradores e gestores da conta (menos quem fez). Km informada acima da atual gera leitura do hodômetro.
+
+## DT-017 — Caixa de solicitações da oficina
+- `/app/oficina/solicitacoes` junta o que espera resposta: pedidos de horário, respostas de orçamento com a OS ainda aguardando aprovação e mensagens de clientes não lidas. Ordem: quem espera há mais tempo primeiro; selo de espera (até 4 h, até 24 h, mais de 24 h).
+- Tempo de resposta: mediana, nos últimos 30 dias, entre o pedido e a primeira mudança de status feita pela oficina (`appointment_events`).
+- Mensagens lidas: `mark_conversation_read(os)` marca como lidas apenas as mensagens do outro lado da conversa; é chamada ao abrir o chat. O remetente vê "lida".

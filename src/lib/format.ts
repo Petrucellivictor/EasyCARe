@@ -1,0 +1,73 @@
+const nf = new Intl.NumberFormat("pt-BR");
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+export const formatKm = (n: number | null | undefined) => (n == null ? "—" : `${nf.format(Math.round(n))} km`);
+export const formatNumber = (n: number) => nf.format(n);
+export const formatBRL = (cents: number | null | undefined) => (cents == null ? "—" : brl.format(cents / 100));
+
+/** Data ISO (YYYY-MM-DD ou timestamp) → dd/mm/aaaa, sem deslocamento de fuso. */
+export function formatDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  return `${d}/${m}/${y}`;
+}
+
+export function formatPlate(p: string | null | undefined): string {
+  if (!p) return "Sem placa";
+  return /^[A-Z]{3}[0-9]{4}$/.test(p) ? `${p.slice(0, 3)}-${p.slice(3)}` : p;
+}
+
+export function relativeDays(days: number | null | undefined): string {
+  if (days == null) return "—";
+  if (days === 0) return "hoje";
+  if (days === 1) return "amanhã";
+  if (days === -1) return "ontem";
+  return days > 0 ? `em ${nf.format(days)} dias` : `há ${nf.format(-days)} dias`;
+}
+
+/** "R$ 1.234,56" ou "1234,56" → centavos. */
+export function parseMoneyToCents(input: string | null | undefined): number {
+  if (!input) return 0;
+  const clean = input.replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
+  const v = Number.parseFloat(clean);
+  return Number.isFinite(v) && v >= 0 ? Math.round(v * 100) : 0;
+}
+
+export function vehicleLabel(v: { make_name: string; model_name: string; model_year?: number | null }) {
+  return `${v.make_name} ${v.model_name}${v.model_year ? ` ${v.model_year}` : ""}`;
+}
+
+export function todayIso(): string {
+  // data civil no Brasil (America/Sao_Paulo)
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+}
+
+const dtf = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+/** Timestamp → "dd/mm/aaaa, hh:mm" no horário de Brasília. */
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : dtf.format(d);
+}
+
+/**
+ * Valor de <input type="datetime-local"> interpretado no horário de Brasília (UTC−03:00,
+ * sem horário de verão desde 2019) → ISO UTC. Retorna null se inválido.
+ */
+export function brasiliaLocalToIso(value: string | null | undefined): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(value)) return null;
+  const d = new Date(`${value.length === 16 ? `${value}:00` : value}-03:00`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** ISO → valor para <input type="datetime-local"> no horário de Brasília. */
+export function isoToBrasiliaLocal(iso: string): string {
+  const d = new Date(new Date(iso).getTime() - 3 * 3600 * 1000);
+  return d.toISOString().slice(0, 16);
+}
+
+/** Total de um item de orçamento em centavos. */
+export function itemTotalCents(i: { quantity: number | string; unit_price_cents: number }): number {
+  return Math.round(Number(i.quantity) * i.unit_price_cents);
+}
+export const nowMs = () => Date.now();

@@ -1,0 +1,108 @@
+"use server";
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { env } from "@/lib/env";
+import { LEGAL_VERSION } from "@/lib/legal";
+
+export type AuthState = { error?: string; ok?: string } | undefined;
+
+const passwordRule = z
+  .string()
+  .min(10, "A senha precisa ter pelo menos 10 caracteres.")
+  .regex(/[A-Za-z]/, "Inclua ao menos uma letra.")
+  .regex(/[0-9]/, "Inclua ao menos um número.");
+
+function safeNext(next: FormDataEntryValue | null) {
+  const n = typeof next === "string" ? next : "";
+  return n.startsWith("/") && !n.startsWith("//") ? n : "/app";
+}
+
+async function origin() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  return host ? `${proto}://${host}` : env.appUrl;
+}
+
+function translateAuthError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes("invalid login")) return "E-mail ou senha incorretos.";
+  if (m.includes("email not confirmed")) return "Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.";
+  if (m.includes("rate limit") || m.includes("too many")) return "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
+  if (m.includes("already registered")) return "Este e-mail já está cadastrado.";
+  if (m.includes("weak")) return "Senha muito fraca. Use uma senha mais longa e variada.";
+  return "Não foi possível concluir. Tente novamente.";
+}
+
+export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
+  const parsed = z.object({ email: z.email("E-mail inválido."), password: z.string().min(1, "Informe a senha.") })
+    .safeParse({ email: form.get("email"), password: form.get("password") });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  if (error) return { error: translateAuthError(error.message) };
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const next = safeNext(form.get("next"));
+  if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect(`/entrar/mfa?next=${encodeURIComponent(next)}`);
+  redirect(next);
+}
+
+export async function verifyMfa(_: AuthState, form: FormData): Promise<AuthState> {
+  const code = String(form.get("code") ?? "").replace(/\s/g, "");
+  if (!/^\d{6}$/.test(code)) return { error: "Informe o código de 6 dígitos do aplicativo autenticador." };
+  const supabase = await createClient();
+  const { data: factors } = await supabase.auth.mfa.listFactors();
+  const totp = factors?.totp?.find((f) => f.status === "verified");
+  if (!totp) return { error: "Nenhum autenticador verificado encontrado." };
+  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: totp.id, code });
+  if (error) return { error: "Código inválido ou expirado." };
+  redirect(safeNext(form.get("next")));
+}
+
+export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
+  const parsed = z.object({
+    full_name: z.string().trim().min(2, "Informe seu nome.").max(120),
+    email: z.email("E-mail inválido."),
+    password: passwordRule,
+    accept: z.literal("on", { error: "É preciso aceitar os Termos de Uso e a Política de Privacidade." }),
+  }).safeParse({ full_name: form.get("full_name"), email: form.get("email"), password: form.get("password"), accept: form.get("accept") });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signUp({
+    email: parsed.data.email,
+    password: parsed.data.password,
+    options: {
+      emailRedirectTo: `${await origin()}/auth/confirm?next=/app`,
+      data: { full_name: parsed.data.full_name, terms_version: LEGAL_VERSION, privacy_version: LEGAL_VERSION },
+    },
+  });
+  if (error) return { error: translateAuthError(error.message) };
+  return { ok: "Enviamos um link de confirmação para o seu e-mail. Confirme para acessar sua garagem." };
+}
+
+export async function requestPasswordReset(_: AuthState, form: FormData): Promise<AuthState> {
+  const email = z.email().safeParse(form.get("email"));
+  if (!email.success) return { error: "E-mail inválido." };
+  const supabase = await createClient();
+  await supabase.auth.resetPasswordForEmail(email.data, { redirectTo: `${await origin()}/auth/confirm?next=/redefinir-senha` });
+  // Resposta neutra: não revela se o e-mail existe.
+  return { ok: "Se o e-mail estiver cadastrado, você receberá um link para redefinir a senha." };
+}
+
+export async function updatePassword(_: AuthState, form: FormData): Promise<AuthState> {
+  const pw = passwordRule.safeParse(form.get("password"));
+  if (!pw.success) return { error: pw.error.issues[0].message };
+  if (form.get("password") !== form.get("confirm")) return { error: "As senhas não conferem." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: pw.data });
+  if (error) return { error: translateAuthError(error.message) };
+  redirect("/app?senha=atualizada");
+}
+
+export async function signOut(scope: "local" | "global" | "others" = "local") {
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope });
+  if (scope !== "others") redirect("/entrar");
+}
