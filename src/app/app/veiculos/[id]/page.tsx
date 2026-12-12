@@ -18,6 +18,7 @@ import { StatusLight } from "@/components/maintenance/StatusLight";
 import { MaintenanceRoad } from "@/components/maintenance/MaintenanceRoad";
 import { DeadlinesPanel, type DeadlineRow } from "@/components/vehicle/DeadlinesPanel";
 import { FuelPanel, type FuelRow } from "@/components/vehicle/FuelPanel";
+import { SharePanel, type ShareLinkRow } from "@/components/vehicle/SharePanel";
 import {
   CONFIDENCE_LABEL, DOC_TYPE_LABEL, FUEL_LABEL, PERFORMER_LABEL, SOURCE_LABEL, SYSTEM_LABEL,
   TRANSMISSION_LABEL, USAGE_LABEL, VEHICLE_TYPE_LABEL,
@@ -59,7 +60,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const manage = canManage(ctx.role) && !v.archived_at;
   const log = canLog(ctx.role) && !v.archived_at;
 
-  const [schedRes, recRes, docsRes, specsRes, readingsRes, deadlinesRes, fuelRes] = await Promise.all([
+  const [schedRes, recRes, docsRes, specsRes, readingsRes, deadlinesRes, fuelRes, sharesRes] = await Promise.all([
     ctx.supabase.from("maintenance_schedules").select("*, maintenance_catalog(*), maintenance_intervals(*)").eq("vehicle_id", v.id),
     ctx.supabase.from("maintenance_records")
       .select("*, maintenance_record_items(maintenance_catalog(name)), maintenance_record_parts(id, name, brand, reference, quantity, warranty_until), maintenance_attachments(id, file_name, storage_path, doc_type, mime_type)")
@@ -69,7 +70,11 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
     ctx.supabase.from("vehicle_odometer_readings").select("km, read_at, source, note").eq("vehicle_id", v.id).order("read_at", { ascending: false }).limit(8),
     ctx.supabase.from("vehicle_deadlines").select("id, kind, title, due_on, notes, document_id, completed_at, canceled_at, cancel_reason, renews_id").eq("vehicle_id", v.id).order("due_on"),
     ctx.supabase.from("fuel_logs").select("id, filled_at, km, fuel, quantity, total_cents, full_tank, station, voided_at, void_reason").eq("vehicle_id", v.id).order("km").limit(1000),
+    tab === "historico"
+      ? ctx.supabase.from("vehicle_share_links").select("id, label, include_costs, show_plate, expires_at, revoked_at, created_at, view_count, last_viewed_at").eq("vehicle_id", v.id).order("created_at", { ascending: false }).limit(20)
+      : Promise.resolve({ data: [] }),
   ]);
+  const shareLinks = (sharesRes.data ?? []) as ShareLinkRow[];
   const fuelLogs = ((fuelRes.data ?? []) as FuelRow[]).map((l) => ({ ...l, quantity: Number(l.quantity), total_cents: Number(l.total_cents) }));
   const deadlines = (deadlinesRes.data ?? []) as DeadlineRow[];
   const schedules = ((schedRes.data ?? []) as ScheduleFull[]).sort((a, b) =>
@@ -240,6 +245,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
 
       {tab === "historico" && (
         <div>
+          <SharePanel vehicleId={v.id} links={shareLinks} manage={canManage(ctx.role)} />
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-slate-600"><span className="num">{validRecords.length}</span> serviço(s) registrado(s). Registros não são apagados: correções são feitas por anulação.</p>
             <div className="flex gap-2 no-print">
