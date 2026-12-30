@@ -10,7 +10,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:db": "bash supabase/tests/run_db_tests.sh",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check": "npm run typecheck && npm run lint && npm test",
+    "nucleo": "node scripts/nucleo.mjs",
+    "db:start": "supabase start -x studio,imgproxy,vector,logflare,edge-runtime,postgres-meta,supavisor",
+    "db:reset": "supabase db reset",
+    "test:e2e": "playwright test --trace off"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -33,6 +37,7 @@
     "@types/web-push": "^3.6.4",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "supabase": "^3.8.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"

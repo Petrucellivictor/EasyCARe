@@ -2,7 +2,7 @@
 
 Contexto permanente para qualquer trabalho no EasyCARe. Em conflito com instruções pontuais, este documento prevalece, salvo pedido explícito do usuário (e então este arquivo é atualizado primeiro).
 
-Leia também `.claude/memory/estado-do-projeto.md` e `docs/ROADMAP.md` antes de começar.
+Leia também `nucleo/memoria/contexto-atual.md` e `docs/ROADMAP.md` antes de começar.
 
 ## 1. Objetivo
 Plataforma SaaS de gestão automotiva: manutenção preventiva inteligente para qualquer veículo (carro, moto, picape, van, caminhão, ônibus), conectando proprietários, oficinas e frotas. Especificação completa: `docs/legado/` (visão original) + `docs/ARQUITETURA.md`.

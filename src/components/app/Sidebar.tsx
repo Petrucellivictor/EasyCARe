@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutDashboard, Warehouse, Wrench, ScrollText, ChartColumn, Bell, CreditCard, Settings, ShieldCheck, Menu, X, LogOut,
-  MapPin, CalendarClock, Users, Store, ClipboardList, Contact, Tags, UserCog, Building, House, CarFront, Inbox, type LucideIcon,
+  MapPin, CalendarClock, Users, Store, ClipboardList, Contact, Tags, UserCog, Building, House, CarFront, Inbox, MessageSquare, Tag, Truck, ShieldPlus, type LucideIcon,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { ThemeSwitch } from "@/components/theme/ThemeSwitch";
@@ -18,6 +18,9 @@ const NAV: NavItem[] = [
   { href: "/app/historico", label: "Histórico", icon: ScrollText },
   { href: "/app/oficinas", label: "Encontrar oficinas", icon: MapPin },
   { href: "/app/agendamentos", label: "Agendamentos e OS", icon: CalendarClock },
+  { href: "/app/chat", label: "Conversas", icon: MessageSquare },
+  { href: "/app/classificados", label: "Classificados", icon: Tag },
+  { href: "/app/frota", label: "Frota", icon: Truck },
   { href: "/app/relatorios", label: "Relatórios", icon: ChartColumn },
   { href: "/app/notificacoes", label: "Alertas", icon: Bell },
   { href: "/app/conta", label: "Conta e membros", icon: Users },
@@ -29,6 +32,8 @@ const WORKSHOP_NAV: NavItem[] = [
   { href: "/app/oficina/solicitacoes", label: "Solicitações", icon: Inbox },
   { href: "/app/oficina/agenda", label: "Agenda", icon: CalendarClock },
   { href: "/app/oficina/os", label: "Ordens de serviço", icon: ClipboardList },
+  { href: "/app/oficina/conversas", label: "Conversas", icon: MessageSquare },
+  { href: "/app/oficina/garantias", label: "Garantias", icon: ShieldPlus },
   { href: "/app/oficina/clientes", label: "Clientes", icon: Contact },
   { href: "/app/oficina/servicos", label: "Serviços e preços", icon: Tags },
   { href: "/app/oficina/relatorios", label: "Relatórios", icon: ChartColumn },

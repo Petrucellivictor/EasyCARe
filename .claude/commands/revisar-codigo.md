@@ -1,6 +1,6 @@
 # Comando: /revisar-codigo [arquivo(s)]
 
-Aplica o checklist do `.claude/agents/review.agent.md`:
+Siga as instruções do agente `auditor` (`.claude/agents/auditor.md`) e confira:
 
 1. Segue o Style Guide (React/TypeScript) descrito em `docs/legado/03-arquitetura/`?
 2. UI segue `docs/legado/04-ui-ux/design-system.md`?
