@@ -1,41 +1,47 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock } from "lucide-react";
+import { CalendarClock, MessageSquare } from "lucide-react";
 import { canManage, getContext } from "@/lib/auth";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { APPOINTMENT_STATUS_LABEL, GRANT_SCOPE_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
 import { formatDate, formatDateTime, formatPlate, vehicleLabel } from "@/lib/format";
 import type { AppointmentStatus, GrantScope, ServiceOrderStatus } from "@/lib/types";
+import { startConversation } from "@/app/app/chat/actions";
+import { PhotoStrip } from "@/components/workshop/PhotoStrip";
+import { WarrantiesPanel } from "@/components/workshop/WarrantiesPanel";
+import { signWorkshopFiles } from "@/lib/workshop-files";
 import { revokeGrant, updateMyAppointment } from "./actions";
 
 export const metadata: Metadata = { title: "Agendamentos e OS" };
 type V = { make_name: string; model_name: string; model_year: number | null; plate: string | null } | null;
 
-export default async function MyAppointmentsPage({ searchParams }: { searchParams: Promise<{ pedido?: string }> }) {
-  const { pedido } = await searchParams;
+export default async function MyAppointmentsPage({ searchParams }: { searchParams: Promise<{ pedido?: string; fotos?: string; erro?: string }> }) {
+  const { pedido, fotos, erro } = await searchParams;
   const ctx = await getContext();
   const { data: vehicles } = await ctx.supabase.from("vehicles").select("id").eq("org_id", ctx.org.id);
   const vehicleIds = ((vehicles ?? []) as { id: string }[]).map((v) => v.id);
   const now = new Date().toISOString();
   const [{ data: appts }, { data: orders }, { data: grants }] = await Promise.all([
-    ctx.supabase.from("appointments").select("id, status, requested_start, confirmed_start, response_note, workshops(id, name), vehicles(make_name, model_name, model_year, plate)")
+    ctx.supabase.from("appointments").select("id, status, requested_start, confirmed_start, response_note, appointment_photos(path), workshops(id, name), vehicles(make_name, model_name, model_year, plate)")
       .eq("org_id", ctx.org.id).order("requested_start", { ascending: false }).limit(50),
     vehicleIds.length ? ctx.supabase.from("service_orders").select("id, number, status, created_at, workshops(name), vehicles(make_name, model_name, model_year, plate)")
       .in("vehicle_id", vehicleIds).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
     vehicleIds.length ? ctx.supabase.from("vehicle_access_grants").select("id, scope, expires_at, created_at, workshops(name), vehicles(make_name, model_name, model_year, plate)")
       .in("vehicle_id", vehicleIds).is("revoked_at", null).or(`expires_at.is.null,expires_at.gt.${now}`).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
   ]);
-  const apList = (appts ?? []) as unknown as { id: string; status: AppointmentStatus; requested_start: string; confirmed_start: string | null; response_note: string | null; workshops: { id: string; name: string } | null; vehicles: V }[];
+  const apList = (appts ?? []) as unknown as { id: string; status: AppointmentStatus; requested_start: string; confirmed_start: string | null; response_note: string | null; appointment_photos: { path: string }[]; workshops: { id: string; name: string } | null; vehicles: V }[];
   const soList = (orders ?? []) as unknown as { id: string; number: number; status: ServiceOrderStatus; created_at: string; workshops: { name: string } | null; vehicles: V }[];
   const grantList = (grants ?? []) as unknown as { id: string; scope: GrantScope; expires_at: string | null; workshops: { name: string } | null; vehicles: V }[];
   const active = apList.filter((a) => ["requested", "reschedule_proposed", "confirmed"].includes(a.status));
+  const urls = await signWorkshopFiles(ctx.supabase, active.flatMap((a) => a.appointment_photos.map((x) => x.path)));
   const past = apList.filter((a) => !active.includes(a));
   const awaiting = soList.filter((s) => s.status === "awaiting_approval");
 
   return (
     <>
       <PageHeader title="Agendamentos e ordens de serviço" actions={<LinkButton href="/app/oficinas">Agendar em uma oficina</LinkButton>} />
-      {pedido && <div className="mb-4"><Notice tone="success">Pedido enviado. Você será avisado quando a oficina responder.</Notice></div>}
+      {pedido && <div className="mb-4"><Notice tone="success">Pedido enviado. Você será avisado quando a oficina responder.{fotos && ` ${fotos} foto(s) não foram enviadas; mande pela conversa.`}</Notice></div>}
+      {erro && <div className="mb-4"><Notice tone="error">Não foi possível atualizar o agendamento. Se era um horário proposto, ele pode ter sido ocupado: fale com a oficina.</Notice></div>}
       {awaiting.length > 0 && <div className="mb-4"><Notice tone="warn">{awaiting.length} orçamento(s) aguardando sua aprovação: {awaiting.map((s) => <Link key={s.id} href={`/app/agendamentos/os/${s.id}`} className="num ml-1 font-semibold underline">OS #{s.number}</Link>)}</Notice></div>}
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -53,12 +59,16 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
                     </div>
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{APPOINTMENT_STATUS_LABEL[a.status]}</span>
                   </div>
+                  {active.includes(a) && a.appointment_photos.length > 0 && <div className="mt-2"><PhotoStrip photos={a.appointment_photos.map((x) => x.path)} urls={urls} label="Foto enviada" size="size-12" /></div>}
                   {active.includes(a) && (
-                    <form action={updateMyAppointment} className="mt-2 flex flex-wrap gap-2">
+                    <div className="mt-2 flex flex-wrap gap-2">
+                    <form action={startConversation}><input type="hidden" name="appointment" value={a.id} /><input type="hidden" name="side" value="customer" /><button className={buttonClass("secondary")}><MessageSquare className="size-4" aria-hidden /> Conversar</button></form>
+                    <form action={updateMyAppointment} className="flex flex-wrap gap-2">
                       <input type="hidden" name="id" value={a.id} />
                       {a.status === "reschedule_proposed" && <button name="action" value="accept" className={buttonClass("primary")}>Aceitar {formatDateTime(a.confirmed_start)}</button>}
                       <button name="action" value="cancel" className={buttonClass("danger")}>Cancelar</button>
                     </form>
+                    </div>
                   )}
                 </li>
               ))}
@@ -84,7 +94,9 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
         </Card>
       </div>
 
-      <Card className="mt-6 p-5">
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
+      <WarrantiesPanel supabase={ctx.supabase} vehicleIds={vehicleIds} />
+      <Card className="p-5">
         <h2 className="mb-1 font-bold">Oficinas com acesso aos seus veículos</h2>
         <p className="mb-3 text-sm text-slate-600">Você controla o que cada oficina vê. Revogar impede novas consultas; o que já foi registrado na OS permanece.</p>
         {grantList.length === 0 ? <p className="text-sm text-slate-500">Nenhuma autorização ativa.</p> : (
@@ -99,6 +111,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
           </ul>
         )}
       </Card>
+      </div>
     </>
   );
 }

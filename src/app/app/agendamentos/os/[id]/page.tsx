@@ -2,24 +2,28 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canManage, getContext } from "@/lib/auth";
-import { Card, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { ChatPanel } from "@/components/chat/ChatPanel";
-import { ChecklistView, type Checklist } from "@/components/workshop/ChecklistView";
+import { CHECKLIST_COLUMNS, checklistPaths, ChecklistView, type Checklist } from "@/components/workshop/ChecklistView";
+import { ConfirmChecklist } from "@/components/workshop/ConfirmChecklist";
+import { PhotoStrip } from "@/components/workshop/PhotoStrip";
+import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "@/components/workshop/WarrantyList";
+import { signWorkshopFiles } from "@/lib/workshop-files";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
-import { formatDate, formatDateTime, formatKm, formatPlate, vehicleLabel } from "@/lib/format";
+import { formatDate, formatDateTime, formatKm, formatPlate, todayIso, vehicleLabel } from "@/lib/format";
 import type { QuoteDecision, ServiceOrderItem, ServiceOrderStatus } from "@/lib/types";
-import { confirmChecklist, decideQuote, submitReview } from "../../actions";
+import { decideQuote, submitReview } from "../../actions";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
 interface So {
   id: string; number: number; status: ServiceOrderStatus; entry_km: number | null; requested_services: string | null; diagnosis: string | null;
-  recommended_services: string | null; estimated_completion: string | null; discount_cents: number; created_at: string; vehicle_id: string;
+  recommended_services: string | null; estimated_completion: string | null; discount_cents: number; created_at: string; vehicle_id: string; appointment_id: string | null;
   workshops: { id: string; name: string; phone: string | null } | null;
-  vehicles: { org_id: string; make_name: string; model_name: string; model_year: number | null; plate: string | null } | null;
+  vehicles: { org_id: string; make_name: string; model_name: string; model_year: number | null; plate: string | null; current_km: number } | null;
 }
 
 export default async function CustomerOrderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -27,24 +31,29 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const ctx = await getContext();
   const { data } = await ctx.supabase.from("service_orders")
-    .select("id, number, status, entry_km, requested_services, diagnosis, recommended_services, estimated_completion, discount_cents, created_at, vehicle_id, workshops(id, name, phone), vehicles(org_id, make_name, model_name, model_year, plate)")
+    .select("id, number, status, entry_km, requested_services, diagnosis, recommended_services, estimated_completion, discount_cents, created_at, vehicle_id, appointment_id, workshops(id, name, phone), vehicles(org_id, make_name, model_name, model_year, plate, current_km)")
     .eq("id", id).maybeSingle();
   const so = data as unknown as So | null;
   if (!so || !so.vehicles || !ctx.memberships.some((m) => m.org_id === so.vehicles?.org_id)) notFound();
 
-  const [{ data: items }, { data: quotes }, { data: history }, { data: checklists }, { data: review }, { data: record }] = await Promise.all([
+  const [{ data: items }, { data: quotes }, { data: history }, { data: checklists }, { data: review }, { data: record }, { data: warranties }, { data: photos }] = await Promise.all([
     ctx.supabase.from("service_order_items").select("*").eq("service_order_id", id).order("created_at"),
     ctx.supabase.from("quote_approvals").select("id, decision, note, decided_at").eq("service_order_id", id).order("decided_at", { ascending: false }),
     ctx.supabase.from("service_order_status_history").select("id, to_status, created_at").eq("service_order_id", id).order("created_at", { ascending: false }),
-    ctx.supabase.from("checklists").select("id, kind, km, fuel_level, notes, performed_at, customer_confirmed_at, checklist_items(section, label, status, note)").eq("service_order_id", id),
+    ctx.supabase.from("checklists").select(CHECKLIST_COLUMNS).eq("service_order_id", id),
     ctx.supabase.from("reviews").select("id, rating, comment").eq("service_order_id", id).eq("author_id", ctx.user.id).maybeSingle(),
     ctx.supabase.from("maintenance_records").select("id").eq("service_order_id", id).maybeSingle(),
+    ctx.supabase.from("warranties").select(WARRANTY_COLUMNS).eq("service_order_id", id).order("warranty_until"),
+    so.appointment_id ? ctx.supabase.from("appointment_photos").select("path").eq("appointment_id", so.appointment_id).order("created_at") : Promise.resolve({ data: [] }),
   ]);
   const itemList = (items ?? []) as ServiceOrderItem[];
   const pending = itemList.filter((i) => i.approval_status === "pending");
   const memberRole = ctx.memberships.find((m) => m.org_id === so.vehicles?.org_id)?.role;
   const decider = memberRole ? canManage(memberRole) : false;
   const ckList = (checklists ?? []) as unknown as Checklist[];
+  const problemPhotos = ((photos ?? []) as { path: string }[]).map((x) => x.path);
+  const urls = await signWorkshopFiles(ctx.supabase, [...problemPhotos, ...checklistPaths(ckList)]);
+  const guard = ((warranties ?? []) as unknown as WarrantyRow[]).map((g) => ({ ...g, currentKm: so.vehicles?.current_km ?? null }));
   const closed = so.status === "delivered" || so.status === "canceled";
 
   return (
@@ -55,7 +64,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
 
       {so.status === "delivered" && record && <div className="mb-4"><Notice tone="success">Serviço registrado no histórico do veículo. <Link className="underline" href={`/app/veiculos/${so.vehicle_id}?aba=historico`}>Ver histórico</Link></Notice></div>}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card className="p-5">
             <h2 className="mb-3 font-bold">Orçamento</h2>
@@ -90,31 +99,29 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
             )}
           </Card>
 
-          {(so.diagnosis || so.recommended_services || so.requested_services) && (
+          {(so.diagnosis || so.recommended_services || so.requested_services || problemPhotos.length > 0) && (
             <Card className="space-y-2 p-5 text-sm">
               {so.requested_services && <p><span className="text-slate-500">Você pediu:</span> {so.requested_services}</p>}
               {so.diagnosis && <p><span className="text-slate-500">Diagnóstico da oficina:</span> {so.diagnosis}</p>}
               {so.recommended_services && <p><span className="text-slate-500">Recomendado para o futuro:</span> {so.recommended_services}</p>}
+              {problemPhotos.length > 0 && <div className="pt-1"><PhotoStrip photos={problemPhotos} urls={urls} label="Foto que você enviou" size="size-16" /></div>}
             </Card>
           )}
 
-          <ChatPanel supabase={ctx.supabase} serviceOrderId={so.id} userId={ctx.user.id} otherLabel={so.workshops?.name ?? "Oficina"} back={`/app/agendamentos/os/${so.id}`} closed={so.status === "canceled"} />
+          <ChatPanel supabase={ctx.supabase} serviceOrderId={so.id} userId={ctx.user.id} side="customer" otherLabel={so.workshops?.name ?? "Oficina"} canceled={so.status === "canceled"} />
         </div>
 
         <div className="space-y-6">
           {ckList.map((ck) => (
             <Card key={ck.id} className="p-5">
-              <h2 className="mb-2 font-bold">{CHECKLIST_KIND_LABEL[ck.kind]}</h2>
-              <ChecklistView checklist={ck} />
-              {!ck.customer_confirmed_at && (
-                <form action={confirmChecklist} className="mt-3">
-                  <input type="hidden" name="so" value={so.id} /><input type="hidden" name="checklist_id" value={ck.id} />
-                  <button className={buttonClass("secondary", "w-full")}>Conferi e confirmo este checklist</button>
-                  <p className="mt-1 text-xs text-slate-500">Depois de confirmado, a oficina não pode mais alterá-lo.</p>
-                </form>
-              )}
+              <div className="mb-1 flex items-center justify-between gap-2"><h2 className="font-bold">{CHECKLIST_KIND_LABEL[ck.kind]}</h2>
+                <Link href={`/app/agendamentos/os/${so.id}/documento/${ck.kind === "check_in" ? "recepcao" : "entrega"}`} className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">Documento</Link></div>
+              <ChecklistView checklist={ck} urls={urls} />
+              {!ck.customer_confirmed_at && <ConfirmChecklist soId={so.id} checklistId={ck.id} />}
             </Card>
           ))}
+
+          {guard.length > 0 && <Card className="p-5"><h2 className="mb-3 font-bold">Garantias desta OS</h2><WarrantyList rows={guard} today={todayIso()} /></Card>}
 
           {so.status === "delivered" && decider && (
             <Card className="p-5">
@@ -122,7 +129,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
               {review ? <p className="text-sm">Sua nota: <span className="text-amber-600">{"★".repeat((review as { rating: number }).rating)}</span></p> : (
                 <ActionForm action={submitReview} submitLabel="Enviar avaliação">
                   <input type="hidden" name="so" value={so.id} />
-                  <fieldset>
+                  <fieldset className="min-w-0">
                     <legend className="mb-1.5 text-sm font-medium">Nota</legend>
                     <div className="flex gap-1">{[1, 2, 3, 4, 5].map((n) => (
                       <label key={n} className="grid size-11 cursor-pointer place-items-center rounded-xl text-lg ring-1 ring-inset ring-slate-200 has-[:checked]:bg-amber-50 has-[:checked]:ring-amber-400">
@@ -139,7 +146,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
           <Card className="p-5 text-sm">
             <h2 className="mb-2 font-bold">Oficina</h2>
             <p className="font-medium">{so.workshops?.name}</p>
-            {so.workshops?.phone && <a href={`tel:${so.workshops.phone}`} className="num text-brand-700 underline">{so.workshops.phone}</a>}
+            {so.workshops?.phone && <a href={`tel:${so.workshops.phone}`} className="num inline-flex min-h-11 items-center text-brand-700 underline">{so.workshops.phone}</a>}
             <p className="mt-2 text-slate-600">Km na entrada: <span className="num">{formatKm(so.entry_km)}</span></p>
             <h3 className="mt-4 mb-1.5 font-medium">Andamento</h3>
             <ol className="space-y-1">

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Contact } from "lucide-react";
 import { requireWorkshop } from "@/lib/workshop";
-import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
 import { formatDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Clientes da oficina" };
@@ -20,7 +20,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const list = (data ?? []) as Customer[];
   return (
     <>
-      <PageHeader eyebrow={w.workshop.name} title="Clientes" description="Clientes são criados automaticamente ao abrir uma OS. Usamos só os dados necessários para o atendimento." />
+      <PageHeader eyebrow={w.workshop.name} title="Clientes" description="Clientes são criados automaticamente ao abrir uma OS. Usamos só os dados necessários para o atendimento."
+        actions={<LinkButton variant="secondary" href="/app/oficina/veiculos">Veículos atendidos</LinkButton>} />
       <form className="mb-4 max-w-md" role="search">
         <label htmlFor="q" className="sr-only">Buscar cliente</label>
         <input id="q" name="q" defaultValue={q ?? ""} placeholder="Buscar por nome, telefone ou e-mail"

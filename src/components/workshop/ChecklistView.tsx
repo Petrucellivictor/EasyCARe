@@ -1,34 +1,55 @@
 import { CHECKLIST_ITEM_STATUS } from "@/lib/labels";
 import { formatDateTime, formatKm } from "@/lib/format";
 import type { ChecklistKind } from "@/lib/types";
+import { PhotoStrip } from "./PhotoStrip";
 
+export interface ChecklistItem { section: string; label: string; status: keyof typeof CHECKLIST_ITEM_STATUS; note: string | null; photo_path: string | null }
 export interface Checklist {
   id: string; kind: ChecklistKind; km: number | null; fuel_level: number | null; notes: string | null; performed_at: string;
-  customer_confirmed_at: string | null;
-  checklist_items: { section: string; label: string; status: keyof typeof CHECKLIST_ITEM_STATUS; note: string | null }[];
+  customer_confirmed_at: string | null; signature_path: string | null; signer_name: string | null;
+  checklist_items: ChecklistItem[]; checklist_photos: { path: string }[];
+}
+export const CHECKLIST_COLUMNS = "id, kind, km, fuel_level, notes, performed_at, customer_confirmed_at, signature_path, signer_name, checklist_items(section, label, status, note, photo_path), checklist_photos(path)";
+
+export function checklistPaths(list: Checklist[]): (string | null)[] {
+  return list.flatMap((c) => [c.signature_path, ...c.checklist_items.map((i) => i.photo_path), ...c.checklist_photos.map((p) => p.path)]);
 }
 
 const TONE: Record<keyof typeof CHECKLIST_ITEM_STATUS, string> = {
-  ok: "text-status-ok-ink", attention: "text-amber-700", damaged: "text-status-overdue-ink font-medium", na: "text-slate-400",
+  ok: "text-status-ok-ink", attention: "text-amber-700", damaged: "text-status-overdue-ink font-semibold", na: "text-slate-500",
 };
 
-/** Resumo do checklist: destaca avarias e pontos de atenção. */
-export function ChecklistView({ checklist: c }: { checklist: Checklist }) {
+/** Resumo do checklist: avarias, pontos de atenção, fotos e assinatura. */
+export function ChecklistView({ checklist: c, urls }: { checklist: Checklist; urls: Map<string, string> }) {
   const flagged = c.checklist_items.filter((i) => i.status === "attention" || i.status === "damaged");
+  const okPhotos = c.checklist_items.filter((i) => i.photo_path && !flagged.includes(i)).map((i) => i.photo_path as string);
+  const signature = c.signature_path ? urls.get(c.signature_path) : null;
   return (
     <div className="text-sm">
-      <p className="text-slate-600"><span className="num">{formatDateTime(c.performed_at)}</span> · <span className="num">{formatKm(c.km)}</span>{c.fuel_level != null && <> · combustível <span className="num">{c.fuel_level}%</span></>}</p>
-      {c.customer_confirmed_at
-        ? <p className="mt-1 text-xs font-medium text-status-ok-ink">Confirmado pelo cliente em {formatDateTime(c.customer_confirmed_at)}</p>
-        : <p className="mt-1 text-xs text-amber-700">Aguardando confirmação do cliente</p>}
+      <p className="text-slate-600"><span className="num">{formatDateTime(c.performed_at)}</span>{c.km != null && <>, <span className="num">{formatKm(c.km)}</span></>}{c.fuel_level != null && <>, combustível <span className="num">{c.fuel_level}%</span></>}</p>
       {flagged.length === 0 ? <p className="mt-2 text-slate-600">Nenhuma avaria ou ponto de atenção registrado.</p> : (
-        <ul className="mt-2 space-y-1">
+        <ul className="mt-3 space-y-2.5">
           {flagged.map((i) => (
-            <li key={`${i.section}-${i.label}`}><span className={TONE[i.status]}>{CHECKLIST_ITEM_STATUS[i.status]}</span> · {i.section}: {i.label}{i.note && <span className="text-slate-500"> ({i.note})</span>}</li>
+            <li key={`${i.section}-${i.label}`} className="flex gap-3">
+              {i.photo_path && <div className="shrink-0"><PhotoStrip photos={[i.photo_path]} urls={urls} label={i.label} size="size-14" /></div>}
+              <div className="min-w-0"><span className={TONE[i.status]}>{CHECKLIST_ITEM_STATUS[i.status]}</span>: {i.label}{i.note && <span className="block text-slate-500">{i.note}</span>}</div>
+            </li>
           ))}
         </ul>
       )}
-      {c.notes && <p className="mt-2 text-slate-600">{c.notes}</p>}
+      {c.checklist_photos.length + okPhotos.length > 0 && <div className="mt-3"><PhotoStrip photos={[...c.checklist_photos.map((p) => p.path), ...okPhotos]} urls={urls} label="Fotos do veículo" size="size-14" /></div>}
+      {c.notes && <p className="mt-3 text-slate-600">{c.notes}</p>}
+      <div className="mt-3 border-t border-slate-200 pt-3">
+        {c.customer_confirmed_at ? (
+          <>
+            {signature && (
+              // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
+              <img src={signature} alt={`Assinatura de ${c.signer_name ?? "cliente"}`} className="mb-1.5 h-20 max-w-full rounded-lg bg-white object-contain" />
+            )}
+            <p className="text-xs font-semibold text-status-ok-ink">{signature ? "Assinado" : "Confirmado"} por {c.signer_name || "cliente"} em <span className="num">{formatDateTime(c.customer_confirmed_at)}</span></p>
+          </>
+        ) : <p className="text-xs font-semibold text-amber-700">Aguardando confirmação do cliente</p>}
+      </div>
     </div>
   );
 }
