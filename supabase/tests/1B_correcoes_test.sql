@@ -193,20 +193,22 @@ insert into public.service_order_items(service_order_id, kind, description, quan
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'so', 'labor', 'Mão de obra', 5000) returning id as i2 \gset
 update public.service_orders set status = 'awaiting_approval', discount_cents = 1000 where id = :'so';
 -- o cliente viu 24.000; a oficina muda o preço antes do clique
+select public.quote_fingerprint(:'so') as seen \gset
 update public.service_order_items set unit_price_cents = 90000 where id = :'i1';
 select pg_temp.login('001');
-select pg_temp.expect_error(format($q$select public.decide_quote(%L, array[%L, %L]::uuid[], 'approved_all', 24000)$q$, :'so', :'i1', :'i2'), 'QUOTE_CHANGED');
+select pg_temp.expect_error(format($q$select public.decide_quote(%L, array[%L, %L]::uuid[], 'approved_all', %L)$q$, :'so', :'i1', :'i2', :'seen'), 'QUOTE_CHANGED');
 select pg_temp.expect_error(format($q$select public.decide_quote(%L, array[%L, %L]::uuid[], 'approved_all', null)$q$, :'so', :'i1', :'i2'), 'QUOTE_CHANGED');
 select pg_temp.assert((select count(*) from public.service_order_items where service_order_id = :'so' and approval_status = 'pending') = 2, 'nada foi aprovado');
-select public.decide_quote(:'so', array[:'i1']::uuid[], 'approved_partial', 184000, 'Só as pastilhas');
+select public.decide_quote(:'so', array[:'i1']::uuid[], 'approved_partial', public.quote_fingerprint(:'so'), 'Só as pastilhas');
+select public.quote_fingerprint(:'so') as seen \gset
 select pg_temp.assert((select decision = 'approved_partial' and total_cents = 184000 and discount_cents = 1000 and jsonb_array_length(items) = 2
    and (items->0->>'unit_price_cents')::int = 90000 and (items->0->>'approved')::boolean and not (items->1->>'approved')::boolean
    from public.quote_approvals where service_order_id = :'so'), 'decisão guarda itens, preços e desconto');
 select pg_temp.login('002');
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'so', 'labor', 'Alinhamento', 7000) returning id as i3 \gset
 select pg_temp.login('001');
-select pg_temp.expect_error(format($q$select public.decide_quote(%L, null, 'rejected', 7000)$q$, :'so'), 'QUOTE_CHANGED');
-select public.decide_quote(:'so', array[:'i3']::uuid[], 'rejected', 186000);
+select pg_temp.expect_error(format($q$select public.decide_quote(%L, null, 'rejected', %L)$q$, :'so', :'seen'), 'QUOTE_CHANGED');
+select public.decide_quote(:'so', array[:'i3']::uuid[], 'rejected', public.quote_fingerprint(:'so'));
 select pg_temp.assert((select decision = 'rejected' and item_ids = '{}' from public.quote_approvals where service_order_id = :'so' order by decided_at desc limit 1), 'recusa com lista continua recusa');
 select pg_temp.assert((select approval_status from public.service_order_items where id = :'i3') = 'rejected', 'item recusado');
 
@@ -217,7 +219,7 @@ insert into public.checklists(service_order_id, kind) values (:'so', 'check_out'
 insert into public.checklist_items(checklist_id, section, label, status, photo_path) values (:'c1', 'Externo', 'Teto', 'ok', 'checklist/' || :'so' || '/a.jpg') returning id as ci1 \gset
 insert into public.checklist_items(checklist_id, section, label, status) values (:'c2', 'Externo', 'Teto', 'damaged') returning id as ci2 \gset
 select pg_temp.login('001');
-select public.confirm_checklist(:'c1');
+select public.confirm_checklist(:'c1', public.checklist_fingerprint(:'c1'));
 select pg_temp.login('002');
 select pg_temp.expect_error(format('update public.checklist_items set checklist_id = %L where id = %L', :'c2', :'ci1'), 'CHECKLIST_LOCKED');
 select pg_temp.expect_error(format('update public.checklist_items set checklist_id = %L where id = %L', :'c1', :'ci2'), 'CHECKLIST_LOCKED');

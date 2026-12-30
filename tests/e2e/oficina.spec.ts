@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { admin, catalogId, clientFor, createUser, createVehicle, login, must } from "./support/db";
+import { addMember, admin, catalogId, clientFor, createUser, createVehicle, login, must } from "./support/db";
 import { PNG } from "./support/page";
 import { createWorkshop } from "./support/workshop";
 
@@ -218,6 +218,58 @@ test("orçamento alterado depois de aberto não é aprovado às cegas", async ({
   expect(await status()).toEqual({ approval_status: "approved" });
   expect(await must(admin().from("quote_approvals").select("decision, total_cents").eq("service_order_id", so).single())).toEqual({ decision: "approved_all", total_cents: 90000 });
   await context.close();
+});
+
+test("preços trocados entre itens, com o mesmo total, também pedem nova conferência", async ({ browser }) => {
+  const [ws, customer, viewer] = await Promise.all([createWorkshop("troca"), createUser("troca-cli", { plan: "family" }), createUser("troca-ve")]);
+  await addMember(customer.orgId, viewer, "viewer");
+  const vehicle = await createVehicle(customer);
+  await must(admin().from("vehicle_access_grants").insert({ vehicle_id: vehicle, workshop_id: ws.id, scope: "basic", granted_by: customer.id }).select("id"));
+  const api = await clientFor(ws.owner);
+  const so = (await must(api.rpc("open_service_order", { p_ws: ws.id, p_vehicle: vehicle, p_appointment: null, p_entry_km: 40000, p_requested: "Revisão" }))) as string;
+  const add = async (description: string, cents: number) => (await must(api.from("service_order_items").insert({ service_order_id: so, kind: "labor", description, quantity: 1, unit_price_cents: cents }).select("id").single<{ id: string }>())).id;
+  const oil = await add("Troca de óleo", 10000), clutch = await add("Embreagem", 50000);
+  const ck = await must(api.from("checklists").insert({ service_order_id: so, kind: "check_in", km: 40000 }).select("id").single<{ id: string }>());
+  const door = await must(api.from("checklist_items").insert({ checklist_id: ck.id, section: "Lataria", label: "Porta", status: "ok" }).select("id").single<{ id: string }>());
+  await must(api.from("service_orders").update({ status: "awaiting_approval" }).eq("id", so).select("id"));
+
+  const { page, context } = await login(browser, customer);
+  await page.goto(`/app/agendamentos/os/${so}`);
+  await page.getByRole("checkbox", { name: "Aprovar Embreagem" }).uncheck();
+
+  // Com a página do cliente aberta, a oficina troca os preços. O total segue R$ 600,00.
+  await must(api.from("service_order_items").update({ unit_price_cents: 50000 }).eq("id", oil).select("id"));
+  await must(api.from("service_order_items").update({ unit_price_cents: 10000 }).eq("id", clutch).select("id"));
+  await page.getByRole("button", { name: "Enviar decisão" }).click();
+  await expect(page.getByText(/A oficina mudou o orçamento/)).toBeVisible();
+  const items = async () => (await must(admin().from("service_order_items").select("id, approval_status").eq("service_order_id", so))).map((i) => i.approval_status);
+  expect(await items()).toEqual(["pending", "pending"]);
+  expect(await must(admin().from("quote_approvals").select("id").eq("service_order_id", so))).toEqual([]);
+  await expect(page.getByRole("row", { name: /Troca de óleo/ })).toContainText("500,00");
+
+  // O checklist mudou depois que a página abriu: a assinatura não vale para o que não foi visto.
+  await must(api.from("checklist_items").update({ status: "damaged", note: "Amassado" }).eq("id", door.id).select("id"));
+  const canvas = page.getByRole("img", { name: /Área para assinar/ });
+  const sign = async () => {
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 60);
+    await page.mouse.down();
+    for (let i = 1; i <= 14; i++) await page.mouse.move(box.x + 30 + i * 12, box.y + 60 + (i % 2 ? 25 : -20));
+    await page.mouse.up();
+    await page.getByRole("button", { name: "Assinar e confirmar" }).click();
+  };
+  await sign();
+  await expect(page.getByText(/A oficina mudou o checklist/)).toBeVisible();
+  expect(await must(admin().from("checklists").select("customer_confirmed_by").eq("id", ck.id).single())).toEqual({ customer_confirmed_by: null });
+  await expect(page.getByText("Amassado")).toBeVisible();
+
+  // Quem só visualiza não assina.
+  const v = await login(browser, viewer);
+  await v.page.goto(`/app/agendamentos/os/${so}`);
+  await expect(v.page.getByText("Amassado")).toBeVisible();
+  await expect(v.page.getByRole("button", { name: "Assinar e confirmar" })).toHaveCount(0);
+  await v.context.close(); await context.close();
 });
 
 test("outra oficina e outro cliente não abrem a OS", async ({ browser }) => {

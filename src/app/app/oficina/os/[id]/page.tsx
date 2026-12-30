@@ -62,7 +62,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <PageHeader eyebrow={<Link href="/app/oficina/os" className="hover:underline">Ordens de serviço</Link>} title={`OS #${so.number}`}
+      <PageHeader eyebrow={<Link href="/app/oficina/os" className="inline-flex min-h-11 items-center hover:underline">Ordens de serviço</Link>} title={`OS #${so.number}`}
         description={<>{so.vehicles ? vehicleLabel(so.vehicles) : "Veículo"} · <span className="num">{formatPlate(so.vehicles?.plate)}</span> · aberta em {formatDate(so.created_at)}</>}
         actions={<span className="rounded-full bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-800 ring-1 ring-brand-200">{SO_STATUS_LABEL[so.status]}</span>} />
 

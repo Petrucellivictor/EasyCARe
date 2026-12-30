@@ -11,7 +11,7 @@ type Point = { x: number; y: number };
  * Assinatura desenhada com dedo, caneta ou mouse. Quem usa teclado ou leitor de
  * tela escolhe "Confirmar pela minha conta", que registra usuário, data e hora.
  */
-export function ConfirmChecklist({ soId, checklistId }: { soId: string; checklistId: string }) {
+export function ConfirmChecklist({ soId, checklistId, seen }: { soId: string; checklistId: string; seen: string }) {
   const [mode, setMode] = useState<"draw" | "account">("draw");
   const [signed, setSigned] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -74,7 +74,7 @@ export function ConfirmChecklist({ soId, checklistId }: { soId: string; checklis
   return (
     <KeepForm action={confirmChecklist} variant="accent" pendingText="Confirmando…" submitDisabled={mode === "draw" && !signed}
       submitLabel={mode === "draw" ? "Assinar e confirmar" : "Confirmar pela minha conta"} submitClassName="w-full" className="mt-4">
-      <input type="hidden" name="so" value={soId} /><input type="hidden" name="checklist_id" value={checklistId} /><input type="hidden" name="mode" value={mode} />
+      <input type="hidden" name="so" value={soId} /><input type="hidden" name="checklist_id" value={checklistId} /><input type="hidden" name="seen" value={seen} /><input type="hidden" name="mode" value={mode} />
       <input ref={field} type="file" name="signature" className="hidden" tabIndex={-1} aria-hidden />
       <fieldset className="grid grid-cols-2 gap-1 rounded-[14px] bg-slate-100 p-1">
         <legend className="sr-only">Como confirmar</legend>

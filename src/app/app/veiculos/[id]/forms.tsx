@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { ActionForm } from "@/components/ui/ActionForm";
-import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form";
 import { buttonClass } from "@/components/ui/primitives";
 import { DOC_TYPE_LABEL } from "@/lib/labels";
 import { DEADLINE_KINDS, DEADLINE_KIND_LABEL } from "@/lib/deadlines";
@@ -125,16 +125,24 @@ export function SpecsForm({ action, values }: { action: Act; values: Record<stri
   );
 }
 
+const errorOf = (r: unknown): string | null => (typeof r === "object" && r !== null && "error" in r && typeof r.error === "string" ? r.error : null);
+
+/** Ação com confirmação em dois toques. Se a ação devolver `{ error }`, a mensagem aparece aqui. */
 export function ConfirmButton({ action, label, confirmLabel, variant = "secondary" }: { action: () => Promise<unknown>; label: string; confirmLabel: string; variant?: "secondary" | "danger" | "ghost" }) {
   const [armed, setArmed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  return armed ? (
-    <span className="inline-flex gap-2">
-      <button type="button" disabled={pending} onClick={() => start(async () => { await action(); setArmed(false); })} className={buttonClass("danger", "min-h-9 px-3 text-xs")}>{pending ? "Aguarde…" : confirmLabel}</button>
-      <button type="button" onClick={() => setArmed(false)} className={buttonClass("ghost", "min-h-9 px-3 text-xs")}>Cancelar</button>
+  const run = () => start(async () => { const r = await action(); setError(errorOf(r)); setArmed(false); });
+  return (
+    <span className="inline-flex flex-col items-end gap-1">
+      {armed ? (
+        <span className="inline-flex gap-2">
+          <button type="button" disabled={pending} onClick={run} className={buttonClass("danger", "min-h-11 px-3 text-xs")}>{pending ? "Aguarde…" : confirmLabel}</button>
+          <button type="button" onClick={() => setArmed(false)} className={buttonClass("ghost", "min-h-11 px-3 text-xs")}>Cancelar</button>
+        </span>
+      ) : <button type="button" onClick={() => { setError(null); setArmed(true); }} className={buttonClass(variant, "min-h-11 px-3 text-xs")}>{label}</button>}
+      <FormError message={error ?? undefined} />
     </span>
-  ) : (
-    <button type="button" onClick={() => setArmed(true)} className={buttonClass(variant, "min-h-9 px-3 text-xs")}>{label}</button>
   );
 }
 

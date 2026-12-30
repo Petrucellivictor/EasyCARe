@@ -149,7 +149,7 @@ update public.service_orders set status = 'awaiting_approval' where id = :'so';
 select pg_temp.assert((select count(*) from public.chat_messages where conversation_id = :'conv' and kind = 'system' and body like '%aguardando aprovação%') = 1, 'status na conversa');
 select pg_temp.login('01');
 select pg_temp.expect_error(format($q$select public.share_quote(%L)$q$, :'so'), 'FORBIDDEN');
-select public.decide_quote(:'so', array[:'it']::uuid[], 'approved_partial', 40000);
+select public.decide_quote(:'so', array[:'it']::uuid[], 'approved_partial', public.quote_fingerprint(:'so'));
 
 -- ===== Checklist com foto e assinatura =====================================
 select pg_temp.login('02');
@@ -157,20 +157,22 @@ insert into public.checklists(service_order_id, kind, signature_path, signer_nam
 select pg_temp.assert((select signature_path is null and signer_name is null from public.checklists where id = :'ck'), 'oficina não cria assinatura');
 select pg_temp.expect_error(format($q$update public.checklists set signature_path = 'x' where id = %L$q$, :'ck'), 'CHECKLIST_CONFIRM_VIA_FUNCTION');
 select pg_temp.expect_error(format($q$insert into public.checklist_items(checklist_id, section, label, status, photo_path) values (%L, 'Externo', 'Teto', 'ok', 'checklist/outra/x.jpg')$q$, :'ck'), 'FILE_PATH_INVALID');
+insert into storage.objects(bucket_id, name) values ('workshop-files', 'checklist/' || :'so' || '/a.jpg');
 insert into public.checklist_items(checklist_id, section, label, status, photo_path) values (:'ck', 'Externo', 'Teto', 'damaged', 'checklist/' || :'so' || '/a.jpg');
 insert into public.checklist_photos(checklist_id, path, created_by) values (:'ck', 'checklist/' || :'so' || '/b.jpg', auth.uid());
-select pg_temp.expect_error(format($q$select public.confirm_checklist(%L, null)$q$, :'ck'), 'FORBIDDEN');
+select pg_temp.expect_error(format($q$select public.confirm_checklist(%L, null, null)$q$, :'ck'), 'FORBIDDEN');
 select pg_temp.login('01');
-select pg_temp.expect_error(format($q$select public.confirm_checklist(%L, 'signature/%s/nao-existe.png')$q$, :'ck', :'so'), 'FILE_PATH_INVALID');
+select pg_temp.expect_error(format($q$select public.confirm_checklist(%1$L, public.checklist_fingerprint(%1$L), 'signature/%2$s/nao-existe.png')$q$, :'ck', :'so'), 'FILE_PATH_INVALID');
 insert into storage.objects(bucket_id, name) values ('workshop-files', 'signature/' || :'so' || '/ass.png');
-select public.confirm_checklist(:'ck', 'signature/' || :'so' || '/ass.png');
+select public.confirm_checklist(:'ck', public.checklist_fingerprint(:'ck'), 'signature/' || :'so' || '/ass.png');
 select pg_temp.assert((select signer_name = 'Iara Cliente' and signature_path is not null from public.checklists where id = :'ck'), 'assinado');
-select pg_temp.expect_error(format($q$select public.confirm_checklist(%L)$q$, :'ck'), 'CHECKLIST_LOCKED');
+select pg_temp.expect_error(format($q$select public.confirm_checklist(%1$L, public.checklist_fingerprint(%1$L))$q$, :'ck'), 'CHECKLIST_LOCKED');
 select pg_temp.login('02');
 select pg_temp.expect_error(format($q$insert into public.checklist_photos(checklist_id, path, created_by) values (%L, 'checklist/%s/c.jpg', auth.uid())$q$, :'ck', :'so'), 'CHECKLIST_LOCKED');
 
 -- ===== Arquivos privados ===================================================
-insert into storage.objects(bucket_id, name) values ('workshop-files', 'chat/' || :'conv' || '/f.jpg'), ('workshop-files', 'checklist/' || :'so' || '/a.jpg'), ('workshop-files', 'gallery/' || :'ws' || '/g.jpg');
+insert into storage.objects(bucket_id, name) values ('workshop-files', 'chat/' || :'conv' || '/f.jpg'), ('workshop-files', 'gallery/' || :'ws' || '/g.jpg');
+select pg_temp.expect_error(format($q$insert into storage.objects(bucket_id, name) values ('workshop-files', 'checklist/%s/b.jpg')$q$, :'so'), 'row-level security'); -- já citado
 select pg_temp.expect_error(format($q$insert into storage.objects(bucket_id, name) values ('workshop-files', 'signature/%s/falsa.png')$q$, :'so'), 'row-level security');
 select pg_temp.assert((select count(*) from storage.objects where bucket_id = 'workshop-files') = 4, 'oficina vê conversa, checklist, assinatura e galeria');
 select pg_temp.login('01');

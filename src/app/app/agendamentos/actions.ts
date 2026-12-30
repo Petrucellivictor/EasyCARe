@@ -135,10 +135,8 @@ export async function decideQuote(_: State, form: FormData): Promise<State> {
   const approved = decision.data === "approve" ? form.getAll("approved").map(String).filter((v) => z.uuid().safeParse(v).success) : [];
   if (decision.data === "approve" && approved.length === 0) return { error: "Marque ao menos um item para aprovar, ou use “Recusar orçamento”." };
   const note = String(form.get("note") ?? "").trim() || null;
-  const expected = z.coerce.number().int().min(0).safeParse(form.get("expected_total") || undefined);
-  if (!expected.success) return { error: "Recarregue a página para ver o orçamento atual." };
   const { error } = await ctx.supabase.rpc("decide_quote", {
-    p_so: so.id, p_approved: approved, p_expected_total_cents: expected.data, p_decision: decision.data === "clarify" ? "clarification_requested" : decision.data === "reject" ? "rejected" : "approved_partial", p_note: note,
+    p_so: so.id, p_approved: approved, p_fingerprint: String(form.get("seen") ?? ""), p_decision: decision.data === "clarify" ? "clarification_requested" : decision.data === "reject" ? "rejected" : "approved_partial", p_note: note,
   });
   if (error?.message.includes("QUOTE_CHANGED")) revalidatePath(`/app/agendamentos/os/${so.id}`); // mostra o orçamento novo junto com o aviso
   if (error) return { error: dbErrorMessage(error.message) };
@@ -161,7 +159,8 @@ export async function confirmChecklist(_: State, form: FormData): Promise<State>
     path = await uploadWorkshopFile(ctx.supabase, "signature", so.id, signature);
     if (!path) return { error: "Não foi possível guardar a assinatura. Tente de novo." };
   }
-  const { error } = await ctx.supabase.rpc("confirm_checklist", { p_checklist: id.data, p_signature_path: path });
+  const { error } = await ctx.supabase.rpc("confirm_checklist", { p_checklist: id.data, p_fingerprint: String(form.get("seen") ?? ""), p_signature_path: path });
+  if (error?.message.includes("CHECKLIST_CHANGED")) revalidatePath(`/app/agendamentos/os/${so.id}`); // mostra o checklist novo junto com o aviso
   if (error) return { error: dbErrorMessage(error.message) };
   await notifyUsers(await workshopStaff(so.workshop_id), { kind: "service_order", title: `Checklist da OS ${so.number} confirmado`, body: path ? "O cliente conferiu e assinou o checklist." : "O cliente conferiu e confirmou o checklist.", link: `/app/oficina/os/${so.id}` });
   revalidatePath(`/app/agendamentos/os/${so.id}`);

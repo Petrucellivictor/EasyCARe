@@ -36,6 +36,8 @@ const okReport = z.object({
     plate: z.string().nullable(),
   }),
   odometer_readings: z.number(),
+  /** Correções de km feitas pelo dono, da mais antiga para a mais nova. */
+  km_corrections: z.array(z.object({ corrected_at: z.string(), from_km: z.number().nullable(), to_km: z.number() })).default([]),
   records: z.array(record),
 });
 const closedReport = z.object({ status: z.enum(["not_found", "revoked", "expired"]), expires_at: z.string().optional() });
