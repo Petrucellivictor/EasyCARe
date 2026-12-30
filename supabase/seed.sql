@@ -86,6 +86,15 @@ begin
     (v_car, v_org, current_date - 25, 47380, 'gasoline', 40.000, 24400, true, 'Posto Demo', 'Valores fictícios de demonstração.'),
     (v_car, v_org, current_date - 10, 47860, 'ethanol', 42.500, 18700, true, 'Posto Demo', 'Valores fictícios de demonstração.');
   perform set_config('request.jwt.claim.sub', '', true);
+  -- Anúncios de demonstração: publicados só por serem is_demo, sem selo de verificação
+  insert into public.vehicle_listings (vehicle_id, org_id, seller_id, title, price_cents, description, condition, city, state,
+     contact_name, contact_email, show_maintenance_history, status, published_at, is_demo) values
+    (v_car, v_org, v_user, 'Hatch Demo 1.0 Flex 2022 (demonstração)', 5890000,
+     'Anúncio fictício para demonstração. Este veículo não existe e não está à venda.', 'good', 'São Paulo', 'SP',
+     'Conta Demonstração', 'demo@easycare.local', true, 'published', now() - interval '2 days', true),
+    (v_moto, v_org, v_user, 'Moto Demo 160 2023 (demonstração)', 1490000,
+     'Anúncio fictício para demonstração. Este veículo não existe e não está à venda.', 'excellent', 'Campinas', 'SP',
+     'Conta Demonstração', 'demo@easycare.local', true, 'published', now() - interval '1 day', true);
 end $$;
 
 alter table public.maintenance_records enable trigger trg_records_immutable;
