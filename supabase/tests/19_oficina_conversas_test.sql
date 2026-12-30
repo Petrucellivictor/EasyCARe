@@ -134,7 +134,10 @@ select pg_temp.expect_error(format($q$update public.appointments set response_no
 
 -- ===== OS continua a mesma conversa; orçamento em cartão ===================
 select pg_temp.login('02');
+select pg_temp.expect_error(format($q$insert into public.service_orders(workshop_id, vehicle_id, number) values (%L, %L, 1)$q$, :'ws', :'v'), 'permission denied');
+reset role;
 select pg_temp.expect_error(format($q$insert into public.service_orders(workshop_id, vehicle_id, number, status) values (%L, %L, 1, 'delivered')$q$, :'ws', :'v'), 'SO_INVALID_START');
+set role authenticated;
 select public.open_service_order(:'ws', :'v', :'ap', 50100, 'Barulho') as so \gset
 select pg_temp.assert((select service_order_id = :'so' from public.chat_conversations where id = :'conv'), 'a conversa segue na OS');
 select pg_temp.assert(public.open_conversation(:'so', null) = :'conv', 'mesma conversa pela OS');
@@ -146,7 +149,7 @@ update public.service_orders set status = 'awaiting_approval' where id = :'so';
 select pg_temp.assert((select count(*) from public.chat_messages where conversation_id = :'conv' and kind = 'system' and body like '%aguardando aprovação%') = 1, 'status na conversa');
 select pg_temp.login('01');
 select pg_temp.expect_error(format($q$select public.share_quote(%L)$q$, :'so'), 'FORBIDDEN');
-select public.decide_quote(:'so', array[:'it']::uuid[], 'approved_partial', null);
+select public.decide_quote(:'so', array[:'it']::uuid[], 'approved_partial', 40000);
 
 -- ===== Checklist com foto e assinatura =====================================
 select pg_temp.login('02');

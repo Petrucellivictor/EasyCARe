@@ -84,7 +84,7 @@ select pg_temp.assert((select count(*) from public.maintenance_records where id 
 select pg_temp.expect_error(format($q$select public.void_maintenance_record(%L, '')$q$, :'rec1'), 'REASON_REQUIRED');
 
 -- 11. Autoelevação de papel bloqueada
-select pg_temp.expect_error($q$update public.profiles set platform_role = 'admin' where id = auth.uid()$q$, 'FORBIDDEN_ROLE_CHANGE');
+select pg_temp.expect_error($q$update public.profiles set platform_role = 'admin' where id = auth.uid()$q$, 'permission denied');
 
 -- ===== Como Bruno (outro proprietário) ===============================
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
@@ -111,7 +111,8 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 -- 8. Sem autorização a oficina não vê o veículo
 select pg_temp.assert((select count(*) from public.vehicles) = 0, 'oficina sem vínculo não vê veículo');
-select pg_temp.expect_error(format($q$insert into public.service_orders(workshop_id, number, vehicle_id) values ('00000000-0000-0000-0000-0000000000f1', 0, %L)$q$, :'v1'), 'row-level security');
+select pg_temp.expect_error(format($q$insert into public.service_orders(workshop_id, number, vehicle_id) values ('00000000-0000-0000-0000-0000000000f1', 0, %L)$q$, :'v1'), 'permission denied');
+select pg_temp.expect_error(format($q$select public.open_service_order('00000000-0000-0000-0000-0000000000f1', %L, null, 31000, null)$q$, :'v1'), 'NO_VEHICLE_GRANT');
 select pg_temp.expect_error($q$update public.workshops set status = 'suspended' where id = '00000000-0000-0000-0000-0000000000f1'$q$, 'FORBIDDEN_STATUS_CHANGE');
 
 -- Ana concede acesso básico
@@ -121,7 +122,8 @@ insert into public.vehicle_access_grants(vehicle_id, workshop_id, scope, granted
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 select pg_temp.assert((select count(*) from public.vehicles) = 1, 'oficina autorizada vê o veículo');
 select pg_temp.assert((select count(*) from public.maintenance_records) = 0, 'escopo básico não inclui histórico');
-insert into public.service_orders(workshop_id, number, vehicle_id, entry_km) values ('00000000-0000-0000-0000-0000000000f1', 0, :'v1', 31000) returning id as so1, number as so_number \gset
+select public.open_service_order('00000000-0000-0000-0000-0000000000f1', :'v1', null, 31000, null) as so1 \gset
+select number as so_number from public.service_orders where id = :'so1' \gset
 select pg_temp.assert(:so_number = 1, 'número sequencial da OS');
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'so1', 'part', 'Pastilhas', 20000) returning id as item1 \gset
 -- 9. Oficina não pode aprovar o orçamento em nome do cliente
