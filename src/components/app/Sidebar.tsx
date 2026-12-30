@@ -86,7 +86,7 @@ export function Sidebar({ orgName, planName, unread, isStaff, workshopName, sign
 
   const nav = (
     <nav className="flex h-full flex-col overflow-hidden" aria-label="Menu principal">
-      <div className="px-5 pt-5 pb-4"><Link href="/app" onClick={() => setOpen(false)}><Logo light /></Link></div>
+      <div className="px-5 pt-5 pb-4"><Link href="/app" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center"><Logo light /></Link></div>
       <Link href="/app/conta" onClick={() => setOpen(false)} className="mx-3 mb-3 block shrink-0 rounded-xl px-3 py-2.5 ring-1 ring-white/10 transition-colors hover:bg-white/[0.06]" title="Trocar de conta ou gerenciar membros">
         <div className="truncate text-sm font-medium text-white">{orgName}</div>
         <div className="text-xs text-white/60">Plano {planName} · trocar conta</div>
@@ -136,7 +136,7 @@ export function Sidebar({ orgName, planName, unread, isStaff, workshopName, sign
   return (
     <>
       <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-slate-200/70 bg-surface/85 px-4 backdrop-blur-md lg:hidden">
-        <Link href="/app" className="mr-auto"><Logo /></Link>
+        <Link href="/app" className="mr-auto inline-flex min-h-11 items-center"><Logo /></Link>
         <CommandPalette vehicles={vehicles} hasWorkshop={!!workshopName} variant="icon" />
         <Link href="/app/notificacoes" aria-label={unread > 0 ? `Alertas, ${unread} não lidos` : "Alertas"}
           className="relative grid size-11 place-items-center rounded-[14px] border border-slate-200 bg-panel text-ink">

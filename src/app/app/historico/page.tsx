@@ -61,13 +61,13 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           <ol className="space-y-3">
             {rows.map((r) => (
               <li key={r.id}>
-                <Link href={`/app/veiculos/${r.vehicle_id}?aba=historico`} className={`card flex flex-wrap items-center gap-4 p-4 hover:shadow-md ${r.voided_at ? "opacity-60" : ""}`}>
-                  <div className="num w-24 shrink-0 text-sm"><div className="font-medium">{formatDate(r.performed_at)}</div><div className="text-xs text-slate-500">{formatKm(r.km)}</div></div>
-                  <div className="min-w-0 flex-1">
+                <Link href={`/app/veiculos/${r.vehicle_id}?aba=historico`} className={`card flex flex-wrap items-center gap-x-4 gap-y-2 p-4 sm:flex-nowrap hover:shadow-md ${r.voided_at ? "opacity-60" : ""}`}>
+                  <div className="num w-24 shrink-0 text-sm max-sm:order-2"><div className="font-medium">{formatDate(r.performed_at)}</div><div className="text-xs text-slate-500">{formatKm(r.km)}</div></div>
+                  <div className="min-w-0 max-sm:basis-full sm:flex-1">
                     <div className={`font-medium ${r.voided_at ? "line-through" : ""}`}>{r.title}</div>
                     <div className="truncate text-xs text-slate-500">{r.vehicles.make_name} {r.vehicles.model_name} · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}{r.voided_at ? " · ANULADO" : ""}</div>
                   </div>
-                  <div className="num font-medium">{formatBRL(r.total_cost_cents)}</div>
+                  <div className="num font-medium whitespace-nowrap max-sm:order-3 max-sm:ml-auto">{formatBRL(r.total_cost_cents)}</div>
                 </Link>
               </li>
             ))}

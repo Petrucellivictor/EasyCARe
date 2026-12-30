@@ -79,7 +79,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
           <div className="rounded-[22px] bg-brand-950 p-6 text-white"><p className="text-sm text-[#9fb0c8]">Faturamento</p><p className="mt-2 text-sm text-white/75">Visível para o responsável e gerentes da oficina.</p></div>
         )}
         <Card className="p-5">
-          <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-extrabold">Agenda de hoje</h2><Link href="/app/oficina/agenda" className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Agenda</Link></div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-extrabold">Agenda de hoje</h2><Link href="/app/oficina/agenda" className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Agenda</Link></div>
           {todayList.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Nenhum horário confirmado para hoje.</p> : (
             <ul className="divide-y divide-slate-200">
               {todayList.map((a) => (
@@ -105,7 +105,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Próximos agendamentos</h2><Link href="/app/oficina/agenda" className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver agenda</Link></div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Próximos agendamentos</h2><Link href="/app/oficina/agenda" className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver agenda</Link></div>
           {apList.length === 0 ? <EmptyState title="Nenhum agendamento pendente" /> : (
             <ul className="divide-y divide-slate-200 text-sm">
               {apList.slice(0, 8).map((a) => (
@@ -121,7 +121,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
           )}
         </Card>
         <Card className="p-5">
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Ordens de serviço em aberto</h2><Link href="/app/oficina/os" className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver todas</Link></div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Ordens de serviço em aberto</h2><Link href="/app/oficina/os" className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver todas</Link></div>
           {soList.length === 0 ? <EmptyState title="Nenhuma OS em aberto" /> : (
             <ul className="divide-y divide-slate-200 text-sm">
               {soList.slice(0, 8).map((s) => (

@@ -75,7 +75,8 @@ test("assinatura e LGPD em português; plano gratuito não renova", async ({ bro
   await page.goto("/app/assinatura");
   await expect(page.getByText("Vencido", { exact: true })).toBeVisible();
   await expect(page.getByText("01/12/2026")).toBeVisible();
-  await expect(page.getByText(/Renova em|overdue|Asaas/)).toHaveCount(0);
+  // Só o que está à vista: o formulário fechado dos planos pagos cita o Asaas, e assinatura.spec.ts publica planos em paralelo.
+  await expect(page.getByText(/Renova em|overdue|Asaas/).filter({ visible: true })).toHaveCount(0);
   await page.goto("/app/configuracoes");
   await expect(page.getByText(/Portabilidade · Em andamento/)).toBeVisible();
   await expect(page.getByText(/VAPID|Supabase|in_progress/)).toHaveCount(0);
@@ -95,4 +96,25 @@ test("garagem cheia explica o limite e leva aos planos", async ({ browser }) => 
   await page.goto("/app/veiculos/novo");
   await expect(page.getByText("Sua garagem está cheia")).toBeVisible();
   await context.close();
+});
+
+test("veículo sem plano aparece como não configurado, nunca em dia", async ({ browser }) => {
+  const u = await createUser("sem-plano");
+  await createVehicle(u);
+  const { page, context } = await login(browser, u, PHONE);
+  await page.goto("/app");
+  await expect(page.getByText("Plano não configurado")).toHaveCount(2);
+  await expect(page.getByText(/Plano em dia|Nada pede atenção|Nada pendente/)).toHaveCount(0);
+  await context.close();
+});
+
+test("estrada da página inicial cabe no celular", async ({ page }) => {
+  await page.setViewportSize(PHONE.viewport);
+  await page.goto("/");
+  await expect(page.getByText("Alinhamento", { exact: true }).first()).toBeVisible();
+  const road = page.getByRole("img", { name: /Alinhamento aos 50.000 km/ });
+  expect(await road.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  for (const name of ["Anúncios", "Termos de Uso", "Privacidade"]) {
+    expect((await page.getByRole("navigation", { name: "Rodapé" }).getByRole("link", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+  }
 });

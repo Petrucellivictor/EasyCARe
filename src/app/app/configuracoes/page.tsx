@@ -46,7 +46,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked disabled className="size-4" /> No aplicativo (sempre ativo)</label>
               <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="email" defaultChecked={prefs?.email} className="size-4 shrink-0" /> <span>E-mail{!integrations.email && <span className="block text-xs text-slate-500">Ainda não disponível. Os avisos ficam no aplicativo.</span>}</span></label>
               <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="push" defaultChecked={prefs?.push} className="size-4 shrink-0" /> <span>Notificação no celular ou computador{!integrations.push && <span className="block text-xs text-slate-500">Ainda não disponível.</span>}</span></label>
-              <label className="flex min-h-11 items-center gap-3 text-slate-400"><input type="checkbox" disabled className="size-4" /> WhatsApp (ainda não disponível)</label>
+              <label className="flex min-h-11 items-center gap-3 text-slate-500"><input type="checkbox" disabled className="size-4" /> WhatsApp (ainda não disponível)</label>
             </fieldset>
             <Field label="Avisar com quantos dias de antecedência" htmlFor="days_before" hint="Separe por vírgula. Padrão: 30, 20, 15, 7, 1, 0 (no dia).">
               <Input id="days_before" name="days_before" defaultValue={(prefs?.days_before ?? []).join(", ")} className="num" />

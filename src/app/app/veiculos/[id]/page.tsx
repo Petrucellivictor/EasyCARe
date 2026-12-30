@@ -190,7 +190,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           <Card className="min-w-0 p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-bold">Próximas manutenções</h2>
-              <Link href={`/app/veiculos/${v.id}?aba=manutencoes`} className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver plano completo</Link>
+              <Link href={`/app/veiculos/${v.id}?aba=manutencoes`} className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver plano completo</Link>
             </div>
             {actionable.length === 0 ? (
               <EmptyState icon={<CalendarClock className="size-6" />} title="Nenhuma manutenção configurada"

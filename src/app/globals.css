@@ -72,7 +72,7 @@
 
   /* Luzes de estado da manutenção */
   --color-status-ok: light-dark(#16a34a, #3ddc84);
-  --color-status-ok-ink: light-dark(#15803d, #5be39a);
+  --color-status-ok-ink: light-dark(#166534, #5be39a);
   --color-status-scheduled: light-dark(#2563eb, #6a8eff);
   --color-status-scheduled-ink: light-dark(#1d4ed8, #9bb4ff);
   --color-status-soon: light-dark(#eab308, #f5c542);

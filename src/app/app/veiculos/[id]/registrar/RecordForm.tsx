@@ -69,7 +69,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-bold">Peças utilizadas</h2>
-          <button type="button" onClick={() => setParts((p) => [...p, Date.now()])} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm text-brand-700 hover:bg-brand-50"><Plus className="size-4" /> Adicionar peça</button>
+          <button type="button" onClick={() => setParts((p) => [...p, Date.now()])} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm text-brand-700 hover:bg-brand-50"><Plus className="size-4" /> Adicionar peça</button>
         </div>
         {parts.length === 0 && <p className="text-xs text-slate-500">Opcional: marca, referência e garantia ajudam no controle de garantias.</p>}
         <div className="space-y-3">

@@ -33,10 +33,24 @@ export function MaintenanceRoad({ currentKm, weeklyKm, stops, tone = "auto" }: {
   });
   const windowKm = weeklyKm ? (weeklyKm / 7) * 30 : 0;
 
+  const rows = [...stations.map((s) => ({ ...s, today: false })), { km: currentKm, color: "#2ec4b6", label: "Hoje", today: true }].sort((a, b) => a.km - b.km || (a.today ? 1 : -1));
+
   return (
-    <div className="-mx-2 overflow-x-auto px-2" role="img"
+    <div className="sm:-mx-2 sm:overflow-x-auto sm:px-2" role="img"
       aria-label={`Hoje ${fmt(currentKm)} km. ${stations.map((s) => `${s.label} aos ${fmt(s.km)} km, ${STATUS_STYLE[s.worst].label.toLowerCase()}`).join(". ")}`}>
-      <div className="relative h-[232px] min-w-[640px]" aria-hidden>
+      {/* No celular a estrada fica de pé: nada cortado nem rolagem para o lado. */}
+      <div className="relative mt-3 sm:hidden" aria-hidden>
+        <div className={`absolute inset-y-0 left-0 w-7 rounded-full ${night ? "bg-[#14213a] ring-1 ring-white/10" : "bg-[#0e1a2b] dark:bg-[#1d2b44]"}`} />
+        {rows.map((r) => (
+          <div key={r.today ? "today" : r.km} className="relative flex min-h-12 items-center gap-3 py-1.5">
+            <span className="grid w-7 shrink-0 place-items-center"><span className={`rounded-full border-[3px] border-[#0e1a2b] ${r.today ? "h-5 w-3.5 border-white" : "size-4"}`} style={{ background: r.color }} /></span>
+            <span className={`min-w-0 flex-1 text-sm font-semibold ${r.today ? (night ? "text-[#2ec4b6]" : "text-brand-700") : night ? "text-white" : "text-ink"}`}>{r.label}</span>
+            <span className={`num shrink-0 text-right text-sm ${night ? "text-white/70" : "text-slate-600"}`}>{fmt(r.km)} km
+              {!r.today && <span className={`block text-xs ${night ? "text-white/55" : "text-slate-500"}`}>{r.km >= currentKm ? `em ${fmt(r.km - currentKm)} km` : `há ${fmt(currentKm - r.km)} km`}</span>}</span>
+          </div>
+        ))}
+      </div>
+      <div className="relative h-[232px] min-w-[640px] max-sm:hidden" aria-hidden>
         <div className={`absolute inset-x-0 top-[98px] h-[46px] overflow-hidden rounded-full ${night ? "bg-[#14213a] ring-1 ring-white/10" : "bg-[#0e1a2b] dark:bg-[#1d2b44]"}`}>
           {windowKm > 0 && <div className="absolute inset-y-0 bg-[#2ec4b6]/30" style={{ left: pct(currentKm), width: `${((windowKm / span) * 100).toFixed(2)}%` }} />}
           <div className="absolute inset-x-0 top-[21px] h-[3px] animate-lane bg-[repeating-linear-gradient(90deg,#3c465b_0_30px,transparent_30px_56px)]" />

@@ -27,6 +27,9 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
   const attention = all.filter((s) => ["overdue", "urgent", "soon"].includes(s.status))
     .sort((a, b) => (a.remaining_days ?? 9999) - (b.remaining_days ?? 9999)).slice(0, 8);
   const attnCount = count(["overdue", "urgent", "soon"]);
+  // Sem intervalo e última realização não há previsão: isso não é "em dia".
+  const noPlan = vehicles.filter((v) => !v.schedules.some((s) => s.is_enabled && s.status !== "not_configured" && s.status !== "needs_baseline")).length;
+  const noPlanText = vehicles.length === noPlan ? "Plano não configurado" : `${noPlan} ${noPlan === 1 ? "veículo sem plano configurado" : "veículos sem plano configurado"}`;
   const focus = [...vehicles].sort((a, b) => STATUS_SEVERITY[b.worst] - STATUS_SEVERITY[a.worst])[0];
   const stops = (focus?.schedules ?? [])
     .filter((s) => s.is_enabled && s.due_km != null && ["ok", "scheduled", "soon", "urgent", "overdue"].includes(s.status))
@@ -39,7 +42,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
     hero
       ? { href: `/app/veiculos/${hero.id}/checklist`, label: "Checklist", hint: "Antes de pegar a estrada", icon: ClipboardCheck }
       : { href: "/app/historico", label: "Histórico", hint: "Serviços registrados", icon: ScrollText },
-    { href: "/app/manutencoes", label: "Manutenções", hint: attnCount ? `${attnCount} pedem atenção` : "Plano em dia", icon: Wrench, warn: attnCount > 0 },
+    { href: "/app/manutencoes", label: "Manutenções", hint: attnCount ? `${attnCount} pedem atenção` : noPlan ? noPlanText : "Plano em dia", icon: Wrench, warn: attnCount > 0 },
     { href: "/app/agendamentos", label: "Orçamentos e OS", hint: awaiting ? `${awaiting} aguardando você` : "Nada aguardando", icon: FileText, warn: awaiting > 0 },
     { href: "/app/oficinas", label: "Oficinas", hint: "Encontrar e agendar", icon: MapPin },
   ];
@@ -57,9 +60,9 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
           <p className="text-sm font-semibold text-slate-500 first-letter:uppercase">{today}</p>
           <h1 className="mt-0.5 text-[30px] leading-tight font-extrabold tracking-[-0.025em] sm:text-[36px]">{firstName ? `Olá, ${firstName}` : "Sua garagem"}</h1>
           {vehicles.length > 0 && (
-            <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${attnCount ? "bg-accent-50 text-accent-700" : "bg-status-ok/12 text-status-ok-ink"}`}>
-              <span aria-hidden className={`size-2 rounded-full ${attnCount ? "bg-accent-500" : "bg-status-ok"}`} />
-              {attnCount === 0 ? "Nada pede atenção agora" : `${attnCount} ${attnCount === 1 ? "item pede" : "itens pedem"} atenção`}
+            <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${attnCount ? "bg-accent-50 text-accent-700" : noPlan ? "bg-slate-100 text-slate-600" : "bg-status-ok/12 text-status-ok-ink"}`}>
+              <span aria-hidden className={`size-2 rounded-full ${attnCount ? "bg-accent-500" : noPlan ? "bg-status-none" : "bg-status-ok"}`} />
+              {attnCount === 0 && noPlan ? noPlanText : attnCount === 0 ? "Nada pede atenção agora" : `${attnCount} ${attnCount === 1 ? "item pede" : "itens pedem"} atenção`}
             </span>
           )}
         </div>
@@ -118,8 +121,8 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
                 </div>
                 <Card className="mt-3 flex items-center gap-4 p-4">
                   <span className="grid size-11 place-items-center rounded-[14px] bg-slate-100 text-ink"><Wallet className="size-5" aria-hidden /></span>
-                  <div className="min-w-0 flex-1"><div className="text-xs text-slate-500">Gastos do mês · manutenção e combustível</div><div className="num text-lg font-semibold">{formatBRL(monthSpend)}</div></div>
-                  <Link href="/app/relatorios" className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-brand-700">Relatórios <ChevronRight className="size-4" aria-hidden /></Link>
+                  <div className="min-w-0 flex-1"><div className="text-xs text-slate-500">Gastos do mês · manutenção e combustível</div><div className="num text-lg font-semibold whitespace-nowrap">{formatBRL(monthSpend)}</div></div>
+                  <Link href="/app/relatorios" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 text-sm font-bold text-brand-700"><span className="max-sm:sr-only">Relatórios</span> <ChevronRight className="size-4" aria-hidden /></Link>
                 </Card>
               </div>
             </div>
@@ -144,7 +147,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
             <Card className="p-5 sm:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-extrabold">Precisa de atenção</h2><StatusLegend /></div>
               {attention.length === 0 ? (
-                <p className="py-8 text-center text-sm text-slate-500">Nada pendente nos próximos 30 dias.</p>
+                <p className="py-8 text-center text-sm text-slate-500">{noPlan === vehicles.length ? "Os avisos aparecem aqui depois que você configurar o plano de manutenção." : "Nada pendente nos próximos 30 dias."}</p>
               ) : (
                 <ul className="-mx-2">
                   {attention.map((s) => (

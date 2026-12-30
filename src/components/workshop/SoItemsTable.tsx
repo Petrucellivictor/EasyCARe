@@ -10,6 +10,9 @@ const BADGE: Record<ItemApprovalStatus, string> = {
   rejected: "bg-slate-100 text-slate-500 ring-slate-200 line-through decoration-slate-400",
 };
 
+const CELL = "py-2.5 pr-2 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:px-0 max-sm:py-1";
+const FieldName = ({ children }: { children: string }) => <span className="font-sans font-normal text-slate-500 sm:hidden">{children}</span>;
+
 /**
  * Itens do orçamento. `editable`: oficina pode remover itens pendentes.
  * `selectable`: cliente marca itens pendentes para aprovar (o formulário fica no componente pai).
@@ -22,38 +25,39 @@ export function SoItemsTable({ items, discountCents, soId, editable, selectable 
   const approved = sum("approved");
   const pending = sum("pending");
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+    <div className="sm:overflow-x-auto">
+      <table className="w-full text-sm max-sm:block">
+        <thead className="text-left text-xs uppercase tracking-wide text-slate-500 max-sm:hidden">
           <tr>
-            {selectable && <th className="w-10 py-2"><span className="sr-only">Aprovar</span></th>}
+            {selectable && <th className="w-12 py-2"><span className="sr-only">Aprovar</span></th>}
             <th className="py-2 pr-2">Item</th><th className="py-2 pr-2 text-right">Qtd.</th><th className="py-2 pr-2 text-right">Unitário</th>
             <th className="py-2 pr-2 text-right">Total</th><th className="py-2 pr-2">Situação</th>{editable && <th className="w-10" />}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200">
+        {/* No celular cada item vira um cartão, com o nome do campo ao lado do valor. */}
+        <tbody className="max-sm:block max-sm:space-y-3 sm:divide-y sm:divide-slate-200">
           {items.map((i) => (
-            <tr key={i.id} className="align-top">
+            <tr key={i.id} className="align-top max-sm:relative max-sm:block max-sm:rounded-[14px] max-sm:p-3 max-sm:ring-1 max-sm:ring-slate-200">
               {selectable && (
-                <td className="py-2.5">
+                <td className={i.approval_status === "pending" ? "max-sm:absolute max-sm:top-1 max-sm:left-1" : "max-sm:hidden"}>
                   {i.approval_status === "pending" && (
-                    <input type="checkbox" name="approved" value={i.id} defaultChecked aria-label={`Aprovar ${i.description}`} className="size-5" />
+                    <label className="grid size-11 cursor-pointer place-items-center"><input type="checkbox" name="approved" value={i.id} defaultChecked aria-label={`Aprovar ${i.description}`} className="size-5" /></label>
                   )}
                 </td>
               )}
-              <td className="py-2.5 pr-2">
+              <td className={`py-2.5 pr-2 max-sm:block max-sm:min-h-9 max-sm:p-0 max-sm:pb-2 ${selectable && i.approval_status === "pending" ? "max-sm:pl-10" : ""} ${editable ? "max-sm:pr-10" : ""}`}>
                 <div className="font-medium">{i.description}</div>
                 <div className="text-xs text-slate-500">
                   {i.kind === "part" ? "Peça" : "Serviço"}{i.part_brand && ` · ${i.part_brand}`}{i.part_reference && ` · ref. ${i.part_reference}`}
                   {i.is_additional && <span className="ml-1 rounded bg-orange-50 px-1 text-accent-700">adicional</span>}
                 </div>
               </td>
-              <td className="num py-2.5 pr-2 text-right">{Number(i.quantity).toLocaleString("pt-BR")}</td>
-              <td className="num py-2.5 pr-2 text-right">{formatBRL(i.unit_price_cents)}</td>
-              <td className="num py-2.5 pr-2 text-right font-medium">{formatBRL(itemTotalCents(i))}</td>
-              <td className="py-2.5 pr-2"><span className={`inline-block rounded-full px-2 py-0.5 text-xs ring-1 ring-inset ${BADGE[i.approval_status]}`}>{APPROVAL_LABEL[i.approval_status]}</span></td>
+              <td className={`num text-right ${CELL}`}><FieldName>Quantidade</FieldName>{Number(i.quantity).toLocaleString("pt-BR")}</td>
+              <td className={`num text-right whitespace-nowrap ${CELL}`}><FieldName>Unitário</FieldName>{formatBRL(i.unit_price_cents)}</td>
+              <td className={`num text-right font-medium whitespace-nowrap ${CELL}`}><FieldName>Total</FieldName>{formatBRL(itemTotalCents(i))}</td>
+              <td className={CELL}><FieldName>Situação</FieldName><span className={`inline-block rounded-full px-2 py-0.5 text-xs whitespace-nowrap ring-1 ring-inset ${BADGE[i.approval_status]}`}>{APPROVAL_LABEL[i.approval_status]}</span></td>
               {editable && (
-                <td className="py-1.5">
+                <td className="py-1.5 max-sm:absolute max-sm:top-1 max-sm:right-1 max-sm:p-0">
                   {i.approval_status === "pending" && (
                     <form action={removeSoItem}>
                       <input type="hidden" name="id" value={soId} /><input type="hidden" name="item_id" value={i.id} />

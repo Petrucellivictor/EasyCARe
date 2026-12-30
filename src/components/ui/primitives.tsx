@@ -63,13 +63,15 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "
 }
 
 export function Stat({ label, value, hint, icon, tone }: { label: string; value: ReactNode; hint?: ReactNode; icon?: ReactNode; tone?: string }) {
+  // Valor comprido (R$ 1.234.567,89) fica menor para caber em uma linha.
+  const size = typeof value === "string" && value.length > 11 ? (value.length > 14 ? "text-[14px] sm:text-[20px]" : "text-[17px] sm:text-[22px]") : typeof value === "string" && value.length > 8 ? "text-[20px] sm:text-[28px]" : "text-[28px]";
   return (
     <Card className="p-4 sm:p-5">
       <div className="flex items-center justify-between text-sm text-slate-500">
         <span>{label}</span>
         {icon && <span className={`grid size-9 place-items-center rounded-xl ${tone ?? "bg-slate-100 text-slate-600"}`}>{icon}</span>}
       </div>
-      <div className="num mt-3 text-[28px] leading-none font-semibold tracking-tight">{value}</div>
+      <div className={`num mt-3 ${size} leading-none font-semibold tracking-tight`}>{value}</div>
       {hint && <div className="mt-2 text-xs text-slate-500">{hint}</div>}
     </Card>
   );
