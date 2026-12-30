@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { buildCsp } from "@/lib/csp";
 
 /** O redirecionamento leva junto os cookies da sessão que acabou de ser renovada. */
 function keepCookies(from: NextResponse, to: NextResponse) {
@@ -8,11 +9,21 @@ function keepCookies(from: NextResponse, to: NextResponse) {
 }
 
 /**
- * Renova a sessão do Supabase a cada navegação e faz o redirecionamento
+ * Define a política de conteúdo, renova a sessão do Supabase a cada navegação e faz o redirecionamento
  * otimista de rotas protegidas. A autorização real acontece no servidor
  * (getContext + RLS), não aqui.
  */
 export async function proxy(request: NextRequest) {
+  const csp = buildCsp(btoa(crypto.randomUUID()), {
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, https: process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://") ?? false, dev: process.env.NODE_ENV === "development",
+  });
+  request.headers.set("Content-Security-Policy", csp); // é daqui que o Next tira o nonce dos scripts
+  const response = await session(request);
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
+}
+
+async function session(request: NextRequest): Promise<NextResponse> {
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
