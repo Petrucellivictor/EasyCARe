@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { availability, filterFleet, kpiView, rowStatus, type FleetRow } from "@/lib/fleet/dashboard";
 import { licenseDedupeKey, licenseMessage, licenseState, licenseTrigger } from "@/lib/fleet/license";
-import { csvCell, toCsv } from "@/lib/fleet/csv";
+import { csvCell, csvDay, toCsv } from "@/lib/fleet/csv";
 import { auditChanges, describeAudit, type AuditRow } from "@/lib/fleet/audit";
 import { hasFeature } from "@/lib/fleet/features";
 
@@ -63,6 +63,10 @@ describe("CNH", () => {
 });
 
 describe("CSV", () => {
+  it("timestamp vira o dia em Brasília", () => {
+    expect(csvDay("2026-05-11T01:30:00+00:00")).toBe("2026-05-10");
+    expect(csvDay(null)).toBe("");
+  });
   it("escapa aspas e neutraliza fórmulas, mas mantém negativos", () => {
     expect(csvCell('a"b')).toBe('"a""b"');
     expect(csvCell("=SOMA(A1)")).toBe(`"'=SOMA(A1)"`);

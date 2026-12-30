@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { admin, createUser, login, PASSWORD, uniqueEmail } from "./support/db";
-import { linkFromEmail } from "./support/mail";
+import { createHash } from "node:crypto";
+import { admin, ageSessions, clientFor, createUser, createVehicle, login, must, PASSWORD, uniqueEmail } from "./support/db";
+import { codeFromEmail, linkFromEmail } from "./support/mail";
 import { totp } from "./support/totp";
 
 async function signIn(page: import("@playwright/test").Page, email: string, password: string) {
@@ -106,8 +107,7 @@ test("ativa a verificação em duas etapas e entra com o código", async ({ brow
   await expect(page).toHaveURL(/\/app$/);
 });
 
-// Real: a sessão aal1 é aceita em todo o /app; só a ação signIn redireciona para /entrar/mfa.
-test.fixme("quem tem duas etapas não entra só com a senha", async ({ browser }) => {
+test("quem tem duas etapas não entra só com a senha", async ({ browser }) => {
   const u = await createUser("mfa-atalho");
   const first = await login(browser, u);
   await first.page.goto("/app/configuracoes");
@@ -140,8 +140,7 @@ test("encerra as outras sessões e mantém a atual", async ({ browser }) => {
   await a.context.close(); await b.context.close();
 });
 
-// Real: updatePassword exige sessão aal2, mas a tela de redefinição não pede o código do aplicativo.
-test.fixme("quem tem duas etapas consegue recuperar a senha com o código", async ({ browser, page }) => {
+test("quem tem duas etapas consegue recuperar a senha com o código", async ({ browser, page }) => {
   const u = await createUser("mfa-recupera");
   const first = await login(browser, u);
   await first.page.goto("/app/configuracoes");
@@ -166,8 +165,7 @@ test.fixme("quem tem duas etapas consegue recuperar a senha com o código", asyn
   await expect(page).toHaveURL(/\/app\?senha=atualizada/);
 });
 
-// Real: falta o modelo local em supabase/config.toml; o link padrão usa PKCE e só abre no navegador que fez o cadastro.
-test.fixme("link de confirmação funciona em outro navegador", async ({ page, browser }) => {
+test("link de confirmação funciona em outro navegador", async ({ page, browser }) => {
   const email = uniqueEmail("outro-nav");
   await page.goto("/cadastro");
   await page.locator("#full_name").fill("Outro Navegador");
@@ -180,4 +178,73 @@ test.fixme("link de confirmação funciona em outro navegador", async ({ page, b
   await phone.goto(await linkFromEmail(email, /confirm/i));
   await expect(phone).toHaveURL(/\/app$/);
   await phone.context().close();
+});
+
+test("equipe sem duas etapas é levada a ativar e não fica trancada", async ({ page }) => {
+  const u = await createUser("equipe-nova", { staff: "support" });
+  await signIn(page, u.email, PASSWORD);
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/app\/configuracoes\?mfa=obrigatoria/);
+  await expect(page.getByText("exige a verificação em duas etapas")).toBeVisible();
+  await page.getByRole("button", { name: "Ativar verificação em duas etapas" }).click();
+  const secret = (await page.getByText("Chave manual:").innerText()).replace("Chave manual:", "").trim();
+  await page.getByLabel("Código").fill(totp(secret));
+  await page.getByRole("button", { name: "Confirmar" }).click();
+  await page.getByRole("link", { name: "Abrir o painel administrativo" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+});
+
+test("com duas etapas pendentes, API, rotas e páginas negam os dados", async ({ browser }) => {
+  const u = await createUser("mfa-camadas");
+  await createVehicle(u);
+  const c = await clientFor(u);
+  const { data: enrolled } = await c.auth.mfa.enroll({ factorType: "totp" });
+  expect((await c.auth.mfa.challengeAndVerify({ factorId: enrolled!.id, code: totp(enrolled!.totp.secret) })).error).toBeNull();
+  expect((await c.from("vehicles").select("id")).data).toHaveLength(1);
+
+  const weak = await clientFor(u); // só a senha, falando direto com a API do Supabase
+  expect((await weak.from("vehicles").select("id")).data).toHaveLength(0);
+  expect((await weak.from("profiles").update({ phone: "11999999999" }).eq("id", u.id).select("id")).data).toHaveLength(0);
+  expect((await weak.rpc("create_organization", { p_name: "Burla", p_kind: "family" })).error?.message).toContain("MFA_REQUIRED");
+  const { context } = await login(browser, u);
+  for (const path of ["/api/me/export", "/api/relatorios/historico.csv"]) expect((await context.request.get(path)).status(), path).toBe(403);
+  await context.close();
+});
+
+test("destino depois do login não sai do site", async ({ page }) => {
+  const u = await createUser("destino");
+  await page.goto("/entrar?next=/%5Cexample.com");
+  await page.locator("#email").fill(u.email);
+  await page.locator("#password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page).toHaveURL(/localhost:\d+\/app$/);
+});
+
+test("trocar a senha em sessão com mais de 24 horas pede o código do e-mail", async ({ browser }) => {
+  const u = await createUser("senha-antiga");
+  const { page, context } = await login(browser, u);
+  ageSessions(u.id);
+  await page.goto("/redefinir-senha");
+  await page.locator("#password").fill("Nova-senha-2027");
+  await page.locator("#confirm").fill("Nova-senha-2027");
+  await page.getByRole("button", { name: "Salvar nova senha" }).click();
+  await expect(page.getByText("enviamos um código para o seu e-mail")).toBeVisible();
+  await page.locator("#nonce").fill(await codeFromEmail(u.email));
+  await page.getByRole("button", { name: "Salvar nova senha" }).click();
+  await expect(page).toHaveURL(/\/app\?senha=atualizada/);
+  await context.close();
+});
+
+test("erro do convite não mostra texto vindo da URL", async ({ page }) => {
+  const owner = await createUser("convite-dono", { plan: "family" });
+  const token = "a".repeat(43);
+  await must(admin().from("organization_invitations").insert({
+    org_id: owner.orgId, email: uniqueEmail("convidado"), role: "viewer", invited_by: owner.id, token_hash: createHash("sha256").update(token).digest("hex"),
+  }).select("id"));
+  await page.goto(`/convite/${token}?erro=Ligue+para+0800`);
+  await expect(page.getByText("Não foi possível aceitar o convite.")).toBeVisible();
+  await expect(page.getByText("0800")).toHaveCount(0);
+  await page.getByRole("link", { name: /Criar conta com/ }).click();
+  await expect(page.locator('input[name="next"]')).toHaveValue(`/convite/${token}`);
 });

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { getContext } from "@/lib/auth";
 import { env, integrations } from "@/lib/env";
-import { Card, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Card, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { formatDate } from "@/lib/format";
 import { CONSENT_LABEL, DSR_KIND_LABEL, DSR_STATUS_LABEL, ROLE_LABEL } from "@/lib/labels";
+import { EXPORT_ERROR } from "@/lib/export-response";
 import { requestDataSubject, saveNotificationPrefs, saveProfile, signOutEverywhere, signOutOthers } from "./actions";
 import { MfaSection, PushSection } from "./Security";
 
@@ -13,16 +14,20 @@ export const metadata: Metadata = { title: "Configurações" };
 
 const isKey = <T extends object>(map: T, k: PropertyKey): k is keyof T => Object.hasOwn(map, k);
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ mfa?: string; erro?: string }> }) {
+  const { mfa, erro } = await searchParams;
   const ctx = await getContext();
   const [{ data: prefs }, { data: consents }, { data: requests }] = await Promise.all([
     ctx.supabase.from("notification_preferences").select("*").eq("user_id", ctx.user.id).single(),
     ctx.supabase.from("consents").select("kind, version, granted, created_at").eq("user_id", ctx.user.id).order("created_at", { ascending: false }),
     ctx.supabase.from("data_subject_requests").select("kind, status, created_at").eq("user_id", ctx.user.id).order("created_at", { ascending: false }),
   ]);
+  const isStaff = (ctx.profile?.platform_role ?? "user") !== "user";
   return (
     <>
       <PageHeader title="Configurações" />
+      {erro === "exportacao" && <div className="mb-6"><Notice tone="error">{EXPORT_ERROR}</Notice></div>}
+      {isStaff && mfa === "obrigatoria" && <div className="mb-6"><Notice tone="warn">O painel administrativo exige a verificação em duas etapas. Ative abaixo, em Segurança, e depois abra o painel.</Notice></div>}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
           <h2 className="mb-4 font-bold">Perfil</h2>
@@ -55,7 +60,7 @@ export default async function SettingsPage() {
         <Card className="p-5">
           <h2 className="mb-4 font-bold">Segurança</h2>
           <h3 className="mb-2 text-sm font-medium">Verificação em duas etapas</h3>
-          <MfaSection />
+          <MfaSection isStaff={isStaff} />
           <h3 className="mt-6 mb-2 text-sm font-medium">Sessões</h3>
           <div className="flex flex-wrap gap-2">
             <ActionForm action={signOutOthers} submitLabel="Encerrar outras sessões" variant="secondary" />

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionAuth } from "@/lib/auth";
+import { inviteErrorText } from "@/lib/invites";
 import { hashToken } from "@/lib/tokens";
 import { Card, Notice, buttonClass } from "@/components/ui/primitives";
 import { SubmitButton } from "@/components/ui/form";
@@ -17,10 +18,12 @@ interface Preview { org_name: string; role: OrgRole; email: string; expires_at: 
 export default async function InvitePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ erro?: string }> }) {
   const [{ token }, { erro }] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
-  const [{ data }, user] = await Promise.all([
+  const [{ data }, auth] = await Promise.all([
     supabase.rpc("invitation_preview", { p_token_hash: hashToken(token) }).maybeSingle(),
-    getSessionUser(),
+    getSessionAuth(),
   ]);
+  const user = auth?.user;
+  const errorText = inviteErrorText(erro);
   const inv = data as Preview | null;
   const expired = inv ? new Date(inv.expires_at) <= new Date() : false;
   const next = encodeURIComponent(`/convite/${token}`);
@@ -40,10 +43,12 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
             <p className="mb-4 text-sm text-slate-600">
               {inv.inviter_name ?? "Um membro"} convidou <strong>{inv.email}</strong> para participar como <strong>{ROLE_LABEL[inv.role]}</strong>.
             </p>
-            {erro && <div className="mb-4"><Notice tone="error">{erro}</Notice></div>}
+            {errorText && <div className="mb-4"><Notice tone="error">{errorText}</Notice></div>}
             {inv.accepted ? <Notice tone="info">Este convite já foi aceito. <Link className="underline" href="/app">Ir para o app</Link></Notice>
               : expired ? <Notice tone="warn">Este convite expirou em {formatDate(inv.expires_at)}. Peça um novo convite.</Notice>
-              : user ? (
+              : auth?.needsMfa ? (
+                <Link href={`/entrar/mfa?next=${next}`} className={buttonClass("primary", "w-full")}>Confirmar o código do autenticador</Link>
+              ) : user ? (
                 user.email?.toLowerCase() === inv.email ? (
                   <form action={accept}><SubmitButton pendingText="Entrando…" className="w-full">Aceitar convite</SubmitButton></form>
                 ) : (
@@ -55,7 +60,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
                   <Link href={`/cadastro?next=${next}`} className={buttonClass("secondary", "flex-1")}>Criar conta com {inv.email}</Link>
                 </div>
               )}
-            {!user && !inv.accepted && !expired && <p className="mt-3 text-xs text-slate-500">Depois de criar a conta e confirmar o e-mail, abra este link novamente.</p>}
+            {!user && !inv.accepted && !expired && <p className="mt-3 text-xs text-slate-500">Depois de criar a conta, confirme o e-mail: o link traz você de volta para este convite.</p>}
           </>
         )}
       </Card>

@@ -4,6 +4,7 @@ import { useKeepAction } from "@/components/ui/useKeepAction";
 import { Plus, Trash2 } from "lucide-react";
 import { Field, FormError, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
 import { DOC_TYPE_LABEL, PERFORMER_LABEL, SYSTEM_LABEL } from "@/lib/labels";
+import { MAX_UPLOAD_TOTAL_BYTES } from "@/lib/upload-limits";
 import type { CatalogItem, VehicleSystem } from "@/lib/types";
 import type { ActionState } from "../../actions";
 
@@ -87,8 +88,12 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
 
       <section className="grid gap-4 sm:grid-cols-2">
         <h2 className="text-sm font-bold sm:col-span-2">Anexos</h2>
-        <Field label="Arquivos" htmlFor="files" hint="Notas fiscais, recibos, OS, laudos, fotos e garantias. PDF ou imagem, até 15 MB cada.">
-          <Input id="files" name="files" type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" />
+        <Field label="Arquivos" htmlFor="files" hint="Notas fiscais, recibos, OS, laudos, fotos e garantias. PDF ou imagem, até 15 MB cada e 30 MB no total.">
+          <Input id="files" name="files" type="file" multiple onChange={(e) => {
+            const total = [...(e.target.files ?? [])].reduce((sum, f) => sum + f.size, 0);
+            e.target.setCustomValidity(total > MAX_UPLOAD_TOTAL_BYTES ? "Os arquivos somam mais de 30 MB. Envie menos arquivos agora e os outros em Documentos." : "");
+            e.target.reportValidity();
+          }} accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" />
         </Field>
         <Field label="Tipo principal dos anexos" htmlFor="doc_type">
           <Select id="doc_type" name="doc_type" defaultValue="invoice">

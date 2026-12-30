@@ -129,3 +129,10 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - `/app/oficina/solicitacoes` junta o que espera resposta: pedidos de horário, respostas de orçamento com a OS ainda aguardando aprovação e mensagens de clientes não lidas. Ordem: quem espera há mais tempo primeiro; selo de espera (até 4 h, até 24 h, mais de 24 h).
 - Tempo de resposta: mediana, nos últimos 30 dias, entre o pedido e a primeira mudança de status feita pela oficina (`appointment_events`).
 - Mensagens lidas: `mark_conversation_read(os)` marca como lidas apenas as mensagens do outro lado da conversa; é chamada ao abrir o chat. O remetente vê "lida".
+
+## DT-018 — Segurança de login, cobrança e conteúdo (auditoria de 30/12/2026)
+- **Duas etapas:** quem ativou o autenticador só acessa dados depois do código, conferido no proxy, em `getContext` e no RLS (`mfa_ok()`). A equipe da plataforma precisa ter as duas etapas para abrir `/admin`; sem elas é levada a Configurações, com explicação.
+- **Cobrança:** o plano pago vale por 7 dias depois do vencimento e então a conta passa ao Gratuito, sem apagar dados. Estorno e contestação suspendem o plano na hora. O cancelamento só vale depois da confirmação do Asaas. Na troca, a assinatura antiga é cancelada quando a nova é paga, com nova tentativa na tarefa diária. Pagamento menor que o contratado não libera o plano e fica para a equipe conferir.
+- **Mudança de plano pela equipe** cancela a cobrança no Asaas; para voltar a cobrar, o titular contrata de novo.
+- **Política de conteúdo (CSP)** com nonce por visita: todas as páginas são geradas na hora. Página estática nova precisa de `await connection()`. Mudou o script de tema em `layout.tsx`, atualize `THEME_BOOT_HASH`.
+- **Fotos** são regravadas sem metadados (GPS, data, aparelho) antes de ir para o Storage. Push só aceita os serviços oficiais dos navegadores.

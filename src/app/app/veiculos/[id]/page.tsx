@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import {
   Gauge, Wrench, Pencil, ClipboardCheck, FileText, Paperclip, CalendarClock, Fuel, Cog, MapPin, Info, Printer, Store, Navigation, Stethoscope,
 } from "lucide-react";
-import { getContext, canLog, canManage } from "@/lib/auth";
+import { getContext } from "@/lib/auth";
+import { vehicleAccess } from "@/lib/telemetry/access";
 import { getVehicleOr404 } from "@/lib/vehicles";
 import { signedUrls } from "@/lib/queries";
 import { computeHealthIndex, STATUS_SEVERITY, worstStatus } from "@/lib/maintenance/engine";
@@ -58,9 +59,11 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const tab: Tab = (TABS.find((t) => t.id === sp.aba)?.id ?? "visao");
   const ctx = await getContext();
   const v = await getVehicleOr404(ctx.supabase, id);
-  const manage = canManage(ctx.role) && !v.archived_at;
+  // Papel na conta dona do veículo, decidido no banco: a conta em uso pode ser outra.
+  const access = await vehicleAccess(ctx.supabase, v.id);
+  const manage = access.manage && !v.archived_at;
   // Motorista: a conta pode limitar os registros aos veículos dele (regra no banco).
-  const log = canLog(ctx.role) && !v.archived_at && (ctx.role !== "driver" || (await ctx.supabase.rpc("can_log_vehicle", { p_vehicle: v.id })).data === true);
+  const log = access.log && !v.archived_at;
 
   const [schedRes, recRes, docsRes, specsRes, readingsRes, deadlinesRes, fuelRes, sharesRes] = await Promise.all([
     ctx.supabase.from("maintenance_schedules").select("*, maintenance_catalog(*), maintenance_intervals(*)").eq("vehicle_id", v.id),
@@ -233,7 +236,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                 ))}
               </ul>
             </Card>
-            {canManage(ctx.role) && (
+            {access.manage && (
               <div className="flex justify-end no-print">
                 {v.archived_at
                   ? <ConfirmButton action={setArchived.bind(null, v.id, false)} label="Reativar veículo" confirmLabel="Confirmar reativação" />
@@ -258,7 +261,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
 
       {tab === "historico" && (
         <div>
-          <SharePanel vehicleId={v.id} links={shareLinks} manage={canManage(ctx.role)} />
+          <SharePanel vehicleId={v.id} links={shareLinks} manage={access.manage} />
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-slate-600"><span className="num">{validRecords.length}</span> {plural(validRecords.length, "serviço registrado", "serviços registrados")}. Registros não são apagados: correções são feitas por anulação.</p>
             <div className="flex gap-2 no-print">

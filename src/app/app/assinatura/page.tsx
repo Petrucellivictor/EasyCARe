@@ -5,7 +5,7 @@ import { integrations } from "@/lib/env";
 import { Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select } from "@/components/ui/form";
-import { formatBRL, formatDate } from "@/lib/format";
+import { formatBRL, formatDate, formatDateTime } from "@/lib/format";
 import { PAYMENT_STATUS_LABEL } from "@/lib/labels";
 import type { Plan } from "@/lib/types";
 import { downgradeToFree, startCheckout } from "./actions";
@@ -24,21 +24,27 @@ export default async function SubscriptionPage() {
   const ctx = await getContext();
   const [{ data: plans }, { data: sub }, { data: storage }, { data: payments }] = await Promise.all([
     ctx.supabase.from("subscription_plans").select("*").eq("is_active", true).eq("is_public", true).order("sort_order"),
-    ctx.supabase.from("subscriptions").select("status, billing_cycle, current_period_end, gateway").eq("org_id", ctx.org.id).in("status", ["trialing", "active", "past_due"]).maybeSingle(),
+    ctx.supabase.from("subscriptions").select("status, billing_cycle, current_period_end, gateway, plan_id, grace_until").eq("org_id", ctx.org.id).in("status", ["trialing", "active", "past_due"]).maybeSingle(),
     ctx.supabase.rpc("org_storage_used_bytes", { p_org: ctx.org.id }),
     ctx.supabase.from("payments").select("id, amount_cents, status, due_date, paid_at, invoice_url").eq("org_id", ctx.org.id).order("created_at", { ascending: false }).limit(12),
   ]);
   const current = ctx.plan;
   const usedMb = Math.round(Number(storage ?? 0) / 1024 / 1024);
+  // O banco já devolve o plano que vale agora: se difere do contratado, a carência acabou.
+  const suspended = Boolean(sub && current && sub.plan_id !== current.id);
   const isAdmin = ctx.role === "owner" || ctx.role === "admin";
 
   return (
     <>
       <PageHeader title="Assinatura" description="Planos para pessoas, famílias, empresas e frotas. A mudança de plano não apaga nenhum dado." />
-      {sub?.status === "past_due" && <div className="mb-4"><Notice tone="warn">Há um pagamento em atraso. Regularize para manter os recursos do plano.</Notice></div>}
+      {suspended ? (
+        <div className="mb-4"><Notice tone="error">O plano pago está suspenso por falta de pagamento, estorno ou contestação, e a conta está no Gratuito. Seus dados continuam guardados. Pague a fatura em aberto ou contrate de novo para liberar os recursos.</Notice></div>
+      ) : sub?.status === "past_due" && (
+        <div className="mb-4"><Notice tone="warn">Há um pagamento em atraso. O plano continua valendo até {formatDateTime(sub.grace_until)}. Depois disso a conta passa para o Gratuito, sem perda de dados.</Notice></div>
+      )}
       <div className="mb-8 grid gap-4 md:grid-cols-3">
         <Card className="p-5"><div className="text-sm text-slate-600">Plano atual</div><div className="mt-1 text-xl font-semibold">{current?.name}</div>
-          <div className="mt-1 text-xs text-slate-500">{current?.code !== "free" && sub?.current_period_end ? `Renova em ${formatDate(sub.current_period_end)}` : "Sem cobrança"}</div></Card>
+          <div className="mt-1 text-xs text-slate-500">{current?.code !== "free" && sub?.current_period_end && !suspended ? `Renova em ${formatDate(sub.current_period_end)}` : "Sem cobrança"}</div></Card>
         <Card className="p-5"><div className="text-sm text-slate-600">Veículos ativos</div><div className="num mt-1 text-xl font-semibold">{ctx.vehicleCount}{current?.max_vehicles != null ? ` / ${current.max_vehicles}` : ""}</div>
           {current?.max_vehicles != null && <div className="mt-2 h-1.5 rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, (ctx.vehicleCount / current.max_vehicles) * 100)}%` }} /></div>}</Card>
         <Card className="p-5"><div className="text-sm text-slate-600">Armazenamento</div><div className="num mt-1 text-xl font-semibold">{usedMb} MB / {current?.storage_quota_mb} MB</div></Card>
@@ -68,8 +74,8 @@ export default async function SubscriptionPage() {
                 <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" /><span className="num">{p.storage_quota_mb >= 1024 ? `${p.storage_quota_mb / 1024} GB` : `${p.storage_quota_mb} MB`}</span> para documentos</li>
               </ul>
               <div className="mt-5">
-                {isCurrent ? null : p.code === "free" ? (
-                  isAdmin && current?.code !== "free" && <ActionForm action={downgradeToFree} submitLabel="Voltar ao Gratuito" variant="secondary" submitClassName="w-full" />
+                {isCurrent && !(suspended && p.code === "free") ? null : p.code === "free" ? (
+                  isAdmin && (current?.code !== "free" || suspended) && <ActionForm action={downgradeToFree} submitLabel="Voltar ao Gratuito" variant="secondary" submitClassName="w-full" />
                 ) : isAdmin && integrations.payments && priced ? (
                   <details>
                     <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl bg-brand-600 text-sm font-medium text-white hover:brightness-110">Contratar {p.name}</summary>

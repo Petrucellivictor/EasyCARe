@@ -21,15 +21,15 @@ Regras:
 const FALLBACK_MODELS = /^claude-(opus-5|fable-5|sonnet-5-[56])/;
 
 /** Lista fechada do que sai do EasyCARe: nada de placa, nomes, documentos, fotos ou observações. */
-export function buildPrompt(v: Pick<Vehicle, "vehicle_type" | "make_name" | "model_name" | "model_year" | "engine" | "fuel" | "current_km">, services: { title: string; performed_at: string; km: number }[], symptom: string): string {
+export function buildPrompt(v: Pick<Vehicle, "vehicle_type" | "make_name" | "model_name" | "model_year" | "engine" | "fuel" | "current_km">, services: { title: string; performed_at: string; km: number }[], symptom: string, known: Parameters<typeof redactPersonal>[1] = {}): string {
   return [
     `Veículo: ${VEHICLE_TYPE_LABEL[v.vehicle_type]}, ${redactPersonal(`${v.make_name} ${v.model_name}`)}${v.model_year ? `, ${v.model_year}` : ""}`,
     `Motor: ${v.engine ? redactPersonal(v.engine) : "não informado"}${v.fuel ? ` (${FUEL_LABEL[v.fuel]})` : ""}`,
     `Quilometragem: ${v.current_km} km`,
-    `Serviços recentes: ${services.length ? services.map((s) => `${redactPersonal(s.title)} (${s.performed_at.slice(0, 7)}, ${s.km} km)`).join("; ") : "nenhum registrado"}`,
+    `Serviços recentes: ${services.length ? services.map((s) => `${redactPersonal(s.title, known)} (${s.performed_at.slice(0, 7)}, ${s.km} km)`).join("; ") : "nenhum registrado"}`,
     "",
     "Relato:",
-    `<relato>${redactPersonal(symptom).replace(/<\/?relato>/gi, "")}</relato>`,
+    `<relato>${redactPersonal(symptom, known).replace(/<\/?relato>/gi, "")}</relato>`,
   ].join("\n");
 }
 

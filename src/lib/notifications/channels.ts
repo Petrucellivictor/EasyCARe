@@ -2,6 +2,7 @@ import "server-only";
 import { Resend } from "resend";
 import { sendNotification, setVapidDetails } from "web-push";
 import { env, integrations, serverEnv } from "@/lib/env";
+import { isPushEndpoint } from "./push-hosts";
 
 export type ChannelResult = { status: "sent" | "failed" | "skipped"; error?: string; providerId?: string; gone?: boolean };
 
@@ -24,6 +25,8 @@ export async function sendEmail(to: string, subject: string, text: string, link?
 /** Web Push (VAPID). Sem chaves → "skipped". */
 export async function sendPush(sub: { endpoint: string; p256dh: string; auth: string }, payload: { title: string; body: string; link?: string }): Promise<ChannelResult> {
   if (!integrations.push) return { status: "skipped", error: "Push não configurado (VAPID)" };
+  // A inscrição pode ter entrado direto pela API do banco: confere de novo antes de chamar o endereço.
+  if (!isPushEndpoint(sub.endpoint)) return { status: "failed", error: "Endereço de push fora dos serviços oficiais", gone: true };
   setVapidDetails(serverEnv.vapidSubject!, env.vapidPublicKey!, serverEnv.vapidPrivateKey!);
   try {
     await sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload), { TTL: 86_400 });

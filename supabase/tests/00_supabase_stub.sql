@@ -19,6 +19,12 @@ create table auth.identities (
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 $$;
+-- Sessão completa (aal2) por padrão; os testes de duas etapas definem request.jwt.claim.aal = 'aal1'.
+create function auth.jwt() returns jsonb language sql stable as $$
+  select jsonb_build_object('sub', auth.uid(), 'aal', coalesce(nullif(current_setting('request.jwt.claim.aal', true), ''), 'aal2'))
+$$;
+create type auth.factor_status as enum ('unverified', 'verified');
+create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade, status auth.factor_status not null);
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);

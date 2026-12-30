@@ -16,7 +16,9 @@ const STATUSES = Object.keys(SUB_STATUS_LABEL) as SubStatus[];
 const KIND: Record<string, string> = { personal: "Pessoal", family: "Família", company: "Empresa" };
 type Row = { org_id: string; org_name: string; kind: string; owner_email: string | null; plan_code: string | null; plan_name: string | null; sub_status: SubStatus | null;
   sub_id: string | null; gateway_subscription_id: string | null; current_period_end: string | null; vehicles: number; members: number; created_at: string; total: number };
-const EVENT_LABEL: Record<string, string> = { created: "Criada", upgraded: "Upgrade", downgraded: "Downgrade", canceled: "Cancelada", renewed: "Renovada", payment_failed: "Pagamento falhou", changed: "Plano alterado" };
+const EVENT_LABEL: Record<string, string> = { created: "Criada", upgraded: "Upgrade", downgraded: "Downgrade", canceled: "Cancelada", renewed: "Renovada", payment_failed: "Pagamento falhou", changed: "Plano alterado",
+  checkout_started: "Contratação iniciada", payment_reversed: "Pagamento estornado ou contestado: plano suspenso", amount_mismatch: "Valor pago menor que o contratado: conferir",
+  activation_blocked: "Pago, mas a conta não cabe no plano: conferir", paid_after_cancel: "Pagamento em assinatura cancelada: devolver" };
 
 export default async function AdminSubscriptions({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; p?: string }> }) {
   const sp = await searchParams;
@@ -69,9 +71,10 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
                     <td className="md:px-4 md:py-3 max-md:col-span-2">
                       <span className="block text-xs text-slate-500 md:hidden">{canChange ? "Mudar plano" : "Período até"}</span>
                       {canChange ? (
-                        <ActionForm action={changeOrgPlan} submitLabel="Aplicar" variant="secondary" className="flex items-start gap-2 space-y-0" submitClassName="shrink-0" >
+                        <ActionForm action={changeOrgPlan} submitLabel="Aplicar" variant="secondary" className="flex flex-wrap items-start gap-2 space-y-0" submitClassName="shrink-0">
                           <input type="hidden" name="org" value={o.org_id} />
                           <Select name="plan" defaultValue={o.plan_code ?? "free"} aria-label={`Plano de ${o.org_name}`} className="w-44">{planList.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</Select>
+                          {o.gateway_subscription_id && <p className="basis-full text-xs text-slate-500">Conta com cobrança no Asaas. Mudar o plano aqui cancela essa cobrança.</p>}
                         </ActionForm>
                       ) : <span className="text-slate-500">{o.current_period_end ? formatDate(o.current_period_end) : "—"}</span>}
                     </td>

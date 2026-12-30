@@ -1,12 +1,29 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { buildCsp } from "@/lib/csp";
+
+/** O redirecionamento leva junto os cookies da sessão que acabou de ser renovada. */
+function keepCookies(from: NextResponse, to: NextResponse) {
+  for (const c of from.cookies.getAll()) to.cookies.set(c);
+  return to;
+}
 
 /**
- * Renova a sessão do Supabase a cada navegação e faz o redirecionamento
+ * Define a política de conteúdo, renova a sessão do Supabase a cada navegação e faz o redirecionamento
  * otimista de rotas protegidas. A autorização real acontece no servidor
- * (getUser + RLS), não aqui.
+ * (getContext + RLS), não aqui.
  */
 export async function proxy(request: NextRequest) {
+  const csp = buildCsp(btoa(crypto.randomUUID()), {
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, https: process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://") ?? false, dev: process.env.NODE_ENV === "development",
+  });
+  request.headers.set("Content-Security-Policy", csp); // é daqui que o Next tira o nonce dos scripts
+  const response = await session(request);
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
+}
+
+async function session(request: NextRequest): Promise<NextResponse> {
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -31,8 +48,19 @@ export async function proxy(request: NextRequest) {
   if (isProtected && !data?.claims) {
     const login = request.nextUrl.clone();
     login.pathname = "/entrar";
-    login.search = `?next=${encodeURIComponent(request.nextUrl.pathname)}`;
-    return NextResponse.redirect(login);
+    login.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
+    return keepCookies(response, NextResponse.redirect(login));
+  }
+  // Duas etapas pendentes: primeira camada. getContext e o RLS conferem de novo.
+  // Só na navegação: em envios de formulário, quem redireciona é a própria ação.
+  if (isProtected && data?.claims.aal !== "aal2" && (request.method === "GET" || request.method === "HEAD")) {
+    const { data: auth } = await supabase.auth.getUser();
+    if (auth.user?.factors?.some((f) => f.status === "verified")) {
+      const mfa = request.nextUrl.clone();
+      mfa.pathname = "/entrar/mfa";
+      mfa.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
+      return keepCookies(response, NextResponse.redirect(mfa));
+    }
   }
   return response;
 }

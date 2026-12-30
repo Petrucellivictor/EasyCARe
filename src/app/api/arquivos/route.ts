@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { BUCKET } from "@/lib/vehicles";
 import { WORKSHOP_BUCKET } from "@/lib/workshop-files";
@@ -11,9 +12,8 @@ export async function GET(request: NextRequest) {
   const path = request.nextUrl.searchParams.get("path");
   if (!path || path.includes("..")) return NextResponse.json({ error: "Caminho inválido" }, { status: 400 });
   const bucket = request.nextUrl.searchParams.get("origem") === "oficina" ? WORKSHOP_BUCKET : BUCKET;
+  await requireUser();
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return NextResponse.redirect(new URL("/entrar", request.url));
   const download = request.nextUrl.searchParams.get("download") === "1";
   const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 60, download ? { download: true } : undefined);
   if (error || !data) return NextResponse.json({ error: "Arquivo não encontrado ou sem permissão" }, { status: 404 });

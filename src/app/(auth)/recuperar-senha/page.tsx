@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { ResetRequestForm } from "../AuthForms";
 
-export default function ForgotPage() {
+export default async function ForgotPage() {
+  await connection(); // página gerada na visita, para receber o nonce da política de conteúdo
   return (
     <>
       <h1 className="text-[32px] leading-[1.05] font-extrabold tracking-[-0.03em]">Recuperar senha</h1>

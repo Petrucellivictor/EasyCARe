@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getContext } from "@/lib/auth";
-import { buildPrompt, diagnose } from "@/lib/ai/diagnose";
+import { buildPrompt, diagnose, type DiagnoseResult } from "@/lib/ai/diagnose";
 import { safetyAlerts } from "@/lib/ai/safety";
 import { AI_CONSENT_VERSION, enforceSafety, type Diagnosis } from "@/lib/ai/schema";
 import { integrations } from "@/lib/env";
@@ -33,10 +33,31 @@ export async function askAssistant(vehicleId: string, _: AskState, form: FormDat
   // O banco confere acesso ao veículo, autorização e limite do dia antes de qualquer envio.
   const { error } = await ctx.supabase.rpc("ai_reserve", { p_vehicle: v.id });
   if (error) return { error: dbErrorMessage(error.message), symptom: p.data.symptom };
-  const { data: services } = await ctx.supabase.from("maintenance_records").select("title, performed_at, km").eq("vehicle_id", v.id).is("voided_at", null).order("performed_at", { ascending: false }).limit(8);
   const admin = createAdminClient(); // acesso já conferido por ai_reserve
-  const r = await diagnose(buildPrompt(v, (services ?? []) as { title: string; performed_at: string; km: number }[], p.data.symptom));
-  if (!r.ok) { await admin.rpc("ai_refund", { p_org: v.org_id }); return { error: r.error, symptom: p.data.symptom }; }
+  let r: DiagnoseResult = { ok: false, error: "Não foi possível obter a resposta. Tente de novo." };
+  try {
+    const [services, members] = await Promise.all([
+      ctx.supabase.from("maintenance_records").select("title, performed_at, km, provider_name").eq("vehicle_id", v.id).is("voided_at", null).order("performed_at", { ascending: false }).limit(8)
+        .overrideTypes<{ title: string; performed_at: string; km: number; provider_name: string | null }[], { merge: false }>(),
+      // Só para retirar estes nomes do texto; eles não são enviados.
+      admin.from("organization_members").select("profiles(full_name), organizations(name)").eq("org_id", v.org_id)
+        .overrideTypes<{ profiles: { full_name: string | null } | null; organizations: { name: string } | null }[], { merge: false }>(),
+    ]);
+    if (services.error || members.error) throw new Error((services.error ?? members.error)!.message);
+    const present = (list: (string | null | undefined)[]) => [...new Set(list.filter((n): n is string => Boolean(n)))];
+    r = await diagnose(buildPrompt(v, services.data, p.data.symptom, {
+      people: present([ctx.profile?.full_name, ...members.data.map((m) => m.profiles?.full_name)]),
+      places: present([...members.data.map((m) => m.organizations?.name), ...services.data.map((s) => s.provider_name)]),
+    }));
+  } catch (e) {
+    console.error("[easycare] IA: consulta interrompida", e instanceof Error ? e.message : "desconhecida");
+  }
+  if (!r.ok) {
+    // Sem resposta, a consulta não conta no limite do dia.
+    const { error: refundError } = await admin.rpc("ai_refund", { p_org: v.org_id });
+    if (refundError) console.error("[easycare] IA: cota não devolvida", refundError.message);
+    return { error: r.error, symptom: p.data.symptom };
+  }
   const alerts = safetyAlerts(p.data.symptom).map((a) => a.key);
   const answer = enforceSafety(r.answer, alerts.length > 0);
   const { error: saveError } = await admin.from("ai_consultations").insert({ org_id: v.org_id, vehicle_id: v.id, user_id: ctx.user.id, symptom: p.data.symptom, alerts, answer, model: r.model });

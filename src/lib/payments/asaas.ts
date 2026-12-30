@@ -12,17 +12,21 @@ export class PaymentsNotConfiguredError extends Error {
   constructor() { super("Pagamentos não configurados (ASAAS_API_KEY / ASAAS_WEBHOOK_TOKEN)."); }
 }
 
+export class AsaasError extends Error {
+  constructor(readonly status: number, message: string) { super(`Asaas ${status}: ${message}`); }
+}
+
 async function asaas<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!integrations.payments) throw new PaymentsNotConfiguredError();
   const res = await fetch(`${serverEnv.asaasBaseUrl}${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", "User-Agent": "EasyCARe", access_token: serverEnv.asaasApiKey!, ...(init.headers ?? {}) },
-    cache: "no-store",
+    cache: "no-store", signal: AbortSignal.timeout(20_000),
   });
   const body: unknown = await res.json().catch(() => ({}));
   if (!res.ok) {
     const errors = (body as { errors?: { description?: string }[] }).errors;
-    throw new Error(`Asaas ${res.status}: ${errors?.map((e) => e.description).join("; ") ?? "erro desconhecido"}`);
+    throw new AsaasError(res.status, errors?.map((e) => e.description).join("; ") ?? "erro desconhecido");
   }
   return body as T;
 }
@@ -36,12 +40,24 @@ export async function createSubscription(input: { customer: string; value: numbe
 }
 
 export async function firstPaymentUrl(subscriptionId: string): Promise<string | null> {
-  const list = await asaas<{ data: { invoiceUrl?: string; status: string }[] }>(`/subscriptions/${subscriptionId}/payments`);
+  const list = await asaas<{ data: { invoiceUrl?: string; status: string }[] }>(`/subscriptions/${encodeURIComponent(subscriptionId)}/payments`);
   return list.data.find((p) => p.status === "PENDING")?.invoiceUrl ?? list.data[0]?.invoiceUrl ?? null;
 }
 
-export async function cancelSubscription(subscriptionId: string) {
-  return asaas<{ deleted: boolean }>(`/subscriptions/${subscriptionId}`, { method: "DELETE" });
+/**
+ * Encerra a recorrência. O Asaas remove junto as cobranças pendentes e vencidas.
+ * Só retorna com a confirmação do gateway; 404 quer dizer que já não existe lá,
+ * o que torna seguro repetir depois de uma falha.
+ * Docs: https://docs.asaas.com/reference/remover-assinatura
+ */
+export async function cancelSubscription(subscriptionId: string): Promise<void> {
+  try {
+    const r = await asaas<{ deleted?: boolean }>(`/subscriptions/${encodeURIComponent(subscriptionId)}`, { method: "DELETE" });
+    if (r.deleted === false) throw new Error("O Asaas não confirmou o cancelamento.");
+  } catch (e) {
+    if (e instanceof AsaasError && e.status === 404) return;
+    throw e;
+  }
 }
 
 /** Valida o cabeçalho asaas-access-token em tempo constante. */
@@ -52,17 +68,3 @@ export function verifyWebhookToken(received: string | null): boolean {
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
 }
-
-export interface AsaasWebhook {
-  id: string;
-  event: string;
-  payment?: {
-    id: string; subscription?: string; status: string; value: number; billingType?: string;
-    dueDate?: string; paymentDate?: string; confirmedDate?: string; invoiceUrl?: string; externalReference?: string;
-  };
-}
-
-export const ASAAS_STATUS: Record<string, "pending" | "confirmed" | "received" | "overdue" | "refunded" | "canceled"> = {
-  PENDING: "pending", CONFIRMED: "confirmed", RECEIVED: "received", RECEIVED_IN_CASH: "received",
-  OVERDUE: "overdue", REFUNDED: "refunded", REFUND_REQUESTED: "refunded", DELETED: "canceled",
-};

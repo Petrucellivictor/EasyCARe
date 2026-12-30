@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/form";
 type Factor = { id: string; status: string; friendly_name?: string };
 
 /** MFA via TOTP (Google Authenticator, 1Password, Authy...). */
-export function MfaSection() {
+export function MfaSection({ isStaff = false }: { isStaff?: boolean }) {
   const supabase = createBrowserSupabase();
   const [factors, setFactors] = useState<Factor[]>([]);
   const [enroll, setEnroll] = useState<{ id: string; qr: string; secret: string } | null>(null);
@@ -61,6 +61,7 @@ export function MfaSection() {
         </div>
       )}
       {msg && <p role="status" className="text-slate-700">{msg}</p>}
+      {isStaff && verified.length > 0 && <a href="/admin" className="inline-flex min-h-11 items-center font-semibold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">Abrir o painel administrativo</a>}
     </div>
   );
 }

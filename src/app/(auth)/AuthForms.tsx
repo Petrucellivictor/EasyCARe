@@ -31,11 +31,12 @@ export function MfaForm({ next }: { next?: string }) {
   );
 }
 
-export function SignUpForm() {
+export function SignUpForm({ next }: { next?: string }) {
   const { state, pending, props } = useKeepAction<AuthState>(signUp, undefined);
   if (state?.ok) return <Notice tone="success">{state.ok}</Notice>;
   return (
     <form {...props} className="space-y-4">
+      <input type="hidden" name="next" value={next ?? "/app"} />
       <Field label="Nome completo" htmlFor="full_name"><Input id="full_name" name="full_name" autoComplete="name" required /></Field>
       <Field label="E-mail" htmlFor="email"><Input id="email" name="email" type="email" autoComplete="email" required /></Field>
       <Field label="Senha" htmlFor="password" hint="Mínimo de 10 caracteres, com letras e números.">
@@ -69,6 +70,12 @@ export function NewPasswordForm() {
     <form {...props} className="space-y-4">
       <Field label="Nova senha" htmlFor="password" hint="Mínimo de 10 caracteres, com letras e números."><Input id="password" name="password" type="password" autoComplete="new-password" required /></Field>
       <Field label="Confirme a nova senha" htmlFor="confirm"><Input id="confirm" name="confirm" type="password" autoComplete="new-password" required /></Field>
+      {state?.needsCode && (
+        <>
+          <Notice tone="info">Por segurança, enviamos um código para o seu e-mail. Digite-o aqui para concluir a troca.</Notice>
+          <Field label="Código recebido por e-mail" htmlFor="nonce"><Input id="nonce" name="nonce" inputMode="numeric" autoComplete="one-time-code" maxLength={10} className="num" required /></Field>
+        </>
+      )}
       <FormError message={state?.error} />
       <SubmitButton pending={pending} className="w-full">Salvar nova senha</SubmitButton>
     </form>

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { withoutPhotoMetadata } from "@/lib/photo-privacy";
 import { safeFileName, validateUpload } from "@/lib/validation";
 
 /**
@@ -27,10 +28,15 @@ export function validateFiles(files: File[], opts: { max: number; imagesOnly?: b
   return null;
 }
 
-/** Envia pelo cliente do usuário (RLS do Storage). Retorna o caminho ou null em caso de falha. */
+/** Envia pelo cliente do usuário (RLS do Storage), sem a localização das fotos. Retorna o caminho ou null em caso de falha. */
 export async function uploadWorkshopFile(supabase: SupabaseClient, kind: WorkshopFileKind, ownerId: string, file: File): Promise<string | null> {
+  const clean = await withoutPhotoMetadata(file);
+  if (!clean) {
+    console.warn("[easycare] foto ilegível, não enviada");
+    return null;
+  }
   const path = workshopFilePath(kind, ownerId, file.name);
-  const { error } = await supabase.storage.from(WORKSHOP_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+  const { error } = await supabase.storage.from(WORKSHOP_BUCKET).upload(path, clean, { contentType: file.type, upsert: false });
   if (error) {
     console.warn("[easycare] arquivo não enviado:", error.message);
     return null;

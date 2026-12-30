@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Bell, FileText, Gauge, ShieldCheck, Store, Users, ScrollText, Tag } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
 import { MaintenanceRoad } from "@/components/maintenance/MaintenanceRoad";
@@ -15,7 +16,8 @@ const FEATURES = [
   { icon: ShieldCheck, title: "Segurança e LGPD", text: "Isolamento de dados por conta no banco, verificação em duas etapas, auditoria e portabilidade dos seus dados." },
 ];
 
-export default function Home() {
+export default async function Home() {
+  await connection(); // página gerada na visita, para receber o nonce da política de conteúdo
   return (
     <main>
       <section className="relative overflow-hidden bg-rail text-white">

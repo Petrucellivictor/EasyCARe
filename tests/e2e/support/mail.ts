@@ -1,6 +1,19 @@
 import { expect } from "@playwright/test";
 import { required } from "./env";
 
+/** Código de 6 dígitos do e-mail de confirmação de identidade. */
+export async function codeFromEmail(to: string): Promise<string> {
+  let code = "";
+  await expect(async () => {
+    const list = (await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`)).json()) as { messages: Summary[] };
+    expect(list.messages.length, `e-mail para ${to}`).toBeGreaterThan(0);
+    const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${list.messages[0].ID}`)).json()) as { Text: string };
+    code = /\b(\d{6})\b/.exec(msg.Text)?.[1] ?? "";
+    expect(code).not.toBe("");
+  }).toPass({ timeout: 15_000 });
+  return code;
+}
+
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 interface Summary { ID: string }
 
