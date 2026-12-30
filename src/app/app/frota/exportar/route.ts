@@ -4,7 +4,7 @@ import { csvMoney, csvResponse, toCsv } from "@/lib/fleet/csv";
 import { availability, fleetRowSchema, rowStatus } from "@/lib/fleet/dashboard";
 import { STATUS_STYLE, VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import { dbErrorMessage } from "@/lib/validation";
-import { todayIso } from "@/lib/format";
+import { isoDay, todayIso } from "@/lib/format";
 
 const AVAILABILITY = { available: "Disponível", workshop: "Na oficina", blocked: "Parado pelo checklist" } as const;
 
@@ -18,7 +18,7 @@ export async function GET() {
   const header = ["Placa", "Veículo", "Tipo", "Ano/modelo", "Motorista", "Quilometragem", "Leitura em", "Situação", "Disponibilidade", "Itens vencidos", "Itens urgentes", "Próxima manutenção", "Data prevista",
     "Manutenção em 12 meses (R$)", "Combustível em 12 meses (R$)", "Total em 12 meses (R$)", "Km acompanhada", "Custo por km (R$)"];
   const csv = toCsv(header, rows.data.map((r) => [
-    r.plate, `${r.make_name} ${r.model_name}`, VEHICLE_TYPE_LABEL[r.vehicle_type], r.model_year, r.driver_name, r.current_km, r.km_updated_at.slice(0, 10), STATUS_STYLE[rowStatus(r)].label, AVAILABILITY[availability(r)],
+    r.plate, `${r.make_name} ${r.model_name}`, VEHICLE_TYPE_LABEL[r.vehicle_type], r.model_year, r.driver_name, r.current_km, isoDay(r.km_updated_at), STATUS_STYLE[rowStatus(r)].label, AVAILABILITY[availability(r)],
     r.overdue, r.urgent, r.next_name, r.next_date, csvMoney(r.maintenance_cents), csvMoney(r.fuel_cents), csvMoney(r.maintenance_cents + r.fuel_cents), r.tracked_km, r.cost_per_km_cents == null ? "" : csvMoney(r.cost_per_km_cents),
   ]));
   return csvResponse(csv, `easycare-frota-${todayIso()}.csv`);

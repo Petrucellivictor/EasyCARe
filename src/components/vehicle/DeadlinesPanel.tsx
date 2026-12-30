@@ -73,7 +73,7 @@ export function DeadlinesPanel({ vehicleId, deadlines, documents, manage }: {
                     {d.completed_at ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-ok-ink" aria-label="Concluído" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-slate-400" aria-label="Cancelado" />}
                     <div className="min-w-0">
                       <div className="font-semibold">{d.title} <span className="num font-normal text-slate-500">· {formatDate(d.due_on)}</span></div>
-                      <div className="text-slate-500">{d.completed_at ? `Concluído em ${formatDate(d.completed_at.slice(0, 10))}` : `Cancelado: ${d.cancel_reason}`}</div>
+                      <div className="text-slate-500">{d.completed_at ? `Concluído em ${formatDate(d.completed_at)}` : `Cancelado: ${d.cancel_reason}`}</div>
                     </div>
                   </li>
                 ))}
