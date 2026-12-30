@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { getContext, requireApiUser } from "@/lib/auth";
 import { exportFailed } from "@/lib/export-response";
-import { csvMoney, csvResponse, toCsv } from "@/lib/fleet/csv";
+import { csvDay, csvMoney, csvResponse, toCsv } from "@/lib/fleet/csv";
 import { applyHistoryFilters, parseHistoryFilters } from "@/lib/history-filters";
 import { PERFORMER_LABEL } from "@/lib/labels";
 import { fetchAll } from "@/lib/paginate";
@@ -36,6 +36,6 @@ export async function GET(request: NextRequest) {
   return csvResponse(toCsv(HEADER, rows.map((r) => [
     r.performed_at, `${r.vehicles.make_name} ${r.vehicles.model_name}`, r.vehicles.plate, r.km, r.title,
     r.maintenance_record_items.map((i) => i.maintenance_catalog.name).join("; "), PERFORMER_LABEL[r.performer_type], r.provider_name,
-    csvMoney(r.labor_cost_cents), csvMoney(r.parts_cost_cents), csvMoney(r.total_cost_cents), r.voided_at?.slice(0, 10), r.void_reason,
+    csvMoney(r.labor_cost_cents), csvMoney(r.parts_cost_cents), csvMoney(r.total_cost_cents), csvDay(r.voided_at), r.void_reason,
   ])), "easycare-historico.csv");
 }
