@@ -50,6 +50,11 @@ export function formatDateTime(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? "—" : dtf.format(d);
 }
 
+/** Timestamp → "dd/mm/aaaa" no horário de Brasília (formatDate usa o dia em UTC). */
+export function formatDay(iso: string | null | undefined): string {
+  return formatDateTime(iso).slice(0, 10);
+}
+
 /**
  * Valor de <input type="datetime-local"> interpretado no horário de Brasília (UTC−03:00,
  * sem horário de verão desde 2019) → ISO UTC. Retorna null se inválido.
