@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Plus, Warehouse } from "lucide-react";
 import { getContext, canManage } from "@/lib/auth";
 import { listVehiclesWithStatus } from "@/lib/queries";
+import { currentDriverVehicleIds } from "@/lib/fleet/drivers";
 import { EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
 import { VehicleCard } from "@/components/vehicle/VehicleCard";
 import { StatusLegend } from "@/components/maintenance/status";
@@ -14,6 +15,10 @@ export default async function GaragePage({ searchParams }: { searchParams: Promi
   const ctx = await getContext();
   const archived = arquivados === "1";
   const vehicles = await listVehiclesWithStatus(ctx.supabase, ctx.org.id, { archived });
+  if (ctx.role === "driver") { // veículos que estão com o motorista vêm primeiro
+    const mine = await currentDriverVehicleIds(ctx.supabase, ctx.org.id, ctx.user.id);
+    vehicles.sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)));
+  }
   const max = ctx.plan?.max_vehicles;
   return (
     <>

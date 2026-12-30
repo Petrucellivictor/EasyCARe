@@ -1,0 +1,154 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Users } from "lucide-react";
+import { canManage, getContext } from "@/lib/auth";
+import { Card, EmptyState, LinkButton, Notice, PageHeader } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/ActionForm";
+import { Field, Input, Select } from "@/components/ui/form";
+import { ConfirmForm } from "@/components/fleet/ConfirmForm";
+import { LicenseBadge } from "@/components/fleet/LicenseBadge";
+import { UpgradePanel } from "@/components/fleet/Upgrade";
+import { isCurrentPeriod } from "@/lib/fleet/drivers";
+import { hasFeature } from "@/lib/fleet/features";
+import { LICENSE_CATEGORIES } from "@/lib/fleet/license";
+import { formatDate, formatPlate, todayIso } from "@/lib/format";
+import { ROLE_LABEL } from "@/lib/labels";
+import type { OrgRole } from "@/lib/types";
+import { assignDriver, endDriver, saveLicense, setOnlyAssigned } from "../actions";
+
+export const metadata: Metadata = { title: "Motoristas" };
+interface Member { user_id: string; full_name: string | null; email: string | null; role: OrgRole }
+interface Period { id: string; vehicle_id: string; user_id: string; is_primary: boolean; starts_on: string; ends_on: string | null; vehicles: { make_name: string; model_name: string; plate: string | null } | null }
+interface License { user_id: string; category: string; expires_on: string }
+interface VehicleOption { id: string; make_name: string; model_name: string; plate: string | null }
+
+const vehicleText = (v: { make_name: string; model_name: string; plate: string | null }) => `${v.make_name} ${v.model_name}${v.plate ? ` · ${formatPlate(v.plate)}` : ""}`;
+
+export default async function DriversPage({ searchParams }: { searchParams: Promise<{ veiculo?: string }> }) {
+  const { veiculo } = await searchParams;
+  const ctx = await getContext();
+  if (!canManage(ctx.role)) redirect("/app/frota");
+  const enabled = hasFeature(ctx.plan, "drivers");
+  const today = todayIso();
+  const cols = "id, vehicle_id, user_id, is_primary, starts_on, ends_on, vehicles(make_name, model_name, plate)";
+  const [members, vehiclesRes, openRes, licensesRes, settingsRes] = await Promise.all([
+    ctx.supabase.rpc("org_member_directory", { p_org: ctx.org.id }),
+    ctx.supabase.from("vehicles").select("id, make_name, model_name, plate").eq("org_id", ctx.org.id).is("archived_at", null).order("make_name").order("model_name").limit(1000),
+    ctx.supabase.from("vehicle_drivers").select(cols).eq("org_id", ctx.org.id).or(`ends_on.is.null,ends_on.gt.${today}`).order("starts_on", { ascending: false }).limit(1000),
+    ctx.supabase.from("driver_licenses").select("user_id, category, expires_on").eq("org_id", ctx.org.id),
+    ctx.supabase.from("org_fleet_settings").select("drivers_only_assigned").eq("org_id", ctx.org.id).maybeSingle(),
+  ]);
+  const vehicles = (vehiclesRes.data ?? []) as VehicleOption[];
+  const selected = vehicles.find((v) => v.id === veiculo)?.id;
+  let hq = ctx.supabase.from("vehicle_drivers").select(cols).eq("org_id", ctx.org.id).not("ends_on", "is", null).lte("ends_on", today).order("ends_on", { ascending: false }).limit(50);
+  if (selected) hq = hq.eq("vehicle_id", selected);
+  const historyRes = await hq;
+
+  const people = ((members.data ?? []) as Member[]).filter((m) => m.role !== "viewer");
+  const open = (openRes.data ?? []) as unknown as Period[];
+  const history = (historyRes.data ?? []) as unknown as Period[];
+  const licenses = new Map(((licensesRes.data ?? []) as License[]).map((l) => [l.user_id, l]));
+  const onlyAssigned = (settingsRes.data as { drivers_only_assigned: boolean } | null)?.drivers_only_assigned === true;
+  const name = (id: string) => people.find((m) => m.user_id === id)?.full_name ?? "Pessoa que saiu da conta";
+  const failed = members.error || openRes.error || vehiclesRes.error;
+
+  const periods = (list: Period[]) => (
+    <ul className="mt-3 space-y-2">
+      {list.map((p) => (
+        <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[14px] bg-slate-50 py-1.5 pr-1.5 pl-4">
+          <span className="min-w-0 py-1 text-sm"><Link href={`/app/veiculos/${p.vehicle_id}`} className="font-semibold hover:underline">{p.vehicles ? vehicleText(p.vehicles) : "Veículo"}</Link>
+            <span className="block text-xs text-slate-500">{p.is_primary ? "Principal" : "Também dirige"} · {isCurrentPeriod(p, today) ? "desde" : "a partir de"} {formatDate(p.starts_on)}{p.ends_on ? `, até ${formatDate(p.ends_on)}` : ""}</span></span>
+          <ConfirmForm action={endDriver} fields={{ id: p.id }} label="Encerrar" question="Encerrar hoje? O período fica no histórico." confirm="Encerrar" />
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <>
+      <PageHeader eyebrow={ctx.org.name} title="Motoristas" description="Quem está com cada veículo, desde quando, e a validade da CNH de cada pessoa." />
+      {failed && <div className="mb-6"><Notice tone="error">Não foi possível carregar todos os dados. Recarregue a página.</Notice></div>}
+      {!enabled && (
+        <div className="space-y-6">
+          <UpgradePanel feature="drivers" planName={ctx.plan?.name} role={ctx.role} />
+          {open.length > 0 && <Card className="p-5"><h2 className="font-bold">Períodos em aberto</h2><p className="mt-1 text-sm text-slate-500">O histórico continua guardado. Você ainda pode encerrar os períodos abertos.</p>{periods(open)}</Card>}
+        </div>
+      )}
+      {enabled && (
+        <div className="grid items-start gap-6 lg:grid-cols-[1fr_360px]">
+          <div className="min-w-0 space-y-6">
+            <section aria-label="Pessoas" className="space-y-3">
+              {people.map((m) => {
+                const l = licenses.get(m.user_id);
+                const mine = open.filter((p) => p.user_id === m.user_id);
+                return (
+                  <Card key={m.user_id} className="p-4 sm:p-5">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700" aria-hidden>{(m.full_name ?? "?").split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase()}</span>
+                      <div className="min-w-32 flex-1"><div className="truncate font-bold">{m.full_name ?? "Sem nome"}</div><div className="text-sm text-slate-500">{ROLE_LABEL[m.role]}{l ? ` · CNH ${l.category}` : ""}</div></div>
+                      {l ? <LicenseBadge expiresOn={l.expires_on} today={today} /> : <span className="text-xs text-slate-500">CNH não informada</span>}
+                    </div>
+                    {mine.length > 0 ? periods(mine) : <p className="mt-3 text-sm text-slate-500">Sem veículo no momento.</p>}
+                    <details className="mt-2">
+                      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">{l ? "Atualizar CNH" : "Informar CNH"}</summary>
+                      <ActionForm action={saveLicense} submitLabel="Salvar CNH" variant="secondary" className="mt-2">
+                        <input type="hidden" name="user" value={m.user_id} />
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <Field label="Categoria" htmlFor={`cat-${m.user_id}`}><Select id={`cat-${m.user_id}`} name="category" defaultValue={l?.category ?? ""} required><option value="" disabled>Escolha</option>{LICENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
+                          <Field label="Validade" htmlFor={`exp-${m.user_id}`}><Input id={`exp-${m.user_id}`} name="expires_on" type="date" defaultValue={l?.expires_on} required /></Field>
+                        </div>
+                        <p className="text-xs text-slate-500">Não pedimos o número do documento. Avisamos os gestores e a própria pessoa 30 e 7 dias antes, e no dia do vencimento.</p>
+                      </ActionForm>
+                    </details>
+                  </Card>
+                );
+              })}
+              {people.length <= 1 && <Card className="flex flex-wrap items-center gap-4 p-5"><Users className="size-6 text-brand-700" aria-hidden /><p className="min-w-52 flex-1 text-sm text-slate-600">Convide a equipe com o papel Motorista para colocar cada pessoa no veículo certo.</p><LinkButton href="/app/conta" variant="secondary">Convidar pessoas</LinkButton></Card>}
+            </section>
+
+            <Card className="p-5 sm:p-6">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <h2 className="text-lg font-bold">Histórico</h2>
+                <form className="flex w-full gap-2 sm:w-auto"><Select name="veiculo" defaultValue={selected ?? ""} aria-label="Veículo" className="sm:w-60"><option value="">Todos os veículos</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleText(v)}</option>)}</Select><button className="min-h-12 rounded-[13px] px-4 text-sm font-bold ring-1 ring-slate-200 ring-inset hover:bg-slate-50">Ver</button></form>
+              </div>
+              {history.length === 0 ? <p className="mt-4 text-sm text-slate-500">Nenhum período encerrado{selected ? " para este veículo" : ""}.</p> : (
+                <ol className="mt-3 divide-y divide-slate-200">
+                  {history.map((p) => (
+                    <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-3 text-sm">
+                      <span className="min-w-0"><b className="font-semibold">{name(p.user_id)}</b>{p.is_primary ? "" : " (também dirigia)"}<span className="block text-slate-500">{p.vehicles ? vehicleText(p.vehicles) : "Veículo"}</span></span>
+                      <span className="num text-xs text-slate-500">{formatDate(p.starts_on)} a {formatDate(p.ends_on)}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {history.length === 50 && <p className="mt-2 text-xs text-slate-500">Mostrando os 50 períodos mais recentes. Escolha um veículo para ver os dele.</p>}
+            </Card>
+          </div>
+
+          <aside className="space-y-6 max-lg:order-first">
+            <Card className="p-5">
+              <h2 className="mb-4 text-lg font-bold">Colocar motorista</h2>
+              {vehicles.length === 0 ? <EmptyState title="Nenhum veículo ativo" /> : (
+                <ActionForm action={assignDriver} submitLabel="Salvar motorista" submitClassName="w-full">
+                  <Field label="Veículo" htmlFor="d-vehicle"><Select id="d-vehicle" name="vehicle" defaultValue={selected ?? ""} required><option value="" disabled>Escolha</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleText(v)}</option>)}</Select></Field>
+                  <Field label="Pessoa" htmlFor="d-user"><Select id="d-user" name="user" defaultValue="" required><option value="" disabled>Escolha</option>{people.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name ?? m.email}</option>)}</Select></Field>
+                  <Field label="A partir de" htmlFor="d-start"><Input id="d-start" type="date" name="starts_on" defaultValue={today} required /></Field>
+                  <Field label="Como" htmlFor="d-kind" hint="Cada veículo tem um motorista principal por vez."><Select id="d-kind" name="kind" defaultValue="main"><option value="main">Motorista principal</option><option value="extra">Também dirige</option></Select></Field>
+                  <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="replace" defaultChecked className="size-5 shrink-0 accent-[#1b4f8a]" /> Encerrar o motorista principal atual nesta data</label>
+                </ActionForm>
+              )}
+            </Card>
+            <Card className="p-5">
+              <h2 className="font-bold">Registrar só nos próprios veículos</h2>
+              <p className="mt-1.5 mb-4 text-sm text-slate-600">{onlyAssigned
+                ? "Ligado. Quem tem o papel Motorista lança km, serviços, abastecimentos e checklists só nos veículos que estão com ele. A consulta continua liberada."
+                : "Desligado. Quem tem o papel Motorista pode registrar em qualquer veículo da conta."}</p>
+              <ActionForm action={setOnlyAssigned} submitLabel={onlyAssigned ? "Desligar regra" : "Ligar regra"} variant="secondary"><input type="hidden" name="on" value={onlyAssigned ? "0" : "1"} /></ActionForm>
+            </Card>
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}

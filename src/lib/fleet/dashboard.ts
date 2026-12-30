@@ -44,7 +44,7 @@ export function availability(r: Pick<FleetRow, "in_workshop" | "check_result">):
   return r.in_workshop ? "workshop" : r.check_result === "blocked" ? "blocked" : "available";
 }
 
-export const STATUS_FILTERS = ["overdue", "urgent", "soon", "ok", "none", "workshop", "blocked"] as const;
+export const STATUS_FILTERS = ["attention", "overdue", "urgent", "soon", "ok", "none", "available", "workshop", "blocked"] as const;
 export type StatusFilter = (typeof STATUS_FILTERS)[number];
 export const SORTS = ["priority", "name", "km", "cost", "cost_km"] as const;
 export type FleetSort = (typeof SORTS)[number];
@@ -54,8 +54,9 @@ const RANK: Record<MaintenanceStatus, number> = { overdue: 6, urgent: 5, soon: 4
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function matchesStatus(r: FleetRow, f: StatusFilter): boolean {
-  if (f === "workshop" || f === "blocked") return availability(r) === f;
+  if (f === "available" || f === "workshop" || f === "blocked") return availability(r) === f;
   const s = rowStatus(r);
+  if (f === "attention") return s === "overdue" || s === "urgent";
   if (f === "ok") return s === "ok" || s === "scheduled";
   if (f === "none") return s === "not_configured" || s === "needs_baseline";
   return s === f;
