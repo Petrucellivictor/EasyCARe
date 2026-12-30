@@ -1,6 +1,6 @@
 # Como colocar o EasyCARe no ar
 
-Este guia é para quem nunca publicou um site. Siga na ordem. Cada passo termina com um **Confira**: só avance quando ele der certo.
+Este guia é para quem nunca publicou um site. Siga na ordem. Quando o passo tiver um **Confira**, só avance se ele der certo. Os demais são conferidos juntos no passo 10.
 
 Preços e limites foram conferidos nas páginas oficiais em 30/12/2026. Eles mudam: confira de novo antes de pagar. Os links estão no fim.
 
@@ -191,10 +191,10 @@ Faça na ordem, em horário de pouco movimento.
 1. Baixe a versão nova: `git pull` e `npm ci`.
 2. Guarde uma cópia do banco. No Pro ela é diária. Para uma cópia na hora (a página do Supabase pede o Docker Desktop instalado):
    ```
-   npx supabase db dump --remote -f estrutura.sql
-   npx supabase db dump --remote -f dados.sql --use-copy --data-only
+   npx supabase db dump --remote -f ../easycare-copia-estrutura.sql
+   npx supabase db dump --remote -f ../easycare-copia-dados.sql --use-copy --data-only
    ```
-   Esses arquivos têm dados de clientes. Guarde em lugar seguro e nunca no GitHub.
+   As cópias saem fora da pasta do projeto, de propósito. Esses arquivos têm dados de clientes. Guarde em lugar seguro e nunca no GitHub.
 3. Atualize **o banco primeiro**: `npx supabase db push --remote --dry-run`, leia, e então `npx supabase db push --remote`.
 4. **Logo em seguida**, publique o app. Normalmente isso acontece ao juntar a mudança na branch `main` no GitHub, porque a Vercel publica sozinha. Por isso, rode o passo 3 antes de juntar.
 5. Abra `/admin/configuracao` e refaça os testes principais.

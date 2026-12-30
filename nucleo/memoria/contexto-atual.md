@@ -3,7 +3,7 @@
 > Atualize ao final de cada etapa.
 
 ## Fase atual (30/12/2026)
-As cinco etapas do roadmap estão implementadas. PR 1 (`feat/mvp-proprietario`) e PR 2 (empilhado) aguardam revisão do Victor. Nada em produção.
+As cinco etapas do roadmap estão implementadas. A equipe revisou e juntou os PRs 1 e 2 na `main` a pedido do Victor. Nada em produção.
 
 ## O que existe
 - **Proprietário:** garagem, manutenção, histórico, prazos, abastecimento, checklist pré-viagem, histórico para venda, viagem por GPS, assistente de IA.
@@ -23,3 +23,4 @@ Supabase na nuvem, modelos de e-mail, primeiro super_admin, credenciais, revisã
 - Arquivos que somam 4 MB ou mais vão direto ao Storage (DT-022). Testado no Supabase local; falta conferir na hospedagem e no Supabase na nuvem.
 - Pagamento em dobro ou em assinatura cancelada: o financeiro devolve pelo Admin, com um clique confirmado (DT-023). Ainda não conferido no Asaas real.
 - Link assinado de arquivo emitido antes da exclusão da conta vale até expirar (60 segundos; fotos de anúncio, 5 minutos).
+- Contestação de um mês antigo, depois de cancelar e recontratar o mesmo plano, não encurta o período nem avisa a equipe. Conferir pelo painel do Asaas até corrigir.
