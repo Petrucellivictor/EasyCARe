@@ -87,6 +87,12 @@ export function scrubHeif(input: Uint8Array): Uint8Array<ArrayBuffer> | null {
   }
 }
 
+/** O começo do arquivo é mesmo o de uma foto aceita ou de um PDF, como o tipo declarado diz? */
+export async function contentMatches(file: File): Promise<boolean> {
+  const head = new Uint8Array(await file.slice(0, 64).arrayBuffer());
+  return file.type.startsWith("image/") ? Boolean(sniffImage(head)) || isHeif(head) : isPdf(head);
+}
+
 /** O mesmo arquivo sem metadados, se for foto. PDF volta como veio. Null: o conteúdo não é foto legível nem PDF. */
 export async function withoutPhotoMetadata(file: File): Promise<File | null> {
   const bytes = new Uint8Array(await file.arrayBuffer());

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OpeningHours, VehicleType } from "@/lib/types";
 import { VEHICLE_TYPES } from "@/lib/validation";
-import { signWorkshopFiles } from "@/lib/workshop-files";
+import { workshopFileLinks } from "@/lib/workshop-files";
 
 export interface WorkshopFilters { q: string; cidade: string; uf: string; tipo: VehicleType | ""; nota: "" | "3" | "4" | "4.5"; abertas: boolean }
 export interface WorkshopResult {
@@ -26,6 +26,6 @@ export async function searchWorkshops(supabase: SupabaseClient, f: WorkshopFilte
   });
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as WorkshopResult[];
-  const urls = await signWorkshopFiles(supabase, rows.map((r) => r.photo_path));
+  const urls = await workshopFileLinks(supabase, rows.map((r) => r.photo_path));
   return rows.map((r) => ({ ...r, photoUrl: r.photo_path ? urls.get(r.photo_path) ?? null : null }));
 }

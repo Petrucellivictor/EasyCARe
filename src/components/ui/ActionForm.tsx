@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { FormError, SubmitButton } from "./form";
 import { Notice } from "./primitives";
+import { UploadStatus } from "./UploadStatus";
 import { useKeepAction } from "./useKeepAction";
 
 type State = { error?: string; ok?: string } | undefined;
@@ -16,10 +17,11 @@ export function ActionForm({ action, children, submitLabel, pendingText, variant
   className?: string;
   submitClassName?: string;
 }) {
-  const { state, pending, props } = useKeepAction<State>(action, undefined, (s) => Boolean(s?.ok));
+  const { state, pending, upload, props } = useKeepAction<State>(action, undefined, (s) => Boolean(s?.ok));
   return (
     <form {...props} className={`space-y-4 ${className}`}>
       {children}
+      <UploadStatus upload={upload} />
       {!pending && <FormError message={state?.error} />}
       {!pending && state?.ok && <Notice tone="success">{state.ok}</Notice>}
       <SubmitButton pending={pending} variant={variant} pendingText={pendingText} className={submitClassName}>{submitLabel}</SubmitButton>

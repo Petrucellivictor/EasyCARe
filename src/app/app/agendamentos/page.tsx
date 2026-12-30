@@ -9,7 +9,7 @@ import type { AppointmentStatus, GrantScope, ServiceOrderStatus } from "@/lib/ty
 import { startConversation } from "@/app/app/chat/actions";
 import { PhotoStrip } from "@/components/workshop/PhotoStrip";
 import { WarrantiesPanel } from "@/components/workshop/WarrantiesPanel";
-import { signWorkshopFiles } from "@/lib/workshop-files";
+import { workshopFileLinks } from "@/lib/workshop-files";
 import { revokeGrant, updateMyAppointment } from "./actions";
 
 export const metadata: Metadata = { title: "Agendamentos e OS" };
@@ -33,7 +33,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
   const soList = (orders ?? []) as unknown as { id: string; number: number; status: ServiceOrderStatus; created_at: string; workshops: { name: string } | null; vehicles: V }[];
   const grantList = (grants ?? []) as unknown as { id: string; scope: GrantScope; expires_at: string | null; workshops: { name: string } | null; vehicles: V }[];
   const active = apList.filter((a) => ["requested", "reschedule_proposed", "confirmed"].includes(a.status));
-  const urls = await signWorkshopFiles(ctx.supabase, active.flatMap((a) => a.appointment_photos.map((x) => x.path)));
+  const urls = await workshopFileLinks(ctx.supabase, active.flatMap((a) => a.appointment_photos.map((x) => x.path)));
   const past = apList.filter((a) => !active.includes(a));
   const awaiting = soList.filter((s) => s.status === "awaiting_approval");
 

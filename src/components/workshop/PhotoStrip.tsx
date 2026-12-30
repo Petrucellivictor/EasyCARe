@@ -1,6 +1,6 @@
 import { workshopFileHref } from "@/lib/workshop-links";
 
-/** Miniaturas de fotos guardadas (URL assinada). O clique abre a original. */
+/** Miniaturas de fotos guardadas. O clique abre a original. */
 export function PhotoStrip({ photos, urls, label, size = "size-20" }: { photos: string[]; urls: Map<string, string>; label: string; size?: string }) {
   if (photos.length === 0) return null;
   return (
@@ -9,7 +9,7 @@ export function PhotoStrip({ photos, urls, label, size = "size-20" }: { photos: 
         <li key={p}>
           <a href={workshopFileHref(p)} target="_blank" rel="noreferrer" className={`grid place-items-center overflow-hidden rounded-xl bg-slate-100 text-center text-xs text-slate-500 ring-1 ring-slate-200 ${size}`}>
             {urls.has(p)
-              // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
+              // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
               ? <img src={urls.get(p)} alt={`${label}, foto ${i + 1}`} className="size-full object-cover" />
               : `Foto ${i + 1}`}
           </a>

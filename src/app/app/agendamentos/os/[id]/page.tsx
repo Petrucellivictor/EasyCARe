@@ -11,7 +11,7 @@ import { checklistPaths, ChecklistView, type Checklist } from "@/components/work
 import { ConfirmChecklist } from "@/components/workshop/ConfirmChecklist";
 import { PhotoStrip } from "@/components/workshop/PhotoStrip";
 import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "@/components/workshop/WarrantyList";
-import { signWorkshopFiles } from "@/lib/workshop-files";
+import { workshopFileLinks } from "@/lib/workshop-files";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
 import { formatBRL, formatDate, formatDateTime, formatKm, itemTotalCents, formatPlate, plural, todayIso, vehicleLabel } from "@/lib/format";
@@ -61,7 +61,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   const decider = memberRole ? canManage(memberRole) : false;
   const ckList = view.checklists;
   const problemPhotos = ((photos ?? []) as { path: string }[]).map((x) => x.path);
-  const urls = await signWorkshopFiles(ctx.supabase, [...problemPhotos, ...checklistPaths(ckList)]);
+  const urls = await workshopFileLinks(ctx.supabase, [...problemPhotos, ...checklistPaths(ckList)]);
   const guard = ((warranties ?? []) as unknown as WarrantyRow[]).map((g) => ({ ...g, currentKm: so.vehicles?.current_km ?? null }));
   const { log: receiver } = await vehicleAccess(ctx.supabase, so.vehicle_id);
   const closed = so.status === "delivered" || so.status === "canceled";

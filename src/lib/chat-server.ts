@@ -3,9 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notifyUsers, orgDecisionMakers, workshopStaff } from "@/lib/notifications/inapp";
 import { CHAT_COLUMNS, CHAT_PAGE, chatHref, messagePreview, type ChatMessage, type ChatSide, type InboxRow } from "@/lib/chat";
-import { signWorkshopFiles } from "@/lib/workshop-files";
+import { workshopFileLinks } from "@/lib/workshop-files";
 
-/** Últimas mensagens (ou as anteriores a `before`), já com miniaturas assinadas. RLS decide o acesso. */
+/** Últimas mensagens (ou as anteriores a `before`), já com o endereço das miniaturas. RLS decide o acesso. */
 export async function loadMessages(supabase: SupabaseClient, conversationId: string, before?: string): Promise<ChatMessage[]> {
   let q = supabase.from("chat_messages").select(CHAT_COLUMNS).eq("conversation_id", conversationId)
     .order("created_at", { ascending: false }).limit(CHAT_PAGE);
@@ -16,7 +16,7 @@ export async function loadMessages(supabase: SupabaseClient, conversationId: str
 }
 
 export async function signThumbs(supabase: SupabaseClient, list: ChatMessage[]): Promise<ChatMessage[]> {
-  const urls = await signWorkshopFiles(supabase, list.filter((m) => m.kind === "image").map((m) => m.attachment_path));
+  const urls = await workshopFileLinks(supabase, list.filter((m) => m.kind === "image").map((m) => m.attachment_path));
   return list.map((m) => (m.attachment_path && urls.has(m.attachment_path) ? { ...m, url: urls.get(m.attachment_path) } : m));
 }
 

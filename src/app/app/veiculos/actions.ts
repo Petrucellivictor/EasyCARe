@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { vehicleAccess } from "@/lib/telemetry/access";
 import { dbErrorMessage, intervalSchema, specsSchema, validateUpload, vehicleSchema } from "@/lib/validation";
 import { PHOTO_UNREADABLE, withoutPhotoMetadata } from "@/lib/photo-privacy";
+import { receiveUploads } from "@/lib/uploads";
 import { getVehicleOr404, safeRecompute, storagePath, uploadToStorage, BUCKET } from "@/lib/vehicles";
 import { parseMoneyToCents, todayIso } from "@/lib/format";
 import type { DocumentType, PerformerType } from "@/lib/types";
@@ -48,28 +49,37 @@ export async function createVehicle(_: ActionState, form: FormData): Promise<Act
   const parsed = vehicleInput(form);
   if (!parsed.success) return { error: "Revise os campos destacados.", fieldErrors: fieldErrors(parsed.error) };
 
+  // A foto é conferida antes: um arquivo ruim volta como erro, e não como veículo sem foto.
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
+  const photo = await readPhoto(form);
+  if (photo.error) return { error: photo.error };
+
   const { data, error } = await ctx.supabase
     .from("vehicles")
     .insert({ ...parsed.data, org_id: ctx.org.id, created_by: ctx.user.id, current_km_updated_at: new Date().toISOString() })
     .select("id")
     .single();
-  if (error) return { error: dbErrorMessage(error.message) };
+  if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
 
-  const photo = form.get("photo");
-  if (photo instanceof File && photo.size > 0) {
-    const photoError = await savePhoto(data.id, ctx.org.id, photo);
-    if (photoError) console.warn("[easycare] foto não salva:", photoError);
-  }
+  const photoError = photo.file ? await savePhoto(data.id, ctx.org.id, photo.file) : null;
+  if (photoError) console.warn("[easycare] foto não salva:", photoError);
   await safeRecompute(data.id);
   revalidatePath("/app", "layout");
-  redirect(`/app/veiculos/${data.id}?novo=1`);
+  redirect(`/app/veiculos/${data.id}?novo=1${photoError ? "&foto=0" : ""}`);
 }
 
-async function savePhoto(vehicleId: string, orgId: string, original: File): Promise<string | null> {
+/** Foto escolhida no formulário, conferida e sem metadados. */
+async function readPhoto(form: FormData): Promise<{ file?: File; error?: string }> {
+  const original = form.get("photo");
+  if (!(original instanceof File) || original.size === 0) return {};
   const invalid = validateUpload(original);
-  if (invalid || !original.type.startsWith("image/")) return invalid ?? "A foto precisa ser uma imagem.";
+  if (invalid || !original.type.startsWith("image/")) return { error: invalid ?? "A foto precisa ser uma imagem." };
   const file = await withoutPhotoMetadata(original);
-  if (!file) return PHOTO_UNREADABLE;
+  return file ? { file } : { error: `${original.name}: ${PHOTO_UNREADABLE}` };
+}
+
+async function savePhoto(vehicleId: string, orgId: string, file: File): Promise<string | null> {
   const ctx = await getContext();
   const path = storagePath(orgId, vehicleId, file.name);
   const { error: rowErr } = await ctx.supabase.from("vehicle_documents").insert({
@@ -95,13 +105,14 @@ export async function updateVehicle(vehicleId: string, _: ActionState, form: For
   // A quilometragem não é editada aqui: ela muda apenas por leituras registradas.
   const { current_km: _km, ...rest } = parsed.data;
   void _km;
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
+  const photo = await readPhoto(form);
+  if (photo.error) return { error: photo.error };
   const { error } = await ctx.supabase.from("vehicles").update(rest).eq("id", vehicle.id);
-  if (error) return { error: dbErrorMessage(error.message) };
-  const photo = form.get("photo");
-  if (photo instanceof File && photo.size > 0) {
-    const e = await savePhoto(vehicle.id, vehicle.org_id, photo);
-    if (e) return { error: e };
-  }
+  if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
+  const photoError = photo.file ? await savePhoto(vehicle.id, vehicle.org_id, photo.file) : null;
+  if (photoError) return { error: photoError };
   await safeRecompute(vehicle.id);
   revalidatePath(`/app/veiculos/${vehicle.id}`);
   redirect(`/app/veiculos/${vehicle.id}`);
@@ -182,6 +193,8 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
   if (!parsed.success) return { error: "Revise os campos destacados.", fieldErrors: fieldErrors(parsed.error) };
   if (parsed.data.performed_at > todayIso()) return { error: "A data do serviço não pode estar no futuro." };
 
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
   const files: File[] = [];
   for (const f of form.getAll("files")) {
     if (!(f instanceof File) || f.size === 0) continue;
@@ -218,7 +231,7 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
     p_notes: parsed.data.notes || null,
     p_parts: parts,
   });
-  if (error) return { error: dbErrorMessage(error.message) };
+  if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
 
   const docType = (String(form.get("doc_type") ?? "invoice") as DocumentType);
   const failed: string[] = [];
@@ -313,12 +326,14 @@ export async function uploadDocument(vehicleId: string, _: ActionState, form: Fo
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
   if (!(await vehicleAccess(ctx.supabase, vehicle.id)).log) return { error: "Sem permissão." };
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
   const original = form.get("file");
   if (!(original instanceof File) || original.size === 0) return { error: "Selecione um arquivo." };
   const invalid = validateUpload(original);
   if (invalid) return { error: invalid };
   const file = await withoutPhotoMetadata(original);
-  if (!file) return { error: PHOTO_UNREADABLE };
+  if (!file) return { error: `${original.name}: ${PHOTO_UNREADABLE}` };
   const title = String(form.get("title") ?? "").trim() || file.name;
   const docType = String(form.get("doc_type") ?? "other") as DocumentType;
   const expires = String(form.get("expires_at") ?? "") || null;
@@ -327,7 +342,7 @@ export async function uploadDocument(vehicleId: string, _: ActionState, form: Fo
     vehicle_id: vehicle.id, org_id: vehicle.org_id, doc_type: docType, title: title.slice(0, 160),
     storage_path: path, mime_type: file.type, size_bytes: file.size, expires_at: expires, uploaded_by: ctx.user.id,
   });
-  if (error) return { error: dbErrorMessage(error.message) };
+  if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
   const upErr = await uploadToStorage(ctx.supabase, path, file);
   if (upErr) {
     await createAdminClient().from("vehicle_documents").delete().eq("storage_path", path);

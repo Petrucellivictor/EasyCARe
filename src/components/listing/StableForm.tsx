@@ -1,7 +1,9 @@
 "use client";
-import { startTransition, useActionState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { FormError } from "@/components/ui/form";
+import { UploadStatus } from "@/components/ui/UploadStatus";
+import { useKeepAction } from "@/components/ui/useKeepAction";
 import { Notice, buttonClass } from "@/components/ui/primitives";
 
 type State = { error?: string; ok?: string } | undefined;
@@ -17,15 +19,12 @@ export function StableForm({ action, children, submitLabel, pendingText = "Envia
   /** Outros botões de envio; levam `name`/`value` no formulário. */
   extraButtons?: { name: string; value: string; label: string; variant: Variant }[];
 }) {
-  const [state, run, pending] = useActionState(action, undefined);
+  const { state, pending, upload, props } = useKeepAction<State>(action, undefined);
   if (hideOnOk && state?.ok) return <Notice tone="success">{state.ok}</Notice>;
   return (
-    <form className={`space-y-4 ${className}`} onSubmit={(e) => {
-      e.preventDefault();
-      const form = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
-      startTransition(() => run(form));
-    }}>
+    <form {...props} className={`space-y-4 ${className}`}>
       {children}
+      <UploadStatus upload={upload} />
       <FormError message={state?.error} />
       {state?.ok && !pending && <Notice tone="success">{state.ok}</Notice>}
       <div className="flex flex-wrap gap-2">

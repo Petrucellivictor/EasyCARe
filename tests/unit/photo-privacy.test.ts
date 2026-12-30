@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { scrubHeif, withoutPhotoMetadata } from "@/lib/photo-privacy";
+import { contentMatches, scrubHeif, withoutPhotoMetadata } from "@/lib/photo-privacy";
 
 const photo = () => sharp({ create: { width: 40, height: 20, channels: 3, background: "#2ec4b6" } })
   .withExif({ IFD0: { Copyright: "SEGREDO" }, IFD3: { GPSLatitudeRef: "S", GPSLatitude: "23/1 33/1 0/1" } });
@@ -43,4 +43,12 @@ describe("fotos de veículo e oficina", () => {
     expect(disguised!.type).toBe("image/jpeg");
     expect((await read(disguised!)).includes("SEGREDO")).toBe(false);
   });
+});
+
+it("confere se o conteúdo é do tipo declarado", async () => {
+  expect(await contentMatches(file(await photo().png().toBuffer(), "image/png"))).toBe(true);
+  expect(await contentMatches(file(Buffer.from("%PDF-1.4 x"), "application/pdf"))).toBe(true);
+  expect(await contentMatches(file(Buffer.from("%PDF-1.4 x"), "image/png"))).toBe(false);
+  expect(await contentMatches(file(await photo().png().toBuffer(), "application/pdf"))).toBe(false);
+  expect(await contentMatches(file(Buffer.from("MZ"), "application/pdf"))).toBe(false);
 });

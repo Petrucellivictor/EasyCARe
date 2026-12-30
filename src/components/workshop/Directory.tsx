@@ -98,7 +98,7 @@ export function Directory({ filters, initial, now }: { filters: WorkshopFilters;
                 <Link href={`/app/oficinas/${w.id}`} className="card card-hover flex h-full flex-col overflow-hidden sm:flex-row">
                   <div className="relative grid h-36 shrink-0 place-items-center overflow-hidden bg-brand-50 text-brand-700 sm:h-auto sm:w-36">
                     {w.photoUrl
-                      // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
+                      // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
                       ? <img src={w.photoUrl} alt="" className="absolute inset-0 size-full object-cover" /> : <Store className="size-8" aria-hidden />}
                   </div>
                   <div className="min-w-0 flex-1 p-4">

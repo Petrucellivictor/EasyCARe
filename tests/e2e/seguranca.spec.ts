@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { expect, test, type Page } from "@playwright/test";
 import { admin, clientFor, createUser, createVehicle, login, must, PASSWORD } from "./support/db";
 import { required } from "./support/env";
-import { watchErrors } from "./support/page";
+import { hydrated, watchErrors } from "./support/page";
 import { createWorkshop } from "./support/workshop";
 
 /** Violações da política de conteúdo em toda página aberta nesta aba. */
@@ -18,7 +18,6 @@ async function watchCsp(page: Page): Promise<string[]> {
   page.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) found.push(m.text()); });
   return found;
 }
-const hydrated = (page: Page) => expect.poll(() => page.evaluate(() => Object.keys(document.querySelector("main a, main button, form") ?? {}).some((k) => k.startsWith("__react")))).toBe(true);
 
 test("política de conteúdo: páginas públicas e login funcionam sem nenhuma violação", async ({ page }) => {
   const u = await createUser("csp-publico");

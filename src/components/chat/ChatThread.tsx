@@ -6,6 +6,7 @@ import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { markChatRead, sendChatMessage, shareQuote } from "@/app/app/chat/actions";
 import { chatDay, chatDayLabel, chatTime, mergeMessages, parseQuoteMeta, type ChatMessage, type ChatSide } from "@/lib/chat";
 import { formatBRL } from "@/lib/format";
+import { sendLargeFiles } from "@/lib/uploads-client";
 import { fileProblem, PHOTO_ACCEPT, workshopFileHref } from "@/lib/workshop-links";
 import { shrinkImage } from "@/components/workshop/image-tools";
 
@@ -31,6 +32,7 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [older, setOlder] = useState<"idle" | "loading" | "none">(initial.length < 60 ? "none" : "idle");
+  const [progress, setProgress] = useState<Record<string, number>>({});
   const [sharing, setSharing] = useState(false);
   const [away, setAway] = useState(false);
   const files = useRef(new Map<string, File>());
@@ -56,7 +58,7 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
       .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages", filter: `conversation_id=eq.${conversationId}` }, (payload) => {
         const row = payload.new as ChatMessage;
         if (!row?.id) return;
-        // Foto chega sem a miniatura assinada: busca no servidor.
+        // Foto chega sem o endereço da miniatura: busca no servidor.
         if (row.kind === "image" && payload.eventType === "INSERT") void pull();
         else setMessages((cur) => mergeMessages(cur, [row]));
       })
@@ -128,7 +130,9 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
     const f = files.current.get(msg.id);
     if (f) fd.set("file", f);
     let res: Awaited<ReturnType<typeof sendChatMessage>>;
-    try { res = await sendChatMessage(fd); } catch { res = { error: "Sem conexão. Toque para tentar de novo." }; }
+    const sent = await sendLargeFiles(fd, ([it]) => { if (it) setProgress((cur) => ({ ...cur, [msg.id]: Math.floor((it.sent / it.size) * 100) })); });
+    if (!sent.form) res = { error: sent.items[0]?.error ?? sent.error ?? "Arquivo não enviado." };
+    else try { res = await sendChatMessage(sent.form); } catch { res = { error: "Sem conexão. Toque para tentar de novo." }; }
     if (res.message) {
       const sent = res.message;
       files.current.delete(msg.id);
@@ -224,7 +228,7 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
             {rows.map(({ m, day, first, chained }) => (
               <li key={m.id}>
                 {first && <div className="my-3 text-center text-xs font-semibold text-slate-500">{chatDayLabel(day, today)}</div>}
-                <Bubble m={m} side={side} chained={chained && !first} userId={userId} otherLabel={otherLabel} names={names} onRetry={() => retry(m)} onImageLoad={() => { if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight; }} />
+                <Bubble m={m} progress={progress[m.id]} side={side} chained={chained && !first} userId={userId} otherLabel={otherLabel} names={names} onRetry={() => retry(m)} onImageLoad={() => { if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight; }} />
               </li>
             ))}
           </ol>
@@ -268,8 +272,8 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
   );
 }
 
-function Bubble({ m, side, chained, userId, otherLabel, names, onRetry, onImageLoad }: {
-  m: ChatMessage; side: ChatSide; chained: boolean; userId: string; otherLabel: string; names: Record<string, string>; onRetry: () => void; onImageLoad: () => void;
+function Bubble({ m, progress, side, chained, userId, otherLabel, names, onRetry, onImageLoad }: {
+  m: ChatMessage; progress?: number; side: ChatSide; chained: boolean; userId: string; otherLabel: string; names: Record<string, string>; onRetry: () => void; onImageLoad: () => void;
 }) {
   if (m.kind === "system") return <p className="mx-auto my-3 w-fit max-w-[90%] rounded-full bg-brand-50 px-3.5 py-1.5 text-center text-xs text-slate-700">{m.body} <span className="num text-slate-500">{chatTime(m.created_at)}</span></p>;
   const mine = m.sender_side === side;
@@ -283,7 +287,7 @@ function Bubble({ m, side, chained, userId, otherLabel, names, onRetry, onImageL
       <div className={`max-w-[86%] overflow-hidden text-sm sm:max-w-[70%] ${mine ? "rounded-[18px] rounded-br-md bg-brand-600 text-white" : "rounded-[18px] rounded-bl-md bg-panel text-ink ring-1 ring-slate-200"} ${m.local === "sending" ? "opacity-70" : ""}`}>
         {m.kind === "image" && (m.url
           ? <a href={m.attachment_path ? workshopFileHref(m.attachment_path) : m.url} target="_blank" rel="noreferrer" className="block">
-              {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL */}
               <img src={m.url} alt={m.body || m.attachment_name || "Foto enviada na conversa"} onLoad={onImageLoad} className="max-h-72 w-full min-w-40 object-cover" />
             </a>
           : m.attachment_path && <a href={workshopFileHref(m.attachment_path)} target="_blank" rel="noreferrer" className="flex min-h-11 items-center px-3.5 pt-2 underline">Abrir foto</a>)}
@@ -305,6 +309,7 @@ function Bubble({ m, side, chained, userId, otherLabel, names, onRetry, onImageL
         {m.body && m.kind !== "quote" && <p className="px-3.5 pt-2 break-words whitespace-pre-wrap">{m.body}</p>}
         <div className={`flex items-center justify-end gap-1 px-3 pt-0.5 pb-1.5 text-[11px] ${soft}`}>
           <span className="num">{chatTime(m.created_at)}</span>
+          {m.local === "sending" && progress != null && <span className="num">{progress}%</span>}
           {mine && (m.local === "sending" ? <Clock className="size-3.5" aria-label="Enviando" /> : m.local === "failed" ? null
             : m.read_at ? <CheckCheck className="size-4 text-[#7cc4f5]" aria-label="Lida" /> : <Check className="size-4" aria-label="Enviada" />)}
         </div>

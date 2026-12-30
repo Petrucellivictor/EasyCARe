@@ -96,6 +96,12 @@ export function dbErrorMessage(message: string | undefined): string {
   if (m.includes("FUTURE_DATE")) return "A data do serviço não pode estar no futuro.";
   if (m.includes("uq_vehicles_org_plate") || m.includes("duplicate key") && m.includes("plate")) return "Já existe um veículo ativo com esta placa.";
   const known: [string, string][] = [
+    ["UPLOAD_NOT_AVAILABLE", "O envio dos arquivos expirou ou já foi usado. Clique em enviar de novo para mandar os arquivos outra vez."],
+    ["UPLOAD_LIMIT", "Você enviou arquivos demais em pouco tempo. Tente de novo em algumas horas ou envie arquivos menores."],
+    ["UPLOAD_TOTAL", "Os arquivos somam mais de 30 MB. Envie menos arquivos por vez."],
+    ["UPLOAD_SIZE", "Cada arquivo pode ter até 15 MB e não pode estar vazio."],
+    ["UPLOAD_TYPE", "Formato não permitido. Use JPG, PNG, WEBP, HEIC ou PDF."],
+    ["UPLOAD_INVALID", "Não foi possível preparar o envio dos arquivos. Envie no máximo 40 por vez."],
     ["MFA_REQUIRED", "Confirme o código da verificação em duas etapas para continuar. Saia e entre de novo."],
     ["KM_IMPLAUSIBLE_WORKSHOP", "Esta quilometragem está muito acima da última registrada. Confira o painel. Se estiver certa, peça ao cliente para atualizar a quilometragem no app."],
     ["KM_IMPLAUSIBLE", "Esta quilometragem está muito acima da última registrada. Confira o número no painel. Se a última é que estava errada, use Corrigir quilometragem na página do veículo."],

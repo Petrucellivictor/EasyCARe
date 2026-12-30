@@ -10,7 +10,7 @@ import { LocationForm } from "@/components/workshop/LocationForm";
 import { PhotoInput } from "@/components/workshop/PhotoInput";
 import { WorkshopFields } from "@/components/workshop/WorkshopFields";
 import { WORKSHOP_STATUS_LABEL } from "@/lib/labels";
-import { signWorkshopFiles } from "@/lib/workshop-files";
+import { workshopFileLinks } from "@/lib/workshop-files";
 import { addWorkshopPhotos, removeWorkshopPhoto, saveCertifications, updateWorkshop } from "../actions";
 
 export const metadata: Metadata = { title: "Dados da oficina" };
@@ -22,7 +22,7 @@ export default async function WorkshopProfilePage() {
   const manage = canManageWorkshop(w.wsRole);
   const { data } = await w.supabase.from("workshop_photos").select("id, path").eq("workshop_id", w.workshop.id).order("created_at");
   const photos = (data ?? []) as { id: string; path: string }[];
-  const urls = await signWorkshopFiles(w.supabase, photos.map((p) => p.path));
+  const urls = await workshopFileLinks(w.supabase, photos.map((p) => p.path));
   const left = 12 - photos.length;
   return (
     <>
@@ -61,7 +61,7 @@ export default async function WorkshopProfilePage() {
               <ul className="mb-4 grid grid-cols-3 gap-2">
                 {photos.map((p, i) => (
                   <li key={p.id} className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária */}
+                    {/* eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL */}
                     {urls.has(p.path) && <img src={urls.get(p.path)} alt={`Foto ${i + 1} da oficina`} className="size-full object-cover" />}
                     {manage && <form action={removeWorkshopPhoto} className="absolute top-1 right-1"><input type="hidden" name="id" value={p.id} /><button aria-label={`Excluir foto ${i + 1}`} className="grid size-11 place-items-center"><span className="grid size-8 place-items-center rounded-lg bg-brand-950/80 text-white"><Trash2 className="size-4" /></span></button></form>}
                   </li>

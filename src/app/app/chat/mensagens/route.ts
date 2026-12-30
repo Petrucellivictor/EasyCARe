@@ -5,8 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { loadMessages } from "@/lib/chat-server";
 
 /**
- * Mensagens de uma conversa (últimas, ou anteriores a `antes`), com miniaturas
- * assinadas. Usada ao reconectar, quando o tempo real falha e para ver mais antigas.
+ * Mensagens de uma conversa (últimas, ou anteriores a `antes`), com o endereço
+ * das miniaturas. Usada ao reconectar, quando o tempo real falha e para ver mais antigas.
  * O RLS devolve lista vazia para quem não participa.
  */
 export async function GET(request: NextRequest) {

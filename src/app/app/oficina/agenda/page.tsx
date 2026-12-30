@@ -12,7 +12,7 @@ import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
 import { MessageSquare } from "lucide-react";
 import { startConversation } from "@/app/app/chat/actions";
 import { PhotoStrip } from "@/components/workshop/PhotoStrip";
-import { signWorkshopFiles } from "@/lib/workshop-files";
+import { workshopFileLinks } from "@/lib/workshop-files";
 import { hasOpeningHours, minutesLabel } from "@/lib/workshop-hours";
 import { respondAppointment } from "../actions";
 
@@ -39,7 +39,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const names = new Map(((catalog ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
 
   const svc = new Map(((services ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
-  const urls = await signWorkshopFiles(w.supabase, list.flatMap((a) => a.appointment_photos.map((p) => p.path)));
+  const urls = await workshopFileLinks(w.supabase, list.flatMap((a) => a.appointment_photos.map((p) => p.path)));
 
   return (
     <>

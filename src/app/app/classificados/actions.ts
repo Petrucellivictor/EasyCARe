@@ -10,6 +10,7 @@ import { IMAGE_EXT, isPdf, sniffImage, stripImageMetadata } from "@/lib/listings
 import {
   isUuid, listingSchema, MAX_PHOTO_BYTES, MAX_VERIFICATION_DOC_BYTES, messageSchema, parseContact, reportSchema, verificationSchema, type ListingContact,
 } from "@/lib/listings";
+import { receiveUploads } from "@/lib/uploads";
 import { listingFilePath, notifyListingTeam, PHOTO_BUCKET, VERIFICATION_BUCKET, verificationAvailable } from "@/lib/listings-server";
 
 export type ListingState = { error?: string; ok?: string } | undefined;
@@ -67,6 +68,8 @@ export async function setListingStatus(id: string, status: "published" | "paused
 
 export async function addPhoto(id: string, form: FormData): Promise<ListingState> {
   const ctx = await getContext();
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
   const file = form.get("photo");
   if (!isUuid(id) || !(file instanceof File) || file.size === 0) return { error: "Escolha uma foto." };
   if (file.size > MAX_PHOTO_BYTES) return { error: "Foto acima de 8 MB." };
@@ -118,6 +121,8 @@ export async function submitVerification(id: string, _: ListingState, form: Form
   const p = verificationSchema.safeParse({ renavam: form.get("renavam"), chassis: form.get("chassis") });
   if (!p.success) return { error: firstIssue(p.error) };
   if (form.get("declaration") !== "on") return { error: "Confirme a declaração para enviar." };
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
   const file = form.get("document");
   if (!(file instanceof File) || file.size === 0) return { error: "Envie o documento do veículo (CRLV-e ou CRV)." };
   if (file.size > MAX_VERIFICATION_DOC_BYTES) return { error: "Documento acima de 10 MB." };
@@ -131,12 +136,12 @@ export async function submitVerification(id: string, _: ListingState, form: Form
   const store = createAdminClient().storage.from(VERIFICATION_BUCKET);
   const path = listingFilePath(id, mime === "application/pdf" ? "pdf" : IMAGE_EXT[mime]);
   const { error: upErr } = await store.upload(path, new Blob([bytes], { type: mime }), { contentType: mime, upsert: false });
-  if (upErr) return { error: "Falha ao enviar o documento. Tente novamente." };
+  if (upErr) { await up.keep(); return { error: "Falha ao enviar o documento. Tente novamente." }; }
   const { error } = await ctx.supabase.rpc("submit_listing_verification", {
     p_listing: id, p_renavam_cipher: encryptField(p.data.renavam), p_chassis_cipher: encryptField(p.data.chassis), p_document_path: path,
   });
   if (error) {
-    await store.remove([path]);
+    await Promise.all([store.remove([path]), up.keep()]);
     return { error: dbErrorMessage(error.message) };
   }
   revalidatePath(manageUrl(id));

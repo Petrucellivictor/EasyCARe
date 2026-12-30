@@ -208,6 +208,7 @@ export const parseDetail = (data: unknown): ListingDetailData | null => (data ==
 const historySchema = z.object({
   services: z.number(), preventive: z.number(), by_workshop: z.number(), via_platform: z.number(),
   first_date: z.string().nullable(), last_date: z.string().nullable(), largest_gap_days: z.number(), km_issues: z.number(),
+  km_corrections: z.array(z.object({ corrected_at: z.string(), from_km: z.number().nullable(), to_km: z.number() })).default([]),
 });
 export type HistorySummary = z.infer<typeof historySchema>;
 export function parseHistory(data: unknown): HistorySummary | null {

@@ -1,7 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { Card } from "@/components/ui/primitives";
 import { historyIndicator, type HistorySummary } from "@/lib/listings";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatKm } from "@/lib/format";
 
 const TONE = { none: "bg-slate-300", few: "bg-slate-400", regular: "bg-status-ok", gaps: "bg-status-soon" } as const;
 
@@ -28,6 +28,17 @@ export function HistoryPanel({ h }: { h: HistorySummary }) {
         </>
       )}
       {h.km_issues > 0 && <p className="mt-4 flex items-start gap-2 rounded-[14px] bg-status-urgent/12 p-3 text-sm text-status-urgent-ink"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {h.km_issues} {h.km_issues === 1 ? "registro tem" : "registros têm"} quilometragem menor que a de um serviço anterior. Vale perguntar ao vendedor.</p>}
+      {h.km_corrections.length > 0 && (
+        <div className="mt-4 flex items-start gap-2 rounded-[14px] bg-status-urgent/12 p-3 text-sm text-status-urgent-ink">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <div>
+            <p>O vendedor corrigiu a quilometragem deste veículo {h.km_corrections.length === 1 ? "uma vez" : <><span className="num">{h.km_corrections.length}</span> vezes</>}. Vale perguntar o motivo e conferir o painel.</p>
+            <ul className="mt-1 space-y-0.5">
+              {h.km_corrections.map((c, k) => <li key={k}><span className="num">{formatDate(c.corrected_at)}</span>: {c.from_km != null && <>de <span className="num">{formatKm(c.from_km)}</span> </>}para <span className="num">{formatKm(c.to_km)}</span></li>)}
+            </ul>
+          </div>
+        </div>
+      )}
       <p className="mt-4 text-xs leading-relaxed text-slate-500">
         {h.via_platform > 0 ? `${h.via_platform} ${h.via_platform === 1 ? "serviço foi lançado" : "serviços foram lançados"} pela própria oficina no EasyCARe; os demais foram informados pelo vendedor.` : "Serviços informados pelo vendedor."}{" "}
         Regular significa no máximo 12 meses seguidos sem serviço registrado. Não substitui vistoria.

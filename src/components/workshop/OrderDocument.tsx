@@ -6,7 +6,7 @@ import { Notice, buttonClass } from "@/components/ui/primitives";
 import { APPROVAL_LABEL, CHECKLIST_ITEM_STATUS, SO_STATUS_LABEL } from "@/lib/labels";
 import { formatBRL, formatDate, formatDateTime, formatKm, formatPlate, itemTotalCents, todayIso, vehicleLabel } from "@/lib/format";
 import type { ServiceOrderItem, ServiceOrderStatus } from "@/lib/types";
-import { signWorkshopFiles } from "@/lib/workshop-files";
+import { workshopFileLinks } from "@/lib/workshop-files";
 import { CHECKLIST_COLUMNS, checklistPaths, type Checklist } from "./ChecklistView";
 import { PrintButton } from "./PrintButton";
 import { WARRANTY_COLUMNS, warrantyLimit, type WarrantyRow } from "./WarrantyList";
@@ -38,7 +38,7 @@ export async function OrderDocument({ supabase, id, kind, back, customerName }: 
     supabase.rpc("service_order_exit_km", { p_so: id }),
   ]);
   const ck = ((cks ?? []) as unknown as Checklist[])[0] ?? null;
-  const urls = ck ? await signWorkshopFiles(supabase, checklistPaths([ck])) : new Map<string, string>();
+  const urls = ck ? await workshopFileLinks(supabase, checklistPaths([ck])) : new Map<string, string>();
   const list = (items ?? []) as ServiceOrderItem[];
   const approved = list.filter((i) => i.approval_status === "approved");
   const total = Math.max(0, approved.reduce((n, i) => n + itemTotalCents(i), 0) - so.discount_cents);
@@ -119,7 +119,7 @@ export async function OrderDocument({ supabase, id, kind, back, customerName }: 
               <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 print:grid-cols-4">
                 {photos.map((p) => urls.has(p.path) && (
                   <figure key={p.path} className="break-inside-avoid">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária */}
+                    {/* eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL */}
                     <img src={urls.get(p.path)} alt={p.label} className="aspect-[4/3] w-full rounded object-cover" /><figcaption className="text-[11px] text-[#4a5361]">{p.label}</figcaption>
                   </figure>
                 ))}
@@ -131,7 +131,7 @@ export async function OrderDocument({ supabase, id, kind, back, customerName }: 
         <section className="grid break-inside-avoid gap-8 pt-6 print:pt-3 sm:grid-cols-2 print:grid-cols-2">
           <div className="flex flex-col justify-end text-center">
             <div className="h-20 print:h-14">{signature && (
-              // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
+              // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
               <img src={signature} alt={`Assinatura de ${ck?.signer_name ?? "cliente"}`} className="mx-auto h-full object-contain" />
             )}</div>
             <div className="border-t border-[#0b1220] pt-1"><p className="font-semibold">{ck?.signer_name || customer}</p><p className="text-[11px] text-[#4a5361]">{ck?.customer_confirmed_at ? `${signature ? "Assinado" : "Confirmado"} no EasyCARe em ${formatDateTime(ck.customer_confirmed_at)}` : "Assinatura do cliente"}</p></div>

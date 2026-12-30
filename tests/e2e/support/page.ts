@@ -25,3 +25,6 @@ export async function expectNoOverflow(page: Page, label = page.url()) {
 /** PNG e PDF mínimos e válidos para envio de arquivos. */
 export const PNG = { name: "foto.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
 export const PDF = { name: "crlv.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n") };
+
+/** Espera a página ficar interativa: o clique antes disso vira envio comum do formulário. */
+export const hydrated = (page: Page) => expect.poll(() => page.evaluate(() => Object.keys(document.querySelector("main a, main button, form") ?? {}).some((k) => k.startsWith("__react")))).toBe(true);

@@ -10,6 +10,7 @@ import { brasiliaLocalToIso, formatDate, formatDateTime, parseMoneyToCents } fro
 import { CHECKLIST_TEMPLATE, SO_NEXT, SO_STATUS_LABEL, WORKSHOP_ROLE_LABEL } from "@/lib/labels";
 import { notifyUsers, orgDecisionMakers } from "@/lib/notifications/inapp";
 import { safeRecompute } from "@/lib/vehicles";
+import { receiveUploads } from "@/lib/uploads";
 import { pickedFiles, uploadWorkshopFile, validateFiles, WORKSHOP_BUCKET } from "@/lib/workshop-files";
 import { readOpeningHours } from "@/lib/workshop-hours";
 import { VEHICLE_TYPES } from "@/lib/validation";
@@ -121,9 +122,11 @@ export async function saveLocation(_: State, form: FormData): Promise<State> {
 export async function addWorkshopPhotos(_: State, form: FormData): Promise<State> {
   const w = await requireWorkshop();
   if (!canManageWorkshop(w.wsRole)) return { error: "Somente responsável ou gerente altera as fotos." };
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
   const files = pickedFiles(form, "photos");
   if (!files.length) return { error: "Escolha ao menos uma foto." };
-  const invalid = validateFiles(files, { max: 6, imagesOnly: true });
+  const invalid = await validateFiles(files, { max: 6, imagesOnly: true });
   if (invalid) return { error: invalid };
   let added = 0;
   for (const file of files) {
@@ -381,9 +384,11 @@ export async function saveChecklist(_: State, form: FormData): Promise<State> {
   const kind = z.enum(["check_in", "check_out"]).safeParse(form.get("kind"));
   if (!kind.success) return { error: "Tipo de checklist inválido." };
   const slots = CHECKLIST_TEMPLATE.flatMap(({ section, items }) => items.map((label, idx) => ({ section, label, key: `${section}::${idx}` })));
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
   const itemPhotos = new Map(slots.flatMap((i) => { const [f] = pickedFiles(form, `p:${i.key}`); return f ? [[i.key, f] as const] : []; }));
   const general = pickedFiles(form, "photos");
-  const invalid = validateFiles([...itemPhotos.values(), ...general], { max: slots.length + 8, imagesOnly: true });
+  const invalid = await validateFiles([...itemPhotos.values(), ...general], { max: slots.length + 8, imagesOnly: true });
   if (invalid) return { error: invalid };
   const kmRaw = String(form.get("km") ?? "").replace(/\D/g, "");
   const fuelRaw = String(form.get("fuel_level") ?? "");
@@ -402,12 +407,12 @@ export async function saveChecklist(_: State, form: FormData): Promise<State> {
   }
   if (checklistId) {
     const { error } = await w.supabase.from("checklists").update(header).eq("id", checklistId);
-    if (error) return { error: dbErrorMessage(error.message) };
+    if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
     const { error: delErr } = await w.supabase.from("checklist_items").delete().eq("checklist_id", checklistId);
-    if (delErr) return { error: dbErrorMessage(delErr.message) };
+    if (delErr) { await up.keep(); return { error: dbErrorMessage(delErr.message) }; }
   } else {
     const { data, error } = await w.supabase.from("checklists").insert(header).select("id").single();
-    if (error) return { error: dbErrorMessage(error.message) };
+    if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
     checklistId = data.id as string;
   }
   let lost = 0;
@@ -457,12 +462,15 @@ export async function addWarranty(_: State, form: FormData): Promise<State> {
   });
   if (!p.success) return { error: p.error.issues[0]?.message };
   if (!p.data.warranty_until && !p.data.km_limit) return { error: "Informe a validade (data) ou o limite de km da garantia." };
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
   const invoice = pickedFiles(form, "invoice");
   const photo = pickedFiles(form, "photo");
-  const invalid = validateFiles(invoice, { max: 1 }) ?? validateFiles(photo, { max: 1, imagesOnly: true });
+  const invalid = await validateFiles(invoice, { max: 1 }) ?? await validateFiles(photo, { max: 1, imagesOnly: true });
   if (invalid) return { error: invalid };
   const { data: created, error } = await w.supabase.from("warranties")
     .insert({ ...p.data, service_order_id: so.id, vehicle_id: so.vehicle_id, workshop_id: w.workshop.id, created_by: w.user.id }).select("id").single();
+  if (error) await up.keep();
   if (error) return { error: error.message.includes("warranty_until") ? "A validade não pode ser anterior à instalação." : dbErrorMessage(error.message) };
   const problem = await storeWarrantyFiles(created.id as string, [...invoice.map((f) => ["invoice", f] as const), ...photo.map((f) => ["photo", f] as const)]);
   if (so.vehicles) await notifyUsers(await orgDecisionMakers(so.vehicles.org_id), { kind: "service_order", title: `Garantia registrada na OS ${so.number}`, body: `${p.data.part_name}${p.data.warranty_until ? `, válida até ${formatDate(p.data.warranty_until)}` : ""}.`, link: `/app/agendamentos/os/${so.id}`, orgId: so.vehicles.org_id, vehicleId: so.vehicle_id });
@@ -487,9 +495,11 @@ export async function attachWarrantyFile(_: State, form: FormData): Promise<Stat
   await requireWorkshop();
   const p = z.object({ id: z.uuid(), kind: z.enum(["invoice", "photo"]) }).safeParse({ id: form.get("id"), kind: form.get("kind") });
   if (!p.success) return { error: "Garantia inválida." };
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
   const files = pickedFiles(form, "file");
   if (!files.length) return { error: "Escolha o arquivo." };
-  const invalid = validateFiles(files, { max: 1, imagesOnly: p.data.kind === "photo" });
+  const invalid = await validateFiles(files, { max: 1, imagesOnly: p.data.kind === "photo" });
   if (invalid) return { error: invalid };
   const problem = await storeWarrantyFiles(p.data.id, files.map((f) => [p.data.kind, f] as const));
   if (problem) return { error: problem };

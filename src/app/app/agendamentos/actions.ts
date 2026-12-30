@@ -6,6 +6,7 @@ import { canLog, canManage, getContext } from "@/lib/auth";
 import { dbErrorMessage } from "@/lib/validation";
 import { brasiliaLocalToIso, formatDateTime, vehicleLabel } from "@/lib/format";
 import { notifyUsers, workshopStaff } from "@/lib/notifications/inapp";
+import { receiveUploads } from "@/lib/uploads";
 import { pickedFiles, uploadWorkshopFile, validateFiles } from "@/lib/workshop-files";
 import type { Slot } from "@/lib/workshop-hours";
 
@@ -45,12 +46,13 @@ export async function requestAppointment(_: State, form: FormData): Promise<Stat
   const d = p.data;
   const start = d.slot || brasiliaLocalToIso(String(form.get("requested_start") ?? ""));
   if (!start) return { error: "Escolha o dia e o horário." };
-  const photos = pickedFiles(form, "photos");
-  const invalid = validateFiles(photos, { max: 5, imagesOnly: true });
-  if (invalid) return { error: invalid };
-
   const { data: v } = await ctx.supabase.from("vehicles").select("id, org_id, make_name, model_name, model_year").eq("id", d.vehicle_id).eq("org_id", ctx.org.id).maybeSingle();
   if (!v) return { error: "Veículo não encontrado nesta conta." };
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
+  const photos = pickedFiles(form, "photos");
+  const invalid = await validateFiles(photos, { max: 5, imagesOnly: true });
+  if (invalid) return { error: invalid };
 
   // Serviço ligado ao plano preventivo já marca o item correspondente do plano.
   const { data: svc } = d.service_ids.length
@@ -62,7 +64,7 @@ export async function requestAppointment(_: State, form: FormData): Promise<Stat
     vehicle_id: d.vehicle_id, org_id: ctx.org.id, workshop_id: d.workshop_id, requested_by: ctx.user.id, requested_start: start,
     catalog_ids: catalogIds, service_ids: d.service_ids, description: d.description, contact_name: d.contact_name, contact_phone: d.contact_phone,
   }).select("id").single();
-  if (error) return { error: dbErrorMessage(error.message) };
+  if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
 
   // autorização de acesso ao veículo para a oficina (revogável a qualquer momento)
   const now = new Date();
@@ -151,6 +153,8 @@ export async function confirmChecklist(_: State, form: FormData): Promise<State>
   const { ctx, so } = await soForCustomer(String(form.get("so")));
   const id = z.uuid().safeParse(form.get("checklist_id"));
   if (!so || !id.success) return { error: "Checklist não encontrado." };
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
   const [signature] = pickedFiles(form, "signature");
   let path: string | null = null;
   if (form.get("mode") === "draw") {

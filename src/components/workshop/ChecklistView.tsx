@@ -43,7 +43,7 @@ export function ChecklistView({ checklist: c, urls }: { checklist: Checklist; ur
         {c.customer_confirmed_at ? (
           <>
             {signature && (
-              // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
+              // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
               <img src={signature} alt={`Assinatura de ${c.signer_name ?? "cliente"}`} className="mb-1.5 h-20 max-w-full rounded-lg bg-white object-contain" />
             )}
             <p className="text-xs font-semibold text-status-ok-ink">{signature ? "Assinado" : "Confirmado"} por {c.signer_name || "cliente"} em <span className="num">{formatDateTime(c.customer_confirmed_at)}</span></p>

@@ -15,7 +15,7 @@ export interface ChatMessage {
   meta: Record<string, unknown>;
   created_at: string;
   read_at: string | null;
-  /** URL assinada da miniatura (só imagens). */
+  /** Endereço da miniatura (só imagens). */
   url?: string | null;
   /** Só no navegador, enquanto a mensagem não foi confirmada. */
   local?: "sending" | "failed";

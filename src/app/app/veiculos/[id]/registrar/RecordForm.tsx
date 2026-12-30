@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { UploadStatus } from "@/components/ui/UploadStatus";
 import { useKeepAction } from "@/components/ui/useKeepAction";
 import { Plus, Trash2 } from "lucide-react";
 import { Field, FormError, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
@@ -15,7 +16,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
   currentKm: number;
   preselected?: string;
 }) {
-  const { state, pending, props: formProps } = useKeepAction<ActionState>(action, undefined);
+  const { state, pending, upload, props: formProps } = useKeepAction<ActionState>(action, undefined);
   const [performer, setPerformer] = useState("workshop");
   const [parts, setParts] = useState<number[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set(preselected ? [preselected] : []));
@@ -103,7 +104,8 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
         <div className="sm:col-span-2"><Field label="Observações" htmlFor="notes"><Textarea id="notes" name="notes" maxLength={2000} className="min-h-16" /></Field></div>
       </section>
 
-      <FormError message={state?.error} />
+      <UploadStatus upload={upload} />
+      {!pending && <FormError message={state?.error} />}
       <div className="flex justify-end"><SubmitButton pending={pending} pendingText="Registrando…">Registrar manutenção</SubmitButton></div>
     </form>
   );

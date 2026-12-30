@@ -8,6 +8,7 @@ import { dbErrorMessage } from "@/lib/validation";
 import { CHAT_COLUMNS, chatHref, type ChatMessage, type ChatSide } from "@/lib/chat";
 import { notifyChat, signThumbs } from "@/lib/chat-server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { receiveUploads } from "@/lib/uploads";
 import { pickedFiles, uploadWorkshopFile, validateFiles, WORKSHOP_BUCKET } from "@/lib/workshop-files";
 
 type State = { error?: string; ok?: string } | undefined;
@@ -28,18 +29,20 @@ export async function sendChatMessage(form: FormData): Promise<{ message?: ChatM
   const p = z.object({ id: z.uuid(), conversation: z.uuid(), side, body: z.string().trim().max(5000, "A mensagem passou de 5.000 caracteres.") })
     .safeParse({ id: form.get("id"), conversation: form.get("conversation"), side: form.get("side"), body: String(form.get("body") ?? "") });
   if (!p.success) return { error: p.error.issues[0]?.message ?? "Mensagem inválida." };
+  const { ctx, conv } = await loadConversation(p.data.conversation);
+  if (!conv) return { error: "Conversa não encontrada." };
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
   const files = pickedFiles(form, "file");
-  const invalid = validateFiles(files, { max: 1 });
+  const invalid = await validateFiles(files, { max: 1 });
   if (invalid) return { error: invalid };
   const file = files[0];
   if (!file && !p.data.body) return { error: "Escreva a mensagem." };
 
-  const { ctx, conv } = await loadConversation(p.data.conversation);
-  if (!conv) return { error: "Conversa não encontrada." };
   let path: string | null = null;
   if (file) {
     path = await uploadWorkshopFile(ctx.supabase, "chat", conv.id, file);
-    if (!path) return { error: "Não foi possível enviar o arquivo. Tente de novo." };
+    if (!path) { await up.keep(); return { error: "Não foi possível enviar o arquivo. Tente de novo." }; }
   }
   const { data, error } = await ctx.supabase.from("chat_messages").insert({
     id: p.data.id, conversation_id: conv.id, sender_id: ctx.user.id, sender_side: p.data.side,

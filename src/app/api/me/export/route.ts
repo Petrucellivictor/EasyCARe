@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { exportFailed } from "@/lib/export-response";
+import { exportFailed, fileResponse } from "@/lib/export-response";
 import { chunks, fetchAll } from "@/lib/paginate";
 import { createClient } from "@/lib/supabase/server";
 
@@ -65,9 +65,7 @@ export async function GET(request: NextRequest) {
       payments: await all("payments", "amount_cents, status, method, due_date, paid_at, invoice_url, created_at", "org_id", orgs),
       note: "Arquivos (fotos, notas fiscais, documentos) podem ser baixados individualmente no aplicativo.",
     };
-    return new Response(JSON.stringify(payload, null, 2), {
-      headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="easycare-meus-dados.json"`, "Cache-Control": "no-store" },
-    });
+    return fileResponse(JSON.stringify(payload, null, 2), "application/json; charset=utf-8", "easycare-meus-dados.json");
   } catch (e) {
     console.error("[easycare] exportação de dados falhou:", e instanceof Error ? e.message : e);
     return exportFailed(request, "/app/configuracoes");

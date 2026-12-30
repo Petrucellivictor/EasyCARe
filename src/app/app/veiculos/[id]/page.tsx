@@ -7,7 +7,7 @@ import {
 import { getContext } from "@/lib/auth";
 import { vehicleAccess } from "@/lib/telemetry/access";
 import { getVehicleOr404 } from "@/lib/vehicles";
-import { signedUrls } from "@/lib/queries";
+import { fileLinks } from "@/lib/queries";
 import { computeHealthIndex, STATUS_SEVERITY, worstStatus } from "@/lib/maintenance/engine";
 import { ScrollNav } from "@/components/ui/ScrollNav";
 import { Card, EmptyState, LinkButton, Notice } from "@/components/ui/primitives";
@@ -53,7 +53,7 @@ type RecordFull = MaintenanceRecord & {
   maintenance_attachments: { id: string; file_name: string; storage_path: string; doc_type: DocumentType; mime_type: string }[];
 };
 
-export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; novo?: string; registrado?: string }> }) {
+export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; novo?: string; foto?: string; registrado?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const tab: Tab = (TABS.find((t) => t.id === sp.aba)?.id ?? "visao");
@@ -93,7 +93,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const pendingConfig = enabled.filter((s) => s.status === "needs_baseline").length;
   const validRecords = records.filter((r) => !r.voided_at);
   const totalSpent = validRecords.reduce((acc, r) => acc + r.total_cost_cents, 0);
-  const photoUrls = await signedUrls(ctx.supabase, [v.photo_path ?? "", ...docs.filter((d) => d.doc_type === "photo").map((d) => d.storage_path)]);
+  const photoUrls = await fileLinks(ctx.supabase, [v.photo_path ?? "", ...docs.filter((d) => d.doc_type === "photo").map((d) => d.storage_path)]);
   const heroUrl = v.photo_path ? photoUrls.get(v.photo_path) : null;
   const roadStops = enabled
     .filter((s) => s.due_km != null && ["ok", "scheduled", "soon", "urgent", "overdue"].includes(s.status))
@@ -105,6 +105,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   return (
     <>
       {sp.novo && <div className="mb-4"><Notice tone="success">Veículo cadastrado! Agora configure o plano de manutenção com os intervalos do manual e registre as últimas manutenções realizadas.</Notice></div>}
+      {sp.foto === "0" && <div className="mb-4"><Notice tone="warn">A foto não foi guardada. Tente de novo em Editar.</Notice></div>}
       {sp.registrado && <div className="mb-4"><Notice tone="success">Manutenção registrada. O ciclo foi reiniciado e as previsões foram recalculadas.</Notice></div>}
       {v.archived_at && <div className="mb-4"><Notice tone="warn">Veículo arquivado em {formatDate(v.archived_at)}. O histórico está preservado; reative para voltar a receber alertas.</Notice></div>}
 
@@ -113,7 +114,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
         {heroUrl && (
           <ViewTransition name={`vehicle-${v.id}`} share="morph" default="none">
             <div className="absolute inset-0">
-              {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL */}
               <img src={heroUrl} alt={`Foto de ${vehicleLabel(v)}`} className="size-full object-cover opacity-45" />
               <div className="absolute inset-0 bg-gradient-to-r from-rail via-rail/80 to-transparent" />
             </div>
@@ -328,7 +329,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {docs.filter((d) => d.doc_type === "photo").map((d) => (
                     <a key={d.id} href={`/api/arquivos?path=${encodeURIComponent(d.storage_path)}`} target="_blank" rel="noopener" className="block aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária */}
+                      {/* eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL */}
                       {photoUrls.get(d.storage_path) && <img src={photoUrls.get(d.storage_path)} alt={d.title} className="size-full object-cover" />}
                     </a>
                   ))}

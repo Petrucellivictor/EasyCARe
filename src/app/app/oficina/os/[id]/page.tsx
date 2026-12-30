@@ -12,7 +12,7 @@ import { KeepForm } from "@/components/workshop/KeepForm";
 import { PhotoInput } from "@/components/workshop/PhotoInput";
 import { PhotoStrip } from "@/components/workshop/PhotoStrip";
 import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "@/components/workshop/WarrantyList";
-import { signWorkshopFiles } from "@/lib/workshop-files";
+import { workshopFileLinks } from "@/lib/workshop-files";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_NEXT, SO_STATUS_LABEL, WORKSHOP_ROLE_LABEL } from "@/lib/labels";
 import { formatBRL, formatDate, formatDateTime, formatKm, formatPlate, isoToBrasiliaLocal, todayIso, vehicleLabel } from "@/lib/format";
@@ -58,7 +58,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   const ckList = (checklists ?? []) as unknown as Checklist[];
   const approvedItems = itemList.filter((i) => i.approval_status === "approved");
   const problemPhotos = ((photos ?? []) as { path: string }[]).map((x) => x.path);
-  const urls = await signWorkshopFiles(w.supabase, [...problemPhotos, ...checklistPaths(ckList)]);
+  const urls = await workshopFileLinks(w.supabase, [...problemPhotos, ...checklistPaths(ckList)]);
 
   return (
     <>

@@ -33,12 +33,13 @@ export function nextDue(schedules: ScheduleSummary[]): ScheduleSummary | null {
     .sort((a, b) => STATUS_SEVERITY[b.status] - STATUS_SEVERITY[a.status] || (a.estimated_due_date ?? "").localeCompare(b.estimated_due_date ?? ""))[0] ?? null;
 }
 
-export async function signedUrls(supabase: SupabaseClient, paths: string[], expiresIn = 3600): Promise<Map<string, string>> {
+/** Endereço estável das fotos que a pessoa pode ver. Mesma ideia de workshopFileLinks: a assinatura daqui só confere o acesso. */
+export async function fileLinks(supabase: SupabaseClient, paths: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(paths.filter(Boolean))];
   if (!unique.length) return new Map();
-  const { data } = await supabase.storage.from(BUCKET).createSignedUrls(unique, expiresIn);
+  const { data } = await supabase.storage.from(BUCKET).createSignedUrls(unique, 60);
   const out = new Map<string, string>();
-  for (const d of data ?? []) if (d.path && d.signedUrl) out.set(d.path, d.signedUrl);
+  for (const d of data ?? []) if (d.path && d.signedUrl) out.set(d.path, `/api/arquivos?path=${encodeURIComponent(d.path)}`);
   return out;
 }
 
@@ -52,7 +53,7 @@ export async function listVehiclesWithStatus(supabase: SupabaseClient, orgId: st
   const { data, error } = await q;
   if (error) throw error;
   const rows = (data ?? []) as unknown as (Vehicle & { schedules: ScheduleSummary[] })[];
-  const urls = await signedUrls(supabase, rows.map((r) => r.photo_path ?? ""));
+  const urls = await fileLinks(supabase, rows.map((r) => r.photo_path ?? ""));
   return rows.map((v) => {
     const enabled = v.schedules.filter((s) => s.is_enabled);
     return {

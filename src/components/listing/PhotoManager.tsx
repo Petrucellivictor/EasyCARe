@@ -5,6 +5,7 @@ import { FormError } from "@/components/ui/form";
 import { buttonClass } from "@/components/ui/primitives";
 import { MAX_LISTING_PHOTOS, MAX_PHOTO_BYTES } from "@/lib/listings";
 import { addPhoto, deletePhoto, reorderPhotos } from "@/app/app/classificados/actions";
+import { sendLargeFiles } from "@/lib/uploads-client";
 import { photoUrl } from "./ListingImage";
 
 const MAX_SIDE = 1920;
@@ -49,7 +50,8 @@ export function PhotoManager({ listingId, photos, editable }: { listingId: strin
           if (small.size > MAX_PHOTO_BYTES) { errors.push(`${f.name}: acima de 8 MB.`); continue; }
           const form = new FormData();
           form.set("photo", small);
-          const r = await addPhoto(listingId, form);
+          const sent = await sendLargeFiles(form, ([it]) => { if (it) setProgress(`Enviando ${i + 1} de ${list.length}, ${Math.floor((it.sent / it.size) * 100)}%`); });
+          const r = sent.form ? await addPhoto(listingId, sent.form) : { error: sent.items[0]?.error ?? sent.error };
           if (r?.error) errors.push(`${f.name}: ${r.error}`);
         } catch {
           errors.push(`${f.name}: não foi possível ler esta foto. Use JPG, PNG ou WEBP.`);

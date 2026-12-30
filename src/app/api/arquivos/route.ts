@@ -5,7 +5,8 @@ import { BUCKET } from "@/lib/vehicles";
 import { WORKSHOP_BUCKET } from "@/lib/workshop-files";
 
 /**
- * Download de documentos privados: gera uma URL assinada de 60 segundos.
+ * Abre documentos e fotos privados: confere o acesso a cada pedido e redireciona para uma URL assinada de 60 segundos.
+ * É também o endereço das miniaturas, para nenhuma página guardar URL assinada.
  * O acesso é decidido pelas políticas RLS do Storage (dono/oficina autorizada).
  */
 export async function GET(request: NextRequest) {

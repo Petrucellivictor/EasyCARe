@@ -11,10 +11,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
-    // Um arquivo pode ter 15 MB e o registro de manutenção aceita vários (30 MB no total, MAX_UPLOAD_TOTAL_BYTES).
-    // O proxy guarda uma cópia do corpo e, sem o segundo limite, cortaria em 10 MB.
-    serverActions: { bodySizeLimit: "32mb" },
-    proxyClientMaxBodySize: "32mb",
+    // Arquivos que somam 4 MB ou mais vão direto ao Storage (DT-022), então nenhum formulário passa disso.
+    // O limite baixo faz um formulário fora desse caminho falhar aqui, e não só na hospedagem.
+    serverActions: { bodySizeLimit: "4.5mb" },
+    proxyClientMaxBodySize: "4.5mb",
   },
   turbopack: {
     rules: {

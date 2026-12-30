@@ -103,7 +103,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
                 ) : <p className="mt-4 text-sm text-[#9fb0c8]">Configure o plano de manutenção para ver a próxima parada.</p>}
                 <div className="relative mx-[-20px] mt-auto flex h-32 shrink-0 items-end pt-2 justify-center bg-[radial-gradient(60%_80%_at_50%_100%,rgba(46,196,182,.2),transparent)] sm:mx-[-24px]">
                   {hero.photoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
+                    // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
                     <img src={hero.photoUrl} alt="" className="h-28 w-[80%] rounded-t-[16px] object-cover" />
                   ) : <Silhouette type={hero.vehicle_type} tone="night" className="w-[78%] max-w-[340px] transition duration-500 ease-out-soft group-hover:translate-x-1" />}
                 </div>

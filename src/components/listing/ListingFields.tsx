@@ -37,7 +37,7 @@ export function ListingFields({ v }: { v: ListingValues }) {
       <label className="flex items-start gap-3 rounded-[16px] p-4 text-sm ring-1 ring-slate-200 ring-inset">
         <input type="checkbox" name="show_maintenance_history" defaultChecked={v.show_maintenance_history} className={CHECK} />
         <span><span className="font-bold">Autorizo mostrar o indicador do histórico de manutenção</span>
-          <span className="mt-1 block text-slate-600">O anúncio mostra só números: quantidade de serviços, data do último, regularidade e parte preventiva. Valores, notas e documentos não aparecem. Você pode desligar quando quiser.</span></span>
+          <span className="mt-1 block text-slate-600">O anúncio mostra só números: quantidade de serviços, data do último, regularidade, parte preventiva e, se houver, correções de quilometragem. Valores, notas e documentos não aparecem. Você pode desligar quando quiser.</span></span>
       </label>
     </>
   );

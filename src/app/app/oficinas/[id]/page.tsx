@@ -9,7 +9,7 @@ import { VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import { formatBRL, formatDate, formatPlate, todayIso, vehicleLabel } from "@/lib/format";
 import type { Vehicle, Workshop } from "@/lib/types";
 import { workshopFileHref } from "@/lib/workshop-links";
-import { signWorkshopFiles } from "@/lib/workshop-files";
+import { workshopFileLinks } from "@/lib/workshop-files";
 import { hasOpeningHours, minutesLabel, openStatus, periodsLabel, todayWeekday, WEEKDAYS } from "@/lib/workshop-hours";
 import { routeLinks } from "@/lib/workshop-map";
 
@@ -35,7 +35,7 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
   const compatible = vList.filter((v) => w.vehicle_types.length === 0 || w.vehicle_types.includes(v.vehicle_type));
   const svc = (services ?? []) as (FormService & { description: string | null })[];
   const photos = ((gallery ?? []) as { path: string }[]).map((p) => p.path);
-  const urls = await signWorkshopFiles(ctx.supabase, photos);
+  const urls = await workshopFileLinks(ctx.supabase, photos);
   const st = openStatus(w.opening_hours);
   const routes = routeLinks(w);
   const configured = hasOpeningHours(w.opening_hours);
@@ -54,7 +54,7 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
         <ul className="mb-6 flex snap-x gap-3 overflow-x-auto pb-1" aria-label={`Fotos de ${w.name}`}>
           {photos.map((p, i) => urls.has(p) && (
             <li key={p} className="shrink-0 snap-start"><a href={workshopFileHref(p)} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-[18px]">
-              {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL */}
               <img src={urls.get(p)} alt={`Foto ${i + 1} de ${photos.length} da oficina`} className="h-44 w-auto max-w-[80vw] object-cover sm:h-56" /></a></li>
           ))}
         </ul>

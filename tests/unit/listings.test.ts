@@ -83,7 +83,7 @@ describe("filtros", () => {
 });
 
 describe("indicador do histórico", () => {
-  const h = (o: Partial<HistorySummary>): HistorySummary => ({ services: 4, preventive: 3, by_workshop: 2, via_platform: 1, first_date: "2024-01-01", last_date: "2026-10-01", largest_gap_days: 200, km_issues: 0, ...o });
+  const h = (o: Partial<HistorySummary>): HistorySummary => ({ services: 4, preventive: 3, by_workshop: 2, via_platform: 1, first_date: "2024-01-01", last_date: "2026-10-01", largest_gap_days: 200, km_issues: 0, km_corrections: [], ...o });
   it("classifica a regularidade", () => {
     expect(historyIndicator(h({}))).toMatchObject({ level: "regular", preventiveShare: 75 });
     expect(historyIndicator(h({ largest_gap_days: 500 }))).toMatchObject({ level: "gaps", regularityText: "Maior período sem serviço registrado: 16 meses." });

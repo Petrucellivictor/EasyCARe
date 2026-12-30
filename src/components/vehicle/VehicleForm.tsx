@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { UploadStatus } from "@/components/ui/UploadStatus";
 import { useKeepAction } from "@/components/ui/useKeepAction";
 import { Field, FormError, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
 import { FUEL_LABEL, SEVERE_CONDITIONS, TRANSMISSION_LABEL, USAGE_LABEL, VEHICLE_TYPE_LABEL } from "@/lib/labels";
@@ -17,7 +18,7 @@ export function VehicleForm({ action, vehicle, submitLabel }: {
   vehicle?: Vehicle;
   submitLabel: string;
 }) {
-  const { state, pending, props: formProps } = useKeepAction<ActionState>(action, undefined);
+  const { state, pending, upload, props: formProps } = useKeepAction<ActionState>(action, undefined);
   const [type, setType] = useState<VehicleType>(vehicle?.vehicle_type ?? "car");
   const [severe, setSevere] = useState(vehicle?.severe_usage ?? false);
   const fe = state?.fieldErrors ?? {};
@@ -97,7 +98,8 @@ export function VehicleForm({ action, vehicle, submitLabel }: {
         <div className="col-span-full"><Field label="Observações" htmlFor="notes"><Textarea id="notes" name="notes" defaultValue={vehicle?.notes ?? ""} maxLength={2000} /></Field></div>
       </section>
 
-      <FormError message={state?.error} />
+      <UploadStatus upload={upload} />
+      {!pending && <FormError message={state?.error} />}
       <div className="flex justify-end"><SubmitButton pending={pending}>{submitLabel}</SubmitButton></div>
     </form>
   );
