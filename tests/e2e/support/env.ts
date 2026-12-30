@@ -43,6 +43,10 @@ export function loadE2eEnv(baseURL: string): Record<string, string> {
   env.NEXT_PUBLIC_APP_URL = baseURL;
   env.CRON_SECRET = get("CRON_SECRET") || "e2e-cron-secret";
   env.DATA_ENCRYPTION_KEY = get("DATA_ENCRYPTION_KEY") || createHash("sha256").update("easycare-e2e").digest("base64");
+  // assinatura.spec.ts sobe um servidor neste endereço; fora dele nada chama o gateway.
+  env.ASAAS_BASE_URL = `http://127.0.0.1:${process.env.E2E_ASAAS_PORT ?? "3197"}`;
+  env.ASAAS_API_KEY = "e2e-asaas";
+  env.ASAAS_WEBHOOK_TOKEN = "e2e-asaas-webhook";
   env.E2E_RUN = process.env.E2E_RUN || Date.now().toString(36);
   Object.assign(process.env, env);
   return env;

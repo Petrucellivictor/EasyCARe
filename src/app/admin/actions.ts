@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { changePlanStoppingBilling } from "@/lib/payments/change-plan";
 import { safeRecompute } from "@/lib/vehicles";
 import { dbErrorMessage, VEHICLE_TYPES, FUEL_TYPES, TRANSMISSIONS } from "@/lib/validation";
 import { notifyUsers, workshopStaff } from "@/lib/notifications/inapp";
@@ -76,6 +77,8 @@ export async function saveCatalogItem(_: State, form: FormData): Promise<State> 
 }
 
 // ---------- Base de veículos (marca / modelo / versão) ------------------------
+const linkedText = (n: number) => (n === 1 ? "1 veículo vinculado" : `${n} veículos vinculados`);
+
 export async function saveMake(_: State, form: FormData): Promise<State> {
   const ctx = await requireStaff(["admin"]);
   const p = z.object({ name: z.string().trim().min(1).max(60), vehicle_types: z.array(z.enum(VEHICLE_TYPES)) })
@@ -96,7 +99,7 @@ export async function saveModel(_: State, form: FormData): Promise<State> {
   if (error) return { error: error.code === "23505" ? "Modelo já cadastrado para esta marca." : dbErrorMessage(error.message) };
   const r = await relinkAndRecompute(ctx.supabase);
   revalidatePath("/admin/veiculos");
-  return { ok: `Modelo cadastrado. ${r.linked} veículo(s) de usuários vinculado(s) automaticamente.` };
+  return { ok: `Modelo cadastrado. ${linkedText(r.linked)} automaticamente.` };
 }
 
 export async function saveVersion(_: State, form: FormData): Promise<State> {
@@ -116,7 +119,7 @@ export async function saveVersion(_: State, form: FormData): Promise<State> {
   if (error) return { error: dbErrorMessage(error.message) };
   const r = await relinkAndRecompute(ctx.supabase);
   revalidatePath("/admin/veiculos");
-  return { ok: `Versão cadastrada. ${r.linked} veículo(s) vinculado(s).` };
+  return { ok: `Versão cadastrada. ${linkedText(r.linked)}.` };
 }
 
 export async function relinkVehicles(): Promise<State> {
@@ -124,7 +127,7 @@ export async function relinkVehicles(): Promise<State> {
   const r = await relinkAndRecompute(ctx.supabase);
   if (r.error) return { error: dbErrorMessage(r.error) };
   revalidatePath("/admin/veiculos");
-  return { ok: `${r.linked} veículo(s) vinculado(s) ou atualizado(s).` };
+  return { ok: r.linked === 1 ? "1 veículo vinculado ou atualizado." : `${r.linked} veículos vinculados ou atualizados.` };
 }
 
 // ---------- Intervalos técnicos (com fonte obrigatória) -----------------------
@@ -159,7 +162,7 @@ export async function saveInterval(_: State, form: FormData): Promise<State> {
   if (error) return { error: dbErrorMessage(error.message) };
   const n = await recomputeWhere(scope === "model" ? "model_id" : "version_id", target);
   revalidatePath("/admin/intervalos");
-  return { ok: `Intervalo publicado (auditado). Previsões de ${n} veículo(s) recalculadas.` };
+  return { ok: `Intervalo publicado (auditado). Previsões de ${n} ${n === 1 ? "veículo" : "veículos"} recalculadas.` };
 }
 
 export async function deactivateInterval(form: FormData) {
@@ -214,13 +217,16 @@ export async function changeOrgPlan(_: State, form: FormData): Promise<State> {
   const ctx = await requireStaff(["admin", "finance"]);
   const p = z.object({ org: z.uuid(), plan: z.string().regex(/^[a-z0-9_]{2,40}$/) }).safeParse({ org: form.get("org"), plan: form.get("plan") });
   if (!p.success) return { error: "Dados inválidos." };
-  const { error } = await ctx.supabase.rpc("change_org_plan", { p_org: p.data.org, p_plan_code: p.data.plan, p_actor: ctx.user.id });
-  if (error) {
-    const m = error.message.match(/PLAN_DOWNGRADE_BLOCKED:\s*(.*)$/);
-    return { error: m ? `Não é possível mudar: ${m[1]}.` : dbErrorMessage(error.message) };
-  }
+  const [{ data: current }, { data: sub }] = await Promise.all([
+    ctx.supabase.rpc("org_current_plan", { p_org: p.data.org }).single<{ id: string; code: string }>(),
+    ctx.supabase.from("subscriptions").select("plan_id").eq("org_id", p.data.org).in("status", ["trialing", "active", "past_due"]).maybeSingle<{ plan_id: string }>(),
+  ]);
+  // Plano suspenso por falta de pagamento difere do contratado: nesse caso a mudança segue.
+  if (current?.code === p.data.plan && (!sub || sub.plan_id === current.id)) return { error: "A conta já está neste plano." };
+  const r = await changePlanStoppingBilling(p.data.org, p.data.plan, ctx.user.id);
+  if (r.error) return { error: r.error };
   revalidatePath("/admin/assinaturas");
-  return { ok: "Plano alterado e registrado no histórico da assinatura." };
+  return { ok: `Plano alterado e registrado no histórico da assinatura.${r.stopped ? " A cobrança no Asaas foi cancelada. Para voltar a cobrar, o titular precisa contratar de novo." : ""}` };
 }
 
 // ---------- Etapa 4: moderação e LGPD ------------------------------------------

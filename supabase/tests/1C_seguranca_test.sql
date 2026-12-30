@@ -70,3 +70,81 @@ select pg_temp.login('00000000-0000-0000-0000-0000000c0003', 'aal2');
 select pg_temp.assert(public.is_platform_staff(array['admin']::public.platform_role[]), 'com o código, a equipe trabalha');
 reset role;
 select pg_temp.login('', '');
+
+-- ===== Assinaturas pagas ======================================================
+select id as fam from public.subscription_plans where code = 'family' \gset
+select id as fleet from public.subscription_plans where code = 'fleet' \gset
+create or replace function pg_temp.pay(p_event text, p_type text, p_at text, p_effect text, p_payment text, p_sub text, p_cents int, p_due date, p_paid date default null) returns text
+language sql as $$
+  select public.apply_gateway_payment(p_event, p_type, p_at, p_effect, '{}'::jsonb, p_payment, p_sub, p_cents,
+    case p_effect when 'paid' then 'received' when 'overdue' then 'overdue' when 'reversed' then 'refunded' end::public.payment_status, 'pix', p_due, p_paid, null) $$;
+create or replace function pg_temp.plan(p_org uuid) returns text language plpgsql as $$ begin return (public.org_current_plan(p_org)).code; end $$;
+insert into public.gateway_checkouts(gateway_subscription_id, gateway_customer_id, org_id, plan_id, billing_cycle, amount_cents)
+ values ('sub_1', 'cus_1', :'org_s', :'fam', 'monthly', 1990);
+select public.br_today() as hoje \gset
+
+select pg_temp.assert(pg_temp.pay('e0', 'PAYMENT_RECEIVED', '2026-01-01 10:00:00', 'paid', 'pay_0', 'sub_x', 1990, :'hoje') = 'unknown_subscription', 'assinatura desconhecida é ignorada');
+select pg_temp.assert(pg_temp.pay('e1', 'PAYMENT_RECEIVED', '2026-01-01 10:00:00', 'paid', 'pay_1', 'sub_1', 100, :'hoje') = 'amount_mismatch', 'valor menor não libera o plano');
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'free', 'valor menor não libera o plano');
+select pg_temp.assert(pg_temp.pay('e2', 'PAYMENT_RECEIVED', '2026-01-02 10:00:00', 'paid', 'pay_1', 'sub_1', 1990, :'hoje', '2026-03-05') = 'paid', 'pagamento libera o plano');
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'family', 'pagamento libera o plano');
+select pg_temp.assert((select paid_at at time zone 'America/Sao_Paulo' from public.payments where gateway_payment_id = 'pay_1') = '2026-03-05 00:00', 'dia do pagamento em Brasília');
+select pg_temp.assert((select (current_period_end at time zone 'America/Sao_Paulo')::date from public.subscriptions where gateway_subscription_id = 'sub_1') = (:'hoje'::date + interval '1 month')::date, 'período de um mês');
+select pg_temp.assert(pg_temp.pay('e2', 'PAYMENT_RECEIVED', '2026-01-02 10:00:00', 'paid', 'pay_1', 'sub_1', 1990, :'hoje') = 'duplicate', 'evento repetido não reaplica');
+select pg_temp.assert(pg_temp.pay('e3', 'PAYMENT_OVERDUE', '2026-01-01 23:00:00', 'overdue', 'pay_1', 'sub_1', 1990, :'hoje') = 'out_of_order', 'evento antigo não volta no tempo');
+select pg_temp.assert((select status from public.subscriptions where gateway_subscription_id = 'sub_1') = 'active', 'evento antigo não volta no tempo');
+
+-- Atraso: 7 dias de carência depois do vencimento, depois gratuito; pagar traz o plano de volta.
+select pg_temp.assert(pg_temp.pay('e4', 'PAYMENT_OVERDUE', '2026-02-02 10:00:00', 'overdue', 'pay_2', 'sub_1', 1990, :'hoje'::date - 7) = 'overdue', 'na carência o plano vale');
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'family', 'na carência o plano vale');
+update public.subscriptions set grace_until = public.billing_grace_end(:'hoje'::date - 8) where gateway_subscription_id = 'sub_1';
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'free', 'carência vencida derruba o plano');
+select pg_temp.assert(pg_temp.pay('e5', 'PAYMENT_RECEIVED', '2026-02-12 10:00:00', 'paid', 'pay_2', 'sub_1', 1990, :'hoje'::date - 7) = 'paid', 'pagar devolve o plano');
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'family', 'pagar devolve o plano');
+-- Sem nenhum aviso do gateway, o período vencido há mais de 7 dias também encerra.
+update public.subscriptions set current_period_end = now() - interval '9 days' where gateway_subscription_id = 'sub_1';
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'free', 'período vencido sem renovação encerra');
+update public.subscriptions set current_period_end = now() + interval '20 days' where gateway_subscription_id = 'sub_1';
+
+-- Estorno do pagamento mais novo retira o plano na hora; o de um pagamento antigo não.
+select pg_temp.assert(pg_temp.pay('e6', 'PAYMENT_REFUNDED', '2026-02-13 10:00:00', 'reversed', 'pay_2', 'sub_1', 1990, :'hoje'::date - 7) = 'recorded', 'estorno antigo só registra');
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'family', 'estorno antigo só registra');
+select pg_temp.assert(pg_temp.pay('e7', 'PAYMENT_CHARGEBACK_REQUESTED', '2026-02-14 10:00:00', 'reversed', 'pay_1', 'sub_1', 1990, :'hoje') = 'reversed', 'contestação retira o plano');
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'free', 'contestação retira o plano');
+select pg_temp.assert(pg_temp.pay('e8', 'PAYMENT_RECEIVED', '2026-02-20 10:00:00', 'paid', 'pay_1', 'sub_1', 1990, :'hoje') = 'paid', 'contestação vencida devolve o plano');
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'family', 'contestação vencida devolve o plano');
+
+-- Troca de plano: a antiga fica para cancelar e não manda mais no plano.
+insert into public.gateway_checkouts(gateway_subscription_id, gateway_customer_id, org_id, plan_id, billing_cycle, amount_cents)
+ values ('sub_2', 'cus_1', :'org_s', :'fleet', 'yearly', 99900);
+select pg_temp.assert(pg_temp.pay('e9', 'PAYMENT_CONFIRMED', '2026-03-01 10:00:00', 'paid', 'pay_3', 'sub_2', 99900, :'hoje') = 'paid', 'troca paga muda o plano');
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'fleet', 'troca paga muda o plano');
+select pg_temp.assert((select state from public.gateway_checkouts where gateway_subscription_id = 'sub_1') = 'superseded', 'a antiga espera cancelamento');
+select pg_temp.assert(pg_temp.pay('e10', 'PAYMENT_OVERDUE', '2026-03-02 10:00:00', 'overdue', 'pay_4', 'sub_1', 1990, :'hoje') = 'replaced_subscription', 'evento da assinatura trocada é ignorado');
+select pg_temp.assert((select status from public.subscriptions where org_id = :'org_s' and status <> 'canceled') = 'active', 'evento da assinatura trocada é ignorado');
+select pg_temp.assert(pg_temp.pay('e11', 'PAYMENT_RECEIVED', '2026-03-03 10:00:00', 'paid', 'pay_4', 'sub_1', 1990, :'hoje') = 'replaced_subscription', 'pagamento na antiga vira pendência de devolução');
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'fleet' and (select count(*) from public.subscription_events where org_id = :'org_s' and event = 'paid_after_cancel') = 1, 'pagamento na antiga vira pendência de devolução');
+
+-- Cancelar: o banco recusa enquanto o gateway não confirmou.
+select pg_temp.assert(public.plan_change_error(:'org_s', 'free') is null, 'mudança permitida');
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'fleet', 'consulta não muda nada');
+select pg_temp.expect_error(format($q$select public.change_plan_without_billing(%L, 'free', array['sub_2'], null)$q$, :'org_s'), 'GATEWAY_BILLING_ACTIVE');
+select public.change_plan_without_billing(:'org_s', 'free', array['sub_1','sub_2'], null);
+select pg_temp.assert(pg_temp.plan(:'org_s') = 'free' and (select gateway_subscription_id is null from public.subscriptions where org_id = :'org_s' and status = 'active'), 'cancelado nos dois lados');
+
+-- Falha no meio desfaz tudo, inclusive o registro do evento: o reenvio processa do zero.
+insert into public.gateway_checkouts(gateway_subscription_id, gateway_customer_id, org_id, plan_id, billing_cycle, amount_cents)
+ values ('sub_3', 'cus_1', :'org_s', :'fam', 'monthly', 1990);
+select pg_temp.expect_error(format($q$select public.apply_gateway_payment('e12', 'X', null, 'paid', '{}'::jsonb, 'pay_9', 'sub_3', null, 'received', null, %L)$q$, :'hoje'), 'null value');
+select pg_temp.assert(not exists (select 1 from public.payment_webhook_events where event_id = 'e12'), 'falha não deixa o evento gravado');
+select pg_temp.assert(pg_temp.pay('e12', 'X', null, 'paid', 'pay_9', 'sub_3', 1990, :'hoje') = 'paid', 'reenvio funciona');
+
+-- Nada disso é acessível ao usuário.
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-0000000c0002', 'aal2');
+select pg_temp.expect_error($q$select public.apply_gateway_payment('z', 'X', null, 'paid', '{}'::jsonb)$q$, 'permission denied');
+select pg_temp.expect_error(format($q$select public.change_plan_without_billing(%L, 'fleet', '{}', null)$q$, :'org_s'), 'permission denied');
+select pg_temp.expect_error($q$select * from public.gateway_checkouts$q$, 'permission denied');
+reset role;
+select pg_temp.login('', '');
+\echo '  ✓ segurança: duas etapas no RLS, equipe, assinaturas, carência, estorno, troca e cancelamento'
