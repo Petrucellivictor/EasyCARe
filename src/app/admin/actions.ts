@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { integrations } from "@/lib/env";
+import { checkRefund, sendRefund, type RefundState } from "@/lib/payments/refunds";
 import { changePlanStoppingBilling } from "@/lib/payments/change-plan";
 import { safeRecompute } from "@/lib/vehicles";
 import { dbErrorMessage, VEHICLE_TYPES, FUEL_TYPES, TRANSMISSIONS } from "@/lib/validation";
@@ -228,6 +230,51 @@ export async function changeOrgPlan(_: State, form: FormData): Promise<State> {
   if (r.error) return { error: r.error };
   revalidatePath("/admin/assinaturas");
   return { ok: `Plano alterado e registrado no histórico da assinatura.${r.stopped ? " A cobrança no Asaas foi cancelada. Para voltar a cobrar, o titular precisa contratar de novo." : ""}` };
+}
+
+// ---------- Devoluções ------------------------------------------------------------
+const REFUND_TEXT: Record<RefundState, string> = {
+  sending: "O Asaas não respondeu. Não peça de novo: em alguns minutos, use Conferir no Asaas para saber se o pedido chegou.",
+  processing: "O Asaas aceitou o pedido. A devolução só aparece como concluída quando ele confirmar.",
+  awaiting_payer: "Pedido aberto. No boleto, o dinheiro só volta depois que a pessoa preencher os dados no link do Asaas. Envie o link para ela.",
+  done: "O Asaas confirmou a devolução.",
+  failed: "A devolução não foi feita.",
+};
+
+/** Dinheiro só sai por aqui, com clique de quem é do financeiro ou super administrador. O banco confere papel, duas etapas, valor e repetição. */
+export async function refundPaymentAction(_: State, form: FormData): Promise<State> {
+  const ctx = await requireStaff(["finance"]);
+  const p = z.object({ payment: z.uuid(), amount: z.coerce.number().int().positive(), reason: z.string().trim().min(5, "Informe o motivo (mínimo 5 caracteres).").max(300), confirm: z.literal("on", "Marque a confirmação para devolver.") })
+    .safeParse({ payment: form.get("payment"), amount: form.get("amount"), reason: form.get("reason") ?? "", confirm: form.get("confirm") });
+  if (!p.success) return { error: p.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!integrations.payments) return { error: "A cobrança pelo Asaas está desligada. Configure as credenciais antes de devolver." };
+  const { data: id, error } = await ctx.supabase.rpc("request_payment_refund", { p_payment: p.data.payment, p_amount_cents: p.data.amount, p_reason: p.data.reason });
+  if (error) return { error: dbErrorMessage(error.message) };
+  try {
+    const r = await sendRefund(createAdminClient(), id as string); // papel conferido no banco, na linha acima
+    revalidatePath("/admin", "layout");
+    if (r.state === "failed") return { error: `O Asaas recusou a devolução: ${r.error ?? "sem motivo informado"}. Nada foi devolvido.` };
+    return r.state === "sending" ? { error: REFUND_TEXT.sending } : { ok: REFUND_TEXT[r.state] };
+  } catch (e) {
+    console.error("[easycare] devolução sem registro da resposta", id, e instanceof Error ? e.message : e);
+    revalidatePath("/admin", "layout");
+    return { error: REFUND_TEXT.sending };
+  }
+}
+
+export async function checkRefundAction(_: State, form: FormData): Promise<State> {
+  await requireStaff(["finance"]);
+  const id = z.uuid().safeParse(form.get("id"));
+  if (!id.success) return { error: "Dados inválidos." };
+  if (!integrations.payments) return { error: "A cobrança pelo Asaas está desligada." };
+  try {
+    const state = await checkRefund(createAdminClient(), id.data);
+    revalidatePath("/admin", "layout");
+    return state === "sending" ? { ok: "O Asaas ainda não mostra esta devolução. Se continuar assim depois de 10 minutos, confira de novo." } : { ok: REFUND_TEXT[state] };
+  } catch (e) {
+    console.error("[easycare] conferência de devolução", e instanceof Error ? e.message : e);
+    return { error: "Não foi possível falar com o Asaas agora. Tente de novo em alguns minutos." };
+  }
 }
 
 // ---------- Etapa 4: moderação e LGPD ------------------------------------------

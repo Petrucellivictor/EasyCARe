@@ -7,13 +7,15 @@ export const ADMIN_AUDIT_ENTITIES: Record<string, string> = {
   reviews: "Avaliações de oficinas", quote_approvals: "Decisões de orçamento", organization_invitations: "Convites de conta",
   vehicle_listings: "Anúncios", listing_verifications: "Análise de anúncios", listing_reports: "Denúncias de anúncios",
   data_subject_requests: "Solicitações LGPD", maintenance_catalog: "Catálogo de manutenção", maintenance_intervals: "Intervalos técnicos",
-  platform_announcements: "Comunicados",
+  platform_announcements: "Comunicados", payment_refunds: "Devoluções",
 };
 
 export const ADMIN_AUDIT_ACTIONS: Record<string, string> = {
   insert: "Cadastro", update: "Alteração", delete: "Exclusão", revoke: "Revogação", enable: "Ativação", disable: "Desativação",
   "user.access_blocked": "Bloqueio de acesso", "user.access_restored": "Liberação de acesso", "announcement.sent": "Envio de comunicado",
   "billing.alert_resolved": "Pagamento sem conta marcado como conferido",
+  "billing.refund_requested": "Pedido de devolução de pagamento", "billing.refund_processing": "Devolução aceita pelo Asaas", "billing.refund_awaiting_payer": "Devolução de boleto à espera de quem pagou",
+  "billing.refund_done": "Devolução confirmada pelo Asaas", "billing.refund_failed": "Devolução não realizada",
 };
 
 /** "Alteração em Assinaturas". Ação ou assunto sem tradução aparece como registro genérico; o código fica nos detalhes. */
