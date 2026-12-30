@@ -130,7 +130,7 @@ export async function runDeadlinesJob(admin: SupabaseClient, today: string = tod
   return summary;
 }
 
-async function deliver(
+export async function deliver(
   admin: SupabaseClient, notificationId: string, userId: string, p: Prefs | undefined,
   msg: { title: string; body: string }, link: string, out: { emails: number; pushes: number; skipped: number },
 ) {

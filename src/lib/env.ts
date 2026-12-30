@@ -36,11 +36,14 @@ export const serverEnv = {
   get asaasBaseUrl() { return opt("ASAAS_BASE_URL") ?? "https://api-sandbox.asaas.com/v3"; },
   get asaasWebhookToken() { return opt("ASAAS_WEBHOOK_TOKEN"); },
   get dataEncryptionKey() { return opt("DATA_ENCRYPTION_KEY"); },
+  get anthropicApiKey() { return opt("ANTHROPIC_API_KEY"); },
+  get anthropicModel() { return opt("ANTHROPIC_MODEL") ?? "claude-opus-5-6"; },
 };
 
 export const integrations = {
   get email() { return Boolean(serverEnv.resendApiKey && serverEnv.emailFrom); },
   get push() { return Boolean(env.vapidPublicKey && serverEnv.vapidPrivateKey && serverEnv.vapidSubject); },
   get payments() { return Boolean(serverEnv.asaasApiKey && serverEnv.asaasWebhookToken); },
+  get ai() { return Boolean(serverEnv.anthropicApiKey); },
   whatsapp: false, // depende de integração autorizada (WhatsApp Business API)
 };
