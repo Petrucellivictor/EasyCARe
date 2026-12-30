@@ -1,23 +1,25 @@
-# Estado do Projeto — EasyCARe
+# Estado do Projeto: EasyCARe
 
 > Atualize ao final de cada etapa.
 
-## Fase atual
-**Etapa 4 concluída (Admin + relatórios da oficina) e novo design system (DT-011)** em 09/12/2026. Stack: Next.js 16 + Supabase (DT-006).
+## Fase atual (30/12/2026)
+As cinco etapas do roadmap estão implementadas. PR 1 (`feat/mvp-proprietario`) e PR 2 (empilhado) aguardam revisão do Victor. Nada em produção.
 
 ## O que existe
-- Banco completo (`supabase/migrations`): todas as tabelas da especificação, RLS, auditoria, regras de negócio em gatilhos, storage privado, planos e catálogo.
-- Testes: `npm test` (76 unitários) e `npm run test:db` (RLS e regras em PostgreSQL 16, testes 10 a 17 e seed).
-- App do proprietário completo, membros/convites e várias contas, busca de oficinas, agendamento, aprovação de orçamento, checklist, chat e avaliação.
-- Módulo Oficina em `/app/oficina` (cadastro com aprovação, agenda, OS, orçamento, checklists, garantias, entrega para o histórico, clientes, serviços, equipe).
-- Admin: visão geral, usuários e níveis de acesso, assinaturas, planos, oficinas, moderação/LGPD, catálogo, base de veículos, intervalos técnicos e auditoria (menu por papel).
-- Relatórios da oficina em `/app/oficina/relatorios`.
-- 12/12: histórico para venda (`/historico/[token]`, DT-015), checklist pré-viagem (`/app/veiculos/[id]/checklist`, DT-016), caixa de solicitações da oficina (`/app/oficina/solicitacoes`, DT-017).
-- Design system "marinho e verde-água" (DT-012, sobre a base do DT-011; `globals.css`, `components/dashboard`, componentes em `components/vehicle`, `components/maintenance`, `components/theme`).
-- Integrações implementadas e desligadas até haver credenciais: Resend, Web Push, Asaas.
+- **Proprietário:** garagem, manutenção, histórico, prazos, abastecimento, checklist pré-viagem, histórico para venda, viagem por GPS, assistente de IA.
+- **Oficina:** `/app/oficina`, com agenda, OS, orçamento, checklist assinado, garantias, galeria e relatórios; conversas em tempo real em `/app/chat`.
+- **Classificados, frota, API v1, telemetria** e **Admin** completo (duas etapas obrigatórias para a equipe).
+- **Equipe de agentes e memória:** `.claude/agents`, `/piloto`, `nucleo/`.
+- Integrações prontas e desligadas até haver credenciais: Resend, Web Push, Asaas, Anthropic.
+
+## Testes
+`npm run check`, `npm run test:db`, `npm run test:e2e` (precisa de `npm run db:start`). O CI roda os três.
 
 ## Pendências de configuração
-Projeto Supabase, variáveis de ambiente, templates de e-mail com `token_hash`, primeiro super_admin, preços dos planos, credenciais Resend/VAPID/Asaas, revisão jurídica dos textos LGPD. Ver `docs/SETUP.md`.
+Supabase na nuvem, modelos de e-mail, primeiro super_admin, preços, credenciais, revisão jurídica. Ver `docs/SETUP.md`.
 
-## Próxima etapa
-Etapa 5 — classificados, GPS/OBD. Antes disso: configurar Supabase e testar ponta a ponta.
+## Ressalvas conhecidas
+- Asaas e IA só testados com servidor falso; rastreador real e aparelho real não testados.
+- Hospedagem que limita o tamanho do envio (ex.: Vercel) exige envio direto ao Storage.
+- Duas contratações pagas em abas diferentes: a segunda é cancelada, mas o valor precisa de devolução manual (aparece no Admin).
+- Link assinado de arquivo emitido antes da exclusão da conta vale até expirar.

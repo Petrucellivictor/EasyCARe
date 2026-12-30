@@ -17,7 +17,7 @@
 9. Primeiro administrador: após criar sua conta, rode no SQL Editor
    `update public.profiles set platform_role = 'super_admin' where id = (select id from auth.users where email = 'seu@email');`
 
-Ambiente local: `supabase start` + `supabase db reset` (aplica migrations e o **seed de demonstração**, login `demo@easycare.local` / `Demo12345678`).
+Ambiente local (Docker ligado): `npm run db:start` + `npm run db:reset` (aplica migrations e o **seed de demonstração**, login `demo@easycare.local` / `Demo12345678`).
 
 ## 3. Variáveis de ambiente
 Copie `.env.example` para `.env.local` e preencha. Obrigatórias: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_APP_URL`.
@@ -27,7 +27,8 @@ Copie `.env.example` para `.env.local` e preencha. Obrigatórias: `NEXT_PUBLIC_S
 | E-mail (Resend) | `RESEND_API_KEY`, `EMAIL_FROM` (domínio verificado) | Alertas só no app; envio registrado como "ignorado" |
 | Push | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Botão de push mostra "não configurado" |
 | Pagamentos (Asaas) | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Planos visíveis, contratação desabilitada |
-| Criptografia (Classificados) | `DATA_ENCRYPTION_KEY` | Necessária só na Etapa 5 |
+| Criptografia (Classificados) | `DATA_ENCRYPTION_KEY` | Verificação de anúncio indisponível |
+| Assistente de IA | `ANTHROPIC_API_KEY` | Assistente aparece como ainda não disponível |
 
 ## 4. Job diário
 `vercel.json` agenda `GET /api/cron/maintenance` às 10:00 UTC (07:00 em Brasília). A Vercel envia `Authorization: Bearer $CRON_SECRET` automaticamente quando a variável `CRON_SECRET` existe. Em outro host, agende uma chamada equivalente (ou use `pg_cron` + `pg_net` no Supabase).
@@ -45,4 +46,6 @@ Copie `.env.example` para `.env.local` e preencha. Obrigatórias: `NEXT_PUBLIC_S
 
 ## 7. Verificação
 - `npm run check` (tipos, lint, testes unitários) e `npm run test:db` (PostgreSQL 16 local: migrations, RLS e regras).
+- `npm run test:e2e`: navegador contra o Supabase local.
+- Banco e aplicação sobem juntos: `decide_quote`, `confirm_checklist` e a página da OS dependem das migrations 0700 e 0900.
 - Fluxo manual: cadastro → confirmar e-mail → cadastrar veículo → configurar intervalo → registrar última troca → ver previsão → atualizar km → chamar o cron e ver a notificação.
