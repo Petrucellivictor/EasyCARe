@@ -1,7 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { canManage, getContext } from "@/lib/auth";
+import { getContext } from "@/lib/auth";
+import { vehicleAccess } from "@/lib/telemetry/access";
 import { dbErrorMessage } from "@/lib/validation";
 import { getVehicleOr404 } from "@/lib/vehicles";
 import { DEADLINE_KINDS, DEADLINE_KIND_LABEL } from "@/lib/deadlines";
@@ -23,8 +24,8 @@ function revalidate(vehicleId: string) {
 
 export async function createDeadline(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
-  if (!canManage(ctx.role)) return { error: "Seu papel nesta conta não permite cadastrar prazos." };
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
+  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return { error: "Seu papel nesta conta não permite cadastrar prazos." };
   const parsed = deadlineSchema.safeParse({
     kind: form.get("kind"), title: form.get("title") ?? undefined, due_on: form.get("due_on"),
     notes: form.get("notes") ?? undefined, document_id: form.get("document_id") ?? "",

@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { canLog, canManage, getContext } from "@/lib/auth";
+import { getContext } from "@/lib/auth";
+import { vehicleAccess } from "@/lib/telemetry/access";
 import { dbErrorMessage } from "@/lib/validation";
 import { getVehicleOr404, safeRecompute } from "@/lib/vehicles";
 import { isFillFuel } from "@/lib/fuel";
@@ -15,8 +16,8 @@ function parseDecimal(v: FormDataEntryValue | null): number {
 
 export async function createFuelLog(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
-  if (!canLog(ctx.role)) return { error: "Seu papel nesta conta não permite lançar abastecimentos." };
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
+  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).log) return { error: "Seu papel nesta conta não permite lançar abastecimentos." };
   const filledAt = String(form.get("filled_at") ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(filledAt)) return { error: "Informe a data do abastecimento." };
   if (filledAt > todayIso()) return { error: "A data não pode estar no futuro." };
@@ -43,8 +44,8 @@ export async function createFuelLog(vehicleId: string, _: ActionState, form: For
 
 export async function voidFuelLog(vehicleId: string, logId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
-  if (!canManage(ctx.role)) return { error: "Só quem gerencia a conta pode anular abastecimentos." };
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
+  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return { error: "Só quem gerencia a conta pode anular abastecimentos." };
   const reason = String(form.get("reason") ?? "").trim();
   if (reason.length < 5) return { error: "Explique o motivo em pelo menos 5 caracteres." };
   const { data, error } = await ctx.supabase.from("fuel_logs").update({ voided_at: new Date().toISOString(), void_reason: reason.slice(0, 300) })

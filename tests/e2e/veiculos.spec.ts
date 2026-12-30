@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { admin, br, catalogId, clientFor, createUser, createVehicle, day, login, must, uniquePlate, type TestUser } from "./support/db";
+import { addMember, admin, br, catalogId, clientFor, createUser, createVehicle, day, login, must, uniquePlate, type TestUser } from "./support/db";
 import { required } from "./support/env";
 import { PDF } from "./support/page";
 
@@ -294,5 +294,31 @@ test("exportação de dados e CSV trazem tudo, além das 1000 linhas por consult
   expect(csv).toContain("Por conta própria");
   const data = (await (await context.request.get("/api/me/export")).json()) as { maintenance_records: { id: string }[] };
   expect(new Set(data.maintenance_records.map((r) => r.id)).size).toBe(1205);
+  await context.close();
+});
+
+test("papel vale na conta dona do veículo, não na conta em uso", async ({ browser }) => {
+  const [owner, guest] = await Promise.all([createUser("dona-familia", { plan: "family" }), createUser("convidada")]);
+  await addMember(owner.orgId, guest, "manager");
+  const id = await createVehicle(owner);
+  const catalog = await catalogId("engine_oil");
+  await must(admin().from("maintenance_schedules").upsert({ vehicle_id: id, catalog_id: catalog, is_enabled: true, status: "not_configured" }, { onConflict: "vehicle_id,catalog_id" }).select("id"));
+  // A conta em uso é a pessoal, em que a convidada é titular.
+  const { page, context } = await login(browser, guest);
+  await page.goto(`/app/veiculos/${id}?aba=manutencoes`);
+  const toggle = page.getByRole("switch").first();
+  await expect(toggle).toBeVisible();
+  // Rebaixada para leitura com a página ainda aberta: o envio não pode valer.
+  await must(admin().from("organization_members").update({ role: "viewer" }).eq("org_id", owner.orgId).eq("user_id", guest.id).select("user_id"));
+  await toggle.click();
+  await page.waitForLoadState("networkidle");
+  const rows = await must(admin().from("maintenance_schedules").select("is_enabled").eq("vehicle_id", id));
+  expect((rows as { is_enabled: boolean }[]).every((r) => r.is_enabled)).toBe(true);
+  await page.goto(`/app/veiculos/${id}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  for (const name of ["Arquivar veículo", "Atualizar quilometragem"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Editar" })).toHaveCount(0);
+  await page.goto(`/app/veiculos/${id}/editar`);
+  await expect(page).toHaveURL(new RegExp(`/app/veiculos/${id}$`));
   await context.close();
 });
