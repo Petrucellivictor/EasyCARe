@@ -7,7 +7,7 @@ import { Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { ChatPanel } from "@/components/chat/ChatPanel";
-import { CHECKLIST_COLUMNS, checklistPaths, ChecklistView, type Checklist } from "@/components/workshop/ChecklistView";
+import { checklistPaths, ChecklistView, type Checklist } from "@/components/workshop/ChecklistView";
 import { ConfirmChecklist } from "@/components/workshop/ConfirmChecklist";
 import { PhotoStrip } from "@/components/workshop/PhotoStrip";
 import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "@/components/workshop/WarrantyList";
@@ -22,41 +22,44 @@ export const metadata: Metadata = { title: "Ordem de serviço" };
 
 interface So {
   id: string; number: number; status: ServiceOrderStatus; entry_km: number | null; requested_services: string | null; diagnosis: string | null;
-  recommended_services: string | null; estimated_completion: string | null; discount_cents: number; created_at: string; vehicle_id: string; appointment_id: string | null;
+  recommended_services: string | null; estimated_completion: string | null; created_at: string; vehicle_id: string; appointment_id: string | null;
   workshops: { id: string; name: string; phone: string | null } | null;
   vehicles: { org_id: string; make_name: string; model_name: string; model_year: number | null; plate: string | null; current_km: number } | null;
 }
+
+/** Resposta de `service_order_view`. */
+interface OrderView { quote: string; discount_cents: number; items: ServiceOrderItem[]; checklists: (Checklist & { fingerprint: string })[] }
 
 export default async function CustomerOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const ctx = await getContext();
-  // Antes do conteúdo, de propósito: se a oficina mexer enquanto a página carrega, a decisão é recusada em vez de valer para algo não visto.
-  const { data: prints } = await ctx.supabase.rpc("service_order_fingerprints", { p_so: id });
-  const seen = (prints ?? { quote: null, checklists: {} }) as { quote: string | null; checklists: Record<string, string> };
+  // Itens, desconto e checklist vêm com as impressões em uma só leitura: a decisão vale exatamente para o que está na tela.
+  const { data: viewData, error: viewError } = await ctx.supabase.rpc("service_order_view", { p_so: id });
+  if (viewError) throw new Error(viewError.message);
+  const view = viewData as OrderView | null;
+  if (!view) notFound();
   const { data } = await ctx.supabase.from("service_orders")
-    .select("id, number, status, entry_km, requested_services, diagnosis, recommended_services, estimated_completion, discount_cents, created_at, vehicle_id, appointment_id, workshops(id, name, phone), vehicles(org_id, make_name, model_name, model_year, plate, current_km)")
+    .select("id, number, status, entry_km, requested_services, diagnosis, recommended_services, estimated_completion, created_at, vehicle_id, appointment_id, workshops(id, name, phone), vehicles(org_id, make_name, model_name, model_year, plate, current_km)")
     .eq("id", id).maybeSingle();
   const so = data as unknown as So | null;
   if (!so || !so.vehicles || !ctx.memberships.some((m) => m.org_id === so.vehicles?.org_id)) notFound();
 
-  const [{ data: items }, { data: quotes }, { data: history }, { data: checklists }, { data: review }, { data: record }, { data: warranties }, { data: photos }] = await Promise.all([
-    ctx.supabase.from("service_order_items").select("*").eq("service_order_id", id).order("created_at"),
+  const [{ data: quotes }, { data: history }, { data: review }, { data: record }, { data: warranties }, { data: photos }] = await Promise.all([
     ctx.supabase.from("quote_approvals").select("id, decision, note, decided_at").eq("service_order_id", id).order("decided_at", { ascending: false }),
     ctx.supabase.from("service_order_status_history").select("id, to_status, created_at").eq("service_order_id", id).order("created_at", { ascending: false }),
-    ctx.supabase.from("checklists").select(CHECKLIST_COLUMNS).eq("service_order_id", id),
     ctx.supabase.from("reviews").select("id, rating, comment").eq("service_order_id", id).eq("author_id", ctx.user.id).maybeSingle(),
     ctx.supabase.from("maintenance_records").select("id").eq("service_order_id", id).maybeSingle(),
     ctx.supabase.from("warranties").select(WARRANTY_COLUMNS).eq("service_order_id", id).order("warranty_until"),
     so.appointment_id ? ctx.supabase.from("appointment_photos").select("path").eq("appointment_id", so.appointment_id).order("created_at") : Promise.resolve({ data: [] }),
   ]);
-  const itemList = (items ?? []) as ServiceOrderItem[];
+  const itemList = view.items;
   const pending = itemList.filter((i) => i.approval_status === "pending");
   // Itens ainda não recusados menos o desconto.
-  const quoteTotal = Math.max(0, itemList.filter((i) => i.approval_status !== "rejected").reduce((t, i) => t + itemTotalCents(i), 0) - so.discount_cents);
+  const quoteTotal = Math.max(0, itemList.filter((i) => i.approval_status !== "rejected").reduce((t, i) => t + itemTotalCents(i), 0) - view.discount_cents);
   const memberRole = ctx.memberships.find((m) => m.org_id === so.vehicles?.org_id)?.role;
   const decider = memberRole ? canManage(memberRole) : false;
-  const ckList = (checklists ?? []) as unknown as Checklist[];
+  const ckList = view.checklists;
   const problemPhotos = ((photos ?? []) as { path: string }[]).map((x) => x.path);
   const urls = await signWorkshopFiles(ctx.supabase, [...problemPhotos, ...checklistPaths(ckList)]);
   const guard = ((warranties ?? []) as unknown as WarrantyRow[]).map((g) => ({ ...g, currentKm: so.vehicles?.current_km ?? null }));
@@ -78,9 +81,9 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
             {pending.length > 0 && decider && !closed ? (
               <ActionForm action={decideQuote} submitLabel="Enviar decisão" pendingText="Enviando…">
                 <input type="hidden" name="so" value={so.id} />
-                <input type="hidden" name="seen" value={seen.quote ?? ""} />
+                <input type="hidden" name="seen" value={view.quote} />
                 <Notice tone="warn">Nenhum serviço é executado sem a sua aprovação. Desmarque o que não quiser fazer agora.</Notice>
-                <SoItemsTable items={itemList} discountCents={so.discount_cents} soId={so.id} selectable />
+                <SoItemsTable items={itemList} discountCents={view.discount_cents} soId={so.id} selectable />
                 <p className="flex justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm font-semibold"><span>Total se você aprovar tudo</span><span className="num">{formatBRL(quoteTotal)}</span></p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Decisão" htmlFor="decision">
@@ -95,7 +98,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
               </ActionForm>
             ) : (
               <>
-                <SoItemsTable items={itemList} discountCents={so.discount_cents} soId={so.id} />
+                <SoItemsTable items={itemList} discountCents={view.discount_cents} soId={so.id} />
                 {pending.length > 0 && !decider && <p className="mt-3 text-sm text-slate-600">Itens aguardando aprovação de um titular, administrador ou gestor da conta.</p>}
               </>
             )}
@@ -126,7 +129,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
               <div className="mb-1 flex items-center justify-between gap-2"><h2 className="font-bold">{CHECKLIST_KIND_LABEL[ck.kind]}</h2>
                 <Link href={`/app/agendamentos/os/${so.id}/documento/${ck.kind === "check_in" ? "recepcao" : "entrega"}`} className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">Documento</Link></div>
               <ChecklistView checklist={ck} urls={urls} />
-              {!ck.customer_confirmed_at && (receiver ? <ConfirmChecklist soId={so.id} checklistId={ck.id} seen={seen.checklists[ck.id] ?? ""} />
+              {!ck.customer_confirmed_at && (receiver ? <ConfirmChecklist soId={so.id} checklistId={ck.id} seen={ck.fingerprint} />
                 : <p className="mt-3 text-sm text-slate-600">Quem só visualiza a conta não confirma o checklist.</p>)}
             </Card>
           ))}

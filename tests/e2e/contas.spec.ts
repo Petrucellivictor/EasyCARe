@@ -157,7 +157,7 @@ test("exclusão funciona para conta com dados completos, e a sessão antiga não
   await must(api.from("chat_messages").insert({ conversation_id: chat, sender_id: person.id, kind: "text", body: SECRET }).select("id"));
   const item = await must(shop.from("service_order_items").insert({ service_order_id: so, kind: "labor", description: "Revisão", unit_price_cents: 10000 }).select("id").single<{ id: string }>());
   await must(shop.from("service_orders").update({ status: "awaiting_approval" }).eq("id", so).select("id"));
-  const prints = (await must(api.rpc("service_order_fingerprints", { p_so: so }))) as { quote: string };
+  const prints = (await must(api.rpc("service_order_view", { p_so: so }))) as { quote: string };
   expect((await api.rpc("decide_quote", { p_so: so, p_approved: [item.id], p_decision: "approved_all", p_fingerprint: prints.quote, p_note: SECRET })).error).toBeNull();
   for (const status of ["in_service", "completed"]) await must(shop.from("service_orders").update({ status }).eq("id", so).select("id"));
   expect((await shop.rpc("deliver_service_order", { p_so: so, p_exit_km: 40010 })).error).toBeNull();

@@ -61,8 +61,9 @@ select public.open_service_order(:'ws', :'v3', null, 10000, 'x') as so \gset
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'so', 'labor', 'Troca de óleo', 10000) returning id as a \gset
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents, part_brand) values (:'so', 'part', 'Embreagem', 50000, 'Sachs') returning id as b \gset
 select pg_temp.login('003');
-select public.service_order_fingerprints(:'so') ->> 'quote' as seen \gset
+select public.service_order_view(:'so') ->> 'quote' as seen \gset
 select pg_temp.assert(:'seen' = public.quote_fingerprint(:'so') and :'seen' ~ '^[0-9a-f]{64}$', 'mesma impressão na página e na decisão');
+select pg_temp.assert((select jsonb_array_length(x -> 'items') = 2 and x -> 'items' -> 0 ->> 'unit_price_cents' = '10000' and x -> 'discount_cents' = '0' from public.service_order_view(:'so') x), 'itens e impressão na mesma leitura');
 select pg_temp.login('002');
 select pg_temp.assert(public.quote_fingerprint(:'so') = :'seen', 'a impressão não depende de quem lê');
 update public.service_order_items set unit_price_cents = case id when :'a' then 50000 else 10000 end where service_order_id = :'so';
@@ -101,7 +102,7 @@ select pg_temp.login('002');
 insert into public.checklists(service_order_id, kind, km) values (:'so', 'check_in', 10000) returning id as ck \gset
 insert into public.checklist_items(checklist_id, section, label, status) values (:'ck', 'Lataria', 'Porta', 'ok') returning id as ci \gset
 select pg_temp.login('003');
-select public.service_order_fingerprints(:'so') -> 'checklists' ->> :'ck' as seen \gset
+select public.service_order_view(:'so') -> 'checklists' -> 0 ->> 'fingerprint' as seen \gset
 select pg_temp.login('002');
 update public.checklist_items set status = 'damaged', note = 'amassado já existia' where id = :'ci';
 select pg_temp.login('003');

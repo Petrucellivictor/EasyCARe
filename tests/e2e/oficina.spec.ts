@@ -117,7 +117,7 @@ test("do pedido de horário à avaliação, com aprovação parcial do orçament
 
   await c.page.reload();
   const canvas = c.page.getByRole("img", { name: /Área para assinar/ });
-  await canvas.scrollIntoViewIfNeeded();
+  await canvas.hover();
   const box = (await canvas.boundingBox())!;
   await c.page.mouse.move(box.x + 30, box.y + 60);
   await c.page.mouse.down();
@@ -251,9 +251,8 @@ test("preços trocados entre itens, com o mesmo total, também pedem nova confer
   await must(api.from("checklist_items").update({ status: "damaged", note: "Amassado" }).eq("id", door.id).select("id"));
   const canvas = page.getByRole("img", { name: /Área para assinar/ });
   const sign = async () => {
-    await canvas.scrollIntoViewIfNeeded();
+    await canvas.hover({ position: { x: 30, y: 60 } }); // espera a tela parar de se mexer
     const box = (await canvas.boundingBox())!;
-    await page.mouse.move(box.x + 30, box.y + 60);
     await page.mouse.down();
     for (let i = 1; i <= 14; i++) await page.mouse.move(box.x + 30 + i * 12, box.y + 60 + (i % 2 ? 25 : -20));
     await page.mouse.up();
