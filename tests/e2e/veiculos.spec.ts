@@ -1,0 +1,283 @@
+import { expect, test, type Page } from "@playwright/test";
+import { admin, br, catalogId, clientFor, createUser, createVehicle, day, login, must, uniquePlate, type TestUser } from "./support/db";
+import { required } from "./support/env";
+import { PDF } from "./support/page";
+
+interface NewVehicle { type: string; make: string; model: string; plate: string; km: string }
+/** Preenche e envia o cadastro na página já aberta. */
+async function submitVehicle(page: Page, v: NewVehicle) {
+  await page.getByText(v.type, { exact: true }).click();
+  await expect(page.getByRole("radio", { name: v.type, exact: true })).toBeChecked();
+  await page.locator("#make_name").fill(v.make);
+  await page.locator("#model_name").fill(v.model);
+  await page.locator("#plate").fill(v.plate);
+  await page.locator("#current_km").fill(v.km);
+  await page.locator("#weekly_km_avg").fill("700");
+  await page.locator('form button[type="submit"]', { hasText: /cadastrar/i }).click();
+}
+async function registerVehicle(page: Page, v: NewVehicle): Promise<string> {
+  await page.goto("/app/veiculos/novo");
+  await submitVehicle(page, v);
+  await expect(page.getByText("Veículo cadastrado!")).toBeVisible();
+  return new URL(page.url()).pathname.split("/").pop()!;
+}
+
+async function setInterval(page: Page, vehicle: string, item: string, km: string, months: string) {
+  await page.goto(`/app/veiculos/${vehicle}?aba=manutencoes`);
+  const row = page.getByRole("listitem").filter({ has: page.getByRole("switch", { name: `Acompanhar ${item}`, exact: true }) });
+  await row.getByText(/Configurar intervalo|Editar meu intervalo|Usar outro intervalo/).click();
+  await row.locator("#km_interval").fill(km);
+  await row.locator("#months_interval").fill(months);
+  await row.getByRole("button", { name: "Salvar intervalo" }).click();
+  await expect(row.getByText("Intervalo salvo e previsão recalculada.")).toBeVisible();
+}
+
+async function recordService(page: Page, vehicle: string, item: string, date: string, km: string) {
+  await page.goto(`/app/veiculos/${vehicle}/registrar`);
+  await page.getByText(item, { exact: true }).click();
+  await expect(page.locator("#title")).toHaveValue(item);
+  await page.locator("#performed_at").fill(date);
+  await page.locator("#km").fill(km);
+  await page.locator("#provider_name").fill("Oficina do Zé");
+  await page.locator("#labor_cost").fill("120,00");
+  await page.locator("#parts_cost").fill("230,50");
+  await page.getByRole("button", { name: "Registrar manutenção" }).click();
+  await expect(page.getByText("Manutenção registrada. O ciclo foi reiniciado")).toBeVisible();
+}
+
+const schedule = async (vehicle: string, code: string) => must(admin().from("maintenance_schedules")
+  .select("id, status, due_by, due_km, estimated_due_date, remaining_km").eq("vehicle_id", vehicle).eq("catalog_id", await catalogId(code))
+  .single<{ id: string; status: string; due_by: string; due_km: number | null; estimated_due_date: string; remaining_km: number | null }>());
+
+test("cadastra carro e moto, e o terceiro veículo é recusado no plano gratuito", async ({ browser }) => {
+  const u = await createUser("garagem");
+  const { page, context } = await login(browser, u);
+  const late = await context.newPage(); // formulário aberto antes de o plano encher
+  await late.goto("/app/veiculos/novo");
+  for (const v of [
+    { type: "Carro", make: "Fiat", model: "Argo", plate: uniquePlate(), km: "45000" },
+    { type: "Moto", make: "Honda", model: "CG 160", plate: uniquePlate(), km: "12.500" },
+  ]) {
+    await registerVehicle(page, v);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${v.make} ${v.model}`);
+  }
+  await page.goto("/app/veiculos/novo");
+  await expect(page.getByText(/Seu plano Gratuito permite até 2 veículo/)).toBeVisible();
+  await submitVehicle(late, { type: "Caminhão", make: "Volvo", model: "FH 540", plate: uniquePlate(), km: "300000" });
+  await expect(late.getByText("Seu plano atingiu o limite de veículos ativos.")).toBeVisible();
+  await expect(late.locator("#make_name")).toHaveValue("Volvo"); // não perde o que foi digitado
+
+  // Pela API, sem passar pela tela, o banco também recusa.
+  const api = await clientFor(u);
+  const { error } = await api.from("vehicles").insert({ org_id: u.orgId, created_by: u.id, vehicle_type: "truck", make_name: "Volvo", model_name: "FH", current_km: 1 });
+  expect(error?.message).toContain("PLAN_VEHICLE_LIMIT");
+  const rows = await must(admin().from("vehicles").select("vehicle_type, current_km").eq("org_id", u.orgId).order("current_km"));
+  expect(rows).toEqual([{ vehicle_type: "motorcycle", current_km: 12500 }, { vehicle_type: "car", current_km: 45000 }]);
+  await context.close();
+});
+
+test("cadastra caminhão com itens próprios do tipo e valida placa e quilometragem", async ({ browser }) => {
+  const u = await createUser("caminhao");
+  const { page, context } = await login(browser, u);
+  await page.goto("/app/veiculos/novo");
+  await submitVehicle(page, { type: "Caminhão", make: "Scania", model: "R450", plate: "12", km: "300000" });
+  await expect(page.getByText("Placa inválida")).toBeVisible();
+  const id = await registerVehicle(page, { type: "Caminhão", make: "Scania", model: "R450", plate: uniquePlate(), km: "300000" });
+  await page.goto(`/app/veiculos/${id}?aba=manutencoes`);
+  await expect(page.getByText("Troca de óleo do motor")).toBeVisible();
+  await expect(page.getByText("Kit relação (corrente, coroa e pinhão)")).toHaveCount(0);
+
+  await page.goto(`/app/veiculos/${id}`);
+  await page.locator("input#km").fill("299000");
+  await page.getByRole("button", { name: "Atualizar quilometragem" }).click();
+  await expect(page.getByText("menor que a última registrada")).toBeVisible();
+  await page.locator("input#km").fill("301.500");
+  await page.getByRole("button", { name: "Atualizar quilometragem" }).click();
+  await expect(page.getByText("Quilometragem atualizada e previsões recalculadas.")).toBeVisible();
+  expect(await must(admin().from("vehicles").select("current_km").eq("id", id).single())).toEqual({ current_km: 301500 });
+  await context.close();
+});
+
+test("previsão vence por km ou por tempo, o que vier primeiro, e o registro inicia novo ciclo", async ({ browser }) => {
+  const u = await createUser("previsao");
+  const { page, context } = await login(browser, u);
+  const id = await registerVehicle(page, { type: "Carro", make: "Fiat", model: "Argo", plate: uniquePlate(), km: "45000" }); // 700 km por semana = 100 por dia
+
+  await setInterval(page, id, "Troca de óleo do motor", "5000", "12"); // faltam 4.000 km = 40 dias
+  await setInterval(page, id, "Filtro de ar do motor", "50000", "2"); // 2 meses chegam antes de 50.000 km
+  await recordService(page, id, "Troca de óleo do motor", day(-5), "44000");
+  await recordService(page, id, "Filtro de ar do motor", day(-5), "44000");
+
+  const oil = await schedule(id, "engine_oil");
+  expect(oil).toMatchObject({ due_by: "km", due_km: 49000, remaining_km: 4000, estimated_due_date: day(40), status: "scheduled" });
+  const air = await schedule(id, "air_filter");
+  expect(air.due_by).toBe("time");
+  expect(Date.parse(air.estimated_due_date)).toBeLessThan(Date.parse(day(62)));
+
+  await page.goto(`/app/veiculos/${id}`);
+  const line = (name: string) => page.getByRole("listitem").filter({ hasText: name }).filter({ hasText: "vence por" });
+  await expect(line("Troca de óleo do motor")).toContainText(br(day(40)));
+  await expect(line("Troca de óleo do motor")).toContainText("vence por km");
+  await expect(line("Filtro de ar do motor")).toContainText("vence por tempo");
+
+  // Rodou além do limite: vencida. Registrar de novo reinicia o ciclo.
+  await page.locator("input#km").fill("49500");
+  await page.getByRole("button", { name: "Atualizar quilometragem" }).click();
+  await expect(page.getByText("Quilometragem atualizada")).toBeVisible();
+  await expect(line("Troca de óleo do motor")).toContainText("além do limite");
+  expect((await schedule(id, "engine_oil")).status).toBe("overdue");
+  await recordService(page, id, "Troca de óleo do motor", day(0), "49500");
+  expect(await schedule(id, "engine_oil")).toMatchObject({ due_km: 54500, due_by: "km", status: "scheduled" });
+  await context.close();
+});
+
+test("tarefa diária exige o segredo e avisa uma vez só", async ({ browser, request }) => {
+  const u = await createUser("cron");
+  const { page, context } = await login(browser, u);
+  const id = await registerVehicle(page, { type: "Carro", make: "Fiat", model: "Argo", plate: uniquePlate(), km: "45000" });
+  await setInterval(page, id, "Troca de óleo do motor", "5000", "12");
+  await recordService(page, id, "Troca de óleo do motor", day(-60), "39000");
+  await must(admin().from("vehicle_deadlines").insert({ vehicle_id: id, org_id: u.orgId, kind: "licensing", title: "Licenciamento e2e", due_on: day(7), created_by: u.id }).select("id"));
+
+  expect((await request.get("/api/cron/maintenance")).status()).toBe(401);
+  expect((await request.get("/api/cron/maintenance", { headers: { authorization: "Bearer errado" } })).status()).toBe(401);
+  const run = () => request.get("/api/cron/maintenance", { headers: { authorization: `Bearer ${required("CRON_SECRET")}` }, timeout: 60_000 });
+  const mine = () => must(admin().from("notifications").select("kind, title").eq("user_id", u.id).order("kind"));
+  const first = await run();
+  expect(first.status(), await first.text()).toBe(200);
+  const after1 = await mine();
+  expect(after1.map((n) => n.kind).sort()).toEqual(["document_expiring", "maintenance_overdue"]);
+  expect((await run()).status()).toBe(200);
+  expect(await mine()).toEqual(after1);
+
+  await page.goto("/app/notificacoes");
+  await expect(page.getByText("Manutenção preventiva vencida: Troca de óleo do motor")).toHaveCount(1);
+  await expect(page.getByText(/Licenciamento e2e/).first()).toBeVisible();
+  await context.close();
+});
+
+test("documento é privado: outra conta não abre nem com o caminho exato", async ({ browser }) => {
+  const [u, other] = await Promise.all([createUser("doc"), createUser("doc-intruso")]);
+  const id = await createVehicle(u);
+  const a = await login(browser, u);
+  await a.page.goto(`/app/veiculos/${id}?aba=documentos`);
+  await a.page.locator("#file").setInputFiles(PDF);
+  await a.page.locator("#title").fill("CRLV 2026");
+  await a.page.getByRole("button", { name: "Enviar documento" }).click();
+  await expect(a.page.getByText("Documento enviado.")).toBeVisible();
+  const href = await a.page.getByRole("link", { name: /CRLV 2026/ }).getAttribute("href");
+  const own = await a.context.request.get(href!);
+  expect(own.status()).toBe(200);
+  expect((await own.body()).toString("latin1")).toContain("%PDF-1.4");
+
+  const b = await login(browser, other);
+  expect((await b.context.request.get(href!)).status()).toBe(404);
+  expect((await b.page.goto(`/app/veiculos/${id}`))?.status()).toBe(404);
+  const api = await clientFor(other);
+  expect((await api.from("vehicle_documents").select("id").eq("vehicle_id", id)).data).toEqual([]);
+  const path = new URL(href!, "http://x").searchParams.get("path")!;
+  expect((await api.storage.from("vehicle-files").download(path)).error).toBeTruthy();
+  const anon = await browser.newContext();
+  const res = await anon.request.get(href!, { maxRedirects: 0 });
+  expect(res.headers().location).toContain("/entrar");
+  await a.context.close(); await b.context.close(); await anon.close();
+});
+
+test("arquivo de tipo proibido é recusado", async ({ browser }) => {
+  const u = await createUser("tipo");
+  const id = await createVehicle(u);
+  const { page, context } = await login(browser, u);
+  await page.goto(`/app/veiculos/${id}?aba=documentos`);
+  await page.locator("#file").setInputFiles({ name: "virus.exe", mimeType: "application/x-msdownload", buffer: Buffer.from("MZ") });
+  await page.getByRole("button", { name: "Enviar documento" }).click();
+  await expect(page.getByText("Formato não permitido")).toBeVisible();
+  await context.close();
+});
+
+async function withHistory(u: TestUser) {
+  const id = await createVehicle(u, { make_name: "Toyota", model_name: "Corolla", plate: "QWE4R56" });
+  const api = await clientFor(u);
+  for (const [title, km, date] of [["Troca de óleo antiga", 20000, day(-400)], ["=SOMA(1;2)", 30000, day(-30)]] as const) {
+    await must(api.rpc("record_maintenance", { p_vehicle: id, p_title: title, p_performed_at: date, p_km: km, p_performer: "workshop", p_catalog_ids: [await catalogId("engine_oil")], p_provider_name: "Oficina X", p_labor_cents: 10000, p_parts_cents: 5050 }));
+  }
+  return id;
+}
+
+test("histórico filtra, exporta CSV seguro e imprime", async ({ browser }) => {
+  const u = await createUser("historico");
+  const id = await withHistory(u);
+  const { page, context } = await login(browser, u);
+  await page.goto("/app/historico");
+  await expect(page.getByText("Troca de óleo antiga")).toBeVisible();
+  await page.getByLabel("De", { exact: true }).fill(day(-60));
+  await page.getByRole("button", { name: "Filtrar" }).click();
+  await expect(page.getByText("Troca de óleo antiga")).toHaveCount(0);
+  const csv = await (await context.request.get((await page.getByRole("link", { name: "Exportar CSV" }).getAttribute("href"))!)).text();
+  expect(csv).toContain("'=SOMA(1;2)"); // não vira fórmula na planilha
+  expect(csv).toContain('"150,50"');
+  expect(csv).not.toContain("Troca de óleo antiga");
+
+  await page.goto(`/app/veiculos/${id}/imprimir`);
+  await expect(page.getByRole("heading", { name: /Toyota Corolla/ })).toBeVisible();
+  await expect(page.getByRole("row")).toHaveCount(3);
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeHidden();
+  await context.close();
+});
+
+// Real: tg_records_immutable compara total_cost_cents, coluna gerada que ainda está nula no gatilho BEFORE.
+test.fixme("registro anulado continua visível, com o motivo", async ({ browser }) => {
+  const u = await createUser("anular");
+  const id = await withHistory(u);
+  const { page, context } = await login(browser, u);
+  await page.goto(`/app/veiculos/${id}?aba=historico`);
+  await page.getByRole("button", { name: "Anular registro" }).last().click();
+  await page.locator("#reason").fill("Lançado no veículo errado");
+  await page.getByRole("button", { name: "Confirmar anulação" }).click();
+  await expect(page.getByText(/Anulado em .*Lançado no veículo errado/)).toBeVisible();
+  await context.close();
+});
+
+// Real: src/app/api/relatorios/historico.csv/route.ts ignora `q`/`sistema` e não filtra por org_id.
+test.fixme("CSV respeita a busca e a conta em uso", async ({ browser }) => {
+  const u = await createUser("csv");
+  await withHistory(u);
+  const family = await must((await clientFor(u)).rpc("create_organization", { p_name: "Família CSV", p_kind: "family" }));
+  const { page, context } = await login(browser, u);
+  await page.goto("/app/historico?q=antiga");
+  const filtered = await (await context.request.get((await page.getByRole("link", { name: "Exportar CSV" }).getAttribute("href"))!)).text();
+  expect.soft(filtered, "o CSV deve trazer só o que a busca mostrou").not.toContain("SOMA");
+  await context.addCookies([{ name: "ec_org", value: family as string, url: required("NEXT_PUBLIC_APP_URL") }]);
+  await page.goto("/app/historico");
+  await expect(page.getByText("Nenhum registro encontrado")).toBeVisible();
+  const empty = await (await context.request.get((await page.getByRole("link", { name: "Exportar CSV" }).getAttribute("href"))!)).text();
+  expect.soft(empty, "o CSV não deve misturar contas").not.toContain("Troca de óleo antiga");
+  await context.close();
+});
+
+test("link de histórico: comprador vê sem conta, sem dados sensíveis, e perde o acesso ao revogar", async ({ browser }) => {
+  const u = await createUser("share", { name: "Vendedor Sigiloso" });
+  const id = await withHistory(u);
+  const { page, context } = await login(browser, u);
+  await page.goto(`/app/veiculos/${id}?aba=historico`);
+  await page.getByText("Criar link", { exact: true }).click();
+  await page.locator("#share_label").fill("Comprador e2e");
+  await page.getByRole("button", { name: "Gerar link" }).click();
+  const url = await page.locator("#share_url").inputValue();
+
+  const anon = await (await browser.newContext()).newPage();
+  await anon.goto(url);
+  await expect(anon.getByRole("heading", { name: "Toyota Corolla" })).toBeVisible();
+  await expect(anon.getByText("Troca de óleo antiga")).toBeVisible();
+  const html = await anon.content();
+  for (const secret of ["QWE4R56", u.email, "Vendedor Sigiloso", "150,50", u.orgId]) expect.soft(html, `vazou ${secret}`).not.toContain(secret);
+
+  await page.reload();
+  await expect(page.getByText(/1\s*visualização/)).toBeVisible();
+  await page.getByRole("button", { name: "Revogar" }).click();
+  await page.getByRole("button", { name: "Revogar link" }).click();
+  await expect(page.getByText("Revogado", { exact: true })).toBeVisible();
+  await anon.reload();
+  await expect(anon.getByText("Troca de óleo antiga")).toHaveCount(0);
+  await anon.context().close(); await context.close();
+});

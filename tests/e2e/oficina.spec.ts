@@ -1,0 +1,203 @@
+import { expect, test, type Page } from "@playwright/test";
+import { admin, catalogId, clientFor, createUser, createVehicle, login, must } from "./support/db";
+import { PNG } from "./support/page";
+import { createWorkshop } from "./support/workshop";
+
+async function pickSlot(page: Page) {
+  const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Enviar pedido" }) });
+  await expect(form.getByText("Buscando horários…")).toHaveCount(0);
+  await form.getByRole("group", { name: "Escolha o dia" }).getByRole("button", { disabled: false }).nth(1).click();
+  await form.getByRole("button", { name: /^\d{2}:\d{2}$/ }).nth(2).click();
+}
+
+test("oficina se cadastra, fica fora da busca e entra depois da aprovação", async ({ browser }) => {
+  const [owner, boss, customer] = await Promise.all([createUser("of-dona"), createUser("of-admin", { staff: "admin" }), createUser("of-cliente")]);
+  const name = `Mecânica ${owner.id.slice(0, 8)}`;
+  const a = await login(browser, owner);
+  await a.page.goto("/app/oficina/cadastro");
+  await a.page.locator("#name").fill(name);
+  await a.page.locator("#cnpj").fill("123");
+  await a.page.locator("#city").fill("Campinas");
+  await a.page.locator("#state").fill("sp");
+  await a.page.getByLabel("Carro", { exact: true }).check();
+  await a.page.getByRole("button", { name: "Enviar cadastro para análise" }).click();
+  await expect(a.page.getByText("CNPJ deve ter 14 dígitos.")).toBeVisible();
+  await expect(a.page.getByLabel("Carro", { exact: true })).toBeChecked();
+  await a.page.locator("#cnpj").fill("");
+  await a.page.getByRole("button", { name: "Enviar cadastro para análise" }).click();
+  await expect(a.page).toHaveURL(/\/app\/oficina\?nova=1/);
+  const { id } = await must(admin().from("workshops").select("id, status").eq("name", name).single<{ id: string; status: string }>());
+
+  // A própria oficina não consegue se aprovar.
+  await (await clientFor(owner)).from("workshops").update({ status: "approved" }).eq("id", id);
+  expect(await must(admin().from("workshops").select("status").eq("id", id).single())).toEqual({ status: "pending" });
+
+  const c = await login(browser, customer);
+  expect((await c.page.goto(`/app/oficinas/${id}`))?.status()).toBe(404);
+  const b = await login(browser, boss);
+  await b.page.goto("/admin/oficinas");
+  await b.page.getByRole("button", { name: "Aprovar" }).and(b.page.locator(`form:has(input[value="${id}"]) button`)).click();
+  await expect(b.page.locator(`input[value="${id}"]`)).toHaveCount(0);
+  expect((await c.page.goto(`/app/oficinas/${id}`))?.status()).toBe(200);
+  await c.page.goto(`/app/oficinas?q=${encodeURIComponent(name)}`);
+  await expect(c.page.getByText(name).first()).toBeVisible();
+  for (const x of [a, b, c]) await x.context.close();
+});
+
+test("do pedido de horário à avaliação, com aprovação parcial do orçamento", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const [{ owner, id, name }, customer] = await Promise.all([createWorkshop("os"), createUser("os-cliente", { name: "Paula Cliente" })]);
+  const vehicle = await createVehicle(customer, { make_name: "Hyundai", model_name: "HB20", current_km: 52000 });
+  const c = await login(browser, customer);
+  const w = await login(browser, owner);
+
+  // Cliente pede horário
+  await c.page.goto(`/app/oficinas/${id}`);
+  await c.page.getByRole("checkbox", { name: /Troca de óleo/ }).check();
+  await pickSlot(c.page);
+  await c.page.locator("#description").fill("Barulho ao frear");
+  await c.page.getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(c.page.getByText("Pedido enviado.")).toBeVisible();
+
+  // Oficina confirma e abre a OS
+  await w.page.goto("/app/oficina/solicitacoes");
+  await expect(w.page.getByText("Barulho ao frear")).toBeVisible();
+  await w.page.getByRole("button", { name: "Confirmar horário" }).click();
+  await expect(w.page.getByText("Barulho ao frear")).toHaveCount(0);
+  await w.page.goto("/app/oficina/agenda");
+  await w.page.getByRole("link", { name: "Receber veículo e abrir OS" }).click();
+  await w.page.locator("#entry_km").fill("52.100");
+  await w.page.getByRole("button", { name: "Abrir OS" }).click();
+  await expect(w.page).toHaveURL(/\/app\/oficina\/os\/[0-9a-f-]{36}$/);
+  const so = w.page.url().split("/").pop()!;
+
+  // Orçamento com dois itens
+  const addItem = async (description: string, price: string, catalog?: string) => {
+    const box = w.page.locator("details").filter({ hasText: "Adicionar item" });
+    if (!(await box.evaluate((d) => (d as HTMLDetailsElement).open))) await box.locator("summary").click();
+    if (catalog) await box.locator("#catalog_id").selectOption(catalog);
+    await box.locator("#description").fill(description);
+    await box.locator("#unit_price").fill(price);
+    await box.getByRole("button", { name: "Adicionar ao orçamento" }).click();
+    await expect(w.page.getByRole("cell", { name: new RegExp(description) }).first()).toBeVisible();
+    await expect(box.locator("#description")).toHaveValue(""); // o formulário se limpa antes do próximo item
+  };
+  await addItem("Óleo 5W30", "180,00", await catalogId("engine_oil"));
+  await addItem("Limpeza de bicos", "350,00");
+  const setStatus = async (value: string, label: string) => {
+    await w.page.locator("#status").selectOption(value);
+    await w.page.getByRole("button", { name: "Atualizar status" }).click();
+    await expect(w.page.locator("h1").locator("..").locator("..").getByText(label, { exact: true })).toBeVisible();
+    await w.page.reload(); // o formulário volta ao padrão após salvar; recarregar evita disputar com isso
+  };
+  await setStatus("awaiting_approval", "Aguardando aprovação");
+
+  // Sem aprovação ninguém executa
+  await w.page.locator("#status").selectOption("in_service");
+  await w.page.getByRole("button", { name: "Atualizar status" }).click();
+  await expect(w.page.getByText("Nenhum serviço pode ser executado sem aprovação.")).toBeVisible();
+
+  // Cliente aprova só um item
+  await c.page.goto(`/app/agendamentos/os/${so}`);
+  await c.page.getByRole("checkbox", { name: "Aprovar Limpeza de bicos" }).uncheck();
+  await c.page.getByRole("button", { name: "Enviar decisão" }).click();
+  await expect(c.page.getByRole("row", { name: /Limpeza de bicos/ })).toContainText("Não aprovado");
+  const items = await must(admin().from("service_order_items").select("description, approval_status").eq("service_order_id", so).order("description"));
+  expect(items).toEqual([{ description: "Limpeza de bicos", approval_status: "rejected" }, { description: "Óleo 5W30", approval_status: "approved" }]);
+
+  // Checklist de entrada com foto e assinatura do cliente
+  await w.page.reload();
+  await w.page.getByText("Preencher checklist").first().click();
+  const checklist = w.page.locator("form").filter({ has: w.page.locator('input[name="kind"][value="check_in"]') });
+  await checklist.locator("#fuel-check_in").fill("50");
+  await checklist.getByLabel("Teto e capô", { exact: true }).selectOption("damaged");
+  await checklist.locator('input[type="file"][name="p:Externo::0"]').setInputFiles(PNG);
+  await checklist.getByRole("button", { name: "Salvar checklist" }).click();
+  await expect(w.page.getByText("Editar checklist")).toBeVisible();
+
+  await c.page.reload();
+  const canvas = c.page.getByRole("img", { name: /Área para assinar/ });
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  await c.page.mouse.move(box.x + 30, box.y + 60);
+  await c.page.mouse.down();
+  for (let i = 1; i <= 14; i++) await c.page.mouse.move(box.x + 30 + i * 12, box.y + 60 + (i % 2 ? 25 : -20));
+  await c.page.mouse.up();
+  await c.page.getByRole("button", { name: "Assinar e confirmar" }).click();
+  await expect(canvas).toHaveCount(0);
+  const ck = await must(admin().from("checklists").select("customer_confirmed_by, checklist_items(label, status)").eq("service_order_id", so).single<{ customer_confirmed_by: string; checklist_items: { label: string; status: string }[] }>());
+  expect(ck.customer_confirmed_by).toBe(customer.id);
+  expect(ck.checklist_items.find((i) => i.label === "Teto e capô")?.status).toBe("damaged");
+
+  // Execução e entrega
+  await w.page.reload();
+  await expect(w.page.getByText("Editar checklist")).toHaveCount(0);
+  await setStatus("in_service", "Em execução");
+  await setStatus("completed", "Serviço concluído");
+  await w.page.locator("#exit_km").fill("52110");
+  await w.page.getByRole("button", { name: "Confirmar entrega" }).click();
+  await expect(w.page.getByText("OS encerrada.")).toBeVisible();
+
+  // Histórico recebeu só o aprovado, com o valor certo e o novo km
+  const record = await must(admin().from("maintenance_records").select("total_cost_cents, km, performer_type").eq("service_order_id", so).single());
+  expect(record).toEqual({ total_cost_cents: 18000, km: 52110, performer_type: "workshop" });
+  await c.page.goto(`/app/veiculos/${vehicle}?aba=historico`);
+  await expect(c.page.getByText(name).first()).toBeVisible();
+
+  // Avaliação, uma vez
+  await c.page.goto(`/app/agendamentos/os/${so}`);
+  await c.page.getByText("4★").click();
+  await c.page.locator("#comment").fill("Atendimento rápido e claro.");
+  await c.page.getByRole("button", { name: "Enviar avaliação" }).click();
+  await expect(c.page.getByText("Sua nota: ★★★★")).toBeVisible();
+  await c.page.goto(`/app/oficinas/${id}`);
+  await expect(c.page.getByText("Atendimento rápido e claro.")).toBeVisible();
+  const again = await (await clientFor(customer)).from("reviews").insert({ workshop_id: id, author_id: customer.id, service_order_id: so, rating: 1 });
+  expect(again.error).toBeTruthy();
+  await c.context.close(); await w.context.close();
+});
+
+test("outra oficina e outro cliente não abrem a OS", async ({ browser }) => {
+  const [ws, rival, customer, stranger] = await Promise.all([createWorkshop("os-a"), createWorkshop("os-b"), createUser("os-c"), createUser("os-d")]);
+  const vehicle = await createVehicle(customer);
+  await must(admin().from("vehicle_access_grants").insert({ vehicle_id: vehicle, workshop_id: ws.id, scope: "basic", granted_by: customer.id }).select("id"));
+  const so = (await must((await clientFor(ws.owner)).rpc("open_service_order", { p_ws: ws.id, p_vehicle: vehicle, p_appointment: null, p_entry_km: 40000, p_requested: "Revisão" }))) as string;
+  const r = await login(browser, rival.owner);
+  expect((await r.page.goto(`/app/oficina/os/${so}`))?.status()).toBe(404);
+  const s = await login(browser, stranger);
+  expect((await s.page.goto(`/app/agendamentos/os/${so}`))?.status()).toBe(404);
+  // Sem autorização do dono, a oficina não abre OS.
+  const other = await createVehicle(stranger);
+  const { error } = await (await clientFor(ws.owner)).rpc("open_service_order", { p_ws: ws.id, p_vehicle: other, p_appointment: null, p_entry_km: 1, p_requested: null });
+  expect(error?.message).toContain("NO_VEHICLE_GRANT");
+  await r.context.close(); await s.context.close();
+});
+
+test("conversa chega ao vivo nos dois lados e marca como lida", async ({ browser }) => {
+  const [{ owner, id, name }, customer] = await Promise.all([createWorkshop("chat"), createUser("chat-cliente", { name: "Joana Chat" })]);
+  const vehicle = await createVehicle(customer);
+  const start = new Date(Date.now() + 2 * 86_400_000); start.setUTCMinutes(0, 0, 0);
+  await must((await clientFor(customer)).from("appointments").insert({ vehicle_id: vehicle, org_id: customer.orgId, workshop_id: id, requested_by: customer.id, requested_start: start.toISOString(), contact_name: "Joana Chat" }).select("id"));
+  const c = await login(browser, customer);
+  const w = await login(browser, owner);
+  await c.page.goto("/app/agendamentos");
+  await c.page.getByRole("button", { name: "Conversar" }).click();
+  await expect(c.page).toHaveURL(/\/app\/chat\/[0-9a-f-]{36}/);
+  await expect(c.page.locator('[data-connection="live"]')).toBeVisible({ timeout: 15_000 });
+  await expect(c.page.getByRole("heading", { name })).toBeVisible();
+  await w.page.goto(`/app/oficina/conversas/${c.page.url().split("/").pop()}`);
+  await expect(w.page.locator('[data-connection="live"]')).toBeVisible({ timeout: 15_000 });
+
+  await c.page.getByLabel("Mensagem", { exact: true }).fill("Posso levar o carro às 9h?");
+  await c.page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await expect(w.page.getByRole("log").getByText("Posso levar o carro às 9h?")).toBeVisible({ timeout: 5_000 });
+  await w.page.getByLabel("Mensagem", { exact: true }).fill("Pode sim, até lá!");
+  await w.page.getByLabel("Mensagem", { exact: true }).press("Enter");
+  await expect(c.page.getByRole("log").getByText("Pode sim, até lá!")).toBeVisible({ timeout: 5_000 });
+  await expect(w.page.getByText(/Lida às/)).toBeVisible();
+  await expect(c.page.getByRole("log").getByText("Pode sim, até lá!")).toHaveCount(1); // sem duplicar
+
+  const intruder = await login(browser, await createUser("chat-intruso"));
+  expect((await intruder.page.goto(new URL(c.page.url()).pathname))?.status()).toBe(404);
+  for (const x of [c, w, intruder]) await x.context.close();
+});
