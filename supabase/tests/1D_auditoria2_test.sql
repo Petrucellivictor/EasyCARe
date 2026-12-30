@@ -314,6 +314,14 @@ do $$ declare r record; v_n bigint; begin
   end loop;
 end $$;
 select count(*) as recs, sum(total_cost_cents) as cost from public.maintenance_records where vehicle_id = :'v' \gset
+-- contratação enviada ao gateway e ainda sem resposta segura a exclusão (tabela da migration 0800, quando existir)
+select set_config('aud2.org', :'org', false);
+do $$ begin
+  if to_regclass('public.gateway_checkout_intents') is null then return; end if;
+  execute 'insert into public.gateway_checkout_intents(org_id, plan_id, billing_cycle, amount_cents, gateway_customer_id) select $1, id, ''monthly'', 100, ''cus_aud2'' from public.subscription_plans where code = ''family''' using current_setting('aud2.org')::uuid;
+  perform pg_temp.expect_error($q$select public.anonymize_user(pg_temp.uid('001'), pg_temp.uid('005'))$q$, 'SUBSCRIPTION_ACTIVE');
+  execute 'update public.gateway_checkout_intents set state = ''failed'', resolved_at = now() where org_id = $1' using current_setting('aud2.org')::uuid;
+end $$;
 select public.anonymize_user(pg_temp.uid('001'), pg_temp.uid('005'), :'dsr', 'Seus dados foram excluídos.');
 
 -- varredura: nenhum texto do titular em nenhuma coluna

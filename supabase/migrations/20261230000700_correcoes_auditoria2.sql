@@ -208,7 +208,7 @@ select pg_temp.patch('public.tg_deadline_rules()', 'if old.completed_at is not n
 create or replace function public.anonymize_user(p_user uuid, p_actor uuid, p_request uuid default null, p_response text default null) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_profile public.profiles; v_email text; r record; v_next uuid; v_closed uuid[] := '{}'; t text; v_hidden constant text := 'Conta excluída';
+  v_profile public.profiles; v_email text; r record; v_next uuid; v_closed uuid[] := '{}'; v_open boolean; t text; v_hidden constant text := 'Conta excluída';
   v_shops uuid[] := '{}'; v_vehicles uuid[]; v_listings uuid[]; v_convs uuid[]; v_names text[]; v_notes text[]; v_contacts uuid[];
   v_personal constant text[] := array['plate','notes','note','photo_path','name','tax_id','label','full_name','phone','email','title','description','provider_name','void_reason','station',
     'cancel_reason','reason','removal_reason','items','comment','details','response','body','contact_name','contact_phone','contact_email','legal_name','cnpj','street','number','district',
@@ -241,6 +241,11 @@ begin
          -- cobrança contratada e ainda não paga (tabela criada na migration 0600)
          or exists (select 1 from public.gateway_checkouts where org_id = r.id and state in ('pending','active','superseded')) then
         raise exception 'SUBSCRIPTION_ACTIVE';
+      end if;
+      -- Pedido enviado ao gateway sem resposta (tabela da migration 0800, que vem depois desta).
+      if to_regclass('public.gateway_checkout_intents') is not null then
+        execute 'select exists (select 1 from public.gateway_checkout_intents where org_id = $1 and state = ''open'')' into v_open using r.id;
+        if v_open then raise exception 'SUBSCRIPTION_ACTIVE'; end if;
       end if;
       v_closed := v_closed || r.id;
     end if;
