@@ -5,7 +5,7 @@ import { Card, EmptyState, Notice, PageHeader, buttonClass } from "@/components/
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Input, Select } from "@/components/ui/form";
 import { PAYMENT_STATUS_LABEL, SUB_STATUS_LABEL } from "@/lib/labels";
-import { formatBRL, formatDate, formatDateTime } from "@/lib/format";
+import { formatBRL, formatDate, formatDateTime, plural } from "@/lib/format";
 import { integrations } from "@/lib/env";
 import { changeOrgPlan } from "../actions";
 
@@ -50,27 +50,28 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
         <button className={buttonClass("secondary")}>Filtrar</button>
       </form>
       {error && <Notice tone="error">Não foi possível carregar as contas.</Notice>}
-      {!error && rows.length === 0 ? <EmptyState title="Nenhuma conta encontrada" /> : (
+      {error ? null : rows.length === 0 ? <EmptyState title="Nenhuma conta encontrada" /> : (
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] text-sm">
-              <thead className="text-left text-xs text-slate-500"><tr className="border-b border-slate-200">
+          <div className="md:overflow-x-auto">
+            <table className="w-full text-sm max-md:block md:min-w-[920px]">
+              <thead className="max-md:hidden text-left text-xs text-slate-500"><tr className="border-b border-slate-200">
                 <th className="px-4 py-3 font-medium">Conta</th><th className="px-4 py-3 font-medium">Plano</th><th className="px-4 py-3 font-medium">Situação</th>
                 <th className="px-4 py-3 text-right font-medium">Veículos</th><th className="px-4 py-3 text-right font-medium">Pessoas</th><th className="px-4 py-3 font-medium">{canChange ? "Mudar plano" : "Período até"}</th>
               </tr></thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="max-md:block divide-y divide-slate-200">
                 {rows.map((o) => (
-                  <tr key={o.org_id} className="align-top transition-colors hover:bg-slate-50">
-                    <td className="px-4 py-3"><div className="font-semibold">{o.org_name}</div><div className="text-slate-500">{KIND[o.kind] ?? o.kind} · {o.owner_email ?? "sem titular"}</div><div className="text-xs text-slate-500">desde {formatDate(o.created_at)}</div></td>
-                    <td className="px-4 py-3">{o.plan_name ?? "Gratuito"}{o.gateway_subscription_id && <div className="num text-xs text-slate-500">{o.gateway_subscription_id}</div>}</td>
-                    <td className="px-4 py-3">{o.sub_status ? SUB_STATUS_LABEL[o.sub_status] : "Sem assinatura"}{o.current_period_end && <div className="text-xs text-slate-500">até {formatDate(o.current_period_end)}</div>}</td>
-                    <td className="num px-4 py-3 text-right">{o.vehicles}</td>
-                    <td className="num px-4 py-3 text-right">{o.members}</td>
-                    <td className="px-4 py-3">
+                  <tr key={o.org_id} className="align-top max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:p-4 transition-colors hover:bg-slate-50">
+                    <td className="md:px-4 md:py-3 max-md:col-span-2"><div className="font-semibold">{o.org_name}</div><div className="break-words text-slate-500">{KIND[o.kind] ?? o.kind} · {o.owner_email ?? "sem titular"}</div><div className="text-xs text-slate-500">desde {formatDate(o.created_at)}</div></td>
+                    <td className="md:px-4 md:py-3"><span className="block text-xs text-slate-500 md:hidden">Plano</span>{o.plan_name ?? "Gratuito"}{o.gateway_subscription_id && <div className="num text-xs break-all text-slate-500">{o.gateway_subscription_id}</div>}</td>
+                    <td className="md:px-4 md:py-3"><span className="block text-xs text-slate-500 md:hidden">Situação</span>{o.sub_status ? SUB_STATUS_LABEL[o.sub_status] : "Sem assinatura"}{o.current_period_end && <div className="text-xs text-slate-500">até {formatDate(o.current_period_end)}</div>}</td>
+                    <td className="md:px-4 md:py-3 md:text-right"><span className="block text-xs text-slate-500 md:hidden">Veículos</span><span className="num">{o.vehicles}</span></td>
+                    <td className="md:px-4 md:py-3 md:text-right"><span className="block text-xs text-slate-500 md:hidden">Pessoas</span><span className="num">{o.members}</span></td>
+                    <td className="md:px-4 md:py-3 max-md:col-span-2">
+                      <span className="block text-xs text-slate-500 md:hidden">{canChange ? "Mudar plano" : "Período até"}</span>
                       {canChange ? (
-                        <ActionForm action={changeOrgPlan} submitLabel="Aplicar" variant="secondary" className="flex flex-wrap items-start gap-2 space-y-0" submitClassName="min-h-10">
+                        <ActionForm action={changeOrgPlan} submitLabel="Aplicar" variant="secondary" className="flex items-start gap-2 space-y-0" submitClassName="shrink-0" >
                           <input type="hidden" name="org" value={o.org_id} />
-                          <Select name="plan" defaultValue={o.plan_code ?? "free"} aria-label={`Plano de ${o.org_name}`} className="min-h-10 w-40">{planList.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</Select>
+                          <Select name="plan" defaultValue={o.plan_code ?? "free"} aria-label={`Plano de ${o.org_name}`} className="w-44">{planList.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</Select>
                         </ActionForm>
                       ) : <span className="text-slate-500">{o.current_period_end ? formatDate(o.current_period_end) : "—"}</span>}
                     </td>
@@ -80,7 +81,7 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
             </table>
           </div>
           <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm text-slate-500">
-            <span><span className="num">{total}</span> conta(s)</span>
+            <span><span className="num">{total}</span> {plural(total, "conta", "contas")}</span>
             <span className="flex items-center gap-2">{page > 1 && <Link href={qs(page - 1)} className={buttonClass("ghost")}>Anterior</Link>}<span className="num">{page}/{pages}</span>{page < pages && <Link href={qs(page + 1)} className={buttonClass("ghost")}>Próxima</Link>}</span>
           </div>
         </Card>

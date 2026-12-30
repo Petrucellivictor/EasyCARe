@@ -1,3 +1,4 @@
+import { ScrollNav } from "@/components/ui/ScrollNav";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronDown, Star } from "lucide-react";
@@ -10,7 +11,7 @@ import { DSR_KIND_LABEL, DSR_STATUS_LABEL, REPORT_STATUS_LABEL } from "@/lib/lab
 import { REPORT_KIND_LABEL, type ListingStatus, type ReportKind } from "@/lib/listings";
 import { ListingStatusChip } from "@/components/listing/ListingStatusChip";
 import { RemoveListingForm } from "@/components/listing/RemoveListingForm";
-import { formatDateTime, nowMs } from "@/lib/format";
+import { formatDateTime, nowMs, plural } from "@/lib/format";
 import { answerDataRequest, handleListingReport, setReviewHidden } from "../actions";
 
 export const metadata: Metadata = { title: "Moderação" };
@@ -29,14 +30,14 @@ export default async function AdminModeration({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader title="Moderação" description="Avaliações de oficinas, denúncias de anúncios e solicitações de titulares de dados (LGPD). Cada ação registra quem fez e quando." />
-      <nav className="mb-6 overflow-x-auto" aria-label="Seções da moderação">
+      <ScrollNav label="Seções da moderação" activeKey={tab} className="mb-6">
         <ul className="flex min-w-max gap-1 rounded-[14px] bg-slate-100 p-1">
           {tabs.map(([id, label]) => (
             <li key={id}><Link href={`/admin/moderacao?aba=${id}`} aria-current={tab === id ? "page" : undefined}
               className={`inline-flex min-h-10 items-center rounded-[10px] px-3.5 text-sm font-medium transition-colors ${tab === id ? "bg-panel text-ink shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-ink"}`}>{label}</Link></li>
           ))}
         </ul>
-      </nav>
+      </ScrollNav>
       {tab === "avaliacoes" && <Reviews ctx={ctx} />}
       {tab === "denuncias" && <Reports ctx={ctx} all={all} />}
       {tab === "lgpd" && <DataRequests ctx={ctx} all={all} />}
@@ -134,7 +135,7 @@ async function DataRequests({ ctx, all }: { ctx: Ctx; all: boolean }) {
             <Card key={d.id} className="grid gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_380px]">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{DSR_KIND_LABEL[d.kind]}</span><span className="text-sm text-slate-500">· {people.get(d.user_id) ?? "Titular"}</span>
-                  <span className={`rounded-md px-1.5 text-xs font-semibold ${late ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}>{DSR_STATUS_LABEL[d.status]} · <span className="num">{days}</span> dia(s)</span></div>
+                  <span className={`rounded-md px-1.5 text-xs font-semibold ${late ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}>{DSR_STATUS_LABEL[d.status]} · <span className="num">{days}</span> {plural(days, "dia", "dias")}</span></div>
                 <p className="mt-1.5 text-sm whitespace-pre-line text-slate-700">{d.details || <span className="text-slate-500">Sem detalhes.</span>}</p>
                 {d.response && <p className="mt-2 rounded-[12px] bg-slate-50 p-3 text-sm whitespace-pre-line"><span className="font-semibold">Resposta: </span>{d.response}</p>}
                 <p className="mt-1 text-xs text-slate-500">Aberto em {formatDateTime(d.created_at)}{d.resolved_at ? ` · encerrado em ${formatDateTime(d.resolved_at)}` : ""}</p>
