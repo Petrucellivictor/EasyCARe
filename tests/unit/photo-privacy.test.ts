@@ -38,6 +38,7 @@ describe("fotos de veículo e oficina", () => {
     const pdf = file(Buffer.from("%PDF-1.4 teste"), "application/pdf");
     expect(await withoutPhotoMetadata(pdf)).toBe(pdf);
     expect(await withoutPhotoMetadata(file(Buffer.from("nada disso é foto"), "image/heic"))).toBeNull();
+    for (const fake of ["<html><script>alert(1)</script>", " %PDF-1.4", "%PDF"]) expect(await withoutPhotoMetadata(file(Buffer.from(fake), "application/pdf"))).toBeNull();
     const disguised = await withoutPhotoMetadata(file(await photo().jpeg().toBuffer(), "application/pdf"));
     expect(disguised!.type).toBe("image/jpeg");
     expect((await read(disguised!)).includes("SEGREDO")).toBe(false);

@@ -39,6 +39,13 @@ test("política de conteúdo: páginas públicas e login funcionam sem nenhuma v
   await expect.poll(() => csp.length).toBeGreaterThan(0);
   expect(await page.evaluate(() => "invadiu" in window)).toBe(false);
   csp.length = 0; errors.length = 0;
+  // A página de "não encontrado" também, mesmo com cara de arquivo de imagem; a imagem de verdade continua abrindo.
+  for (const path of ["/nada.png", "/nada.svg", "/anuncios/foto.jpg"]) {
+    const res = await page.request.get(path);
+    expect(res.status(), path).toBe(404);
+    expect(res.headers()["content-security-policy"], path).toContain("'strict-dynamic'");
+  }
+  expect((await page.request.get("/icon-192.png")).headers()["content-type"]).toBe("image/png");
 
   await page.goto("/entrar");
   await page.locator("#email").fill(u.email);

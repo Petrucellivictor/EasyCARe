@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { buildCsp } from "@/lib/csp";
 
+const IMAGE = /\.(?:svg|png|jpg|jpeg|gif|webp|ico)$/;
+
 /** O redirecionamento leva junto os cookies da sessão que acabou de ser renovada. */
 function keepCookies(from: NextResponse, to: NextResponse) {
   for (const c of from.cookies.getAll()) to.cookies.set(c);
@@ -18,7 +20,8 @@ export async function proxy(request: NextRequest) {
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, https: process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://") ?? false, dev: process.env.NODE_ENV === "development",
   });
   request.headers.set("Content-Security-Policy", csp); // é daqui que o Next tira o nonce dos scripts
-  const response = await session(request);
+  // Arquivo de imagem: só a política, para a página de "não encontrado" também tê-la. Não precisa de sessão.
+  const response = IMAGE.test(request.nextUrl.pathname) ? NextResponse.next({ request }) : await session(request);
   response.headers.set("Content-Security-Policy", csp);
   return response;
 }
@@ -66,5 +69,5 @@ async function session(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  matcher: ["/((?!api/v1/|_next/static|_next/image|favicon.ico|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: ["/((?!api/v1/|_next/static|_next/image|favicon.ico|sw.js).*)"],
 };

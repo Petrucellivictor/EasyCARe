@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { sniffImage } from "@/lib/listings-images";
+import { isPdf, sniffImage } from "@/lib/listings-images";
 import { MAX_FILE_BYTES } from "@/lib/validation";
 
 /**
@@ -7,7 +7,7 @@ import { MAX_FILE_BYTES } from "@/lib/validation";
  * o servidor retira tudo. JPG, PNG e WEBP são regravados na posição certa; o HEIC,
  * que a sharp não abre, tem os blocos de metadados apagados no próprio arquivo.
  */
-export const PHOTO_UNREADABLE = "Não foi possível ler esta foto. Envie em JPG ou PNG.";
+export const PHOTO_UNREADABLE = "Não foi possível ler este arquivo. Envie a foto em JPG ou PNG, ou o documento em PDF.";
 
 const ascii = (b: Uint8Array, at: number, len = 4) => String.fromCharCode(...b.subarray(at, at + len));
 const HEIF_BRANDS = new Set(["heic", "heix", "heim", "heis", "hevc", "hevx", "mif1", "msf1"]);
@@ -87,11 +87,11 @@ export function scrubHeif(input: Uint8Array): Uint8Array<ArrayBuffer> | null {
   }
 }
 
-/** O mesmo arquivo sem metadados, se for foto. PDF volta como veio. Null: imagem ilegível. */
+/** O mesmo arquivo sem metadados, se for foto. PDF volta como veio. Null: o conteúdo não é foto legível nem PDF. */
 export async function withoutPhotoMetadata(file: File): Promise<File | null> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mime = sniffImage(bytes);
-  if (!mime && !file.type.startsWith("image/")) return file;
+  if (!mime && !file.type.startsWith("image/")) return isPdf(bytes) ? file : null;
   if (!mime) {
     const clean = isHeif(bytes) ? scrubHeif(bytes) : null;
     return clean && new File([clean], file.name, { type: file.type });

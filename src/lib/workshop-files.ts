@@ -32,11 +32,11 @@ export function validateFiles(files: File[], opts: { max: number; imagesOnly?: b
 export async function uploadWorkshopFile(supabase: SupabaseClient, kind: WorkshopFileKind, ownerId: string, file: File): Promise<string | null> {
   const clean = await withoutPhotoMetadata(file);
   if (!clean) {
-    console.warn("[easycare] foto ilegível, não enviada");
+    console.warn("[easycare] arquivo ilegível, não enviado");
     return null;
   }
   const path = workshopFilePath(kind, ownerId, file.name);
-  const { error } = await supabase.storage.from(WORKSHOP_BUCKET).upload(path, clean, { contentType: file.type, upsert: false });
+  const { error } = await supabase.storage.from(WORKSHOP_BUCKET).upload(path, clean, { contentType: clean.type, upsert: false });
   if (error) {
     console.warn("[easycare] arquivo não enviado:", error.message);
     return null;

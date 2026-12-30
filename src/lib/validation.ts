@@ -89,13 +89,14 @@ export function safeFileName(name: string): string {
 /** Traduz erros de regra de negócio vindos do banco. */
 export function dbErrorMessage(message: string | undefined): string {
   const m = message ?? "";
-  if (m.includes("PLAN_VEHICLE_LIMIT")) return "Seu plano atingiu o limite de veículos ativos. Faça upgrade em Assinatura ou arquive um veículo.";
+  if (m.includes("PLAN_VEHICLE_LIMIT")) return "Seu plano atingiu o limite de veículos ativos. Mude de plano em Assinatura ou arquive um veículo.";
   if (m.includes("PLAN_STORAGE_LIMIT")) return "A cota de armazenamento do seu plano foi atingida.";
   if (m.includes("PLAN_DOWNGRADE_BLOCKED")) return "Não é possível mudar para um plano com menos veículos do que os ativos. Arquive veículos antes.";
   if (m.includes("KM_DECREASE")) return "A quilometragem informada é menor que a última registrada.";
   if (m.includes("FUTURE_DATE")) return "A data do serviço não pode estar no futuro.";
   if (m.includes("uq_vehicles_org_plate") || m.includes("duplicate key") && m.includes("plate")) return "Já existe um veículo ativo com esta placa.";
   const known: [string, string][] = [
+    ["MFA_REQUIRED", "Confirme o código da verificação em duas etapas para continuar. Saia e entre de novo."],
     ["KM_IMPLAUSIBLE_WORKSHOP", "Esta quilometragem está muito acima da última registrada. Confira o painel. Se estiver certa, peça ao cliente para atualizar a quilometragem no app."],
     ["KM_IMPLAUSIBLE", "Esta quilometragem está muito acima da última registrada. Confira o número no painel. Se a última é que estava errada, use Corrigir quilometragem na página do veículo."],
     ["KM_TOO_HIGH", "A quilometragem pode ter no máximo 5.000.000 km."],
@@ -139,7 +140,7 @@ export function dbErrorMessage(message: string | undefined): string {
     ["NEXT_DUE_BEFORE_CURRENT", "A próxima data precisa ser depois do vencimento atual."],
     ["DOCUMENT_NOT_FOUND", "Documento não encontrado neste veículo."],
     ["RENEWAL_INVALID", "Só é possível renovar um prazo concluído deste veículo."],
-    ["PLAN_MEMBER_LIMIT", "O plano desta conta não permite mais pessoas. Faça upgrade em Assinatura."],
+    ["PLAN_MEMBER_LIMIT", "O plano desta conta não permite mais pessoas. Mude de plano em Assinatura."],
     ["INVITE_NOT_FOUND", "Convite não encontrado."],
     ["INVITE_USED", "Este convite já foi utilizado."],
     ["INVITE_EXPIRED", "Este convite expirou. Peça um novo convite."],
