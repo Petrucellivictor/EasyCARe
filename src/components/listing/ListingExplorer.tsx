@@ -1,3 +1,4 @@
+import { ScrollNav } from "@/components/ui/ScrollNav";
 import Link from "next/link";
 import { CarFront, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { EmptyState, buttonClass } from "@/components/ui/primitives";
@@ -33,7 +34,7 @@ export function ListingExplorer({ base, filters: f, cards, total, favorites, log
 
   return (
     <>
-      <nav aria-label="Tipo de veículo" className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      <ScrollNav label="Tipo de veículo" activeKey={f.tipo ?? "todos"} className="-mx-4 mb-4 px-4 sm:mx-0 sm:px-0">
         <ul className="flex min-w-max gap-2">
           {[null, ...VEHICLE_TYPES].map((t) => {
             const on = f.tipo === t;
@@ -47,7 +48,7 @@ export function ListingExplorer({ base, filters: f, cards, total, favorites, log
             );
           })}
         </ul>
-      </nav>
+      </ScrollNav>
 
       <form action={base} role="search" className="grid items-start gap-6 lg:grid-cols-[236px_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
         {f.tipo && <input type="hidden" name="tipo" value={f.tipo} />}

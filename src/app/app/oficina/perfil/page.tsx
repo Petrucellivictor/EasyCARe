@@ -1,3 +1,4 @@
+import { ScrollNav } from "@/components/ui/ScrollNav";
 import type { Metadata } from "next";
 import { Trash2 } from "lucide-react";
 import { requireWorkshop, canManageWorkshop } from "@/lib/workshop";
@@ -28,9 +29,9 @@ export default async function WorkshopProfilePage() {
       <PageHeader eyebrow={w.workshop.name} title="Dados da oficina" description={<>Situação: <strong>{WORKSHOP_STATUS_LABEL[w.workshop.status]}</strong>. É o que os clientes veem no perfil público.</>}
         actions={w.workshop.status === "approved" ? <LinkButton variant="secondary" href={`/app/oficinas/${w.workshop.id}`}>Ver como cliente</LinkButton> : undefined} />
       {!manage && <div className="mb-5"><Notice tone="info">Somente responsável ou gerente pode alterar estes dados.</Notice></div>}
-      <nav aria-label="Seções dos dados da oficina" className="mb-5 flex gap-1.5 overflow-x-auto pb-1">
+      <ScrollNav label="Seções dos dados da oficina" className="mb-5 flex gap-1.5 p-px pb-1">
         {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-panel px-4 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 hover:text-ink">{label}</a>)}
-      </nav>
+      </ScrollNav>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <Card id="dados" className="scroll-mt-24 p-5 sm:p-6">

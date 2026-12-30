@@ -108,6 +108,9 @@
     @apply bg-surface text-ink antialiased;
     transition: background-color 0.4s, color 0.4s;
   }
+  /* Nome, e-mail ou modelo longo encolhe ou quebra dentro da coluna; sem isto a página rola para o lado no celular. */
+  .grid > *, fieldset { min-width: 0; }
+  body { overflow-wrap: break-word; }
   h1, h2, h3 { letter-spacing: -0.015em; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
   ::selection { background: color-mix(in srgb, var(--color-brand-500) 30%, transparent); }

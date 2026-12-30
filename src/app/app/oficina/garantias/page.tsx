@@ -1,3 +1,4 @@
+import { ScrollNav } from "@/components/ui/ScrollNav";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
@@ -46,12 +47,12 @@ export default async function WorkshopWarrantiesPage({ searchParams }: { searchP
         <Input id="q" name="q" defaultValue={q} placeholder="Peça, cliente, placa, lote ou número da OS" />
         <button className={buttonClass("primary", "min-h-12")}>Buscar</button>
       </form>
-      <nav aria-label="Situação das garantias" className="mb-5 flex gap-1.5 overflow-x-auto pb-1">
+      <ScrollNav label="Situação das garantias" activeKey={tab.id} className="mb-5 flex gap-1.5 p-px pb-1">
         {TABS.map((t) => (
           <Link key={t.id} href={href(t.id)} aria-current={t.id === tab.id ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${t.id === tab.id ? "bg-brand-600 text-white" : "bg-panel text-slate-600 ring-1 ring-slate-200 hover:text-ink"}`}>
             {t.label} <span className={`num rounded-full px-1.5 text-xs ${t.id === tab.id ? "bg-white/20" : "bg-slate-100"}`}>{count(t.state)}</span></Link>
         ))}
-      </nav>
+      </ScrollNav>
       {error ? <Notice tone="error">Não foi possível carregar as garantias agora. Atualize a página.</Notice>
         : rows.length === 0 ? <EmptyState icon={<ShieldCheck className="size-6" />} title={q ? "Nada encontrado nesta situação" : tab.id === "vigentes" ? "Nenhuma garantia vigente" : tab.id === "vencendo" ? "Nada vence nos próximos 30 dias" : "Nenhuma garantia vencida"} description={q ? "Confira as outras abas ou busque por outro termo." : "As garantias registradas nas ordens de serviço aparecem aqui."} /> : (
         <ul className="grid gap-4 lg:grid-cols-2">

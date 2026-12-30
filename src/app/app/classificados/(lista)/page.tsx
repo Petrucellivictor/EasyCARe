@@ -1,3 +1,4 @@
+import { ScrollNav } from "@/components/ui/ScrollNav";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Eye, Heart, MessageSquare, Plus, Tag } from "lucide-react";
@@ -26,14 +27,14 @@ export default async function ClassifiedsPage({ searchParams }: { searchParams: 
     <>
       <PageHeader title="Classificados" description="Veículos à venda com documentos analisados pela equipe e histórico de manutenção quando o dono autoriza."
         actions={canManage(ctx.role) && <LinkButton href="/app/classificados/novo" variant="accent"><Plus className="size-4" aria-hidden /> Anunciar veículo</LinkButton>} />
-      <nav className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="Seções dos classificados">
+      <ScrollNav label="Seções dos classificados" activeKey={tab} className="-mx-4 mb-6 px-4 sm:mx-0 sm:px-0">
         <ul className="flex min-w-max gap-1 rounded-[14px] bg-slate-100 p-1 sm:w-fit">
           {TABS.map(([id, label]) => (
             <li key={id}><Link href={id === "explorar" ? "/app/classificados" : `/app/classificados?aba=${id}`} aria-current={tab === id ? "page" : undefined}
               className={`inline-flex min-h-11 items-center rounded-[10px] px-4 text-sm font-medium transition-colors ${tab === id ? "bg-panel text-ink shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-ink"}`}>{label}</Link></li>
           ))}
         </ul>
-      </nav>
+      </ScrollNav>
       {tab === "explorar" && <Explore ctx={ctx} sp={sp} />}
       {tab === "favoritos" && <Favorites ctx={ctx} />}
       {tab === "meus" && <Mine ctx={ctx} />}

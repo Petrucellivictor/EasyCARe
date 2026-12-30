@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ScrollNav } from "@/components/ui/ScrollNav";
 
 export function FleetNav({ items }: { items: { href: string; label: string }[] }) {
   const path = usePathname();
   return (
-    <nav className="no-print -mx-4 mb-7 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="Seções da frota">
+    <ScrollNav label="Seções da frota" activeKey={path} className="-mx-4 mb-7 px-4 sm:mx-0 sm:px-0">
       <ul className="flex min-w-max gap-1 rounded-[14px] bg-slate-100 p-1">
         {items.map((i) => {
           const active = i.href === "/app/frota" ? path === i.href : path.startsWith(i.href);
@@ -17,6 +18,6 @@ export function FleetNav({ items }: { items: { href: string; label: string }[] }
           );
         })}
       </ul>
-    </nav>
+    </ScrollNav>
   );
 }
