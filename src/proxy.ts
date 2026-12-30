@@ -40,11 +40,11 @@ export async function proxy(request: NextRequest) {
     login.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
     return keepCookies(response, NextResponse.redirect(login));
   }
-  // Duas etapas pendentes: primeira camada, pelo cookie. getContext e o RLS conferem de novo.
+  // Duas etapas pendentes: primeira camada. getContext e o RLS conferem de novo.
   // Só na navegação: em envios de formulário, quem redireciona é a própria ação.
-  if (isProtected && (request.method === "GET" || request.method === "HEAD")) {
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+  if (isProtected && data?.claims.aal !== "aal2" && (request.method === "GET" || request.method === "HEAD")) {
+    const { data: auth } = await supabase.auth.getUser();
+    if (auth.user?.factors?.some((f) => f.status === "verified")) {
       const mfa = request.nextUrl.clone();
       mfa.pathname = "/entrar/mfa";
       mfa.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
