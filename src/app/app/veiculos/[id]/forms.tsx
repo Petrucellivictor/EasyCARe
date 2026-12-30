@@ -83,6 +83,22 @@ const SPEC_FIELDS: [string, string, string?][] = [
   ["tire_pressure_rear", "Calibragem traseira"],
 ];
 
+/** Leitura para quem não edita: só os campos preenchidos, com a fonte. */
+export function SpecsView({ values }: { values: Record<string, unknown> }) {
+  const text = (v: unknown) => (typeof v === "number" ? v.toLocaleString("pt-BR") : typeof v === "string" ? v.trim() : "");
+  const rows = SPEC_FIELDS.map(([name, label]) => ({ name, label, value: text(values[name]) })).filter((r) => r.value !== "");
+  if (rows.length === 0) return <p className="text-sm text-slate-600">Nenhuma especificação cadastrada. O titular, um administrador ou um gestor da conta pode preencher.</p>;
+  const source = text(values.source_reference);
+  return (
+    <>
+      <dl className="grid gap-x-8 sm:grid-cols-2">
+        {rows.map((r) => <div key={r.name} className="flex justify-between gap-4 border-b border-slate-200 py-3 text-sm"><dt className="text-slate-600">{r.label}</dt><dd className="num text-right font-medium">{r.value}</dd></div>)}
+      </dl>
+      <p className="mt-4 text-sm text-slate-600">Fonte: {source || "não informada"}</p>
+    </>
+  );
+}
+
 export function SpecsForm({ action, values }: { action: Act; values: Record<string, string | number | null> }) {
   return (
     <ActionForm action={action} submitLabel="Salvar especificações">
