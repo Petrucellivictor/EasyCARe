@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { serverEnv } from "@/lib/env";
 import { runDeadlinesJob, runMaintenanceJob } from "@/lib/notifications/dispatch";
+import { runAppointmentRemindersJob, runWarrantiesJob } from "@/lib/notifications/workshop-jobs";
 
 export const maxDuration = 300;
 
@@ -17,7 +18,8 @@ function authorized(request: NextRequest) {
 
 /**
  * Tarefa diária: recalcula previsões de todos os veículos e envia alertas
- * de manutenção e de prazos (licenciamento, IPVA, seguro...).
+ * de manutenção e de prazos (licenciamento, IPVA, seguro...), lembra os
+ * agendamentos do dia seguinte e as garantias perto de vencer.
  * Agendada pelo Vercel Cron (vercel.json) ou pelo pg_cron do Supabase, com
  * o cabeçalho Authorization: Bearer $CRON_SECRET.
  */
@@ -26,6 +28,8 @@ export async function GET(request: NextRequest) {
   const admin = createAdminClient();
   const maintenance = await runMaintenanceJob(admin);
   const deadlines = await runDeadlinesJob(admin);
-  console.info("[easycare] cron manutenção", maintenance, "prazos", deadlines);
-  return NextResponse.json({ maintenance, deadlines });
+  const appointments = await runAppointmentRemindersJob(admin);
+  const warranties = await runWarrantiesJob(admin);
+  console.info("[easycare] cron manutenção", maintenance, "prazos", deadlines, "agendamentos", appointments, "garantias", warranties);
+  return NextResponse.json({ maintenance, deadlines, appointments, warranties });
 }

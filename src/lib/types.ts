@@ -142,10 +142,15 @@ export type QuoteDecision = "approved_all" | "approved_partial" | "rejected" | "
 export type GrantScope = "basic" | "history" | "documents";
 export type ChecklistKind = "check_in" | "check_out";
 
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+/** Períodos abertos por dia, ex.: { mon: [["08:00","12:00"],["13:00","18:00"]] }. Dia ausente = fechado. */
+export type OpeningHours = Partial<Record<Weekday, [string, string][]>>;
+
 export interface Workshop {
   id: string; name: string; legal_name: string | null; cnpj: string | null; phone: string | null; email: string | null;
   street: string | null; number: string | null; district: string | null; city: string | null; state: string | null; postal_code: string | null;
   description: string | null; specialties: string[]; vehicle_types: VehicleType[]; status: WorkshopStatus; created_at: string;
+  opening_hours: OpeningHours; certifications: string[]; latitude: number | null; longitude: number | null; bays: number; is_demo: boolean;
 }
 export interface ServiceOrderItem {
   id: string; service_order_id: string; kind: "part" | "labor"; catalog_id: string | null; description: string;
