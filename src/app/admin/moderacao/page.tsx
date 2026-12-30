@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Star } from "lucide-react";
+import { ChevronDown, Star } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Select, Textarea } from "@/components/ui/form";
 import { DSR_KIND_LABEL, DSR_STATUS_LABEL, REPORT_STATUS_LABEL } from "@/lib/labels";
+import { REPORT_KIND_LABEL, type ListingStatus, type ReportKind } from "@/lib/listings";
+import { ListingStatusChip } from "@/components/listing/ListingStatusChip";
+import { RemoveListingForm } from "@/components/listing/RemoveListingForm";
 import { formatDateTime, nowMs } from "@/lib/format";
 import { answerDataRequest, handleListingReport, setReviewHidden } from "../actions";
 
@@ -67,24 +70,40 @@ async function Reviews({ ctx }: { ctx: Ctx }) {
 }
 
 async function Reports({ ctx, all }: { ctx: Ctx; all: boolean }) {
-  let q = ctx.supabase.from("listing_reports").select("id, reason, status, created_at, handled_at, vehicle_listings(id, title, status)").order("created_at", { ascending: false }).limit(100);
+  let q = ctx.supabase.from("listing_reports").select("id, kind, reason, status, created_at, handled_at, vehicle_listings(id, title, status)").order("created_at", { ascending: false }).limit(100);
   if (!all) q = q.eq("status", "open");
   const { data } = await q;
-  const list = (data ?? []) as unknown as { id: string; reason: string; status: keyof typeof REPORT_STATUS_LABEL; created_at: string; handled_at: string | null; vehicle_listings: { id: string; title: string; status: string } | null }[];
+  const list = (data ?? []) as unknown as { id: string; kind: ReportKind; reason: string; status: keyof typeof REPORT_STATUS_LABEL; created_at: string; handled_at: string | null; vehicle_listings: { id: string; title: string; status: ListingStatus } | null }[];
   return (
     <>
       <Filter href="/admin/moderacao?aba=denuncias" all={all} />
-      {list.length === 0 ? <EmptyState title={all ? "Nenhuma denúncia registrada" : "Nenhuma denúncia aberta"} description="Os classificados entram na Etapa 5; denúncias aparecerão aqui." /> : (
-        <div className="stagger space-y-3">{list.map((r) => (
-          <Card key={r.id} className="flex flex-wrap items-start justify-between gap-4 p-5">
-            <div className="min-w-0 flex-1"><div className="font-semibold">{r.vehicle_listings?.title ?? "Anúncio removido"}</div>
-              <p className="mt-1 text-sm whitespace-pre-line text-slate-700">{r.reason}</p>
-              <p className="mt-1 text-xs text-slate-500">{formatDateTime(r.created_at)} · {REPORT_STATUS_LABEL[r.status]}{r.handled_at ? ` em ${formatDateTime(r.handled_at)}` : ""}</p></div>
-            <form action={handleListingReport} className="flex gap-2"><input type="hidden" name="id" value={r.id} />
-              {r.status === "open" ? (<><button name="status" value="actioned" className={buttonClass("danger")}>Procedente</button><button name="status" value="dismissed" className={buttonClass("secondary")}>Descartar</button></>)
-                : <button name="status" value="open" className={buttonClass("ghost")}>Reabrir</button>}
-            </form>
-          </Card>))}</div>
+      {list.length === 0 ? <EmptyState title={all ? "Nenhuma denúncia registrada" : "Nenhuma denúncia aberta"} description="Denúncias feitas nos anúncios dos classificados aparecem aqui." /> : (
+        <div className="stagger space-y-3">{list.map((r) => {
+          const l = r.vehicle_listings;
+          const active = l !== null && l.status !== "sold" && l.status !== "removed";
+          return (
+            <Card key={r.id} className="grid gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{l ? <Link href={`/app/classificados/${l.id}`} target="_blank" className="hover:underline">{l.title}</Link> : "Anúncio excluído"}</span>{l && <ListingStatusChip status={l.status} />}</div>
+                <p className="mt-2 text-sm font-semibold text-status-overdue-ink">{REPORT_KIND_LABEL[r.kind]}</p>
+                {r.reason && <p className="mt-1 text-sm break-words whitespace-pre-line text-slate-700">{r.reason}</p>}
+                <p className="mt-1.5 text-xs text-slate-500">{formatDateTime(r.created_at)} · {REPORT_STATUS_LABEL[r.status]}{r.handled_at ? ` em ${formatDateTime(r.handled_at)}` : ""}</p>
+              </div>
+              <div className="space-y-3">
+                {r.status === "open" && l && active && (
+                  <details className="group">
+                    <summary className={buttonClass("danger", "w-full cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>Procedente: remover anúncio <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden /></summary>
+                    <div className="mt-3 rounded-[16px] bg-slate-50 p-4"><RemoveListingForm id={l.id} label="Confirmar remoção" />
+                      <p className="mt-3 text-xs text-slate-500">As outras denúncias abertas deste anúncio também são encerradas como procedentes.</p></div>
+                  </details>
+                )}
+                <form action={handleListingReport} className="flex flex-wrap gap-2 *:flex-1"><input type="hidden" name="id" value={r.id} />
+                  {r.status === "open" ? (<><button name="status" value="actioned" className={buttonClass("secondary")}>{active ? "Procedente, sem remover" : "Procedente"}</button><button name="status" value="dismissed" className={buttonClass("ghost")}>Descartar</button></>)
+                    : <button name="status" value="open" className={buttonClass("ghost")}>Reabrir</button>}
+                </form>
+              </div>
+            </Card>);
+        })}</div>
       )}
     </>
   );
