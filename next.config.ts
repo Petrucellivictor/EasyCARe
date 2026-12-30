@@ -11,7 +11,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
-    serverActions: { bodySizeLimit: "16mb" },
+    // Um arquivo pode ter 15 MB e o registro de manutenção aceita vários (30 MB no total, MAX_UPLOAD_TOTAL_BYTES).
+    // O proxy guarda uma cópia do corpo e, sem o segundo limite, cortaria em 10 MB.
+    serverActions: { bodySizeLimit: "32mb" },
+    proxyClientMaxBodySize: "32mb",
   },
   turbopack: {
     rules: {

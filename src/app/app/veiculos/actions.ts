@@ -6,6 +6,7 @@ import { canManage, getContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { vehicleAccess } from "@/lib/telemetry/access";
 import { dbErrorMessage, intervalSchema, specsSchema, validateUpload, vehicleSchema } from "@/lib/validation";
+import { PHOTO_UNREADABLE, withoutPhotoMetadata } from "@/lib/photo-privacy";
 import { getVehicleOr404, safeRecompute, storagePath, uploadToStorage, BUCKET } from "@/lib/vehicles";
 import { parseMoneyToCents, todayIso } from "@/lib/format";
 import type { DocumentType, PerformerType } from "@/lib/types";
@@ -64,9 +65,11 @@ export async function createVehicle(_: ActionState, form: FormData): Promise<Act
   redirect(`/app/veiculos/${data.id}?novo=1`);
 }
 
-async function savePhoto(vehicleId: string, orgId: string, file: File): Promise<string | null> {
-  const invalid = validateUpload(file);
-  if (invalid || !file.type.startsWith("image/")) return invalid ?? "A foto precisa ser uma imagem.";
+async function savePhoto(vehicleId: string, orgId: string, original: File): Promise<string | null> {
+  const invalid = validateUpload(original);
+  if (invalid || !original.type.startsWith("image/")) return invalid ?? "A foto precisa ser uma imagem.";
+  const file = await withoutPhotoMetadata(original);
+  if (!file) return PHOTO_UNREADABLE;
   const ctx = await getContext();
   const path = storagePath(orgId, vehicleId, file.name);
   const { error: rowErr } = await ctx.supabase.from("vehicle_documents").insert({
@@ -163,10 +166,14 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
   if (!parsed.success) return { error: "Revise os campos destacados.", fieldErrors: fieldErrors(parsed.error) };
   if (parsed.data.performed_at > todayIso()) return { error: "A data do serviço não pode estar no futuro." };
 
-  const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-  for (const f of files) {
+  const files: File[] = [];
+  for (const f of form.getAll("files")) {
+    if (!(f instanceof File) || f.size === 0) continue;
     const invalid = validateUpload(f);
     if (invalid) return { error: invalid };
+    const clean = await withoutPhotoMetadata(f);
+    if (!clean) return { error: `${f.name}: ${PHOTO_UNREADABLE}` };
+    files.push(clean);
   }
 
   // Peças (linhas dinâmicas do formulário)
@@ -290,10 +297,12 @@ export async function uploadDocument(vehicleId: string, _: ActionState, form: Fo
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
   if (!(await vehicleAccess(ctx.supabase, vehicle.id)).log) return { error: "Sem permissão." };
-  const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) return { error: "Selecione um arquivo." };
-  const invalid = validateUpload(file);
+  const original = form.get("file");
+  if (!(original instanceof File) || original.size === 0) return { error: "Selecione um arquivo." };
+  const invalid = validateUpload(original);
   if (invalid) return { error: invalid };
+  const file = await withoutPhotoMetadata(original);
+  if (!file) return { error: PHOTO_UNREADABLE };
   const title = String(form.get("title") ?? "").trim() || file.name;
   const docType = String(form.get("doc_type") ?? "other") as DocumentType;
   const expires = String(form.get("expires_at") ?? "") || null;

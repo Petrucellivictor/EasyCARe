@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { requireApiUser } from "@/lib/auth";
+import { isPushEndpoint } from "@/lib/notifications/push-hosts";
 import { createClient } from "@/lib/supabase/server";
 
-const schema = z.object({ endpoint: z.url().max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) });
+const schema = z.object({ endpoint: z.url().max(1000).refine(isPushEndpoint), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) });
 
 export async function POST(request: NextRequest) {
   const auth = await requireApiUser();
