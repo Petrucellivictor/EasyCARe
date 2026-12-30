@@ -18,9 +18,8 @@ const RULES: [RegExp, string][] = [
   [/(https?:\/\/|www\.)\S+/gi, "[link]"],
   [/\b(renavam|cpf|cnh|rg|cnpj)\b([^\p{L}\d]|\b(é|e|do|da|n|no|num|número|numero|nº|n°)\b){0,8}\d[\d.\/ -]{4,18}[\dxX]\b/giu, "[documento]"],
   [/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, "[documento]"],            // CNPJ
-  [/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "[documento]"],                     // CPF, CNH, RENAVAM (11 dígitos)
+  [/(?<![\d.,])\d{3}[.\s]?\d{3}[.\s]?\d{3}[\s.-]{0,3}\d{2}(?![\d])/g, "[documento]"],                     // CPF, CNH, RENAVAM (11 dígitos)
   [/\b\d{2}\.\d{3}\.\d{3}-[\dxX]\b/g, "[documento]"],                       // RG
-  [/\b[A-HJ-NPR-Z0-9]{17}\b/gi, "[chassi]"],
   [/(?<![\p{L}\d])[A-Z]{3}[\s-]?\d[A-Z0-9]\d{2}(?![\p{L}\d])/giu, "[placa]"],
   // Endereço com nome próprio (Rua das Flores), com número depois da vírgula, ou apartamento.
   [new RegExp(`(?<![\\p{L}\\d])(?:[Rr]ua|RUA|[Aa]venida|AVENIDA|[Aa]v\\.|[Aa]lameda|[Tt]ravessa|[Rr]odovia|[Ee]strada|[Pp]raça|[Ll]argo|[Vv]iela)\\s+(?:d[aeo]s?\\s+)?(?:\\p{Lu}${WORD}*|\\d{1,2}(?=\\s+de\\s))(?:\\s+(?:(?:d[aeo]s?|e)\\s+)?(?:\\p{Lu}${WORD}*|\\d{1,2}\\b(?!${TECH})))*(?:\\s*,?\\s*(?:n[º°.]?|número|numero)?\\s*\\d{1,5}\\b(?!${TECH}|[-.,]\\d))?`, "gu"), "[endereço]"],
@@ -39,22 +38,48 @@ const RULES: [RegExp, string][] = [
   [new RegExp(`(?<!\\p{L}|S[ãa]o )${either(names)}(?!\\p{L})(?:\\s+(?:d[aeo]s?\\s+)?\\p{Lu}${WORD}+)*`, "gu"), "[nome]"],
 ];
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** Nomes da conta: o nome inteiro em qualquer caixa; cada parte só quando escrita com maiúscula ("Porto" some, "porta" fica). */
+const NOT_CHASSIS = /^(?:km|rpm|mil|em|de|da|do|na|no|um|ml|cv|hp|com|cpf|cnh|rg|\p{L}{4,})$/iu;
+/** Chassi: 17 letras e números, juntos ou separados por espaço, ponto ou hífen ("9BW ZZZ377 VT0 04251"). */
+function hideChassis(text: string): string {
+  const tokens = [...text.matchAll(/[\p{L}\d]+/gu)].map((m) => ({ s: m[0], from: m.index, to: m.index + m[0].length }));
+  let out = "", at = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    let joined = "", k = i;
+    while (k < tokens.length && joined.length < 17 && (k === i || /^[\s.-]{1,2}$/.test(text.slice(tokens[k - 1].to, tokens[k].from))) && !NOT_CHASSIS.test(tokens[k].s)) joined += tokens[k++].s;
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/i.test(joined) || (joined.match(/\d/g)?.length ?? 0) < 5 || (k > i + 1 && !/[A-Z]{2}/i.test(joined))) continue;
+    out += `${text.slice(at, tokens[i].from)}[chassi]`;
+    at = tokens[k - 1].to;
+    i = k - 1;
+  }
+  return out + text.slice(at);
+}
+
+/** Sobrenomes que também são palavras comuns no relato ("correia dentada", "luz do painel"): só saem com maiúscula. */
+const ALSO_WORDS = new Set("aires barros branco bueno campos chaves coelho correia costa cruz dias duarte ferro flores fontes forte franco frente guerra lago leal leite lobo luz machado matos motor neves passos paz pinto pires ponte pontes porto prado prata preto ramos reis rocha roda rosa salles sales santos serra sol torres vale valente ventura verde vital".split(" "));
+const ACCENTS: Record<string, string> = { a: "aáàâã", e: "eéê", i: "ií", o: "oóôõ", u: "uúü", c: "cç" };
+/** Padrão que aceita o nome com ou sem acento. */
+const loose = (s: string) => plain(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[aeiouc]/gi, (l) => {
+  const set = ACCENTS[l.toLowerCase()];
+  return `[${l === l.toLowerCase() ? set : set.toUpperCase()}]`;
+});
+
+/** Nomes da conta, com ou sem acento e em qualquer caixa. Só os que também são palavra comum exigem maiúscula. */
 function knownNames(text: string, people: string[], places: string[]): string {
   let t = text;
   const whole = [...people, ...places].map((n) => n.trim()).filter((n) => n.length > 2).sort((a, b) => b.length - a.length);
-  for (const n of whole) t = t.replace(new RegExp(`(?<!\\p{L})${escape(n).replace(/\s+/g, "\\s+")}(?!\\p{L})`, "giu"), "[nome]");
+  for (const n of whole) t = t.replace(new RegExp(`(?<!\\p{L})${loose(n).replace(/\s+/g, "\\s+")}(?!\\p{L})`, "giu"), "[nome]");
   const parts = new Set(people.flatMap((n) => n.split(/\s+/)).filter((p) => p.length > 2 && !/^d[aeo]s?$/i.test(p)));
   for (const p of parts) {
     const cap = p[0].toUpperCase() + p.slice(1).toLowerCase();
-    t = t.replace(new RegExp(`(?<!\\p{L})(?:${escape(cap)}|${escape(p.toUpperCase())})(?!\\p{L})`, "gu"), "[nome]");
+    t = ALSO_WORDS.has(plain(p).toLowerCase())
+      ? t.replace(new RegExp(`(?<!\\p{L})(?:${loose(cap)}|${loose(p.toUpperCase())})(?!\\p{L})`, "gu"), "[nome]")
+      : t.replace(new RegExp(`(?<!\\p{L})${loose(p)}(?!\\p{L})`, "giu"), "[nome]");
   }
   return t;
 }
 
 /** `people`: pessoas da conta. `places`: conta, oficinas e prestadores (só o nome inteiro). */
 export function redactPersonal(text: string, known: { people?: string[]; places?: string[] } = {}): string {
-  const t = RULES.reduce((acc, [re, to]) => acc.replace(re, to), knownNames(text, known.people ?? [], known.places ?? []));
+  const t = RULES.reduce((acc, [re, to]) => acc.replace(re, to), hideChassis(knownNames(text, known.people ?? [], known.places ?? [])));
   return t.replace(/\[nome\](\s+\[nome\])+/g, "[nome]");
 }

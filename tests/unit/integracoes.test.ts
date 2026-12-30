@@ -96,7 +96,14 @@ describe("dados enviados à IA", () => {
     const t = redactPersonal(text);
     for (const s of secrets) expect(t).not.toContain(s);
   });
+  it.each([["CPF 529 982 247 25", "247"], ["meu cpf é 529.982 247-25", "247"], ["chassi 9BW ZZZ377 VT0 04251", "ZZZ377"], ["chassi 9 B W Z Z Z 3 7 7 V T 0 0 4 2 5 1", "4 2 5 1"]])("remove documento com espaços: %s", (text, secret) =>
+    expect(redactPersonal(text)).not.toContain(secret));
+  it("remove nome conhecido em qualquer caixa e sem acento, e mantém a palavra comum", () => {
+    const t = redactPersonal("zuleide e TIBURCIO viram a correia, a luz do painel e o Correia", { people: ["Zuleide Luz", "Tibúrcio Correia"] });
+    expect(t).toBe("[nome] e [nome] viram a correia, a luz do painel e o [nome]");
+  });
   it.each([
+    "Falha entre 2500 e 3000 rpm aos 85000 km em 2019 2020", "Fez 85000 em 12 de 2024 com troca", "Rodei 120 000 km e troquei 5W30",
     "Barulho a 80 km/h depois de 120000 km, motor 1.0, óleo 5W30", "Na rua ele faz barulho, 60 km/h", "Falha entre 2500-3000 rpm", "Óleo trocado em 2019-2020",
     "Mercedes-Benz com luz clara no painel", "Na estrada de terra, 40 km/h, vibra o volante", "O mecânico disse que é a correia", "Bloco do motor com vazamento, 2 litros", "Liga e apaga aos 98000 km",
   ])("mantém o que é técnico: %s", (t) => expect(redactPersonal(t)).toBe(t));

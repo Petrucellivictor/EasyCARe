@@ -47,6 +47,9 @@ export function loadE2eEnv(baseURL: string): Record<string, string> {
   env.ASAAS_BASE_URL = `http://127.0.0.1:${process.env.E2E_ASAAS_PORT ?? "3197"}`;
   env.ASAAS_API_KEY = "e2e-asaas";
   env.ASAAS_WEBHOOK_TOKEN = "e2e-asaas-webhook";
+  // assistente.spec.ts sobe um servidor neste endereço. Fora dos testes, sem ANTHROPIC_API_KEY o assistente fica desligado.
+  env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${process.env.E2E_AI_PORT ?? "3198"}`;
+  env.ANTHROPIC_API_KEY = "e2e-anthropic";
   env.E2E_RUN = process.env.E2E_RUN || Date.now().toString(36);
   Object.assign(process.env, env);
   return env;

@@ -40,7 +40,7 @@ export async function askAssistant(vehicleId: string, _: AskState, form: FormDat
       ctx.supabase.from("maintenance_records").select("title, performed_at, km, provider_name").eq("vehicle_id", v.id).is("voided_at", null).order("performed_at", { ascending: false }).limit(8)
         .overrideTypes<{ title: string; performed_at: string; km: number; provider_name: string | null }[], { merge: false }>(),
       // Só para retirar estes nomes do texto; eles não são enviados.
-      admin.from("organization_members").select("profiles(full_name), organizations(name)").eq("org_id", v.org_id)
+      admin.from("organization_members").select("profiles!organization_members_user_id_fkey(full_name), organizations(name)").eq("org_id", v.org_id)
         .overrideTypes<{ profiles: { full_name: string | null } | null; organizations: { name: string } | null }[], { merge: false }>(),
     ]);
     if (services.error || members.error) throw new Error((services.error ?? members.error)!.message);
