@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createUser, createVehicle, login } from "./support/db";
+import { admin, createUser, createVehicle, login, must } from "./support/db";
 import { expectNoOverflow, openOk, watchErrors } from "./support/page";
 import { createWorkshop } from "./support/workshop";
 
@@ -10,8 +10,6 @@ const VEHICLE = ["?aba=visao", "?aba=manutencoes", "?aba=prazos", "?aba=abasteci
   "/editar", "/registrar", "/checklist", "/viagem", "/assistente", "/imprimir"];
 const WORKSHOP = ["", "/solicitacoes", "/agenda", "/os", "/os/nova", "/conversas", "/garantias", "/clientes", "/servicos", "/veiculos", "/relatorios", "/equipe", "/perfil"];
 const FLEET = ["", "/motoristas", "/auditoria", "/integracoes", "/integracoes/documentacao"];
-/** Cobertas à parte, no teste de nomes longos (falha conhecida). */
-const LONG_TEXT = new Set(["/app/conta", "/app/oficina/equipe"]);
 const ADMIN = ["", "/usuarios", "/assinaturas", "/planos", "/oficinas", "/moderacao", "/classificados", "/notificacoes", "/relatorios", "/catalogo", "/veiculos", "/intervalos", "/auditoria"];
 
 // Todas as páginas em 390 px: abrem, têm título, não rolam para o lado e não geram erro no console.
@@ -34,18 +32,19 @@ test("páginas do proprietário e do veículo no celular", async ({ browser }) =
   const errors = watchErrors(page);
   for (const path of [...APP.map((p) => `/app${p}`), ...VEHICLE.map((p) => `/app/veiculos/${id}${p}`)]) {
     await openOk(page, path);
-    if (!LONG_TEXT.has(path)) await expectNoOverflow(page, path);
+    await expectNoOverflow(page, path);
   }
   expect(errors).toEqual([]);
   await context.close();
 });
 
-// Real: `grid`/`fieldset` sem minmax(0,1fr)/min-w-0 crescem com nome, e-mail ou modelo longos e a página rola para o lado.
-test.fixme("nomes longos não fazem a página rolar para o lado", async ({ browser }) => {
+test("nomes longos não fazem a página rolar para o lado", async ({ browser }) => {
+  test.setTimeout(120_000);
   const u = await createUser("nomes", { name: "Maria Fernanda de Albuquerque Nascimento" });
-  await createVehicle(u, { make_name: "Mercedes-Benz", model_name: "Classe C 180 Avantgarde Coupé" });
-  const { owner } = await createWorkshop("nomes-of");
-  for (const [user, paths] of [[u, ["/app/classificados/novo", "/app/conta"]], [owner, ["/app/oficina/equipe"]]] as const) {
+  const id = await createVehicle(u, { make_name: "Mercedes-Benz", model_name: "Classe C 180 Avantgarde Coupé" });
+  const { owner, id: ws } = await createWorkshop("nomes-of");
+  await must(admin().from("workshops").update({ name: "Auto Center e Retífica de Motores Nossa Senhora Aparecida do Norte" }).eq("id", ws).select("id"));
+  for (const [user, paths] of [[u, [...APP.map((p) => `/app${p}`), ...VEHICLE.map((p) => `/app/veiculos/${id}${p}`)]], [owner, WORKSHOP.map((p) => `/app/oficina${p}`)]] as const) {
     const { page, context } = await login(browser, user, PHONE);
     for (const path of paths) {
       await openOk(page, path);
@@ -65,7 +64,7 @@ test("páginas da oficina e da frota no celular", async ({ browser }) => {
     for (const p of paths) {
       await openOk(page, base + p);
       expect.soft(new URL(page.url()).pathname, `${base}${p} não deve redirecionar`).toBe(base + p);
-      if (!LONG_TEXT.has(base + p)) await expectNoOverflow(page, base + p);
+      await expectNoOverflow(page, base + p);
     }
     expect(errors).toEqual([]);
     await context.close();
@@ -102,8 +101,7 @@ test("manifesto do app instalável é válido", async ({ request }) => {
   for (const src of [m.start_url, ...m.icons.map((i) => i.src)]) expect.soft((await request.get(src)).status(), src).toBe(200);
 });
 
-// Real: não existe src/app/not-found.tsx; aparece a tela padrão do Next, em inglês e sem saída.
-test.fixme("endereço inexistente mostra página em português com caminho de volta", async ({ page }) => {
+test("endereço inexistente mostra página em português com caminho de volta", async ({ page }) => {
   expect((await page.goto("/endereco-que-nao-existe"))?.status()).toBe(404);
   await expect(page.getByText("This page could not be found.")).toHaveCount(0);
   await expect(page.getByRole("link").first()).toBeVisible();

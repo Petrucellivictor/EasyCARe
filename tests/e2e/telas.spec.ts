@@ -1,0 +1,98 @@
+import { expect, test } from "@playwright/test";
+import { addMember, admin, createUser, createVehicle, login, must } from "./support/db";
+import { createWorkshop } from "./support/workshop";
+
+const PHONE = { viewport: { width: 390, height: 844 } };
+
+test("menu do celular não confunde a busca de oficinas com o painel da oficina", async ({ browser }) => {
+  const { owner } = await createWorkshop("menu");
+  const { page, context } = await login(browser, owner, PHONE);
+  const bar = page.getByRole("navigation", { name: "Atalhos" });
+  await page.goto("/app/oficinas");
+  await expect(bar.getByRole("link", { name: "Veículos" })).toBeVisible();
+  await expect(bar.locator("[aria-current=page]")).toHaveCount(0);
+  await page.goto("/app/oficina/agenda");
+  await expect(bar.getByRole("link", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
+  await context.close();
+});
+
+test("aba ativa do veículo aparece inteira e o carro não cobre os botões", async ({ browser }) => {
+  const u = await createUser("abas");
+  const id = await createVehicle(u);
+  const { page, context } = await login(browser, u, PHONE);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const aba of ["visao", "historico", "especificacoes"]) {
+      await page.goto(`/app/veiculos/${id}?aba=${aba}`);
+      await expect(page.getByRole("navigation", { name: "Seções do veículo" }).locator("[aria-current=page]")).toBeInViewport({ ratio: 0.99 });
+    }
+    const car = (await page.locator('img[src*="/vehicles/car"]').first().boundingBox())!;
+    for (const name of ["Atualizar km", "Registrar manutenção", "Checklist", "Km automática", "Sintomas", "Editar"]) {
+      const b = (await page.getByRole("link", { name, exact: true }).first().boundingBox())!;
+      const overlap = b.x < car.x + car.width && car.x < b.x + b.width && b.y < car.y + car.height && car.y < b.y + b.height;
+      expect.soft(overlap, `${name} em ${width}px`).toBe(false);
+      expect.soft(b.height, `altura de ${name}`).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await context.close();
+});
+
+test("menu lateral mostra o item ativo mesmo no fim da lista", async ({ browser }) => {
+  const { owner } = await createWorkshop("lateral");
+  const { page, context } = await login(browser, owner, { viewport: { width: 1280, height: 844 } });
+  for (const path of ["/app/configuracoes", "/app/oficina/perfil"]) {
+    await page.goto(path);
+    const box = (await page.getByRole("navigation", { name: "Menu principal" }).locator("[aria-current=page]").boundingBox())!;
+    const footer = (await page.getByRole("radiogroup", { name: "Tema" }).boundingBox())!;
+    expect.soft(box.y + box.height, path).toBeLessThanOrEqual(footer.y);
+  }
+  await context.close();
+});
+
+test("quem só lê vê as especificações em português, sem código", async ({ browser }) => {
+  const [owner, viewer] = await Promise.all([createUser("specs", { plan: "family" }), createUser("leitor")]);
+  const id = await createVehicle(owner);
+  await addMember(owner.orgId, viewer, "viewer");
+  await must(admin().from("vehicle_specifications").insert({ vehicle_id: id, oil_spec: "Valor de teste", oil_capacity_l: 3.5, source_reference: "Manual, p. 10" }).select("id"));
+  const { page, context } = await login(browser, viewer);
+  await page.goto("/app/conta");
+  await page.getByRole("button", { name: /Usar/ }).click();
+  await expect(page.getByRole("heading", { name: "Nome da conta" })).toHaveCount(0); // já é a conta em que só lê
+  await page.goto(`/app/veiculos/${id}?aba=especificacoes`);
+  await expect(page.getByText("Especificação do óleo")).toBeVisible();
+  await expect(page.getByText("3,5", { exact: true })).toBeVisible();
+  await expect(page.getByText("Fonte: Manual, p. 10")).toBeVisible();
+  await expect(page.getByText(/oil_spec|vehicle_id|"/)).toHaveCount(0);
+  await context.close();
+});
+
+test("assinatura e LGPD em português; plano gratuito não renova", async ({ browser }) => {
+  const u = await createUser("rotulos");
+  await must(admin().from("subscriptions").update({ current_period_end: "2027-06-01T12:00:00Z" }).eq("org_id", u.orgId).select("id"));
+  await must(admin().from("payments").insert({ org_id: u.orgId, gateway: "asaas", gateway_payment_id: `e2e-${u.id}`, amount_cents: 1990, status: "overdue", due_date: "2026-12-01" }).select("id"));
+  await must(admin().from("data_subject_requests").insert({ user_id: u.id, kind: "portability", status: "in_progress" }).select("id"));
+  const { page, context } = await login(browser, u);
+  await page.goto("/app/assinatura");
+  await expect(page.getByText("Vencido", { exact: true })).toBeVisible();
+  await expect(page.getByText("01/12/2026")).toBeVisible();
+  await expect(page.getByText(/Renova em|overdue|Asaas/)).toHaveCount(0);
+  await page.goto("/app/configuracoes");
+  await expect(page.getByText(/Portabilidade · Em andamento/)).toBeVisible();
+  await expect(page.getByText(/VAPID|Supabase|in_progress/)).toHaveCount(0);
+  await context.close();
+});
+
+test("garagem cheia explica o limite e leva aos planos", async ({ browser }) => {
+  const u = await createUser("cheia");
+  await createVehicle(u);
+  await createVehicle(u);
+  const { page, context } = await login(browser, u, PHONE);
+  await page.goto("/app/garagem");
+  await expect(page.getByText("2 de 2 veículos ativos no plano Gratuito")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Cadastrar veículo" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Ver planos" }).click();
+  await expect(page).toHaveURL(/\/app\/assinatura$/);
+  await page.goto("/app/veiculos/novo");
+  await expect(page.getByText("Sua garagem está cheia")).toBeVisible();
+  await context.close();
+});
