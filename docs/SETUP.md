@@ -40,6 +40,7 @@ Copie `.env.example` para `.env.local` e preencha. Obrigatórias: `NEXT_PUBLIC_S
 ## 6. Deploy (Vercel)
 1. Importe o repositório, framework Next.js.
 2. Cadastre as variáveis de ambiente (Production e Preview).
+   Atenção: as funções da Vercel recusam envios acima de 4,5 MB, antes de chegar ao Next (confira o limite vigente na documentação deles). Para aceitar os 15 MB prometidos na tela, use um host Node.js próprio ou envie os arquivos direto ao Supabase Storage por URL assinada (ainda não implementado).
 3. Domínio com HTTPS é automático. Confira o cron em Settings › Cron Jobs.
 
 ## 7. Verificação
