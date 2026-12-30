@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-// @ts-expect-error -- script em JavaScript puro, sem tipos
 import { chunks, search, tokens } from "../../scripts/nucleo.mjs";
 
 const docs = [

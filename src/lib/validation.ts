@@ -171,6 +171,18 @@ export function dbErrorMessage(message: string | undefined): string {
     ["CONTACT_RATE_LIMIT", "Você já abriu 20 contatos nas últimas 24 horas. Tente de novo amanhã."],
     ["MESSAGE_RATE_LIMIT", "Limite de mensagens atingido (3 por anúncio e 10 por dia). Tente de novo amanhã."],
     ["REASON_REQUIRED", "Escreva o motivo (mínimo 5 letras)."],
+    ["PLAN_FEATURE_REQUIRED", "Este recurso não faz parte do plano atual da conta. Veja as opções em Assinatura."],
+    ["DRIVER_NOT_MEMBER", "Esta pessoa precisa fazer parte da conta com um papel que registra dados (não apenas leitura)."],
+    ["DRIVER_OVERLAP", "Já existe motorista nesse período. Marque “encerrar o motorista atual” ou escolha outra data."],
+    ["DRIVER_PERIOD_CLOSED", "Este período já foi encerrado."],
+    ["DRIVER_DATE_INVALID", "Escolha uma data válida, até um ano à frente."],
+    ["API_KEY_LIMIT", "A conta já tem 10 chaves ativas. Revogue uma antes de criar outra."],
+    ["API_KEY_EXPIRY_INVALID", "A validade precisa ficar entre 1 e 730 dias."],
+    ["CONSENT_REQUIRED", "É preciso autorizar o uso antes de continuar."],
+    ["TELEMETRY_LIMIT", "Este veículo já tem 3 aparelhos ligados. Desligue um antes de adicionar outro."],
+    ["AI_DAILY_LIMIT", "A conta já usou as consultas de hoje. O limite volta a zerar à meia-noite."],
+    ["ANNOUNCEMENT_ALREADY_SENT", "Este comunicado já foi enviado."],
+    ["ANNOUNCEMENT_EMPTY", "Ninguém faz parte desse público no momento."],
     ["duplicate key", "Este registro já existe."],
   ];
   for (const [code, text] of known) if (m.includes(code)) return text;

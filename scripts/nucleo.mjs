@@ -7,13 +7,18 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const SOURCES = ["nucleo", "docs"];
 const STOP = new Set("a o e as os um uma de do da dos das em no na nos nas para por com que se ou ao aos foi ser sua seu mais nao".split(" "));
 
+/** @param {string} text */
 export function tokens(text) {
   return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .split(/[^a-z0-9]+/).filter((t) => t.length > 1 && !STOP.has(t))
     .map((t) => (t.length > 4 ? t.replace(/(oes|aes|s)$/, (m) => (m === "s" ? "" : "ao")) : t));
 }
 
-/** Divide a nota por títulos; a data vem do nome do arquivo ou do próprio trecho. */
+/**
+ * Divide a nota por títulos; a data vem do nome do arquivo ou do próprio trecho.
+ * @param {string} file
+ * @param {string} content
+ */
 export function chunks(file, content) {
   const fileDate = file.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? null;
   const out = [];
@@ -32,6 +37,11 @@ function firstDate(text) {
   return br ? `${br[3]}-${br[2]}-${br[1]}` : null;
 }
 
+/**
+ * @param {{ file: string, title: string, line: number, text: string, date: string | null }[]} docs
+ * @param {string} query
+ * @param {{ limit?: number, since?: string, until?: string }} [opts]
+ */
 export function search(docs, query, { limit = 6, since, until } = {}) {
   const pool = docs.filter((d) => (!since || (d.date && d.date >= since)) && (!until || (d.date && d.date <= until)))
     .map((d) => ({ ...d, tk: tokens(`${d.title} ${d.title} ${d.text}`) }));

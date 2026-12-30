@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import type { Metadata } from "next";
 import {
-  Gauge, Wrench, Pencil, ClipboardCheck, FileText, Paperclip, CalendarClock, Fuel, Cog, MapPin, Info, Printer, Store,
+  Gauge, Wrench, Pencil, ClipboardCheck, FileText, Paperclip, CalendarClock, Fuel, Cog, MapPin, Info, Printer, Store, Navigation, Stethoscope,
 } from "lucide-react";
 import { getContext, canLog, canManage } from "@/lib/auth";
 import { getVehicleOr404 } from "@/lib/vehicles";
@@ -58,7 +58,8 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const ctx = await getContext();
   const v = await getVehicleOr404(ctx.supabase, id);
   const manage = canManage(ctx.role) && !v.archived_at;
-  const log = canLog(ctx.role) && !v.archived_at;
+  // Motorista: a conta pode limitar os registros aos veículos dele (regra no banco).
+  const log = canLog(ctx.role) && !v.archived_at && (ctx.role !== "driver" || (await ctx.supabase.rpc("can_log_vehicle", { p_vehicle: v.id })).data === true);
 
   const [schedRes, recRes, docsRes, specsRes, readingsRes, deadlinesRes, fuelRes, sharesRes] = await Promise.all([
     ctx.supabase.from("maintenance_schedules").select("*, maintenance_catalog(*), maintenance_intervals(*)").eq("vehicle_id", v.id),
@@ -140,7 +141,11 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                 {log && <Link href={`/app/veiculos/${v.id}?aba=visao#km`} className="inline-flex min-h-11 items-center gap-2 rounded-[14px] bg-[#2ec4b6] px-4 text-sm font-bold text-[#0e1a2b] transition hover:brightness-105 active:scale-[0.98]"><Gauge className="size-4" /> Atualizar km</Link>}
                 {log && <Link href={`/app/veiculos/${v.id}/registrar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15 active:scale-[0.98]"><Wrench className="size-4" /> Registrar manutenção</Link>}
                 {log && <Link href={`/app/veiculos/${v.id}/checklist`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15 active:scale-[0.98]"><ClipboardCheck className="size-4" /> Checklist</Link>}
-                {manage && <Link href={`/app/veiculos/${v.id}/editar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] px-3 text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"><Pencil className="size-4" /> Editar</Link>}
+                <span className="flex basis-full flex-wrap gap-2">
+                  <Link href={`/app/veiculos/${v.id}/viagem`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] px-3 text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"><Navigation className="size-4" /> Km automática</Link>
+                  <Link href={`/app/veiculos/${v.id}/assistente`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] px-3 text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"><Stethoscope className="size-4" /> Sintomas</Link>
+                  {manage && <Link href={`/app/veiculos/${v.id}/editar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] px-3 text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"><Pencil className="size-4" /> Editar</Link>}
+                </span>
               </div>
             </div>
           </div>
@@ -172,7 +177,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
 
       {tab === "visao" && (
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-          <Card className="p-5">
+          <Card className="min-w-0 p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-bold">Próximas manutenções</h2>
               <Link href={`/app/veiculos/${v.id}?aba=manutencoes`} className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver plano completo</Link>
@@ -188,7 +193,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             )}
             <div className="mt-4 border-t border-slate-200 pt-3"><StatusLegend /></div>
           </Card>
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             {log && (
               <Card className="p-5" id="km">
                 <h2 className="mb-3 font-bold">Atualizar quilometragem</h2>
