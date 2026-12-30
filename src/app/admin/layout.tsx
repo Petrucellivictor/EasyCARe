@@ -20,6 +20,7 @@ const NAV: { href: string; label: string; roles: PlatformRole[] }[] = [
   { href: "/admin/veiculos", label: "Base de veículos", roles: ["admin"] },
   { href: "/admin/intervalos", label: "Intervalos técnicos", roles: ["admin"] },
   { href: "/admin/auditoria", label: "Auditoria", roles: ["admin"] },
+  { href: "/admin/configuracao", label: "Configuração", roles: [] }, // só super_admin
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
