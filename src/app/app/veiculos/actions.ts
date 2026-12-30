@@ -2,9 +2,12 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { canLog, canManage, getContext } from "@/lib/auth";
+import { canManage, getContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { vehicleAccess } from "@/lib/telemetry/access";
 import { dbErrorMessage, intervalSchema, specsSchema, validateUpload, vehicleSchema } from "@/lib/validation";
+import { PHOTO_UNREADABLE, withoutPhotoMetadata } from "@/lib/photo-privacy";
+import { receiveUploads } from "@/lib/uploads";
 import { getVehicleOr404, safeRecompute, storagePath, uploadToStorage, BUCKET } from "@/lib/vehicles";
 import { parseMoneyToCents, todayIso } from "@/lib/format";
 import type { DocumentType, PerformerType } from "@/lib/types";
@@ -46,26 +49,37 @@ export async function createVehicle(_: ActionState, form: FormData): Promise<Act
   const parsed = vehicleInput(form);
   if (!parsed.success) return { error: "Revise os campos destacados.", fieldErrors: fieldErrors(parsed.error) };
 
+  // A foto é conferida antes: um arquivo ruim volta como erro, e não como veículo sem foto.
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
+  const photo = await readPhoto(form);
+  if (photo.error) return { error: photo.error };
+
   const { data, error } = await ctx.supabase
     .from("vehicles")
     .insert({ ...parsed.data, org_id: ctx.org.id, created_by: ctx.user.id, current_km_updated_at: new Date().toISOString() })
     .select("id")
     .single();
-  if (error) return { error: dbErrorMessage(error.message) };
+  if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
 
-  const photo = form.get("photo");
-  if (photo instanceof File && photo.size > 0) {
-    const photoError = await savePhoto(data.id, ctx.org.id, photo);
-    if (photoError) console.warn("[easycare] foto não salva:", photoError);
-  }
+  const photoError = photo.file ? await savePhoto(data.id, ctx.org.id, photo.file) : null;
+  if (photoError) console.warn("[easycare] foto não salva:", photoError);
   await safeRecompute(data.id);
   revalidatePath("/app", "layout");
-  redirect(`/app/veiculos/${data.id}?novo=1`);
+  redirect(`/app/veiculos/${data.id}?novo=1${photoError ? "&foto=0" : ""}`);
+}
+
+/** Foto escolhida no formulário, conferida e sem metadados. */
+async function readPhoto(form: FormData): Promise<{ file?: File; error?: string }> {
+  const original = form.get("photo");
+  if (!(original instanceof File) || original.size === 0) return {};
+  const invalid = validateUpload(original);
+  if (invalid || !original.type.startsWith("image/")) return { error: invalid ?? "A foto precisa ser uma imagem." };
+  const file = await withoutPhotoMetadata(original);
+  return file ? { file } : { error: `${original.name}: ${PHOTO_UNREADABLE}` };
 }
 
 async function savePhoto(vehicleId: string, orgId: string, file: File): Promise<string | null> {
-  const invalid = validateUpload(file);
-  if (invalid || !file.type.startsWith("image/")) return invalid ?? "A foto precisa ser uma imagem.";
   const ctx = await getContext();
   const path = storagePath(orgId, vehicleId, file.name);
   const { error: rowErr } = await ctx.supabase.from("vehicle_documents").insert({
@@ -85,19 +99,20 @@ async function savePhoto(vehicleId: string, orgId: string, file: File): Promise<
 export async function updateVehicle(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!canManage(ctx.role)) return { error: "Sem permissão para editar este veículo." };
+  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return { error: "Sem permissão para editar este veículo." };
   const parsed = vehicleInput(form);
   if (!parsed.success) return { error: "Revise os campos destacados.", fieldErrors: fieldErrors(parsed.error) };
   // A quilometragem não é editada aqui: ela muda apenas por leituras registradas.
   const { current_km: _km, ...rest } = parsed.data;
   void _km;
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
+  const photo = await readPhoto(form);
+  if (photo.error) return { error: photo.error };
   const { error } = await ctx.supabase.from("vehicles").update(rest).eq("id", vehicle.id);
-  if (error) return { error: dbErrorMessage(error.message) };
-  const photo = form.get("photo");
-  if (photo instanceof File && photo.size > 0) {
-    const e = await savePhoto(vehicle.id, vehicle.org_id, photo);
-    if (e) return { error: e };
-  }
+  if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
+  const photoError = photo.file ? await savePhoto(vehicle.id, vehicle.org_id, photo.file) : null;
+  if (photoError) return { error: photoError };
   await safeRecompute(vehicle.id);
   revalidatePath(`/app/veiculos/${vehicle.id}`);
   redirect(`/app/veiculos/${vehicle.id}`);
@@ -106,6 +121,7 @@ export async function updateVehicle(vehicleId: string, _: ActionState, form: For
 export async function setArchived(vehicleId: string, archived: boolean): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
+  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return { error: "Sem permissão para arquivar ou reativar este veículo." };
   const { error } = await ctx.supabase.from("vehicles").update({ archived_at: archived ? new Date().toISOString() : null }).eq("id", vehicle.id);
   if (error) return { error: dbErrorMessage(error.message) };
   revalidatePath("/app", "layout");
@@ -115,7 +131,7 @@ export async function setArchived(vehicleId: string, archived: boolean): Promise
 export async function addOdometerReading(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!canLog(ctx.role)) return { error: "Sem permissão para atualizar a quilometragem." };
+  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).log) return { error: "Sem permissão para atualizar a quilometragem." };
   const km = Number(String(form.get("km") ?? "").replace(/\./g, ""));
   if (!Number.isInteger(km) || km < 0) return { error: "Informe uma quilometragem válida." };
   const note = String(form.get("note") ?? "").slice(0, 500) || null;
@@ -124,13 +140,29 @@ export async function addOdometerReading(vehicleId: string, _: ActionState, form
   const weekly = form.get("weekly_km_avg");
   if (weekly != null && String(weekly).trim() !== "") {
     const w = Number(String(weekly).replace(/\./g, ""));
-    if (Number.isInteger(w) && w >= 0 && w <= 50_000 && canManage(ctx.role)) {
+    if (Number.isInteger(w) && w >= 0 && w <= 50_000 && (await vehicleAccess(ctx.supabase, vehicle.id)).manage) {
       await ctx.supabase.from("vehicles").update({ weekly_km_avg: w }).eq("id", vehicle.id);
     }
   }
   await safeRecompute(vehicle.id);
   revalidatePath("/app", "layout");
   return { ok: "Quilometragem atualizada e previsões recalculadas." };
+}
+
+/** Correção (para mais ou para menos). O banco confere o papel, exige o motivo e registra na auditoria. */
+export async function correctOdometer(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const ctx = await getContext();
+  const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
+  const raw = String(form.get("km") ?? "").replace(/\./g, "").trim();
+  const km = raw ? Number(raw) : NaN;
+  if (!Number.isInteger(km) || km < 0) return { error: "Informe uma quilometragem válida." };
+  const reason = String(form.get("reason") ?? "").trim();
+  if (reason.length < 5) return { error: "Escreva o motivo (mínimo 5 letras)." };
+  const { error } = await ctx.supabase.rpc("correct_odometer", { p_vehicle: vehicle.id, p_km: km, p_reason: reason.slice(0, 300) });
+  if (error) return { error: dbErrorMessage(error.message) };
+  await safeRecompute(vehicle.id);
+  revalidatePath("/app", "layout");
+  return { ok: "Quilometragem corrigida. A leitura anterior continua no histórico." };
 }
 
 const recordSchema = z.object({
@@ -147,7 +179,7 @@ const recordSchema = z.object({
 export async function recordMaintenance(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!canLog(ctx.role)) return { error: "Sem permissão para registrar manutenções." };
+  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).log) return { error: "Sem permissão para registrar manutenções." };
   const parsed = recordSchema.safeParse({
     title: form.get("title"),
     performed_at: form.get("performed_at"),
@@ -161,10 +193,16 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
   if (!parsed.success) return { error: "Revise os campos destacados.", fieldErrors: fieldErrors(parsed.error) };
   if (parsed.data.performed_at > todayIso()) return { error: "A data do serviço não pode estar no futuro." };
 
-  const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
-  for (const f of files) {
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
+  const files: File[] = [];
+  for (const f of form.getAll("files")) {
+    if (!(f instanceof File) || f.size === 0) continue;
     const invalid = validateUpload(f);
     if (invalid) return { error: invalid };
+    const clean = await withoutPhotoMetadata(f);
+    if (!clean) return { error: `${f.name}: ${PHOTO_UNREADABLE}` };
+    files.push(clean);
   }
 
   // Peças (linhas dinâmicas do formulário)
@@ -193,7 +231,7 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
     p_notes: parsed.data.notes || null,
     p_parts: parts,
   });
-  if (error) return { error: dbErrorMessage(error.message) };
+  if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
 
   const docType = (String(form.get("doc_type") ?? "invoice") as DocumentType);
   const failed: string[] = [];
@@ -212,8 +250,8 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
   }
   await safeRecompute(vehicle.id);
   revalidatePath("/app", "layout");
-  if (failed.length) return { error: `Serviço registrado, mas alguns anexos não foram salvos: ${failed.join("; ")}` };
-  redirect(`/app/veiculos/${vehicle.id}?aba=historico&registrado=1`);
+  // O serviço já existe: voltar ao formulário faria um novo envio duplicar o registro.
+  redirect(`/app/veiculos/${vehicle.id}?aba=historico&registrado=1${failed.length ? `&anexos=${failed.length}` : ""}`);
 }
 
 export async function voidRecord(vehicleId: string, recordId: string, _: ActionState, form: FormData): Promise<ActionState> {
@@ -231,7 +269,7 @@ export async function voidRecord(vehicleId: string, recordId: string, _: ActionS
 export async function saveUserInterval(vehicleId: string, catalogId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!canManage(ctx.role)) return { error: "Sem permissão para configurar intervalos." };
+  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return { error: "Sem permissão para configurar intervalos." };
   const parsed = intervalSchema.safeParse({
     km_interval: form.get("km_interval"),
     months_interval: form.get("months_interval"),
@@ -263,7 +301,8 @@ export async function removeUserInterval(vehicleId: string, intervalId: string):
 export async function toggleSchedule(vehicleId: string, catalogId: string, enabled: boolean): Promise<void> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!canManage(ctx.role)) return;
+  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return;
+  // Chave secreta (o plano é gravado pelo servidor): só depois de o banco confirmar que a pessoa administra ESTE veículo.
   await createAdminClient().from("maintenance_schedules").update({ is_enabled: enabled }).eq("vehicle_id", vehicle.id).eq("catalog_id", catalogId);
   revalidatePath(`/app/veiculos/${vehicle.id}`);
 }
@@ -271,7 +310,7 @@ export async function toggleSchedule(vehicleId: string, catalogId: string, enabl
 export async function saveSpecs(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!canManage(ctx.role)) return { error: "Sem permissão." };
+  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return { error: "Sem permissão." };
   const parsed = specsSchema.safeParse(Object.fromEntries(form.entries()));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { error } = await ctx.supabase.from("vehicle_specifications").upsert(
@@ -286,11 +325,15 @@ export async function saveSpecs(vehicleId: string, _: ActionState, form: FormDat
 export async function uploadDocument(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!canLog(ctx.role)) return { error: "Sem permissão." };
-  const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) return { error: "Selecione um arquivo." };
-  const invalid = validateUpload(file);
+  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).log) return { error: "Sem permissão." };
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
+  const original = form.get("file");
+  if (!(original instanceof File) || original.size === 0) return { error: "Selecione um arquivo." };
+  const invalid = validateUpload(original);
   if (invalid) return { error: invalid };
+  const file = await withoutPhotoMetadata(original);
+  if (!file) return { error: `${original.name}: ${PHOTO_UNREADABLE}` };
   const title = String(form.get("title") ?? "").trim() || file.name;
   const docType = String(form.get("doc_type") ?? "other") as DocumentType;
   const expires = String(form.get("expires_at") ?? "") || null;
@@ -299,7 +342,7 @@ export async function uploadDocument(vehicleId: string, _: ActionState, form: Fo
     vehicle_id: vehicle.id, org_id: vehicle.org_id, doc_type: docType, title: title.slice(0, 160),
     storage_path: path, mime_type: file.type, size_bytes: file.size, expires_at: expires, uploaded_by: ctx.user.id,
   });
-  if (error) return { error: dbErrorMessage(error.message) };
+  if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
   const upErr = await uploadToStorage(ctx.supabase, path, file);
   if (upErr) {
     await createAdminClient().from("vehicle_documents").delete().eq("storage_path", path);
@@ -309,12 +352,16 @@ export async function uploadDocument(vehicleId: string, _: ActionState, form: Fo
   return { ok: "Documento enviado." };
 }
 
-export async function deleteDocument(vehicleId: string, documentId: string): Promise<void> {
+export async function deleteDocument(vehicleId: string, documentId: string): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
   const { data: doc } = await ctx.supabase.from("vehicle_documents").select("id, storage_path").eq("id", documentId).eq("vehicle_id", vehicle.id).maybeSingle();
-  if (!doc) return;
-  const { error } = await ctx.supabase.from("vehicle_documents").delete().eq("id", doc.id);
-  if (!error) await ctx.supabase.storage.from(BUCKET).remove([doc.storage_path]);
+  if (!doc) return { error: "Documento não encontrado. Recarregue a página." };
+  const { data: gone, error } = await ctx.supabase.from("vehicle_documents").delete().eq("id", doc.id).select("id");
+  if (error) return { error: dbErrorMessage(error.message) };
+  if (!gone?.length) return { error: "Você não tem permissão para excluir este documento." };
+  // Se o arquivo não sair agora, a tarefa diária apaga: ele já está na fila.
+  await ctx.supabase.storage.from(BUCKET).remove([doc.storage_path]);
   revalidatePath(`/app/veiculos/${vehicle.id}`);
+  return undefined;
 }

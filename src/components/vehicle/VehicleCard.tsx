@@ -15,7 +15,7 @@ export function VehicleCard({ v }: { v: VehicleWithStatus }) {
       <ViewTransition name={`vehicle-${v.id}`} share="morph" default="none">
         <div className="studio relative h-36 overflow-hidden">
           {v.photoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
+            // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
             <img src={v.photoUrl} alt="" className="size-full object-cover transition duration-500 group-hover:scale-[1.03]" />
           ) : (
             <Silhouette type={v.vehicle_type} className="absolute bottom-1 left-1/2 w-[76%] -translate-x-1/2 transition duration-500 ease-out-soft group-hover:-translate-x-[52%]" />

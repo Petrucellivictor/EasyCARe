@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { LEGAL_VERSION } from "@/lib/legal";
 
 export const metadata: Metadata = { title: "Termos de Uso" };
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  await connection(); // página gerada na visita, para receber o nonce da política de conteúdo
   return (
     <article className="prose-sm mx-auto max-w-3xl space-y-4 px-4 py-12 text-slate-700 sm:px-6">
       <h1 className="text-3xl font-extrabold text-ink">Termos de Uso</h1>

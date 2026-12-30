@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { Check } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { integrations } from "@/lib/env";
-import { Card, Notice, PageHeader } from "@/components/ui/primitives";
+import { buttonClass, Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select } from "@/components/ui/form";
-import { formatBRL, formatDate } from "@/lib/format";
+import { formatBRL, formatDate, formatDateTime, formatLastDay, nowMs } from "@/lib/format";
+import { PAYMENT_STATUS_LABEL } from "@/lib/labels";
 import type { Plan } from "@/lib/types";
 import { downgradeToFree, startCheckout } from "./actions";
 
@@ -23,28 +24,42 @@ export default async function SubscriptionPage() {
   const ctx = await getContext();
   const [{ data: plans }, { data: sub }, { data: storage }, { data: payments }] = await Promise.all([
     ctx.supabase.from("subscription_plans").select("*").eq("is_active", true).eq("is_public", true).order("sort_order"),
-    ctx.supabase.from("subscriptions").select("status, billing_cycle, current_period_end, gateway").eq("org_id", ctx.org.id).in("status", ["trialing", "active", "past_due"]).maybeSingle(),
+    ctx.supabase.from("subscriptions").select("status, billing_cycle, current_period_end, gateway, plan_id, grace_until, cancel_at_period_end").eq("org_id", ctx.org.id).in("status", ["trialing", "active", "past_due"]).maybeSingle(),
     ctx.supabase.rpc("org_storage_used_bytes", { p_org: ctx.org.id }),
     ctx.supabase.from("payments").select("id, amount_cents, status, due_date, paid_at, invoice_url").eq("org_id", ctx.org.id).order("created_at", { ascending: false }).limit(12),
   ]);
   const current = ctx.plan;
   const usedMb = Math.round(Number(storage ?? 0) / 1024 / 1024);
+  // O banco já devolve o plano que vale agora: se difere do contratado, a carência acabou.
+  const lapsed = Boolean(sub && current && sub.plan_id !== current.id);
+  const ended = lapsed && sub?.cancel_at_period_end === true && sub.status === "active"; // cancelado e já terminado
+  const suspended = lapsed && !ended;
+  const endsOn = !lapsed && current?.code !== "free" && sub?.cancel_at_period_end && sub.current_period_end ? formatLastDay(sub.current_period_end) : null;
+  const paidUntil = sub?.gateway && sub.status === "active" && sub.current_period_end && Date.parse(sub.current_period_end) > nowMs() ? formatLastDay(sub.current_period_end) : null;
   const isAdmin = ctx.role === "owner" || ctx.role === "admin";
 
   return (
     <>
       <PageHeader title="Assinatura" description="Planos para pessoas, famílias, empresas e frotas. A mudança de plano não apaga nenhum dado." />
-      {sub?.status === "past_due" && <div className="mb-4"><Notice tone="warn">Há um pagamento em atraso. Regularize para manter os recursos do plano.</Notice></div>}
+      {suspended ? (
+        <div className="mb-4"><Notice tone="error">O plano pago está suspenso por falta de pagamento, estorno ou contestação, e a conta está no Gratuito. Seus dados continuam guardados. Pague a fatura em aberto ou contrate de novo para liberar os recursos.</Notice></div>
+      ) : ended ? (
+        <div className="mb-4"><Notice tone="info">O período pago do plano cancelado terminou e a conta está no Gratuito. Seus dados continuam guardados. Contrate de novo quando quiser.</Notice></div>
+      ) : endsOn ? (
+        <div className="mb-4"><Notice tone="info">Assinatura cancelada: não haverá nova cobrança. O plano {current?.name} continua valendo até <span className="num">{endsOn}</span>. Depois a conta passa para o Gratuito, sem perda de dados.</Notice></div>
+      ) : sub?.status === "past_due" && (
+        <div className="mb-4"><Notice tone="warn">Há um pagamento em atraso. O plano continua valendo até {formatDateTime(sub.grace_until)}. Depois disso a conta passa para o Gratuito, sem perda de dados.</Notice></div>
+      )}
       <div className="mb-8 grid gap-4 md:grid-cols-3">
         <Card className="p-5"><div className="text-sm text-slate-600">Plano atual</div><div className="mt-1 text-xl font-semibold">{current?.name}</div>
-          <div className="mt-1 text-xs text-slate-500">{sub?.current_period_end ? `Renova em ${formatDate(sub.current_period_end)}` : "Sem cobrança"}</div></Card>
+          <div className="mt-1 text-xs text-slate-500">{endsOn ? `Cancelada, vale até ${endsOn}` : current?.code !== "free" && sub?.current_period_end && !lapsed ? `Renova em ${formatDate(sub.current_period_end)}` : "Sem cobrança"}</div></Card>
         <Card className="p-5"><div className="text-sm text-slate-600">Veículos ativos</div><div className="num mt-1 text-xl font-semibold">{ctx.vehicleCount}{current?.max_vehicles != null ? ` / ${current.max_vehicles}` : ""}</div>
           {current?.max_vehicles != null && <div className="mt-2 h-1.5 rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, (ctx.vehicleCount / current.max_vehicles) * 100)}%` }} /></div>}</Card>
         <Card className="p-5"><div className="text-sm text-slate-600">Armazenamento</div><div className="num mt-1 text-xl font-semibold">{usedMb} MB / {current?.storage_quota_mb} MB</div></Card>
       </div>
 
       {!integrations.payments && (
-        <div className="mb-6"><Notice tone="info">A cobrança online ainda não foi ativada pela plataforma (integração Asaas pendente de credenciais). Os planos abaixo mostram o que cada um inclui; a contratação será liberada assim que os pagamentos forem configurados.</Notice></div>
+        <div className="mb-6"><Notice tone="info">O pagamento pelo app ainda não está disponível, por isso não dá para contratar um plano agora. Veja abaixo o que cada um inclui. Nada será cobrado.</Notice></div>
       )}
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
@@ -65,19 +80,38 @@ export default async function SubscriptionPage() {
               <ul className="mt-4 flex-1 space-y-1.5 text-sm text-slate-700">
                 {Object.entries(p.features).filter(([, on]) => on).map(([k]) => <li key={k} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" />{FEATURE_LABEL[k] ?? k}</li>)}
                 <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" /><span className="num">{p.storage_quota_mb >= 1024 ? `${p.storage_quota_mb / 1024} GB` : `${p.storage_quota_mb} MB`}</span> para documentos</li>
+                {integrations.ai && p.ai_monthly_limit > 0 && <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" /><span className="num">{p.ai_monthly_limit}</span> consultas por mês ao assistente</li>}
               </ul>
               <div className="mt-5">
-                {isCurrent ? null : p.code === "free" ? (
-                  isAdmin && current?.code !== "free" && <ActionForm action={downgradeToFree} submitLabel="Voltar ao Gratuito" variant="secondary" submitClassName="w-full" />
+                {isCurrent && !endsOn && !(suspended && p.code === "free") ? null : p.code === "free" ? (
+                  endsOn ? <p className="text-sm text-slate-600">Sua conta passa para este plano depois de <span className="num">{endsOn}</span>.</p> : isAdmin && (current?.code !== "free" || suspended) && (
+                    <details>
+                      <summary className={buttonClass("secondary", "w-full cursor-pointer list-none")}>Voltar ao Gratuito</summary>
+                      <div className="mt-3 space-y-3 text-sm text-slate-700">
+                        <p className="font-semibold">O que acontece ao confirmar:</p>
+                        <ul className="list-disc space-y-1.5 pl-5">
+                          {sub?.gateway && <li>A cobrança é cancelada no Asaas e não se renova.</li>}
+                          {!suspended && (paidUntil ? <li>O plano {current?.name} continua até <span className="num">{paidUntil}</span>, o fim do período já pago. Depois a conta passa para o Gratuito.</li>
+                            : <li>O plano {current?.name} termina na hora{sub?.status === "past_due" ? ", porque há pagamento em atraso" : ", porque não há período pago em andamento"}.</li>)}
+                          <li>No Gratuito, os recursos dos planos pagos param de funcionar. Nenhum dado é apagado.</li>
+                          {p.max_vehicles != null && ctx.vehicleCount > p.max_vehicles && <li>Você tem <span className="num">{ctx.vehicleCount}</span> veículos e o Gratuito aceita <span className="num">{p.max_vehicles}</span>. Eles continuam na conta, mas não dá para cadastrar outros.</li>}
+                        </ul>
+                        <ActionForm action={downgradeToFree} submitLabel="Confirmar e voltar ao Gratuito" pendingText="Cancelando…" variant="danger" submitClassName="w-full" />
+                      </div>
+                    </details>
+                  )
                 ) : isAdmin && integrations.payments && priced ? (
                   <details>
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl bg-brand-600 text-sm font-medium text-white hover:brightness-110">Contratar {p.name}</summary>
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl bg-brand-600 text-sm font-medium text-white hover:brightness-110">{isCurrent ? "Contratar de novo" : `Contratar ${p.name}`}</summary>
                     <div className="mt-3">
                       <ActionForm action={startCheckout.bind(null, p.code)} submitLabel="Ir para pagamento" pendingText="Gerando cobrança…" submitClassName="w-full">
                         <Field label="CPF ou CNPJ do titular" htmlFor={`doc-${p.code}`}><Input id={`doc-${p.code}`} name="cpf_cnpj" inputMode="numeric" required /></Field>
                         <Field label="Ciclo" htmlFor={`cycle-${p.code}`}>
                           <Select id={`cycle-${p.code}`} name="cycle">{p.price_monthly_cents > 0 && <option value="monthly">Mensal</option>}{p.price_yearly_cents > 0 && <option value="yearly">Anual</option>}</Select>
                         </Field>
+                        {endsOn && (isCurrent
+                          ? <p className="text-sm text-slate-700">Você não perde nenhum dia: a primeira cobrança vence em <span className="num">{formatDate(sub?.current_period_end)}</span>, quando o período já pago termina. Sem esse pagamento, a conta passa para o Gratuito.</p>
+                          : <label className="flex min-h-11 items-start gap-3 text-sm text-slate-700"><input type="checkbox" name="lose_days" required className="mt-0.5 size-5 shrink-0" /><span>Entendi: o plano {p.name} começa assim que o pagamento for confirmado, e os dias já pagos do plano {current?.name} (até <span className="num">{endsOn}</span>) não são devolvidos nem somados.</span></label>)}
                         <p className="text-xs text-slate-500">Pagamento seguro pelo Asaas (Pix, boleto ou cartão). O EasyCARe não armazena dados de cartão.</p>
                       </ActionForm>
                     </div>
@@ -94,7 +128,7 @@ export default async function SubscriptionPage() {
           <h2 className="mb-3 font-bold">Pagamentos</h2>
           <ul className="divide-y divide-slate-200 text-sm">
             {(payments ?? []).map((p: { id: string; amount_cents: number; status: string; due_date: string | null; invoice_url: string | null }) => (
-              <li key={p.id} className="flex justify-between py-2"><span className="num">{formatDate(p.due_date)}</span><span>{p.status}</span>
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"><span className="num">{formatDate(p.due_date)}</span><span>{PAYMENT_STATUS_LABEL[p.status] ?? "Em análise"}</span>
                 <span className="num">{formatBRL(p.amount_cents)}</span>{p.invoice_url && <a href={p.invoice_url} target="_blank" rel="noopener" className="text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Fatura</a>}</li>
             ))}
           </ul>

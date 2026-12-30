@@ -1,58 +1,61 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireWorkshop, canManageWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, Notice, PageHeader, Stat } from "@/components/ui/primitives";
 import { HorizontalBars, MonthlyBars } from "@/components/charts/Charts";
 import { SO_STATUS_LABEL } from "@/lib/labels";
-import { formatBRL } from "@/lib/format";
+import { formatBRL, formatDate, plural } from "@/lib/format";
+import { formatHours } from "@/lib/inbox";
 import type { ServiceOrderStatus } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Relatórios da oficina" };
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 type Month = { month: string; delivered: number; revenue_cents: number; labor_cents: number; parts_cents: number };
-type Item = { description: string; kind: "part" | "labor"; quantity: number; unit_price_cents: number; approval_status: "pending" | "approved" | "rejected"; service_orders: { status: ServiceOrderStatus } };
+type Named = { name: string; cents: number; orders: number };
+interface Insights {
+  delivered: number;
+  technicians: { name: string; delivered: number; avg_hours: number | null; labor_cents: number }[];
+  parts: (Named & { quantity: number })[]; services: Named[];
+  customers: { served: number; returning: number }; returning: { name: string; total: number; last_at: string }[];
+  appointments: { requested: number; canceled_by_customer: number; canceled_by_workshop: number; declined: number; no_show: number };
+  warranties: { active: number; expiring: number }; items: { approved: number; rejected: number }; pipeline: Partial<Record<ServiceOrderStatus, number>>;
+}
+const PERIODS = [30, 90, 365] as const;
 
-export default async function WorkshopReports() {
+export default async function WorkshopReports({ searchParams }: { searchParams: Promise<{ dias?: string }> }) {
+  const { dias } = await searchParams;
+  const days = PERIODS.find((d) => String(d) === dias) ?? 90;
   const w = await requireWorkshop();
   if (!canManageWorkshop(w.wsRole)) {
     return (<><PageHeader title="Relatórios" /><Notice tone="info">Relatórios financeiros ficam disponíveis para o responsável e gerentes da oficina.</Notice></>);
   }
-  const [rep, orders, items, ratings] = await Promise.all([
+  const [rep, ins, ratings] = await Promise.all([
     w.supabase.rpc("workshop_monthly_report", { p_ws: w.workshop.id, p_months: 12 }),
-    w.supabase.from("service_orders").select("status").eq("workshop_id", w.workshop.id).limit(5000),
-    w.supabase.from("service_order_items").select("description, kind, quantity, unit_price_cents, approval_status, service_orders!inner(status, workshop_id)")
-      .eq("service_orders.workshop_id", w.workshop.id).limit(10000),
+    w.supabase.rpc("workshop_insights", { p_ws: w.workshop.id, p_days: days }),
     w.supabase.rpc("workshop_ratings"),
   ]);
-  if (rep.error) return (<><PageHeader title="Relatórios" /><Notice tone="error">Não foi possível gerar o relatório agora.</Notice></>);
+  if (rep.error || ins.error) return (<><PageHeader title="Relatórios" /><Notice tone="error">Não foi possível gerar o relatório agora.</Notice></>);
 
   const months = (rep.data ?? []) as Month[];
   const delivered = months.reduce((a, m) => a + m.delivered, 0);
   const revenue = months.reduce((a, m) => a + Number(m.revenue_cents), 0);
-  const byStatus = new Map<ServiceOrderStatus, number>();
-  for (const o of (orders.data ?? []) as { status: ServiceOrderStatus }[]) byStatus.set(o.status, (byStatus.get(o.status) ?? 0) + 1);
-  const open = [...byStatus.entries()].filter(([s]) => s !== "delivered" && s !== "canceled").reduce((a, [, n]) => a + n, 0);
-  const list = (items.data ?? []) as unknown as Item[];
-  const approved = list.filter((i) => i.approval_status === "approved").length;
-  const decided = approved + list.filter((i) => i.approval_status === "rejected").length;
-  const top = new Map<string, number>();
-  for (const i of list) if (i.approval_status === "approved" && i.service_orders.status === "delivered" && i.kind === "labor") {
-    const key = i.description.trim();
-    top.set(key, (top.get(key) ?? 0) + Math.round(i.quantity * i.unit_price_cents));
-  }
-  const topServices = [...top.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([label, v]) => ({ label, value: v / 100 }));
+  const x = ins.data as Insights;
+  const open = Object.entries(x.pipeline).filter(([k]) => k !== "delivered" && k !== "canceled").reduce((a, [, n]) => a + n, 0);
+  const decided = x.items.approved + x.items.rejected;
+  const topServices = x.services.map((i) => ({ label: i.name, value: i.cents / 100 }));
   const rating = ((ratings.data ?? []) as { workshop_id: string; avg_rating: number; review_count: number }[]).find((r) => r.workshop_id === w.workshop.id);
   const chart = months.map((m) => { const d = new Date(`${m.month}T12:00:00`); return { label: `${MONTHS[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`, labor: Number(m.labor_cents) / 100, parts: Number(m.parts_cents) / 100 }; });
-  const pipeline = (["received", "diagnosing", "awaiting_approval", "awaiting_parts", "in_service", "testing", "ready_for_pickup"] as ServiceOrderStatus[]).map((s) => ({ s, n: byStatus.get(s) ?? 0 }));
+  const pipeline = (["received", "diagnosing", "awaiting_approval", "awaiting_parts", "in_service", "testing", "ready_for_pickup"] as ServiceOrderStatus[]).map((s) => ({ s, n: x.pipeline[s] ?? 0 }));
   const maxPipe = Math.max(1, ...pipeline.map((p) => p.n));
 
   return (
     <>
-      <PageHeader eyebrow={w.workshop.name} title="Relatórios" description="Faturamento de OS entregues nos últimos 12 meses (itens aprovados, já com desconto), andamento das ordens e serviços que mais faturam." />
+      <PageHeader eyebrow={w.workshop.name} title="Relatórios" description="Faturamento de OS entregues nos últimos 12 meses (itens aprovados, já com desconto), andamento das ordens, equipe, peças e clientes." />
       <div className="stagger grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Faturamento 12 meses" value={formatBRL(revenue)} />
         <Stat label="OS entregues" value={delivered} hint={`${open} em andamento agora`} />
         <Stat label="Ticket médio" value={delivered ? formatBRL(Math.round(revenue / delivered)) : "—"} />
-        <Stat label="Aprovação de itens" value={decided ? `${Math.round((approved / decided) * 100)}%` : "—"} hint={rating ? `Nota ${rating.avg_rating.toLocaleString("pt-BR")} · ${rating.review_count} avaliação(ões)` : "Sem avaliações ainda"} />
+        <Stat label="Aprovação de itens" value={decided ? `${Math.round((x.items.approved / decided) * 100)}%` : "—"} hint={rating ? `Nota ${rating.avg_rating.toLocaleString("pt-BR")} · ${rating.review_count} ${plural(rating.review_count, "avaliação", "avaliações")}` : "Sem avaliações ainda"} />
       </div>
       {delivered === 0 && open === 0 ? (
         <div className="mt-6"><EmptyState title="Ainda sem movimento" description="Os relatórios aparecem assim que a oficina abrir e entregar ordens de serviço." /></div>
@@ -74,12 +77,61 @@ export default async function WorkshopReports() {
               ))}
             </ul>
           </Card>
-          <Card className="p-5 sm:p-6 lg:col-span-2">
-            <h2 className="mb-4 text-lg font-bold">Serviços que mais faturam</h2>
-            {topServices.length === 0 ? <p className="text-sm text-slate-500">Sem serviços entregues no período.</p> : <HorizontalBars data={topServices} />}
-          </Card>
         </div>
       )}
+
+      <div className="mt-10 mb-4 flex flex-wrap items-end justify-between gap-3">
+        <h2 id="periodo" className="scroll-mt-24 text-2xl font-extrabold">Atendimento no período</h2>
+        <nav aria-label="Período" className="flex gap-1.5">
+          {PERIODS.map((d) => <Link key={d} href={`/app/oficina/relatorios?dias=${d}#periodo`} scroll={false} aria-current={d === days ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold ${d === days ? "bg-brand-600 text-white" : "bg-panel text-slate-600 ring-1 ring-slate-200 hover:text-ink"}`}>{d === 365 ? "12 meses" : `${d} dias`}</Link>)}
+        </nav>
+      </div>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Card className="p-5 sm:p-6">
+          <h3 className="mb-1 text-lg font-bold">Produtividade por técnico</h3>
+          <p className="mb-4 text-sm text-slate-500">OS entregues, mão de obra e tempo médio entre abrir e entregar.</p>
+          {x.technicians.length === 0 ? <p className="text-sm text-slate-500">Nenhuma OS entregue no período.</p> : (
+            <ul className="space-y-4 text-sm">{x.technicians.map((t) => (
+              <li key={t.name}><div className="flex items-baseline justify-between gap-3"><span className="font-semibold">{t.name}</span><span><span className="num font-semibold">{t.delivered}</span> {t.delivered === 1 ? "entrega" : "entregas"}</span></div>
+                <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-brand-600 dark:bg-brand-400" style={{ width: `${(t.delivered / Math.max(1, x.technicians[0].delivered)) * 100}%` }} /></span>
+                <p className="mt-1 text-xs text-slate-500"><span className="num">{formatBRL(t.labor_cents)}</span> em mão de obra{t.avg_hours != null && <>, <span className="num">{formatHours(Number(t.avg_hours))}</span> por OS</>}</p></li>
+            ))}</ul>
+          )}
+        </Card>
+        <Card className="p-5 sm:p-6">
+          <h3 className="mb-1 text-lg font-bold">Clientes que voltam</h3>
+          <p className="mb-4 text-sm text-slate-500"><span className="num">{x.customers.served}</span> {x.customers.served === 1 ? "cliente atendido" : "clientes atendidos"} no período{x.customers.served > 0 && <>, <strong className="num text-ink">{Math.round((x.customers.returning / x.customers.served) * 100)}%</strong> já tinham vindo antes</>}.</p>
+          {x.returning.length === 0 ? <p className="text-sm text-slate-500">Quem fizer o segundo serviço aparece aqui.</p> : (
+            <ul className="divide-y divide-slate-200 text-sm">{x.returning.map((c) => <li key={`${c.name}-${c.last_at}`} className="flex justify-between gap-3 py-2"><span className="font-medium">{c.name}</span><span className="text-slate-500"><span className="num">{c.total}</span> serviços, último em <span className="num">{formatDate(c.last_at)}</span></span></li>)}</ul>
+          )}
+        </Card>
+        <Card className="p-5 sm:p-6">
+          <h3 className="mb-4 text-lg font-bold">Agendamentos perdidos</h3>
+          <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-y-2.5 text-sm">
+            <dt>Pedidos recebidos</dt><dd className="num text-right font-semibold">{x.appointments.requested}</dd>
+            <dt>Cancelados pelo cliente</dt><dd className="num text-right font-semibold">{x.appointments.canceled_by_customer}</dd>
+            <dt>Cancelados pela oficina</dt><dd className="num text-right font-semibold">{x.appointments.canceled_by_workshop}</dd>
+            <dt>Recusados pela oficina</dt><dd className="num text-right font-semibold">{x.appointments.declined}</dd>
+            <dt>Cliente não compareceu</dt><dd className="num text-right font-semibold">{x.appointments.no_show}</dd>
+          </dl>
+        </Card>
+        <Card className="p-5 sm:p-6">
+          <h3 className="mb-4 text-lg font-bold">Garantias em vigor</h3>
+          <div className="flex items-end gap-8"><div><div className="num text-4xl leading-none font-semibold">{x.warranties.active}</div><p className="mt-1.5 text-sm text-slate-500">vigentes hoje</p></div><div><div className="num text-4xl leading-none font-semibold">{x.warranties.expiring}</div><p className="mt-1.5 text-sm text-slate-500">vencem em 30 dias</p></div></div>
+          <Link href="/app/oficina/garantias" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">Ver garantias</Link>
+        </Card>
+        <Card className="overflow-x-auto p-5 sm:p-6">
+          <h3 className="mb-3 text-lg font-bold">Peças mais usadas</h3>
+          {x.parts.length === 0 ? <p className="text-sm text-slate-500">Nenhuma peça aprovada em OS entregue no período.</p> : (
+            <table className="w-full text-sm"><thead className="text-left text-xs text-slate-500"><tr><th className="py-2 pr-2 font-semibold">Peça</th><th className="py-2 pr-2 text-right font-semibold">Qtd.</th><th className="py-2 pr-2 text-right font-semibold">OS</th><th className="py-2 text-right font-semibold">Total</th></tr></thead>
+              <tbody className="divide-y divide-slate-200">{x.parts.map((i) => <tr key={i.name}><td className="py-2 pr-2">{i.name}</td><td className="num py-2 pr-2 text-right">{Number(i.quantity).toLocaleString("pt-BR")}</td><td className="num py-2 pr-2 text-right">{i.orders}</td><td className="num py-2 text-right">{formatBRL(i.cents)}</td></tr>)}</tbody></table>
+          )}
+        </Card>
+        <Card className="p-5 sm:p-6">
+          <h3 className="mb-4 text-lg font-bold">Serviços que mais faturam</h3>
+          {topServices.length === 0 ? <p className="text-sm text-slate-500">Sem serviços entregues no período.</p> : <HorizontalBars data={topServices} />}
+        </Card>
+      </div>
     </>
   );
 }

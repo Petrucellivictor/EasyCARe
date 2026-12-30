@@ -23,7 +23,7 @@ Arquitetura, modelo de dados completo (todas as tabelas da especificação), RLS
 | Relatórios de gastos por mês, categoria, veículo, oficina | ✅ |
 | Notificações no app + e-mail + push, sem duplicidade | ✅ (e-mail/push dependem de credenciais) |
 | Planos, limites validados no banco, upgrade/downgrade sem perda de dados | ✅ |
-| Cobrança recorrente (Asaas) com webhook idempotente | ✅ código pronto; depende de credenciais e preços |
+| Cobrança recorrente (Asaas) com webhook idempotente | ✅ código pronto; depende de credenciais e preços. Cancelamento no fim do período pago e devolução pelo Admin (DT-023) |
 | LGPD: termos, privacidade, consentimentos, exportação de dados, solicitações do titular | ✅ (textos são minutas para revisão jurídica) |
 | Painel do proprietário | ✅ |
 | Gestão de membros da família/frota (convites, papéis, várias contas) | ✅ (e-mail do convite depende do Resend; sem ele o link é exibido para envio manual) |
@@ -36,12 +36,13 @@ Arquitetura, modelo de dados completo (todas as tabelas da especificação), RLS
 | Agendamento com autorização de acesso ao veículo (básico/histórico), confirmação, recusa e proposta de novo horário | ✅ |
 | Ordem de serviço: abertura, diagnóstico, técnico, previsão, status com histórico | ✅ |
 | Orçamento com aprovação total/parcial/recusa/dúvida só pelo cliente; adicionais marcados | ✅ |
-| Checklists de entrada e saída com confirmação do cliente (trava) | ✅ (assinatura = confirmação autenticada; sem desenho) |
+| Checklists de entrada e saída com confirmação do cliente (trava) | ✅ (fotos por item e assinatura desenhada ou confirmação pela conta) |
 | Garantias de peças e serviços no veículo | ✅ |
 | Entrega gera registro imutável no histórico e atualiza km e plano | ✅ |
-| Chat cliente ↔ oficina por OS | ✅ (atualiza ao enviar/recarregar; tempo real fica para depois) |
+| Chat cliente ↔ oficina por OS | ✅ em tempo real, com fotos e documentos |
 | Clientes (CRM mínimo), serviços e preços, equipe com funções | ✅ |
-| Relatórios da oficina | ⏳ |
+| Horários disponíveis, galeria, certificações, distância e rota, garantias com anexos | ✅ |
+| Relatórios da oficina | ✅ |
 
 ## Etapa 4 — Admin ✅
 Visão geral, planos/preços (inclui limite de pessoas), aprovação de oficinas, catálogo de manutenção, base de veículos e intervalos técnicos com fonte. Usuários e níveis de acesso (só super_admin altera; bloqueio de login com motivo auditado), contas e assinaturas (mudança de plano validada no banco, pagamentos e histórico), moderação (avaliações, denúncias, pedidos LGPD com prazo), auditoria com filtros, menu por papel. Relatórios da oficina (faturamento mensal, ticket médio, aprovação, andamento, serviços que mais faturam).
@@ -68,5 +69,20 @@ Visual "Marinho e verde-água" (DT-012): azul-marinho, azul-claro, verde-água e
 | Checklist pré-viagem por tipo de veículo, com aviso aos gestores | ✅ (DT-016) |
 | Caixa de solicitações da oficina, tempo de resposta e mensagens lidas | ✅ (DT-017) |
 
-## Etapa 5 — Avançado ⏳
-Classificados (estrutura e criptografia de RENAVAM/chassi prontas), verificação documental, GPS/OBD-II (estrutura de telemetria e consentimento pronta), APIs externas, IA de apoio ao diagnóstico.
+## Etapa 5 — Avançado ✅ (30/12)
+| Item | Situação |
+|---|---|
+| Classificados: anúncio a partir da garagem, busca, comparação, favoritos, contato e denúncia | ✅ |
+| Verificação de anúncio pela equipe, com RENAVAM e chassi cifrados | ✅ (precisa de `DATA_ENCRYPTION_KEY`) |
+| Frota: motoristas por veículo, indicadores, auditoria da conta | ✅ |
+| API `/api/v1` com chave por conta (Frota Pro) | ✅ |
+| Telemetria por dispositivo e viagem por GPS do celular, com consentimento | ✅ (nenhum rastreador real foi testado) |
+| Assistente de sintomas com IA, com limite diário e retirada de dados pessoais | ✅ código pronto; depende de `ANTHROPIC_API_KEY` (testado com servidor falso) |
+| Admin: avisos da plataforma e relatórios gerenciais | ✅ |
+| App instalável (PWA) | ✅ |
+| Duas etapas exigidas no servidor e no banco; auditoria em três voltas | ✅ (DT-018, DT-019, DT-021) |
+
+## Próximos passos ⏳
+- Configurar Supabase na nuvem e credenciais (passo a passo em `docs/PUBLICAR.md`).
+- Conferir Asaas e IA nos serviços reais. Definir com o jurídico os prazos de guarda de dados.
+- Ilustrações de picape e van.

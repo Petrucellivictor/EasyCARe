@@ -5,12 +5,26 @@ export const formatKm = (n: number | null | undefined) => (n == null ? "—" : `
 export const formatNumber = (n: number) => nf.format(n);
 export const formatBRL = (cents: number | null | undefined) => (cents == null ? "—" : brl.format(cents / 100));
 
-/** Data ISO (YYYY-MM-DD ou timestamp) → dd/mm/aaaa, sem deslocamento de fuso. */
-export function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const [y, m, d] = iso.slice(0, 10).split("-");
-  return `${d}/${m}/${y}`;
+const dayInSp = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/**
+ * Data civil AAAA-MM-DD. Data pura (vencimento, data do serviço) volta como está;
+ * timestamp vira o dia em Brasília, porque às 22h daqui o UTC já está no dia seguinte.
+ */
+export function isoDay(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : dayInSp.format(d);
 }
+
+/** Data pura ou timestamp → dd/mm/aaaa (timestamp no horário de Brasília). */
+export function formatDate(iso: string | null | undefined): string {
+  return isoDay(iso)?.split("-").reverse().join("/") ?? "—";
+}
+
+/** Só a palavra, no singular ou no plural: `${n} ${plural(n, "veículo", "veículos")}`. */
+export const plural = (n: number, one: string, many: string) => (Math.abs(n) === 1 ? one : many);
 
 export function formatPlate(p: string | null | undefined): string {
   if (!p) return "Sem placa";
@@ -50,6 +64,9 @@ export function formatDateTime(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? "—" : dtf.format(d);
 }
 
+/** Timestamp → "dd/mm/aaaa" no horário de Brasília. */
+export const formatDay = formatDate;
+
 /**
  * Valor de <input type="datetime-local"> interpretado no horário de Brasília (UTC−03:00,
  * sem horário de verão desde 2019) → ISO UTC. Retorna null se inválido.
@@ -70,4 +87,6 @@ export function isoToBrasiliaLocal(iso: string): string {
 export function itemTotalCents(i: { quantity: number | string; unit_price_cents: number }): number {
   return Math.round(Number(i.quantity) * i.unit_price_cents);
 }
+/** Último dia inteiro antes de um limite: período que acaba à 0h do dia 30 vale até o dia 29. */
+export const formatLastDay = (end: string | null | undefined) => (end ? formatDate(new Date(Date.parse(end) - 1).toISOString()) : "—");
 export const nowMs = () => Date.now();

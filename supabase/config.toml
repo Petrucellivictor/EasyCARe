@@ -10,7 +10,7 @@ max_rows = 1000
 
 [db]
 port = 54322
-major_version = 16
+major_version = 17
 
 [db.seed]
 enabled = true
@@ -41,6 +41,20 @@ enable_signup = true
 double_confirm_changes = true
 enable_confirmations = true
 secure_password_change = true
+
+# Links com token_hash: funcionam em qualquer navegador (o padrão, com PKCE, só abre onde a conta foi criada).
+# No projeto hospedado, cole o mesmo conteúdo em Authentication > Email Templates.
+[auth.email.template.confirmation]
+subject = "Confirme seu e-mail no EasyCARe"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Redefinir sua senha no EasyCARe"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.reauthentication]
+subject = "Código de confirmação do EasyCARe"
+content_path = "./supabase/templates/reauthentication.html"
 
 [auth.mfa]
 max_enrolled_factors = 10

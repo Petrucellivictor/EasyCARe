@@ -11,7 +11,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
-    serverActions: { bodySizeLimit: "16mb" },
+    // Arquivos que somam 4 MB ou mais vão direto ao Storage (DT-022), então nenhum formulário passa disso.
+    // O limite baixo faz um formulário fora desse caminho falhar aqui, e não só na hospedagem.
+    serverActions: { bodySizeLimit: "4.5mb" },
+    proxyClientMaxBodySize: "4.5mb",
   },
   turbopack: {
     rules: {

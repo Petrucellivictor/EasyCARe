@@ -3,9 +3,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { integrations } from "@/lib/env";
+import { checkRefund, sendRefund, type RefundState } from "@/lib/payments/refunds";
+import { changePlanStoppingBilling } from "@/lib/payments/change-plan";
 import { safeRecompute } from "@/lib/vehicles";
 import { dbErrorMessage, VEHICLE_TYPES, FUEL_TYPES, TRANSMISSIONS } from "@/lib/validation";
 import { notifyUsers, workshopStaff } from "@/lib/notifications/inapp";
+import { sendEmail } from "@/lib/notifications/channels";
 import { WORKSHOP_STATUS_LABEL } from "@/lib/labels";
 
 type State = { error?: string; ok?: string } | undefined;
@@ -76,6 +80,8 @@ export async function saveCatalogItem(_: State, form: FormData): Promise<State> 
 }
 
 // ---------- Base de veículos (marca / modelo / versão) ------------------------
+const linkedText = (n: number) => (n === 1 ? "1 veículo vinculado" : `${n} veículos vinculados`);
+
 export async function saveMake(_: State, form: FormData): Promise<State> {
   const ctx = await requireStaff(["admin"]);
   const p = z.object({ name: z.string().trim().min(1).max(60), vehicle_types: z.array(z.enum(VEHICLE_TYPES)) })
@@ -96,7 +102,7 @@ export async function saveModel(_: State, form: FormData): Promise<State> {
   if (error) return { error: error.code === "23505" ? "Modelo já cadastrado para esta marca." : dbErrorMessage(error.message) };
   const r = await relinkAndRecompute(ctx.supabase);
   revalidatePath("/admin/veiculos");
-  return { ok: `Modelo cadastrado. ${r.linked} veículo(s) de usuários vinculado(s) automaticamente.` };
+  return { ok: `Modelo cadastrado. ${linkedText(r.linked)} automaticamente.` };
 }
 
 export async function saveVersion(_: State, form: FormData): Promise<State> {
@@ -116,7 +122,7 @@ export async function saveVersion(_: State, form: FormData): Promise<State> {
   if (error) return { error: dbErrorMessage(error.message) };
   const r = await relinkAndRecompute(ctx.supabase);
   revalidatePath("/admin/veiculos");
-  return { ok: `Versão cadastrada. ${r.linked} veículo(s) vinculado(s).` };
+  return { ok: `Versão cadastrada. ${linkedText(r.linked)}.` };
 }
 
 export async function relinkVehicles(): Promise<State> {
@@ -124,7 +130,7 @@ export async function relinkVehicles(): Promise<State> {
   const r = await relinkAndRecompute(ctx.supabase);
   if (r.error) return { error: dbErrorMessage(r.error) };
   revalidatePath("/admin/veiculos");
-  return { ok: `${r.linked} veículo(s) vinculado(s) ou atualizado(s).` };
+  return { ok: r.linked === 1 ? "1 veículo vinculado ou atualizado." : `${r.linked} veículos vinculados ou atualizados.` };
 }
 
 // ---------- Intervalos técnicos (com fonte obrigatória) -----------------------
@@ -159,7 +165,7 @@ export async function saveInterval(_: State, form: FormData): Promise<State> {
   if (error) return { error: dbErrorMessage(error.message) };
   const n = await recomputeWhere(scope === "model" ? "model_id" : "version_id", target);
   revalidatePath("/admin/intervalos");
-  return { ok: `Intervalo publicado (auditado). Previsões de ${n} veículo(s) recalculadas.` };
+  return { ok: `Intervalo publicado (auditado). Previsões de ${n} ${n === 1 ? "veículo" : "veículos"} recalculadas.` };
 }
 
 export async function deactivateInterval(form: FormData) {
@@ -214,13 +220,61 @@ export async function changeOrgPlan(_: State, form: FormData): Promise<State> {
   const ctx = await requireStaff(["admin", "finance"]);
   const p = z.object({ org: z.uuid(), plan: z.string().regex(/^[a-z0-9_]{2,40}$/) }).safeParse({ org: form.get("org"), plan: form.get("plan") });
   if (!p.success) return { error: "Dados inválidos." };
-  const { error } = await ctx.supabase.rpc("change_org_plan", { p_org: p.data.org, p_plan_code: p.data.plan, p_actor: ctx.user.id });
-  if (error) {
-    const m = error.message.match(/PLAN_DOWNGRADE_BLOCKED:\s*(.*)$/);
-    return { error: m ? `Não é possível mudar: ${m[1]}.` : dbErrorMessage(error.message) };
-  }
+  const [{ data: current }, { data: sub }] = await Promise.all([
+    ctx.supabase.rpc("org_current_plan", { p_org: p.data.org }).single<{ id: string; code: string }>(),
+    ctx.supabase.from("subscriptions").select("plan_id").eq("org_id", p.data.org).in("status", ["trialing", "active", "past_due"]).maybeSingle<{ plan_id: string }>(),
+  ]);
+  // Plano suspenso por falta de pagamento difere do contratado: nesse caso a mudança segue.
+  if (current?.code === p.data.plan && (!sub || sub.plan_id === current.id)) return { error: "A conta já está neste plano." };
+  const r = await changePlanStoppingBilling(p.data.org, p.data.plan, ctx.user.id);
+  if (r.error) return { error: r.error };
   revalidatePath("/admin/assinaturas");
-  return { ok: "Plano alterado e registrado no histórico da assinatura." };
+  return { ok: `Plano alterado e registrado no histórico da assinatura.${r.stopped ? " A cobrança no Asaas foi cancelada. Para voltar a cobrar, o titular precisa contratar de novo." : ""}` };
+}
+
+// ---------- Devoluções ------------------------------------------------------------
+const REFUND_TEXT: Record<RefundState, string> = {
+  sending: "O Asaas não respondeu. Não peça de novo: em alguns minutos, use Conferir no Asaas para saber se o pedido chegou.",
+  processing: "O Asaas aceitou o pedido. A devolução só aparece como concluída quando ele confirmar.",
+  awaiting_payer: "Pedido aberto. No boleto, o dinheiro só volta depois que a pessoa preencher os dados no link do Asaas. Envie o link para ela.",
+  done: "O Asaas confirmou a devolução.",
+  failed: "A devolução não foi feita.",
+};
+
+/** Dinheiro só sai por aqui, com clique de quem é do financeiro ou super administrador. O banco confere papel, duas etapas, valor e repetição. */
+export async function refundPaymentAction(_: State, form: FormData): Promise<State> {
+  const ctx = await requireStaff(["finance"]);
+  const p = z.object({ payment: z.uuid(), amount: z.coerce.number().int().positive(), reason: z.string().trim().min(5, "Informe o motivo (mínimo 5 caracteres).").max(300), confirm: z.literal("on", "Marque a confirmação para devolver.") })
+    .safeParse({ payment: form.get("payment"), amount: form.get("amount"), reason: form.get("reason") ?? "", confirm: form.get("confirm") });
+  if (!p.success) return { error: p.error.issues[0]?.message ?? "Dados inválidos." };
+  if (!integrations.payments) return { error: "A cobrança pelo Asaas está desligada. Configure as credenciais antes de devolver." };
+  const { data: id, error } = await ctx.supabase.rpc("request_payment_refund", { p_payment: p.data.payment, p_amount_cents: p.data.amount, p_reason: p.data.reason });
+  if (error) return { error: dbErrorMessage(error.message) };
+  try {
+    const r = await sendRefund(createAdminClient(), id as string); // papel conferido no banco, na linha acima
+    revalidatePath("/admin", "layout");
+    if (r.state === "failed") return { error: `O Asaas recusou a devolução: ${r.error ?? "sem motivo informado"}. Nada foi devolvido.` };
+    return r.state === "sending" ? { error: REFUND_TEXT.sending } : { ok: REFUND_TEXT[r.state] };
+  } catch (e) {
+    console.error("[easycare] devolução sem registro da resposta", id, e instanceof Error ? e.message : e);
+    revalidatePath("/admin", "layout");
+    return { error: REFUND_TEXT.sending };
+  }
+}
+
+export async function checkRefundAction(_: State, form: FormData): Promise<State> {
+  await requireStaff(["finance"]);
+  const id = z.uuid().safeParse(form.get("id"));
+  if (!id.success) return { error: "Dados inválidos." };
+  if (!integrations.payments) return { error: "A cobrança pelo Asaas está desligada." };
+  try {
+    const state = await checkRefund(createAdminClient(), id.data);
+    revalidatePath("/admin", "layout");
+    return state === "sending" ? { ok: "O Asaas ainda não mostra esta devolução. Se continuar assim depois de 10 minutos, confira de novo." } : { ok: REFUND_TEXT[state] };
+  } catch (e) {
+    console.error("[easycare] conferência de devolução", e instanceof Error ? e.message : e);
+    return { error: "Não foi possível falar com o Asaas agora. Tente de novo em alguns minutos." };
+  }
 }
 
 // ---------- Etapa 4: moderação e LGPD ------------------------------------------
@@ -240,6 +294,29 @@ export async function handleListingReport(form: FormData) {
   revalidatePath("/admin/moderacao");
 }
 
+/** A função do banco confere o papel (financeiro ou administrador) e registra na auditoria. */
+export async function resolveBillingAlert(_: State, form: FormData): Promise<State> {
+  const ctx = await requireStaff(["admin", "finance"]);
+  const id = z.coerce.number().int().positive().safeParse(form.get("id"));
+  if (!id.success) return { error: "Dados inválidos." };
+  const { error } = await ctx.supabase.rpc("resolve_billing_alert", { p_id: id.data });
+  if (error) return { error: dbErrorMessage(error.message) };
+  revalidatePath("/admin", "layout");
+  return { ok: "Marcado como conferido." };
+}
+
+/** Concluir um pedido de exclusão apaga os dados pessoais e o acesso em uma transação no banco. O banco exige que quem pede seja administrador. */
+async function deleteAccount(actor: string, r: { id: string; user: string; response: string }, confirmed: boolean): Promise<State> {
+  if (!confirmed) return { error: "Marque a confirmação: concluir este pedido exclui a conta e não pode ser desfeito." };
+  const admin = createAdminClient();
+  const { data: person } = await admin.auth.admin.getUserById(r.user); // lido antes: depois da exclusão não há mais e-mail
+  const { error } = await admin.rpc("anonymize_user", { p_user: r.user, p_actor: actor, p_request: r.id, p_response: r.response });
+  if (error) return { error: dbErrorMessage(error.message) };
+  revalidatePath("/admin/moderacao");
+  const sent = person.user?.email ? await sendEmail(person.user.email, "Sua conta no EasyCARe foi excluída", r.response) : null;
+  return { ok: sent?.status === "sent" ? "Conta excluída e resposta enviada por e-mail ao titular." : "Conta excluída. A resposta não foi enviada por e-mail: avise o titular por outro canal." };
+}
+
 export async function answerDataRequest(_: State, form: FormData): Promise<State> {
   const ctx = await requireStaff(["support", "admin"]);
   const p = z.object({ id: z.uuid(), status: z.enum(["in_progress", "completed", "rejected"]), response: z.string().trim().max(4000) })
@@ -247,9 +324,13 @@ export async function answerDataRequest(_: State, form: FormData): Promise<State
   if (!p.success) return { error: "Dados inválidos." };
   if (p.data.status !== "in_progress" && p.data.response.length < 10) return { error: "Escreva a resposta enviada ao titular (mínimo 10 caracteres)." };
   const { data: req } = await ctx.supabase.from("data_subject_requests").select("user_id, kind").eq("id", p.data.id).single();
+  if (!req) return { error: "Pedido não encontrado. Recarregue a página." };
+  if ((req as { kind: string }).kind === "deletion" && p.data.status === "completed") {
+    return deleteAccount(ctx.user.id, { id: p.data.id, user: (req as { user_id: string }).user_id, response: p.data.response }, form.get("confirm") === "on");
+  }
   const { error } = await ctx.supabase.from("data_subject_requests").update({ status: p.data.status, response: p.data.response || null }).eq("id", p.data.id);
   if (error) return { error: dbErrorMessage(error.message) };
-  if (req && p.data.status !== "in_progress") {
+  if (p.data.status !== "in_progress") {
     await notifyUsers([(req as { user_id: string }).user_id], {
       kind: "system", title: p.data.status === "completed" ? "Sua solicitação de dados foi concluída" : "Sua solicitação de dados foi respondida",
       body: p.data.response.slice(0, 300), link: "/app/configuracoes",

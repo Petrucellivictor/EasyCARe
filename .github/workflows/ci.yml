@@ -29,3 +29,23 @@ jobs:
           sudo apt-get install -y postgresql-16
       - name: Migrations + testes de RLS e regras de negócio
         run: sudo PGBIN=/usr/lib/postgresql/16/bin bash supabase/tests/run_db_tests.sh
+
+  e2e:
+    # Supabase completo em contêineres (Auth, Storage, Realtime e Mailpit) e o app em versão de produção.
+    # Sem .env.local, a suíte lê as chaves locais de `supabase status`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run db:start
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright
+          path: node_modules/.cache/playwright
+          retention-days: 7

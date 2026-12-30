@@ -97,12 +97,14 @@ select public.create_workshop('Auto Fábio', null, '11222333000144', '1199999', 
 select pg_temp.assert((select status from public.workshops where id = :'ws') = 'pending', 'oficina nasce pendente');
 select pg_temp.assert((select state from public.workshops where id = :'ws') = 'SP', 'UF normalizada');
 select pg_temp.expect_error(format($q$update public.workshops set status = 'approved' where id = %L$q$, :'ws'), 'FORBIDDEN_STATUS_CHANGE');
-select public.add_workshop_employee(:'ws', 'hugo@teste.local', 'mechanic');
-select pg_temp.expect_error(format($q$select public.add_workshop_employee(%L, 'ninguem@teste.local', 'mechanic')$q$, :'ws'), 'USER_NOT_FOUND');
+select public.invite_workshop_employee(:'ws', 'hugo@teste.local', 'mechanic', repeat('5', 64));
+select pg_temp.assert((select count(*) from public.workshop_team(:'ws')) = 1, 'convite não coloca ninguém na equipe');
+select public.invite_workshop_employee(:'ws', 'ninguem@teste.local', 'mechanic', repeat('6', 64)); -- mesma resposta com ou sem conta
 select pg_temp.expect_error(format($q$update public.workshop_employees set role = 'mechanic' where workshop_id = %L and user_id = auth.uid()$q$, :'ws'), 'WORKSHOP_OWNER_LOCKED');
-select pg_temp.assert((select count(*) from public.workshop_team(:'ws')) = 2, 'equipe da oficina');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d5', false);
-select pg_temp.expect_error(format($q$select public.add_workshop_employee(%L, 'edu@teste.local', 'mechanic')$q$, :'ws'), 'FORBIDDEN');
+select public.accept_workshop_invitation(repeat('5', 64));
+select pg_temp.assert((select count(*) from public.workshop_team(:'ws')) = 2, 'equipe da oficina');
+select pg_temp.expect_error(format($q$select public.invite_workshop_employee(%L, 'edu@teste.local', 'mechanic', repeat('7', 64))$q$, :'ws'), 'FORBIDDEN');
 
 -- oficina pendente não recebe agendamento
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false);
@@ -139,19 +141,23 @@ insert into public.service_order_items(service_order_id, kind, description, part
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'so', 'labor', 'Lavagem do motor', 10000) returning id as i3 \gset
 select pg_temp.expect_error(format($q$update public.service_orders set status = 'in_service' where id = %L$q$, :'so'), 'SO_PENDING_APPROVAL');
 update public.service_orders set status = 'awaiting_approval', diagnosis = 'Óleo vencido' where id = :'so';
-select pg_temp.expect_error(format($q$select public.decide_quote(%L, array[%L]::uuid[], 'approved_partial')$q$, :'so', :'i1'), 'APPROVAL_REQUIRES_CUSTOMER');
+select pg_temp.expect_error(format($q$select public.decide_quote(%L, array[%L]::uuid[], 'approved_partial', 'x')$q$, :'so', :'i1'), 'APPROVAL_REQUIRES_CUSTOMER');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d2', false); -- gerente da conta
-select pg_temp.expect_error(format($q$select public.decide_quote(%L, null, 'clarification_requested', '')$q$, :'so'), 'NOTE_REQUIRED');
-select public.decide_quote(:'so', null, 'clarification_requested', 'A lavagem é necessária?');
+select pg_temp.expect_error(format($q$select public.decide_quote(%L, null, 'clarification_requested', null, '')$q$, :'so'), 'NOTE_REQUIRED');
+select public.decide_quote(:'so', null, 'clarification_requested', null, 'A lavagem é necessária?');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false);
-select public.decide_quote(:'so', array[:'i1', :'i2']::uuid[], 'approved_partial', null);
+select public.decide_quote(:'so', array[:'i1', :'i2']::uuid[], 'approved_partial', public.quote_fingerprint(:'so'));
 select pg_temp.assert((select decision from public.quote_approvals where service_order_id = :'so' order by decided_at desc, decision limit 1) = 'approved_partial', 'decisão parcial');
 select pg_temp.assert((select approval_status from public.service_order_items where id = :'i3') = 'rejected', 'item não aprovado fica rejeitado');
 select pg_temp.assert((select approved_by from public.service_order_items where id = :'i1') = '00000000-0000-0000-0000-0000000000d1', 'quem aprovou');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d5', false);
 select pg_temp.expect_error(format($q$update public.service_order_items set unit_price_cents = 99999 where id = %L$q$, :'i1'), 'ITEM_LOCKED');
+-- desconto: depois da aprovação só pode aumentar
+update public.service_orders set discount_cents = discount_cents + 100 where id = :'so';
+select pg_temp.expect_error(format($q$update public.service_orders set discount_cents = discount_cents - 1 where id = %L$q$, :'so'), 'DISCOUNT_LOCKED');
+update public.service_orders set requested_services = requested_services where id = :'so';
 select pg_temp.expect_error(format($q$delete from public.service_order_items where id = %L$q$, :'i2'), 'ITEM_LOCKED');
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'so', 'part', 'Filtro extra', 8000) returning id as i4 \gset
 select pg_temp.assert((select is_additional from public.service_order_items where id = :'i4'), 'item posterior marcado como adicional');
@@ -163,9 +169,9 @@ update public.service_orders set status = 'in_service', discount_cents = 5000 wh
 insert into public.checklists(service_order_id, kind, performed_by, km, fuel_level) values (:'so', 'check_in', auth.uid(), 150500, 50) returning id as ck \gset
 insert into public.checklist_items(checklist_id, section, label, status) values (:'ck', 'Externo', 'Para-choque', 'damaged');
 select pg_temp.expect_error(format($q$update public.checklists set customer_confirmed_at = now() where id = %L$q$, :'ck'), 'CHECKLIST_CONFIRM_VIA_FUNCTION');
-select pg_temp.expect_error(format($q$select public.confirm_checklist(%L)$q$, :'ck'), 'FORBIDDEN');
+select pg_temp.expect_error(format($q$select public.confirm_checklist(%L, 'x')$q$, :'ck'), 'FORBIDDEN');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false);
-select public.confirm_checklist(:'ck');
+select public.confirm_checklist(:'ck', public.checklist_fingerprint(:'ck'));
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d5', false);
 select pg_temp.expect_error(format($q$update public.checklists set notes = 'x' where id = %L$q$, :'ck'), 'CHECKLIST_LOCKED');
 select pg_temp.expect_error(format($q$insert into public.checklist_items(checklist_id, section, label, status) values (%L, 'Externo', 'Porta', 'ok')$q$, :'ck'), 'CHECKLIST_LOCKED');

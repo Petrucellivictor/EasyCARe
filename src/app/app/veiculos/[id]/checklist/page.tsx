@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ClipboardCheck } from "lucide-react";
-import { canLog, getContext } from "@/lib/auth";
+import { getContext } from "@/lib/auth";
+import { vehicleAccess } from "@/lib/telemetry/access";
 import { getVehicleOr404 } from "@/lib/vehicles";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { ChecklistForm } from "@/components/vehicle/ChecklistForm";
@@ -29,7 +30,7 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const ctx = await getContext();
   const v = await getVehicleOr404(ctx.supabase, id);
-  const log = canLog(ctx.role) && !v.archived_at;
+  const log = !v.archived_at && (await vehicleAccess(ctx.supabase, v.id)).log;
   const { data } = await ctx.supabase.from("vehicle_checklists")
     .select("id, performed_at, km, result, notes, items, profiles:created_by(full_name)")
     .eq("vehicle_id", v.id).order("performed_at", { ascending: false }).limit(20);

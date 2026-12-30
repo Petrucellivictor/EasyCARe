@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import type { OrgRole, Plan, PlatformRole } from "@/lib/types";
 
@@ -14,10 +15,33 @@ export const getSessionUser = cache(async () => {
   return data.user;
 });
 
-export async function requireUser() {
+/**
+ * Situação das duas etapas nesta sessão. Os autenticadores vêm do serviço de Auth
+ * (getUser), não do cookie. O banco repete a regra em mfa_ok().
+ */
+export const getSessionAuth = cache(async () => {
   const user = await getSessionUser();
-  if (!user) redirect("/entrar");
-  return user;
+  if (!user) return null;
+  const { data } = await (await createClient()).auth.getClaims();
+  const verified = data?.claims.aal === "aal2";
+  const hasMfa = (user.factors ?? []).some((f) => f.status === "verified");
+  return { user, verified, needsMfa: hasMfa && !verified };
+});
+
+/** Exige sessão completa: sem login vai para /entrar; com autenticador ativo e só a senha, pede o código. */
+export async function requireUser() {
+  const auth = await getSessionAuth();
+  if (!auth) redirect("/entrar");
+  if (auth.needsMfa) redirect("/entrar/mfa");
+  return auth.user;
+}
+
+/** O mesmo para rotas que respondem JSON ou arquivo. */
+export async function requireApiUser(): Promise<{ user: User; response?: undefined } | { user?: undefined; response: Response }> {
+  const auth = await getSessionAuth();
+  if (!auth) return { response: Response.json({ error: "Sessão encerrada. Entre de novo." }, { status: 401 }) };
+  if (auth.needsMfa) return { response: Response.json({ error: "Confirme o código do autenticador para continuar." }, { status: 403 }) };
+  return { user: auth.user };
 }
 
 export interface Membership {
@@ -67,5 +91,7 @@ export async function requireStaff(roles: PlatformRole[] = ["admin"]) {
   const ctx = await getContext();
   const r = ctx.profile?.platform_role ?? "user";
   if (r !== "super_admin" && !roles.includes(r)) redirect("/app");
+  // Equipe sem duas etapas não entra no painel, mas segue no app, onde pode ativar.
+  if (!(await getSessionAuth())?.verified) redirect("/app/configuracoes?mfa=obrigatoria");
   return ctx;
 }

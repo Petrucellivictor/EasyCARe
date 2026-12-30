@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getContext } from "@/lib/auth";
 import { getVehicleOr404 } from "@/lib/vehicles";
 import { Logo } from "@/components/brand/Logo";
-import { formatBRL, formatDate, formatKm, formatPlate, todayIso } from "@/lib/format";
+import { formatBRL, formatDate, formatKm, formatPlate, plural, todayIso } from "@/lib/format";
 import { FUEL_LABEL, PERFORMER_LABEL, TRANSMISSION_LABEL, VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import type { MaintenanceRecord } from "@/lib/types";
 import { PrintButton } from "./PrintButton";
@@ -28,7 +28,7 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
       <section className="mt-5">
         <h1 className="text-xl font-extrabold">{v.make_name} {v.model_name} {v.version_name ?? ""}</h1>
         <p className="text-slate-600">{VEHICLE_TYPE_LABEL[v.vehicle_type]} · {v.manufacture_year ?? "—"}/{v.model_year ?? "—"} · {v.fuel ? FUEL_LABEL[v.fuel] : "—"} · {v.transmission ? TRANSMISSION_LABEL[v.transmission] : "—"} · Placa <span className="num">{formatPlate(v.plate)}</span></p>
-        <p className="mt-1">Quilometragem atual: <span className="num font-medium">{formatKm(v.current_km)}</span> · {records.length} serviço(s) · Total <span className="num font-medium">{formatBRL(total)}</span></p>
+        <p className="mt-1">Quilometragem atual: <span className="num font-medium">{formatKm(v.current_km)}</span> · {records.length} {plural(records.length, "serviço", "serviços")} · Total <span className="num font-medium">{formatBRL(total)}</span></p>
       </section>
       <table className="mt-6 w-full border-collapse text-xs">
         <thead><tr className="border-b text-left"><th className="py-2 pr-2">Data</th><th className="py-2 pr-2">Km</th><th className="py-2 pr-2">Serviço</th><th className="py-2 pr-2">Responsável</th><th className="py-2 text-right">Valor</th></tr></thead>

@@ -2,12 +2,14 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import type { Metadata } from "next";
 import {
-  Gauge, Wrench, Pencil, ClipboardCheck, FileText, Paperclip, CalendarClock, Fuel, Cog, MapPin, Info, Printer, Store,
+  Gauge, Wrench, Pencil, ClipboardCheck, FileText, Paperclip, CalendarClock, Fuel, Cog, MapPin, Info, Printer, Store, Navigation, Stethoscope,
 } from "lucide-react";
-import { getContext, canLog, canManage } from "@/lib/auth";
+import { getContext } from "@/lib/auth";
+import { vehicleAccess } from "@/lib/telemetry/access";
 import { getVehicleOr404 } from "@/lib/vehicles";
-import { signedUrls } from "@/lib/queries";
+import { fileLinks } from "@/lib/queries";
 import { computeHealthIndex, STATUS_SEVERITY, worstStatus } from "@/lib/maintenance/engine";
+import { ScrollNav } from "@/components/ui/ScrollNav";
 import { Card, EmptyState, LinkButton, Notice } from "@/components/ui/primitives";
 import { HealthGauge, StatusBadge, StatusLegend } from "@/components/maintenance/status";
 import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
@@ -23,12 +25,12 @@ import {
   CONFIDENCE_LABEL, DOC_TYPE_LABEL, FUEL_LABEL, PERFORMER_LABEL, SOURCE_LABEL, SYSTEM_LABEL,
   TRANSMISSION_LABEL, USAGE_LABEL, VEHICLE_TYPE_LABEL,
 } from "@/lib/labels";
-import { formatBRL, formatDate, formatKm, relativeDays, vehicleLabel } from "@/lib/format";
+import { formatBRL, formatDate, formatKm, plural, relativeDays, vehicleLabel } from "@/lib/format";
 import type { CatalogItem, DocumentType, IntervalRow, MaintenanceRecord, ScheduleRow, VehicleSystem } from "@/lib/types";
 import {
-  addOdometerReading, deleteDocument, removeUserInterval, saveSpecs, saveUserInterval, setArchived, toggleSchedule, uploadDocument, voidRecord,
+  addOdometerReading, correctOdometer, deleteDocument, removeUserInterval, saveSpecs, saveUserInterval, setArchived, toggleSchedule, uploadDocument, voidRecord,
 } from "../actions";
-import { ConfirmButton, DocumentForm, IntervalForm, OdometerForm, SpecsForm, ToggleSwitch, VoidForm } from "./forms";
+import { ConfirmButton, CorrectKmForm, DocumentForm, IntervalForm, OdometerForm, SpecsForm, SpecsView, ToggleSwitch, VoidForm } from "./forms";
 
 export const metadata: Metadata = { title: "Veículo" };
 
@@ -51,14 +53,17 @@ type RecordFull = MaintenanceRecord & {
   maintenance_attachments: { id: string; file_name: string; storage_path: string; doc_type: DocumentType; mime_type: string }[];
 };
 
-export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; novo?: string; registrado?: string }> }) {
+export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; novo?: string; foto?: string; registrado?: string; anexos?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const tab: Tab = (TABS.find((t) => t.id === sp.aba)?.id ?? "visao");
   const ctx = await getContext();
   const v = await getVehicleOr404(ctx.supabase, id);
-  const manage = canManage(ctx.role) && !v.archived_at;
-  const log = canLog(ctx.role) && !v.archived_at;
+  // Papel na conta dona do veículo, decidido no banco: a conta em uso pode ser outra.
+  const access = await vehicleAccess(ctx.supabase, v.id);
+  const manage = access.manage && !v.archived_at;
+  // Motorista: a conta pode limitar os registros aos veículos dele (regra no banco).
+  const log = access.log && !v.archived_at;
 
   const [schedRes, recRes, docsRes, specsRes, readingsRes, deadlinesRes, fuelRes, sharesRes] = await Promise.all([
     ctx.supabase.from("maintenance_schedules").select("*, maintenance_catalog(*), maintenance_intervals(*)").eq("vehicle_id", v.id),
@@ -88,80 +93,92 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const pendingConfig = enabled.filter((s) => s.status === "needs_baseline").length;
   const validRecords = records.filter((r) => !r.voided_at);
   const totalSpent = validRecords.reduce((acc, r) => acc + r.total_cost_cents, 0);
-  const photoUrls = await signedUrls(ctx.supabase, [v.photo_path ?? "", ...docs.filter((d) => d.doc_type === "photo").map((d) => d.storage_path)]);
+  const photoUrls = await fileLinks(ctx.supabase, [v.photo_path ?? "", ...docs.filter((d) => d.doc_type === "photo").map((d) => d.storage_path)]);
   const heroUrl = v.photo_path ? photoUrls.get(v.photo_path) : null;
   const roadStops = enabled
     .filter((s) => s.due_km != null && ["ok", "scheduled", "soon", "urgent", "overdue"].includes(s.status))
     .map((s) => ({ key: s.id, name: s.maintenance_catalog.name, dueKm: s.due_km as number, status: s.status }));
   const providers = [...new Set(validRecords.filter((r) => r.performer_type !== "self" && r.provider_name).map((r) => r.provider_name!))];
 
+  const gauge = { score: health.score, statuses: enabled.filter((x) => x.status !== "not_configured").map((x) => x.status), light: true };
+
   return (
     <>
       {sp.novo && <div className="mb-4"><Notice tone="success">Veículo cadastrado! Agora configure o plano de manutenção com os intervalos do manual e registre as últimas manutenções realizadas.</Notice></div>}
+      {sp.foto === "0" && <div className="mb-4"><Notice tone="warn">A foto não foi guardada. Tente de novo em Editar.</Notice></div>}
+      {sp.registrado && /^\d{1,2}$/.test(sp.anexos ?? "") && <div className="mb-4"><Notice tone="warn">O serviço foi registrado, mas {sp.anexos === "1" ? "1 anexo não foi salvo" : `${sp.anexos} anexos não foram salvos`}. Não registre de novo: envie o que faltou na aba Documentos.</Notice></div>}
       {sp.registrado && <div className="mb-4"><Notice tone="success">Manutenção registrada. O ciclo foi reiniciado e as previsões foram recalculadas.</Notice></div>}
       {v.archived_at && <div className="mb-4"><Notice tone="warn">Veículo arquivado em {formatDate(v.archived_at)}. O histórico está preservado; reative para voltar a receber alertas.</Notice></div>}
 
-      {/* Cabeçalho do veículo: palco escuro nos dois temas, como a cabine. */}
+      {/* Cabeçalho do veículo: palco escuro nos dois temas, como a cabine. O carro tem coluna própria e nunca cobre os botões. */}
       <section className="relative mb-6 animate-fade-up overflow-hidden rounded-[26px] bg-rail text-white">
-        <ViewTransition name={`vehicle-${v.id}`} share="morph" default="none">
-          <div className="absolute inset-0">
-            {heroUrl ? (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária */}
-                <img src={heroUrl} alt={`Foto de ${vehicleLabel(v)}`} className="size-full object-cover opacity-45" />
-                <div className="absolute inset-0 bg-gradient-to-r from-rail via-rail/80 to-transparent" />
-              </>
-            ) : (
-              <Silhouette type={v.vehicle_type} tone="night" className="absolute right-[-4%] bottom-[-14px] w-[min(560px,68%)] opacity-95" />
-            )}
-          </div>
-        </ViewTransition>
-        <div className="relative flex flex-col gap-6 p-6 sm:p-8 lg:flex-row lg:items-end">
-          <div className="min-w-0 flex-1">
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-white/65">
+        {heroUrl && (
+          <ViewTransition name={`vehicle-${v.id}`} share="morph" default="none">
+            <div className="absolute inset-0">
+              {/* eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL */}
+              <img src={heroUrl} alt={`Foto de ${vehicleLabel(v)}`} className="size-full object-cover opacity-45" />
+              <div className="absolute inset-0 bg-gradient-to-r from-rail via-rail/80 to-transparent" />
+            </div>
+          </ViewTransition>
+        )}
+        <div className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-4 p-5 [grid-template-areas:'head_head'_'odo_art'_'act_act'_'health_health'] sm:p-8 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-x-6 lg:[grid-template-areas:'head_head_health'_'odo_art_health'_'act_act_act']">
+          <div className="[grid-area:head]">
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-white/65 sm:mb-3">
               <span className="inline-flex items-center gap-1.5"><VehicleTypeIcon type={v.vehicle_type} className="size-4" /> {VEHICLE_TYPE_LABEL[v.vehicle_type]}</span>
               {v.category && <span>· {v.category}</span>}
               {v.is_demo && <span className="rounded-md bg-[#2ec4b6] px-1.5 py-0.5 text-xs font-semibold text-[#0e1a2b]">DEMO</span>}
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-              <h1 className="text-[32px] leading-[1.05] font-extrabold tracking-[-0.03em] sm:text-[42px]">{v.make_name} {v.model_name}</h1>
-              <Plate plate={v.plate} size="lg" />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+              <h1 className="min-w-0 text-[26px] leading-[1.08] font-extrabold tracking-[-0.03em] sm:text-[40px]">{v.make_name} {v.model_name}</h1>
+              <Plate plate={v.plate} />
             </div>
-            <p className="mt-3 text-[15px] text-white/70">
+            <p className="mt-2 text-sm text-white/70 sm:text-[15px]">
               {[v.version_name, v.engine, v.manufacture_year && v.model_year ? `${v.manufacture_year}/${v.model_year}` : v.model_year].filter(Boolean).join(" · ")}
               {v.weekly_km_avg != null && <> · cerca de <span className="num">{v.weekly_km_avg.toLocaleString("pt-BR")}</span> km por semana</>}
             </p>
-            <div className="mt-6 flex flex-wrap items-end gap-x-6 gap-y-4">
-              <div>
-                <Odometer km={v.current_km} className="text-[32px] sm:text-[40px]" />
-                <div className="mt-2 text-xs text-white/55">Atualizado em {formatDate(v.current_km_updated_at)}</div>
+          </div>
+          <div className="self-center [grid-area:odo]">
+            <Odometer km={v.current_km} className="text-[24px] sm:text-[38px]" />
+            <div className="mt-2 text-xs text-white/60">Atualizado em <span className="num">{formatDate(v.current_km_updated_at)}</span></div>
+          </div>
+          {!heroUrl && (
+            <ViewTransition name={`vehicle-${v.id}`} share="morph" default="none">
+              <Silhouette type={v.vehicle_type} tone="night" className="w-full max-w-[200px] self-end justify-self-end [grid-area:art] sm:max-w-[340px] lg:h-[150px] lg:justify-self-center" />
+            </ViewTransition>
+          )}
+          <div className="no-print space-y-2 [grid-area:act] lg:flex lg:flex-wrap lg:items-center lg:gap-2 lg:space-y-0">
+            {log && (
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                <Link href={`/app/veiculos/${v.id}?aba=visao#km`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[14px] bg-[#2ec4b6] px-3 text-sm font-bold text-[#0e1a2b] transition hover:brightness-105 active:scale-[0.98] sm:px-4"><Gauge className="size-4 shrink-0" aria-hidden /> Atualizar km</Link>
+                <Link href={`/app/veiculos/${v.id}/registrar`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[14px] bg-white/10 px-3 text-sm font-semibold text-white ring-1 ring-white/15 transition ring-inset hover:bg-white/15 active:scale-[0.98] sm:px-4"><Wrench className="size-4 shrink-0" aria-hidden /> <span>Registrar<span className="max-sm:sr-only"> manutenção</span></span></Link>
               </div>
-              <div className="flex flex-wrap gap-2 no-print">
-                {log && <Link href={`/app/veiculos/${v.id}?aba=visao#km`} className="inline-flex min-h-11 items-center gap-2 rounded-[14px] bg-[#2ec4b6] px-4 text-sm font-bold text-[#0e1a2b] transition hover:brightness-105 active:scale-[0.98]"><Gauge className="size-4" /> Atualizar km</Link>}
-                {log && <Link href={`/app/veiculos/${v.id}/registrar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15 active:scale-[0.98]"><Wrench className="size-4" /> Registrar manutenção</Link>}
-                {log && <Link href={`/app/veiculos/${v.id}/checklist`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] bg-white/10 px-4 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15 active:scale-[0.98]"><ClipboardCheck className="size-4" /> Checklist</Link>}
-                {manage && <Link href={`/app/veiculos/${v.id}/editar`} className="inline-flex min-h-11 items-center gap-2 rounded-[13px] px-3 text-sm font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"><Pencil className="size-4" /> Editar</Link>}
-              </div>
+            )}
+            <div className="flex flex-wrap gap-1 max-sm:-mx-1.5 max-sm:justify-between sm:gap-2">
+              {log && <HeroLink href={`/app/veiculos/${v.id}/checklist`} icon={<ClipboardCheck className="size-[18px] sm:size-4" aria-hidden />}>Checklist</HeroLink>}
+              <HeroLink href={`/app/veiculos/${v.id}/viagem`} icon={<Navigation className="size-[18px] sm:size-4" aria-hidden />}>Km automática</HeroLink>
+              <HeroLink href={`/app/veiculos/${v.id}/assistente`} icon={<Stethoscope className="size-[18px] sm:size-4" aria-hidden />}>Sintomas</HeroLink>
+              {manage && <HeroLink href={`/app/veiculos/${v.id}/editar`} icon={<Pencil className="size-[18px] sm:size-4" aria-hidden />}>Editar</HeroLink>}
             </div>
           </div>
-          <div className="flex items-center gap-4 rounded-[20px] bg-black/30 p-4 ring-1 ring-white/10 backdrop-blur lg:flex-col lg:text-center">
-            <HealthGauge score={health.score} statuses={enabled.filter((s) => s.status !== "not_configured").map((s) => s.status)} size={112} light />
-            <div><StatusBadge status={worst} /><p className="mt-1.5 max-w-40 text-xs leading-snug text-white/55">Indicador preventivo. Não é laudo mecânico.</p></div>
+          <div className="flex items-center gap-4 self-center rounded-[20px] bg-black/30 p-3 ring-1 ring-white/10 [grid-area:health] lg:flex-col lg:p-4 lg:text-center">
+            <span className="lg:hidden"><HealthGauge {...gauge} size={64} /></span>
+            <span className="hidden lg:block"><HealthGauge {...gauge} size={112} /></span>
+            <div><StatusBadge status={worst} solid /><p className="mt-1.5 text-xs leading-snug text-white/60 lg:max-w-40">Indicador preventivo. Não é laudo mecânico.</p></div>
           </div>
         </div>
       </section>
 
       {/* Abas */}
-      <nav className="no-print -mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="Seções do veículo">
+      <ScrollNav label="Seções do veículo" activeKey={tab} className="-mx-4 mb-6 px-4 sm:mx-0 sm:px-0">
         <ul className="flex min-w-max gap-1 rounded-[14px] bg-slate-100 p-1">
           {TABS.map((t) => (
             <li key={t.id}>
               <Link href={`/app/veiculos/${v.id}?aba=${t.id}`} aria-current={tab === t.id ? "page" : undefined}
-                className={`inline-flex min-h-10 items-center rounded-[10px] px-3.5 text-sm font-medium transition-[background-color,color,box-shadow] duration-200 ${tab === t.id ? "bg-panel text-ink shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-ink"}`}>{t.label}</Link>
+                className={`inline-flex min-h-11 items-center rounded-[10px] px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 lg:px-2 xl:px-2.5 ${tab === t.id ? "bg-panel text-ink shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-ink"}`}>{t.label}</Link>
             </li>
           ))}
         </ul>
-      </nav>
+      </ScrollNav>
 
       {tab === "visao" && v.current_km != null && roadStops.length > 0 && (
         <Card className="mb-6 animate-fade-up p-5 sm:p-6">
@@ -172,14 +189,14 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
 
       {tab === "visao" && (
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-          <Card className="p-5">
+          <Card className="min-w-0 p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-bold">Próximas manutenções</h2>
-              <Link href={`/app/veiculos/${v.id}?aba=manutencoes`} className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver plano completo</Link>
+              <Link href={`/app/veiculos/${v.id}?aba=manutencoes`} className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver plano completo</Link>
             </div>
             {actionable.length === 0 ? (
               <EmptyState icon={<CalendarClock className="size-6" />} title="Nenhuma manutenção configurada"
-                description={pendingConfig > 0 ? `Há ${pendingConfig} item(ns) com intervalo definido aguardando a data da última realização.` : "Informe os intervalos do manual do veículo no plano de manutenção."}
+                description={pendingConfig > 0 ? `Há ${pendingConfig} ${plural(pendingConfig, "item", "itens")} com intervalo definido aguardando a data da última realização.` : "Informe os intervalos do manual do veículo no plano de manutenção."}
                 action={<LinkButton href={`/app/veiculos/${v.id}?aba=manutencoes`} variant="secondary">Configurar plano</LinkButton>} />
             ) : (
               <ul className="divide-y divide-slate-200">
@@ -188,11 +205,12 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             )}
             <div className="mt-4 border-t border-slate-200 pt-3"><StatusLegend /></div>
           </Card>
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             {log && (
               <Card className="p-5" id="km">
                 <h2 className="mb-3 font-bold">Atualizar quilometragem</h2>
                 <OdometerForm action={addOdometerReading.bind(null, v.id)} currentKm={v.current_km} weekly={v.weekly_km_avg} />
+                {access.manage && !v.archived_at && <CorrectKmForm action={correctOdometer.bind(null, v.id)} currentKm={v.current_km} />}
               </Card>
             )}
             <Card className="p-5">
@@ -221,7 +239,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                 ))}
               </ul>
             </Card>
-            {canManage(ctx.role) && (
+            {access.manage && (
               <div className="flex justify-end no-print">
                 {v.archived_at
                   ? <ConfirmButton action={setArchived.bind(null, v.id, false)} label="Reativar veículo" confirmLabel="Confirmar reativação" />
@@ -246,9 +264,9 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
 
       {tab === "historico" && (
         <div>
-          <SharePanel vehicleId={v.id} links={shareLinks} manage={canManage(ctx.role)} />
+          <SharePanel vehicleId={v.id} links={shareLinks} manage={access.manage} />
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-slate-600"><span className="num">{validRecords.length}</span> serviço(s) registrado(s). Registros não são apagados: correções são feitas por anulação.</p>
+            <p className="text-sm text-slate-600"><span className="num">{validRecords.length}</span> {plural(validRecords.length, "serviço registrado", "serviços registrados")}. Registros não são apagados: correções são feitas por anulação.</p>
             <div className="flex gap-2 no-print">
               <LinkButton href={`/app/veiculos/${v.id}/imprimir`} variant="secondary"><Printer className="size-4" /> Exportar PDF</LinkButton>
               {log && <LinkButton href={`/app/veiculos/${v.id}/registrar`}><Wrench className="size-4" /> Registrar</LinkButton>}
@@ -278,7 +296,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                     {r.maintenance_record_parts.length > 0 && (
                       <ul className="mt-3 space-y-1 text-xs text-slate-600">
                         {r.maintenance_record_parts.map((p) => (
-                          <li key={p.id}>• {p.name}{p.brand ? ` — ${p.brand}` : ""}{p.reference ? ` (${p.reference})` : ""} · qtd <span className="num">{p.quantity}</span>{p.warranty_until ? ` · garantia até ${formatDate(p.warranty_until)}` : ""}</li>
+                          <li key={p.id}>• {p.name}{p.brand ? `, ${p.brand}` : ""}{p.reference ? ` (${p.reference})` : ""} · qtd <span className="num">{p.quantity}</span>{p.warranty_until ? ` · garantia até ${formatDate(p.warranty_until)}` : ""}</li>
                         ))}
                       </ul>
                     )}
@@ -312,7 +330,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {docs.filter((d) => d.doc_type === "photo").map((d) => (
                     <a key={d.id} href={`/api/arquivos?path=${encodeURIComponent(d.storage_path)}`} target="_blank" rel="noopener" className="block aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária */}
+                      {/* eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL */}
                       {photoUrls.get(d.storage_path) && <img src={photoUrls.get(d.storage_path)} alt={d.title} className="size-full object-cover" />}
                     </a>
                   ))}
@@ -347,11 +365,20 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           {manage ? (
             <SpecsForm action={saveSpecs.bind(null, v.id)} values={(specsRes.data ?? {}) as Record<string, string | number | null>} />
           ) : (
-            <pre className="text-sm">{specsRes.data ? JSON.stringify(specsRes.data, null, 2) : "Sem especificações cadastradas."}</pre>
+            <SpecsView values={(specsRes.data ?? {}) as Record<string, unknown>} />
           )}
         </Card>
       )}
     </>
+  );
+}
+
+/** Atalho do topo: ícone sobre o texto no celular, lado a lado no computador. */
+function HeroLink({ href, icon, children }: { href: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="inline-flex min-h-12 items-center justify-center gap-x-2 gap-y-1 rounded-[13px] px-1.5 text-xs font-semibold text-white/80 transition hover:bg-white/10 hover:text-white max-sm:flex-col sm:min-h-11 sm:px-3 sm:text-sm">
+      {icon}{children}
+    </Link>
   );
 }
 
@@ -392,7 +419,7 @@ function ScheduleTab({ vehicleId, schedules, manage }: { vehicleId: string; sche
         Os intervalos dependem do fabricante e das condições de uso, por isso o EasyCARe não usa valores universais. Para cada item,
         informe o intervalo do manual do seu veículo (ou use o do catálogo técnico, quando disponível, com a fonte indicada) e registre a última realização.
       </Notice>
-      {schedules.length === 0 && <Notice tone="warn">As previsões ainda não foram calculadas. Elas são geradas pelo servidor; verifique a configuração SUPABASE_SECRET_KEY.</Notice>}
+      {schedules.length === 0 && <Notice tone="warn">As previsões deste veículo ainda não foram calculadas. Atualize a quilometragem para tentar de novo; se continuar assim, fale com o suporte.</Notice>}
       {order.filter((o) => systems.includes(o)).map((sys) => (
         <Card key={sys} className="overflow-hidden">
           <h2 className="border-b border-slate-200 px-5 py-3.5 text-base font-bold">{SYSTEM_LABEL[sys]}</h2>
@@ -411,7 +438,7 @@ function ScheduleTab({ vehicleId, schedules, manage }: { vehicleId: string; sche
                         <div className="mt-1 text-xs text-slate-600">
                           Intervalo: {[i.km_interval ? formatKm(i.km_interval) : null, i.months_interval ? `${i.months_interval} meses` : null].filter(Boolean).join(" ou ")}
                           {(i.severe_km_interval || i.severe_months_interval) && ` · severo: ${[i.severe_km_interval ? formatKm(i.severe_km_interval) : null, i.severe_months_interval ? `${i.severe_months_interval} meses` : null].filter(Boolean).join(" ou ")}`}
-                          {" · "}Fonte: {SOURCE_LABEL[i.source_type]}{i.source_reference ? ` (${i.source_reference})` : ""}{i.technical_notes ? ` — ${i.technical_notes}` : ""} · confiabilidade {CONFIDENCE_LABEL[i.confidence].toLowerCase()}
+                          {" · "}Fonte: {SOURCE_LABEL[i.source_type]}{i.source_reference ? ` (${i.source_reference})` : ""}{i.technical_notes ? `: ${i.technical_notes}` : ""} · confiabilidade {CONFIDENCE_LABEL[i.confidence].toLowerCase()}
                         </div>
                       )}
                     </div>
@@ -453,7 +480,7 @@ function ExpensesTab({ records }: { records: MaintenanceRecord[] }) {
   const years = [...byYear.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   return (
     <div className="grid gap-6 md:grid-cols-3">
-      <Card className="p-5"><div className="text-sm text-slate-600">Total acumulado</div><div className="num mt-1 text-2xl font-semibold">{formatBRL(total)}</div><div className="mt-1 text-xs text-slate-500">{records.length} serviço(s)</div></Card>
+      <Card className="p-5"><div className="text-sm text-slate-600">Total acumulado</div><div className="num mt-1 text-2xl font-semibold">{formatBRL(total)}</div><div className="mt-1 text-xs text-slate-500">{records.length} {plural(records.length, "serviço", "serviços")}</div></Card>
       <Card className="p-5 md:col-span-2">
         <h2 className="mb-3 font-bold">Por ano</h2>
         {years.length === 0 ? <p className="text-sm text-slate-500">Sem despesas registradas.</p> : (

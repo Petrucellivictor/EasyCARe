@@ -6,19 +6,25 @@ import { Card, Notice, PageHeader, buttonClass } from "@/components/ui/primitive
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { ChatPanel } from "@/components/chat/ChatPanel";
-import { ChecklistView, type Checklist } from "@/components/workshop/ChecklistView";
+import { CHECKLIST_COLUMNS, checklistPaths, ChecklistView, type Checklist } from "@/components/workshop/ChecklistView";
+import { ChecklistForm } from "@/components/workshop/ChecklistForm";
+import { KeepForm } from "@/components/workshop/KeepForm";
+import { PhotoInput } from "@/components/workshop/PhotoInput";
+import { PhotoStrip } from "@/components/workshop/PhotoStrip";
+import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "@/components/workshop/WarrantyList";
+import { workshopFileLinks } from "@/lib/workshop-files";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
-import { CHECKLIST_ITEM_STATUS, CHECKLIST_KIND_LABEL, CHECKLIST_TEMPLATE, QUOTE_DECISION_LABEL, SO_NEXT, SO_STATUS_LABEL, WORKSHOP_ROLE_LABEL } from "@/lib/labels";
+import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_NEXT, SO_STATUS_LABEL, WORKSHOP_ROLE_LABEL } from "@/lib/labels";
 import { formatBRL, formatDate, formatDateTime, formatKm, formatPlate, isoToBrasiliaLocal, todayIso, vehicleLabel } from "@/lib/format";
 import type { QuoteDecision, ServiceOrderItem, ServiceOrderStatus, VehicleType, WorkshopRole } from "@/lib/types";
-import { addSoItem, addWarranty, deliverServiceOrder, saveChecklist, setSoStatus, updateSoDetails } from "../../actions";
+import { addSoItem, addWarranty, deliverServiceOrder, setSoStatus, updateSoDetails } from "../../actions";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
 interface So {
   id: string; number: number; status: ServiceOrderStatus; entry_km: number | null; requested_services: string | null; diagnosis: string | null;
   recommended_services: string | null; estimated_completion: string | null; technician_id: string | null; discount_cents: number; created_at: string;
-  vehicle_id: string;
+  vehicle_id: string; appointment_id: string | null;
   vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; vehicle_type: VehicleType; current_km: number; fuel: string | null; engine: string | null } | null;
   workshop_customers: { name: string; phone: string | null; email: string | null } | null;
 }
@@ -33,15 +39,16 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   const so = data as unknown as So | null;
   if (!so) notFound();
 
-  const [{ data: items }, { data: quotes }, { data: history }, { data: checklists }, { data: warranties }, { data: team }, { data: catalog }, { data: records }] = await Promise.all([
+  const [{ data: items }, { data: quotes }, { data: history }, { data: checklists }, { data: warranties }, { data: team }, { data: catalog }, { data: records }, { data: photos }] = await Promise.all([
     w.supabase.from("service_order_items").select("*").eq("service_order_id", id).order("created_at"),
     w.supabase.from("quote_approvals").select("id, decision, note, decided_at").eq("service_order_id", id).order("decided_at", { ascending: false }),
     w.supabase.from("service_order_status_history").select("id, to_status, created_at").eq("service_order_id", id).order("created_at", { ascending: false }),
-    w.supabase.from("checklists").select("id, kind, km, fuel_level, notes, performed_at, customer_confirmed_at, checklist_items(section, label, status, note)").eq("service_order_id", id),
-    w.supabase.from("warranties").select("id, part_name, manufacturer, installed_at, warranty_until, km_limit").eq("vehicle_id", so.vehicle_id).eq("workshop_id", w.workshop.id).order("created_at", { ascending: false }),
+    w.supabase.from("checklists").select(CHECKLIST_COLUMNS).eq("service_order_id", id),
+    w.supabase.from("warranties").select(WARRANTY_COLUMNS).eq("service_order_id", id).order("created_at", { ascending: false }),
     w.supabase.rpc("workshop_team", { p_ws: w.workshop.id }),
     w.supabase.from("maintenance_catalog").select("id, name, applies_to").eq("is_active", true).order("sort_order"),
     w.supabase.from("maintenance_records").select("id, title, performed_at, km, provider_name").eq("vehicle_id", so.vehicle_id).is("voided_at", null).order("performed_at", { ascending: false }).limit(5),
+    so.appointment_id ? w.supabase.from("appointment_photos").select("path").eq("appointment_id", so.appointment_id).order("created_at") : Promise.resolve({ data: [] }),
   ]);
   const itemList = (items ?? []) as ServiceOrderItem[];
   const closed = so.status === "delivered" || so.status === "canceled";
@@ -50,15 +57,16 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   const teamList = ((team ?? []) as { user_id: string; full_name: string | null; role: WorkshopRole; is_active: boolean }[]).filter((t) => t.is_active);
   const ckList = (checklists ?? []) as unknown as Checklist[];
   const approvedItems = itemList.filter((i) => i.approval_status === "approved");
-  const back = `/app/oficina/os/${id}`;
+  const problemPhotos = ((photos ?? []) as { path: string }[]).map((x) => x.path);
+  const urls = await workshopFileLinks(w.supabase, [...problemPhotos, ...checklistPaths(ckList)]);
 
   return (
     <>
-      <PageHeader eyebrow={<Link href="/app/oficina/os" className="hover:underline">Ordens de serviço</Link>} title={`OS #${so.number}`}
+      <PageHeader eyebrow={<Link href="/app/oficina/os" className="inline-flex min-h-11 items-center hover:underline">Ordens de serviço</Link>} title={`OS #${so.number}`}
         description={<>{so.vehicles ? vehicleLabel(so.vehicles) : "Veículo"} · <span className="num">{formatPlate(so.vehicles?.plate)}</span> · aberta em {formatDate(so.created_at)}</>}
         actions={<span className="rounded-full bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-800 ring-1 ring-brand-200">{SO_STATUS_LABEL[so.status]}</span>} />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card className="p-5">
             <h2 className="mb-3 font-bold">Orçamento</h2>
@@ -99,9 +107,16 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
           <Card className="p-5">
             <h2 className="mb-3 font-bold">Diagnóstico e prazo</h2>
             {so.requested_services && <p className="mb-3 text-sm"><span className="text-slate-500">Solicitado pelo cliente:</span> {so.requested_services}</p>}
-            <ActionForm action={updateSoDetails} submitLabel="Salvar" variant="secondary">
+            {problemPhotos.length > 0 && <div className="mb-4"><PhotoStrip photos={problemPhotos} urls={urls} label="Foto enviada pelo cliente" /></div>}
+            {closed ? (
+              <dl className="space-y-2 text-sm">
+                <div><dt className="text-slate-500">Diagnóstico</dt><dd className="whitespace-pre-line">{so.diagnosis ?? "Não registrado."}</dd></div>
+                {so.recommended_services && <div><dt className="text-slate-500">Recomendado para o futuro</dt><dd className="whitespace-pre-line">{so.recommended_services}</dd></div>}
+                <div><dt className="text-slate-500">Técnico responsável</dt><dd>{teamList.find((t) => t.user_id === so.technician_id)?.full_name ?? "Não definido"}</dd></div>
+              </dl>
+            ) : <ActionForm action={updateSoDetails} submitLabel="Salvar" variant="secondary">
               <input type="hidden" name="id" value={so.id} />
-              <fieldset disabled={closed} className="space-y-4">
+              <fieldset className="min-w-0 space-y-4">
                 <Field label="Diagnóstico" htmlFor="diagnosis"><Textarea id="diagnosis" name="diagnosis" defaultValue={so.diagnosis ?? ""} /></Field>
                 <Field label="Serviços recomendados para o futuro" htmlFor="recommended_services"><Textarea id="recommended_services" name="recommended_services" defaultValue={so.recommended_services ?? ""} className="min-h-16" /></Field>
                 <div className="grid gap-4 sm:grid-cols-3">
@@ -112,47 +127,21 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
                   <Field label="Desconto (R$)" htmlFor="discount"><Input id="discount" name="discount" inputMode="decimal" defaultValue={so.discount_cents ? (so.discount_cents / 100).toFixed(2).replace(".", ",") : ""} className="num" /></Field>
                 </div>
               </fieldset>
-            </ActionForm>
+            </ActionForm>}
           </Card>
 
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 ${closed ? "md:grid-cols-2" : ""}`}>
             {(["check_in", "check_out"] as const).map((kind) => {
               const ck = ckList.find((c) => c.kind === kind);
               return (
                 <Card key={kind} className="p-5">
-                  <h2 className="mb-3 font-bold">{CHECKLIST_KIND_LABEL[kind]}</h2>
-                  {ck && <ChecklistView checklist={ck} />}
+                  <div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-bold">{CHECKLIST_KIND_LABEL[kind]}</h2>
+                    <Link href={`/app/oficina/os/${so.id}/documento/${kind === "check_in" ? "recepcao" : "entrega"}`} className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">Documento</Link></div>
+                  {ck && <ChecklistView checklist={ck} urls={urls} />}
                   {!closed && !ck?.customer_confirmed_at && (
-                    <details className="mt-3 rounded-xl ring-1 ring-slate-200" open={!ck}>
-                      <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium text-brand-700">{ck ? "Editar checklist" : "Preencher checklist"}</summary>
-                      <div className="border-t border-slate-200 p-4">
-                        <ActionForm action={saveChecklist} submitLabel="Salvar checklist" variant="secondary">
-                          <input type="hidden" name="id" value={so.id} /><input type="hidden" name="kind" value={kind} />
-                          <div className="grid grid-cols-2 gap-3">
-                            <Field label="Km" htmlFor={`km-${kind}`}><Input id={`km-${kind}`} name="km" inputMode="numeric" className="num" defaultValue={ck?.km ?? (kind === "check_in" ? so.entry_km ?? "" : "")} /></Field>
-                            <Field label="Combustível (%)" htmlFor={`fuel-${kind}`}><Input id={`fuel-${kind}`} name="fuel_level" type="number" min={0} max={100} step={5} className="num" defaultValue={ck?.fuel_level ?? ""} /></Field>
-                          </div>
-                          {CHECKLIST_TEMPLATE.map(({ section, items: labels }) => (
-                            <fieldset key={section} className="space-y-2">
-                              <legend className="text-xs font-semibold uppercase tracking-wide text-slate-500">{section}</legend>
-                              {labels.map((label, idx) => {
-                                const prev = ck?.checklist_items.find((i) => i.section === section && i.label === label);
-                                const key = `${section}::${idx}`;
-                                return (
-                                  <div key={key} className="grid grid-cols-[1fr_auto] items-center gap-2 text-sm">
-                                    <label htmlFor={`s-${kind}-${key}`}>{label}</label>
-                                    <Select id={`s-${kind}-${key}`} name={`s:${key}`} defaultValue={prev?.status ?? "ok"} className="w-36">
-                                      {Object.entries(CHECKLIST_ITEM_STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                                    </Select>
-                                    <Input aria-label={`Observação: ${label}`} name={`n:${key}`} placeholder="Observação (opcional)" defaultValue={prev?.note ?? ""} className="col-span-2 min-h-9 py-1.5 text-xs" />
-                                  </div>
-                                );
-                              })}
-                            </fieldset>
-                          ))}
-                          <Field label="Observações gerais" htmlFor={`notes-${kind}`}><Textarea id={`notes-${kind}`} name="notes" defaultValue={ck?.notes ?? ""} className="min-h-16" /></Field>
-                        </ActionForm>
-                      </div>
+                    <details className="mt-3 rounded-xl ring-1 ring-slate-200">
+                      <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold text-brand-700">{ck ? "Editar checklist" : "Preencher checklist"}</summary>
+                      <div className="border-t border-slate-200 p-4"><ChecklistForm soId={so.id} kind={kind} checklist={ck} entryKm={so.entry_km} /></div>
                     </details>
                   )}
                   {!ck && closed && <p className="text-sm text-slate-500">Não preenchido.</p>}
@@ -161,7 +150,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
             })}
           </div>
 
-          <ChatPanel supabase={w.supabase} serviceOrderId={so.id} userId={w.user.id} otherLabel="Cliente" back={back} closed={closed} />
+          <ChatPanel supabase={w.supabase} serviceOrderId={so.id} userId={w.user.id} side="workshop" otherLabel={so.workshop_customers?.name ?? "Cliente"} canceled={so.status === "canceled"} hasItems={!closed && itemList.some((i) => i.approval_status !== "rejected")} />
         </div>
 
         <div className="space-y-6">
@@ -220,17 +209,13 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
           <Card className="p-5">
             <h2 className="mb-3 font-bold">Garantias</h2>
             {(warranties ?? []).length === 0 ? <p className="mb-3 text-sm text-slate-500">Nenhuma garantia registrada.</p> : (
-              <ul className="mb-3 space-y-1.5 text-sm">
-                {((warranties ?? []) as { id: string; part_name: string; manufacturer: string | null; installed_at: string; warranty_until: string | null; km_limit: number | null }[]).map((g) => (
-                  <li key={g.id}><strong>{g.part_name}</strong>{g.manufacturer && ` (${g.manufacturer})`} · até <span className="num">{g.warranty_until ? formatDate(g.warranty_until) : "—"}{g.km_limit ? ` ou ${formatKm(g.km_limit)}` : ""}</span></li>
-                ))}
-              </ul>
+              <div className="mb-4"><WarrantyList rows={(warranties ?? []) as unknown as WarrantyRow[]} today={todayIso()} /></div>
             )}
             {so.status !== "canceled" && (
               <details className="rounded-xl ring-1 ring-slate-200">
                 <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium text-brand-700">Registrar garantia</summary>
                 <div className="border-t border-slate-200 p-4">
-                  <ActionForm action={addWarranty} submitLabel="Registrar" variant="secondary">
+                  <KeepForm action={addWarranty} submitLabel="Registrar" variant="secondary" resetOnOk>
                     <input type="hidden" name="id" value={so.id} />
                     <Field label="Item vinculado" htmlFor="service_order_item_id">
                       <Select id="service_order_item_id" name="service_order_item_id" defaultValue=""><option value="">—</option>{approvedItems.map((i) => <option key={i.id} value={i.id}>{i.description}</option>)}</Select>
@@ -245,7 +230,9 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
                       <Field label="Referência" htmlFor="reference"><Input id="reference" name="reference" /></Field>
                     </div>
                     <Field label="Condições" htmlFor="conditions"><Textarea id="conditions" name="conditions" className="min-h-16" /></Field>
-                  </ActionForm>
+                    <Field label="Nota fiscal (PDF ou foto)" htmlFor="invoice"><Input id="invoice" name="invoice" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" /></Field>
+                    <PhotoInput name="photo" max={1} label="Foto da peça instalada" hint="Ajuda se o cliente precisar acionar a garantia." />
+                  </KeepForm>
                 </div>
               </details>
             )}

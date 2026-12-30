@@ -7,7 +7,7 @@ import { Odometer } from "@/components/vehicle/Odometer";
 import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
 import { PrintButton } from "@/app/app/veiculos/[id]/imprimir/PrintButton";
 import { FUEL_LABEL, PERFORMER_LABEL, TRANSMISSION_LABEL, VEHICLE_TYPE_LABEL } from "@/lib/labels";
-import { formatBRL, formatDate, formatKm } from "@/lib/format";
+import { formatBRL, formatDate, formatKm, plural } from "@/lib/format";
 
 /** Histórico público do veículo (link de venda). Só recebe os campos já filtrados pelo banco. */
 export function SharedHistoryView({ report }: { report: SharedReport }) {
@@ -39,7 +39,7 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
           </p>
           <div className="mt-6 sm:max-w-[55%]">
             <Odometer km={v.current_km} className="text-[30px] sm:text-[38px]" />
-            <div className="mt-2 text-xs text-white/55">Quilometragem informada em {formatDate(v.current_km_updated_at)} · <span className="num">{report.odometer_readings}</span> leitura(s) registradas</div>
+            <div className="mt-2 text-xs text-white/55">Quilometragem informada em {formatDate(v.current_km_updated_at)} · <span className="num">{report.odometer_readings}</span> {plural(report.odometer_readings, "leitura registrada", "leituras registradas")}</div>
           </div>
         </div>
       </section>
@@ -47,7 +47,7 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Insight icon={<Wrench className="size-4" />} label="Serviços registrados" value={String(ins.services)} />
         <Insight icon={<BadgeCheck className="size-4" />} label="Feitos por oficina" value={String(ins.byWorkshop)}
-          hint={ins.viaPlatform > 0 ? `${ins.viaPlatform} lançado(s) pela própria oficina no EasyCARe` : undefined} />
+          hint={ins.viaPlatform > 0 ? `${ins.viaPlatform} ${plural(ins.viaPlatform, "lançado", "lançados")} pela própria oficina no EasyCARe` : undefined} />
         <Insight icon={<CalendarRange className="size-4" />} label="Período" value={ins.firstDate ? `${formatDate(ins.firstDate).slice(-4)}–${formatDate(ins.lastDate).slice(-4)}` : "—"} />
         {ins.totalCents != null
           ? <Insight icon={<Gauge className="size-4" />} label="Investido em manutenção" value={formatBRL(ins.totalCents)} />
@@ -59,7 +59,19 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
           {ins.kmConsistent ? <ShieldCheck className="mt-0.5 size-5 shrink-0" /> : <TriangleAlert className="mt-0.5 size-5 shrink-0" />}
           <p>{ins.kmConsistent
             ? "A quilometragem cresce de forma coerente ao longo das datas dos serviços."
-            : `${ins.kmIssues} registro(s) têm quilometragem menor que a de um serviço anterior. Vale perguntar ao proprietário.`}</p>
+            : `${ins.kmIssues} ${plural(ins.kmIssues, "registro tem", "registros têm")} quilometragem menor que a de um serviço anterior. Vale perguntar ao proprietário.`}</p>
+        </div>
+      )}
+
+      {report.km_corrections.length > 0 && (
+        <div className="mb-6 flex items-start gap-3 rounded-[18px] bg-status-urgent/12 p-4 text-sm text-status-urgent-ink">
+          <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <div>
+            <p>O proprietário corrigiu a quilometragem deste veículo {report.km_corrections.length === 1 ? "uma vez" : <><span className="num">{report.km_corrections.length}</span> vezes</>}. Vale perguntar o motivo e conferir o painel.</p>
+            <ul className="mt-1.5 space-y-0.5">
+              {report.km_corrections.map((c, i) => <li key={i}><span className="num">{formatDate(c.corrected_at)}</span>: {c.from_km != null && <>de <span className="num">{formatKm(c.from_km)}</span> </>}para <span className="num">{formatKm(c.to_km)}</span></li>)}
+            </ul>
+          </div>
         </div>
       )}
 

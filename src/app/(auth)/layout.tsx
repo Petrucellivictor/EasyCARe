@@ -21,7 +21,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div className="flex min-h-dvh flex-col lg:min-h-0">
       {/* Celular: faixa marinho com a marca e a ilustração, formulário em folha clara por cima. */}
       <div className="studio-night relative h-56 shrink-0 overflow-hidden px-5 pt-6 text-white lg:hidden">
-        <Link href="/"><Logo light /></Link>
+        <Link href="/" className="inline-flex min-h-11 items-center"><Logo light /></Link>
         <p className="mt-6 max-w-[14rem] text-[22px] leading-tight font-extrabold tracking-[-0.02em]">Seu veículo em dia, sem surpresas.</p>
         <Silhouette type="car" tone="night" className="pointer-events-none absolute right-[-14%] bottom-8 w-[70%] animate-fade-up" />
       </div>

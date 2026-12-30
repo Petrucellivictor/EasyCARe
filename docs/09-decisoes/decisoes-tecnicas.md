@@ -129,3 +129,90 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - `/app/oficina/solicitacoes` junta o que espera resposta: pedidos de horário, respostas de orçamento com a OS ainda aguardando aprovação e mensagens de clientes não lidas. Ordem: quem espera há mais tempo primeiro; selo de espera (até 4 h, até 24 h, mais de 24 h).
 - Tempo de resposta: mediana, nos últimos 30 dias, entre o pedido e a primeira mudança de status feita pela oficina (`appointment_events`).
 - Mensagens lidas: `mark_conversation_read(os)` marca como lidas apenas as mensagens do outro lado da conversa; é chamada ao abrir o chat. O remetente vê "lida".
+
+## DT-018 — Segurança de login, cobrança e conteúdo (auditoria de 30/12/2026)
+- **Duas etapas:** quem ativou o autenticador só acessa dados depois do código, conferido no proxy, em `getContext` e no RLS (`mfa_ok()`). A equipe da plataforma precisa ter as duas etapas para abrir `/admin`; sem elas é levada a Configurações, com explicação.
+- **Cobrança:** o plano pago vale por 7 dias depois do vencimento e então a conta passa ao Gratuito, sem apagar dados. Estorno e contestação suspendem o plano na hora. O cancelamento só vale depois da confirmação do Asaas. Na troca, a assinatura antiga é cancelada quando a nova é paga, com nova tentativa na tarefa diária. Pagamento menor que o contratado não libera o plano e fica para a equipe conferir.
+- **Mudança de plano pela equipe** cancela a cobrança no Asaas; para voltar a cobrar, o titular contrata de novo.
+- **Política de conteúdo (CSP)** com nonce por visita: todas as páginas são geradas na hora. Página estática nova precisa de `await connection()`. Mudou o script de tema em `layout.tsx`, atualize `THEME_BOOT_HASH`.
+- **Fotos** são regravadas sem metadados (GPS, data, aparelho) antes de ir para o Storage. Push só aceita os serviços oficiais dos navegadores.
+
+## DT-019 — Correções da auditoria no banco (migration 0500)
+- **Vínculos:** ninguém entra em conta ou oficina sem aceitar um convite com token (hash no banco, 7 dias, só para o e-mail convidado). Oficina: `invite_workshop_employee` / `accept_workshop_invitation` e página `/convite/oficina/[token]`.
+- **Orçamento:** `decide_quote` só aceita a decisão sobre o que o cliente viu (ver "Segunda rodada" abaixo). A decisão guarda a foto dos itens, do desconto e do total.
+- **Quilometragem:** teto de 5.000.000 km; salto máximo por leitura de 5.000 km mais 130 km por hora desde a última. São limites contra erro de digitação, não dados técnicos do veículo. Correção (inclusive para baixo) só por `correct_odometer`, com motivo e auditoria, e bloqueada enquanto houver anúncio ativo.
+- **Agendamento:** a oficina confirma só o horário pedido; outro horário vira proposta que o cliente aceita.
+- **Oficina aprovada** que muda nome, razão social ou CNPJ volta para análise. **Anúncio verificado** com título ou foto nova perde o selo e volta para a fila.
+- **Limites por pessoa:** 3 contas gratuitas além da pessoal, 3 oficinas aguardando aprovação e 10 consultas à IA por dia somando as contas.
+- **Arquivos:** excluir a linha põe o arquivo na fila `storage_deletions`; a tarefa diária apaga do Storage depois de uma hora, se nada mais o cita.
+- **Exclusão de conta (LGPD):** concluir o pedido chama `anonymize_user`, em uma transação: apaga dados pessoais e acesso e preserva histórico, OS e financeiro sem identificação.
+- **Plano vigente:** as regras internas usam `org_plan_internal`; `org_current_plan` só responde a quem é da conta. Mudança no cálculo do plano vai em `org_plan_internal`.
+
+### Segunda rodada (migration 0700)
+- **Impressão do que foi visto:** `quote_fingerprint` e `checklist_fingerprint` resumem todos os itens, preços, textos e fotos. A página recebe itens, desconto, checklist e impressões de `service_order_view` (migration 0900), em uma só leitura, e devolve a impressão na decisão. Nunca desenhe esses dados a partir de outra consulta: a oficina pode mudar o preço entre as duas. `decide_quote` e `confirm_checklist` conferem sob a trava e recusam com `QUOTE_CHANGED` ou `CHECKLIST_CHANGED`. Campo novo que o cliente veja no orçamento ou no checklist entra nessas funções. As duas mudaram de parâmetros: banco e aplicação são publicados juntos.
+- **Quem confirma o checklist:** quem registra no veículo (inclusive motorista). Quem só visualiza, não.
+- **Conta excluída:** `mfa_ok()` também exige conta ativa, então um token emitido antes da exclusão não lê nem escreve em tabela nenhuma.
+- **`easycare.anonymize`:** os gatilhos só aceitam o desvio com `anonymizing()`, que exige a configuração ligada e um papel que não seja `authenticated` nem `anon`. Gatilho novo que bloqueie alteração usa essa função.
+- **Arquivos:** arquivo citado por um registro não pode ser regravado nem apagado direto no Storage. Documento e anexo: o registro vem antes, e o envio é da mesma pessoa, em até uma hora, com o tamanho declarado. A cota soma o tamanho real. Foto de anúncio: o arquivo vem antes do registro. URL de envio assinada e envio em partes ficam recusados para usuários.
+- **Avaliação:** quem trabalha ou já trabalhou na oficina não a avalia (`workshop_former_employees`).
+- **Convites de conta** valem no máximo 7 dias. **`vehicle_org`** só responde a quem é da conta; regras internas usam `vehicle_org_internal`.
+- **Quilometragem corrigida:** o histórico compartilhado mostra data e valores de cada correção. Viagem encerrada antes da correção não soma de novo.
+
+**O que fica depois da exclusão da conta, e por quê**
+| Fica | Motivo |
+|---|---|
+| Pagamentos, assinaturas e valores das ordens de serviço | Registro contábil e fiscal |
+| Histórico técnico do veículo (datas, km, itens, peças, valores), sem placa, chassi, RENAVAM nem textos do titular | Regra 6: histórico não é apagado. Sem vínculo com a pessoa |
+| Nota da avaliação, sem o comentário | Mantém a média da oficina correta |
+| Diagnóstico, checklist e mensagens escritos pela oficina | São registros da oficina sobre o serviço dela. Podem citar a pessoa se a oficina escreveu o nome |
+| Nome da oficina do titular gravado no histórico dos clientes dela | O cliente precisa dele para garantia |
+| Registros feitos pelo titular em contas de outras pessoas ou em conta transferida | Pertencem a essas contas. O autor aparece como "Conta excluída" |
+| Pedido de exclusão com a resposta enviada, sem o texto do titular | Prova de atendimento do pedido |
+| Trilha de auditoria (ação, data, ids), sem textos | Segurança e apuração de fraude |
+
+Prazo de guarda de cada item ainda depende de definição jurídica.
+
+## DT-021 — Cobrança e telas, segunda auditoria (migration 0800)
+- **Contratação sem resposta do Asaas:** `gateway_checkout_intents` é gravada antes do pedido e o id dela vai como `externalReference`. Sem resposta, a assinatura é procurada por essa referência na hora, na próxima tentativa, no cancelamento, no aviso de pagamento e na tarefa diária. Depois de dois dias sem aparecer, a intenção é encerrada.
+- **Pagamento sem conta conhecida** fica em `payment_webhook_events.error` e aparece para financeiro e administradores em `/admin` e `/admin/assinaturas` até alguém marcar como conferido (com auditoria).
+- **Cobrança vencida apagada ou adiada** tira a conta do atraso quando não resta outra vencida nem estorno mais novo. Se foi adiada, o período acompanha o novo vencimento. `payments.activated_at` marca o que liberou o plano: só o estorno dessas cobranças o derruba.
+- **Voltar ao Gratuito** valia na hora. Substituído pelo DT-023: o plano segue até o fim do período pago.
+- **Anúncios:** abrir contato e enviar mensagem exigem as duas etapas de quem as ativou. **Push:** a lista de serviços também é uma restrição no banco. **PDF** precisa começar com `%PDF-`.
+- **Assistente:** nomes da conta saem do texto em qualquer caixa e sem acento. Sobrenome que é palavra comum (Correia, Luz) só sai com maiúscula.
+
+## DT-022 — Envio direto ao Storage e links de arquivo (migration 1000)
+- **Problema:** hospedagens limitam o corpo da requisição e da resposta (Vercel: 4,5 MB), e o app promete 15 MB por arquivo e 30 MB por registro.
+- **Envio:** formulário com arquivos que somam 4 MB ou mais manda cada um direto ao bucket privado `upload-inbox`. `request_uploads` confere pessoa, duas etapas, tipo, tamanho e limites; o servidor assina a URL (`createSignedUploadUrl`, sem regravar); a server action recebe só a referência e chama `receiveUploads()`, que a usa uma vez (`take_uploads`), baixa e devolve o arquivo no formulário. Daí em diante valem as mesmas validações, a retirada de metadados, a cota e o RLS de antes, e a passagem é apagada. Abaixo de 4 MB o arquivo segue no formulário: é um pedido só e funciona sem a chave secreta.
+- **Por que passagem, e não direto ao destino:** no destino o arquivo chegaria com GPS e sem conferência do conteúdo, e seria preciso abrir as regras da migration 0700, que recusam URL de envio assinada.
+- **Um caminho só:** `useKeepAction` cuida do envio para `ActionForm`, `KeepForm` e `StableForm`; conversa e fotos do anúncio usam `sendLargeFiles`. Formulário novo com arquivo usa um deles, mostra `<UploadStatus>` e a action chama `receiveUploads()` antes de ler os arquivos. Fora disso, o limite de 4,5 MB em `next.config.ts` recusa o envio.
+- **Nova tentativa:** nada é gravado se um arquivo falhar, e só o que falta é reenviado. Se a action recusar o formulário antes de guardar os arquivos, ela chama `keep()` e a referência volta a valer.
+- **Limites por pessoa em 24 horas:** 600 arquivos e 3 GB; sem uso, 100 arquivos e 300 MB. A referência vale 12 horas (reaproveitada em nova tentativa só na primeira). Sobras com mais de 24 horas saem na tarefa diária; na exclusão da conta, entram na fila de remoção.
+- **Ninguém lê a passagem pelo cliente:** o bucket não tem política nenhuma, nem para o dono.
+- **Exportações** (LGPD e CSV) são montadas por completo e só então transmitidas em pedaços (`fileResponse`). Transmitir enquanto lê o banco gastaria menos memória, mas uma falha no meio deixaria uma planilha cortada com cara de inteira. Assim todo erro aparece antes do primeiro byte.
+- **Links de arquivo:** nenhuma página guarda URL assinada. Miniaturas apontam para `/api/arquivos`, que confere o acesso a cada abertura e assina por 60 segundos. Preferimos isso a só encurtar a validade: a página pode ficar aberta o dia todo, e quem perde o acesso deixa de ver na hora. Custa um pedido a mais por foto.
+- **Anúncio:** o resumo do histórico mostra data e valores de cada correção de quilometragem, sem o motivo. O texto da autorização cita isso (consentimento `anuncio-2`).
+
+## DT-023 — Cancelamento no fim do período, devolução e verificação da configuração (migration 1100)
+- **Voltar ao Gratuito** para a cobrança no Asaas e, só com a confirmação dele, liga `subscriptions.cancel_at_period_end`. O plano vale até `current_period_end`, sem carência, e `org_plan_internal` já devolve o Gratuito no minuto seguinte; a tarefa diária (`finish_canceled_subscriptions`) só acerta o registro. A data vem do que foi pago (`paid_period_end`), não de cobrança adiada. A tela mostra o último dia inteiro.
+- **Em atraso, ou plano dado pela equipe (sem período pago):** Gratuito na hora.
+- **Limite de veículos do Gratuito não impede cancelar.** Obrigar a arquivar veículos para parar de pagar seria injusto. A conta fica acima do limite e só não cadastra outros, como já acontecia na suspensão. A mudança pela equipe continua respeitando o limite.
+- **`gateway_subscription_id` fica vazio** ao cancelar, porque nada mais cobra (por isso a exclusão de conta não trava). `ended_gateway_subscription_id` liga o período à assinatura que o pagou: estorno ou contestação dela derruba o plano na hora, e contestação vencida o devolve se ainda houver período.
+- **Contratar de novo antes do fim:** no mesmo plano, a primeira cobrança vence no dia em que o período acaba, então nenhum dia se perde. Em outro plano, a cobrança é hoje e os dias restantes se perdem: a pessoa precisa marcar que entendeu, e o servidor confere.
+- **Mudança pela equipe** durante o período cancelado vale na hora e encerra o período. O Admin avisa.
+- **Cartão avisa duas vezes** (confirmado e, semanas depois, recebido). Se a assinatura foi cancelada ou trocada nesse meio tempo, o segundo aviso marcava como "devolver" um pagamento que valeu. Agora `activated_at` separa os casos.
+- **Devolução:** aparece em `/admin/assinaturas` o dinheiro recebido em assinatura cancelada ou trocada, inclusive de conta já excluída. Só financeiro e super administrador devolvem, com duas etapas, valor, conta, motivo e confirmação. Valor sempre total.
+  - O pedido é gravado em `payment_refunds` antes de chamar o Asaas; um índice único impede dois pedidos vivos para a mesma cobrança.
+  - Aceito não é devolvido. Conclui com o aviso `PAYMENT_REFUNDED` ou quando a consulta da cobrança no Asaas mostra a devolução concluída.
+  - Sem resposta do Asaas, o pedido fica travado até "Conferir no Asaas" ou a tarefa diária descobrirem o que houve. Essas conferências só leem.
+  - **Boleto** usa outro endereço e devolve um link: quem pagou informa a conta e envia documentos. A tela diz isso e mostra o link para enviar.
+  - Nada é devolvido automaticamente.
+- **Verificação:** `src/lib/setup/checks.mjs` serve ao `npm run verificar` e a `/admin/configuracao` (só super administrador). Nenhum texto contém valor de variável, e um teste cobra isso. No banco, `setup_status()` só responde à chave secreta, que já lê tudo.
+- **Região:** `vercel.json` fixa `gru1`, a mesma do banco (`sa-east-1`). O Hobby da Vercel não serve: os termos restringem a uso pessoal ou não comercial.
+- **Exclusão de conta:** o motivo da devolução, escrito pela equipe, é apagado. Valor, situação e datas ficam, como os pagamentos.
+
+## DT-024 — Preços iniciais e limite mensal da IA (migration 1200)
+- **Preços** definidos pela equipe em 30/12/2026, a pedido do Victor: Família R$ 14,90 por mês ou R$ 119 por ano; Frota R$ 129 ou R$ 1.290; Frota Pro R$ 399 ou R$ 3.990. Fontes e contas em `docs/PRECOS.md`. Mudam a qualquer momento em `/admin/planos`.
+- **Frota Pro até 200 veículos.** Preço fixo sem teto deixaria 500 veículos pelo valor de 51.
+- **IA por mês e por conta:** Gratuito 3, Família 10, Frota 30, Frota Pro 60, além do teto de 10 por dia. Só com o teto diário, uma conta Família no limite custaria mais do que paga.
+- **Modelo:** mantido o padrão. Um modelo mais barato (`ANTHROPIC_MODEL`) só depois de comparar as respostas em relatos reais, porque o assunto envolve segurança.
+- **Anexo que falha** depois de o serviço ser registrado leva ao histórico com aviso, em vez de voltar ao formulário, onde um novo envio duplicaria o registro.

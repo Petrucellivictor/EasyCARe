@@ -18,12 +18,13 @@ async function savePlan(planId: string, _: { error?: string; ok?: string } | und
   const min = num("min_vehicles") ?? 0;
   const quota = num("storage_quota_mb") ?? 100;
   const trial = num("trial_days") ?? 0;
-  if ([min, quota, trial].some((n) => !Number.isInteger(n) || n < 0) || (max != null && (!Number.isInteger(max) || max < min)) || (maxMembers != null && (!Number.isInteger(maxMembers) || maxMembers < 1))) return { error: "Valores inválidos." };
+  const ai = num("ai_monthly_limit") ?? 0;
+  if ([min, quota, trial, ai].some((n) => !Number.isInteger(n) || n < 0) || (max != null && (!Number.isInteger(max) || max < min)) || (maxMembers != null && (!Number.isInteger(maxMembers) || maxMembers < 1))) return { error: "Valores inválidos." };
   // Atualização com o cliente do usuário: o RLS exige papel admin/finance e a alteração é auditada.
   const { error } = await ctx.supabase.from("subscription_plans").update({
     name: String(form.get("name") ?? "").trim(), description: String(form.get("description") ?? "").trim() || null,
     price_monthly_cents: parseMoneyToCents(String(form.get("price_monthly") ?? "")), price_yearly_cents: parseMoneyToCents(String(form.get("price_yearly") ?? "")),
-    min_vehicles: min, max_vehicles: max, max_members: maxMembers, storage_quota_mb: quota, trial_days: trial, is_active: form.get("is_active") === "on",
+    min_vehicles: min, max_vehicles: max, max_members: maxMembers, storage_quota_mb: quota, trial_days: trial, ai_monthly_limit: ai, is_active: form.get("is_active") === "on",
   }).eq("id", planId);
   if (error) return { error: error.message };
   revalidatePath("/admin/planos");
@@ -52,6 +53,7 @@ export default async function PlansAdmin() {
                 <Field label="Máx. pessoas na conta" htmlFor={`mm-${p.id}`}><Input id={`mm-${p.id}`} name="max_members" defaultValue={p.max_members ?? ""} className="num" /></Field>
                 <Field label="Armazenamento (MB)" htmlFor={`s-${p.id}`}><Input id={`s-${p.id}`} name="storage_quota_mb" defaultValue={p.storage_quota_mb} className="num" /></Field>
                 <Field label="Dias de teste" htmlFor={`t-${p.id}`}><Input id={`t-${p.id}`} name="trial_days" defaultValue={p.trial_days} className="num" /></Field>
+                <Field label="Consultas de IA por mês" htmlFor={`ai-${p.id}`}><Input id={`ai-${p.id}`} name="ai_monthly_limit" defaultValue={p.ai_monthly_limit} className="num" /></Field>
               </div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="is_active" defaultChecked={p.is_active} className="size-4" /> Plano ativo</label>
             </ActionForm>

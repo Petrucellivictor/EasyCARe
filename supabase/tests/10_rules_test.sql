@@ -84,7 +84,7 @@ select pg_temp.assert((select count(*) from public.maintenance_records where id 
 select pg_temp.expect_error(format($q$select public.void_maintenance_record(%L, '')$q$, :'rec1'), 'REASON_REQUIRED');
 
 -- 11. Autoelevação de papel bloqueada
-select pg_temp.expect_error($q$update public.profiles set platform_role = 'admin' where id = auth.uid()$q$, 'FORBIDDEN_ROLE_CHANGE');
+select pg_temp.expect_error($q$update public.profiles set platform_role = 'admin' where id = auth.uid()$q$, 'permission denied');
 
 -- ===== Como Bruno (outro proprietário) ===============================
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
@@ -111,7 +111,8 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 -- 8. Sem autorização a oficina não vê o veículo
 select pg_temp.assert((select count(*) from public.vehicles) = 0, 'oficina sem vínculo não vê veículo');
-select pg_temp.expect_error(format($q$insert into public.service_orders(workshop_id, number, vehicle_id) values ('00000000-0000-0000-0000-0000000000f1', 0, %L)$q$, :'v1'), 'row-level security');
+select pg_temp.expect_error(format($q$insert into public.service_orders(workshop_id, number, vehicle_id) values ('00000000-0000-0000-0000-0000000000f1', 0, %L)$q$, :'v1'), 'permission denied');
+select pg_temp.expect_error(format($q$select public.open_service_order('00000000-0000-0000-0000-0000000000f1', %L, null, 31000, null)$q$, :'v1'), 'NO_VEHICLE_GRANT');
 select pg_temp.expect_error($q$update public.workshops set status = 'suspended' where id = '00000000-0000-0000-0000-0000000000f1'$q$, 'FORBIDDEN_STATUS_CHANGE');
 
 -- Ana concede acesso básico
@@ -121,7 +122,8 @@ insert into public.vehicle_access_grants(vehicle_id, workshop_id, scope, granted
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 select pg_temp.assert((select count(*) from public.vehicles) = 1, 'oficina autorizada vê o veículo');
 select pg_temp.assert((select count(*) from public.maintenance_records) = 0, 'escopo básico não inclui histórico');
-insert into public.service_orders(workshop_id, number, vehicle_id, entry_km) values ('00000000-0000-0000-0000-0000000000f1', 0, :'v1', 31000) returning id as so1, number as so_number \gset
+select public.open_service_order('00000000-0000-0000-0000-0000000000f1', :'v1', null, 31000, null) as so1 \gset
+select number as so_number from public.service_orders where id = :'so1' \gset
 select pg_temp.assert(:so_number = 1, 'número sequencial da OS');
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'so1', 'part', 'Pastilhas', 20000) returning id as item1 \gset
 -- 9. Oficina não pode aprovar o orçamento em nome do cliente
@@ -131,22 +133,32 @@ select pg_temp.assert((select count(*) from public.service_order_status_history 
 
 -- ===== Classificados ======================================================
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
-insert into public.vehicle_listings(vehicle_id, org_id, seller_id, title, price_cents, city, state)
-values (:'v1', :'org_a', auth.uid(), 'Onix 2021', 7000000, 'Campinas', 'SP') returning id as l1 \gset
--- 10. Selo de verificado só com verificação aprovada
+insert into public.vehicle_listings(vehicle_id, org_id, seller_id, title, price_cents, city, state, contact_email)
+values (:'v1', :'org_a', auth.uid(), 'Onix 2021', 7000000, 'Campinas', 'SP', 'ana@teste.local') returning id as l1 \gset
+-- 10. Selo de verificado só com verificação aprovada (detalhes em 18_classificados_test.sql)
 select pg_temp.expect_error(format('update public.vehicle_listings set is_verified = true where id = %L', :'l1'), 'VERIFICATION_REQUIRED');
-insert into public.listing_verifications(listing_id, renavam_cipher, chassis_cipher, plate) values (:'l1', 'cipher1', 'cipher2', 'ABC1D23');
-update public.listing_verifications set status = 'approved' where listing_id = :'l1';
+select pg_temp.expect_error(format('update public.vehicle_listings set status = ''published'' where id = %L', :'l1'), 'VERIFICATION_REQUIRED');
+select public.submit_listing_verification(:'l1', 'v1.aa.bb.cc', 'v1.aa.bb.dd', :'l1' || '/00000000-0000-0000-0000-000000000001.pdf') as verif1 \gset
+select pg_temp.expect_error(format('update public.listing_verifications set status = ''approved'' where listing_id = %L', :'l1'), 'permission denied');
 select pg_temp.assert((select status from public.listing_verifications where listing_id = :'l1') = 'pending', 'vendedor não aprova a própria verificação');
-update public.vehicle_listings set status = 'published' where id = :'l1';
+-- um moderador aprova
+reset role;
+insert into auth.users(id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-0000000000a9', 'moderacao@teste.local', '{"full_name":"Moderação"}');
+select set_config('request.jwt.claim.sub', '', false);
+update public.profiles set platform_role = 'moderator' where id = '00000000-0000-0000-0000-0000000000a9';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a9', false);
+select public.review_listing_verification(:'verif1', true, null);
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
-select pg_temp.assert((select count(*) from public.vehicle_listings) = 1, 'anúncio publicado é público');
-select pg_temp.assert((select count(*) from public.listing_verifications) = 0, 'RENAVAM/chassi não visíveis a terceiros');
+select pg_temp.assert((select count(*) from public.search_listings()) = 1, 'anúncio publicado é público');
+select pg_temp.assert((select count(*) from public.vehicle_listings) = 0, 'a tabela de anúncios não é lida por terceiros');
+select pg_temp.assert((select count(id) from public.listing_verifications) = 0, 'RENAVAM/chassi não visíveis a terceiros');
 reset role;
 set role anon;
-select pg_temp.assert((select count(*) from public.vehicle_listings) = 1, 'visitante vê anúncio publicado');
-select pg_temp.assert((select count(*) from public.listing_verifications) = 0, 'visitante não vê verificação');
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.assert((select count(*) from public.search_listings()) = 1, 'visitante vê anúncio publicado');
+select pg_temp.expect_error('select count(*) from public.listing_verifications', 'permission denied');
 select pg_temp.assert((select count(*) from public.vehicles) = 0, 'visitante não vê veículos');
 
 -- ===== Plano via backend (service role) ==================================

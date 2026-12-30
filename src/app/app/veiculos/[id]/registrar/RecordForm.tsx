@@ -1,8 +1,11 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import { UploadStatus } from "@/components/ui/UploadStatus";
+import { useKeepAction } from "@/components/ui/useKeepAction";
 import { Plus, Trash2 } from "lucide-react";
 import { Field, FormError, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
 import { DOC_TYPE_LABEL, PERFORMER_LABEL, SYSTEM_LABEL } from "@/lib/labels";
+import { MAX_UPLOAD_TOTAL_BYTES } from "@/lib/upload-limits";
 import type { CatalogItem, VehicleSystem } from "@/lib/types";
 import type { ActionState } from "../../actions";
 
@@ -13,7 +16,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
   currentKm: number;
   preselected?: string;
 }) {
-  const [state, formAction] = useActionState(action, undefined);
+  const { state, pending, upload, props: formProps } = useKeepAction<ActionState>(action, undefined);
   const [performer, setPerformer] = useState("workshop");
   const [parts, setParts] = useState<number[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set(preselected ? [preselected] : []));
@@ -24,7 +27,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
   const suggestedTitle = catalog.filter((c) => selected.has(c.id)).map((c) => c.name).join(" + ");
 
   return (
-    <form action={formAction} className="space-y-8">
+    <form {...formProps} className="space-y-8">
       <section>
         <h2 className="mb-1 text-sm font-bold">Quais itens foram feitos?</h2>
         <p className="mb-3 text-xs text-slate-500">Cada item selecionado reinicia o seu ciclo de manutenção a partir desta data e quilometragem.</p>
@@ -67,7 +70,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-bold">Peças utilizadas</h2>
-          <button type="button" onClick={() => setParts((p) => [...p, Date.now()])} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm text-brand-700 hover:bg-brand-50"><Plus className="size-4" /> Adicionar peça</button>
+          <button type="button" onClick={() => setParts((p) => [...p, Date.now()])} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm text-brand-700 hover:bg-brand-50"><Plus className="size-4" /> Adicionar peça</button>
         </div>
         {parts.length === 0 && <p className="text-xs text-slate-500">Opcional: marca, referência e garantia ajudam no controle de garantias.</p>}
         <div className="space-y-3">
@@ -86,8 +89,12 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
 
       <section className="grid gap-4 sm:grid-cols-2">
         <h2 className="text-sm font-bold sm:col-span-2">Anexos</h2>
-        <Field label="Arquivos" htmlFor="files" hint="Notas fiscais, recibos, OS, laudos, fotos e garantias. PDF ou imagem, até 15 MB cada.">
-          <Input id="files" name="files" type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" />
+        <Field label="Arquivos" htmlFor="files" hint="Notas fiscais, recibos, OS, laudos, fotos e garantias. PDF ou imagem, até 15 MB cada e 30 MB no total.">
+          <Input id="files" name="files" type="file" multiple onChange={(e) => {
+            const total = [...(e.target.files ?? [])].reduce((sum, f) => sum + f.size, 0);
+            e.target.setCustomValidity(total > MAX_UPLOAD_TOTAL_BYTES ? "Os arquivos somam mais de 30 MB. Envie menos arquivos agora e os outros em Documentos." : "");
+            e.target.reportValidity();
+          }} accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" />
         </Field>
         <Field label="Tipo principal dos anexos" htmlFor="doc_type">
           <Select id="doc_type" name="doc_type" defaultValue="invoice">
@@ -97,8 +104,9 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
         <div className="sm:col-span-2"><Field label="Observações" htmlFor="notes"><Textarea id="notes" name="notes" maxLength={2000} className="min-h-16" /></Field></div>
       </section>
 
-      <FormError message={state?.error} />
-      <div className="flex justify-end"><SubmitButton pendingText="Registrando…">Registrar manutenção</SubmitButton></div>
+      <UploadStatus upload={upload} />
+      {!pending && <FormError message={state?.error} />}
+      <div className="flex justify-end"><SubmitButton pending={pending} pendingText="Registrando…">Registrar manutenção</SubmitButton></div>
     </form>
   );
 }

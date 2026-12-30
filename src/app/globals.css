@@ -72,7 +72,7 @@
 
   /* Luzes de estado da manutenção */
   --color-status-ok: light-dark(#16a34a, #3ddc84);
-  --color-status-ok-ink: light-dark(#15803d, #5be39a);
+  --color-status-ok-ink: light-dark(#166534, #5be39a);
   --color-status-scheduled: light-dark(#2563eb, #6a8eff);
   --color-status-scheduled-ink: light-dark(#1d4ed8, #9bb4ff);
   --color-status-soon: light-dark(#eab308, #f5c542);
@@ -108,6 +108,9 @@
     @apply bg-surface text-ink antialiased;
     transition: background-color 0.4s, color 0.4s;
   }
+  /* Nome, e-mail ou modelo longo encolhe ou quebra dentro da coluna; sem isto a página rola para o lado no celular. */
+  .grid > *, fieldset { min-width: 0; }
+  body { overflow-wrap: break-word; }
   h1, h2, h3 { letter-spacing: -0.015em; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
   ::selection { background: color-mix(in srgb, var(--color-brand-500) 30%, transparent); }

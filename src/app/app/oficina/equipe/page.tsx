@@ -4,8 +4,9 @@ import { Card, Notice, PageHeader, buttonClass } from "@/components/ui/primitive
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select } from "@/components/ui/form";
 import { WORKSHOP_ROLE_LABEL } from "@/lib/labels";
+import { formatDate, nowMs } from "@/lib/format";
 import type { WorkshopRole } from "@/lib/types";
-import { addEmployee, setEmployee } from "../actions";
+import { inviteEmployee, revokeEmployeeInvite, setEmployee } from "../actions";
 
 export const metadata: Metadata = { title: "Equipe da oficina" };
 const ROLES = ["manager", "mechanic", "attendant"] as const;
@@ -15,6 +16,11 @@ export default async function TeamPage() {
   const { data, error } = await w.supabase.rpc("workshop_team", { p_ws: w.workshop.id });
   const team = (data ?? []) as { user_id: string; full_name: string | null; email: string; role: WorkshopRole; is_active: boolean }[];
   const isOwner = w.wsRole === "owner";
+  const { data: inviteRows, error: inviteError } = isOwner
+    ? await w.supabase.from("workshop_invitations").select("id, email, role, expires_at").eq("workshop_id", w.workshop.id).is("accepted_at", null).order("created_at", { ascending: false })
+    : { data: [], error: null };
+  const invites = (inviteRows ?? []) as { id: string; email: string; role: WorkshopRole; expires_at: string }[];
+  const now = nowMs();
   return (
     <>
       <PageHeader eyebrow={w.workshop.name} title="Equipe" description="Cada pessoa usa a própria conta EasyCARe. Gerentes editam serviços e dados; mecânicos e atendentes operam agenda e OS." />
@@ -41,12 +47,27 @@ export default async function TeamPage() {
         </Card>
         {isOwner && (
           <Card className="h-fit p-5">
-            <h2 className="mb-1 font-bold">Adicionar pessoa</h2>
-            <p className="mb-3 text-sm text-slate-600">A pessoa precisa ter uma conta no EasyCARe com este e-mail.</p>
-            <ActionForm action={addEmployee} submitLabel="Adicionar">
+            <h2 className="mb-1 font-bold">Convidar pessoa</h2>
+            <p className="mb-3 text-sm text-slate-600">Ela só entra na equipe depois de aceitar o convite com a própria conta.</p>
+            <ActionForm action={inviteEmployee} submitLabel="Enviar convite" pendingText="Enviando…">
               <Field label="E-mail" htmlFor="email" required><Input id="email" name="email" type="email" required /></Field>
               <Field label="Função" htmlFor="role"><Select id="role" name="role" defaultValue="mechanic">{ROLES.map((r) => <option key={r} value={r}>{WORKSHOP_ROLE_LABEL[r]}</option>)}</Select></Field>
             </ActionForm>
+            {inviteError && <div className="mt-4"><Notice tone="error">Não foi possível carregar os convites pendentes.</Notice></div>}
+            {invites.length > 0 && (
+              <div className="mt-5 border-t border-slate-200 pt-4">
+                <h3 className="mb-1 text-sm font-bold">Convites pendentes</h3>
+                <ul className="divide-y divide-slate-200">
+                  {invites.map((i) => (
+                    <li key={i.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                      <div className="min-w-0"><div className="truncate font-medium">{i.email}</div>
+                        <div className="text-xs text-slate-500">{WORKSHOP_ROLE_LABEL[i.role]} · {Date.parse(i.expires_at) > now ? "vale até" : "venceu em"} <span className="num">{formatDate(i.expires_at)}</span></div></div>
+                      <form action={revokeEmployeeInvite}><input type="hidden" name="id" value={i.id} /><button className={buttonClass("danger")} aria-label={`Cancelar convite de ${i.email}`}>Cancelar</button></form>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </Card>
         )}
       </div>

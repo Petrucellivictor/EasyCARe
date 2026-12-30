@@ -120,3 +120,8 @@ export const DSR_STATUS_LABEL: Record<"open" | "in_progress" | "completed" | "re
   open: "Aberto", in_progress: "Em andamento", completed: "Concluído", rejected: "Recusado",
 };
 export const REPORT_STATUS_LABEL: Record<"open" | "dismissed" | "actioned", string> = { open: "Aberta", dismissed: "Descartada", actioned: "Procedente" };
+
+export const CONSENT_LABEL: Record<string, string> = {
+  terms: "Termos de uso", privacy: "Política de privacidade", marketing: "Comunicações de marketing", location_tracking: "Quilometragem automática (GPS ou aparelho)",
+  share_history_in_listing: "Mostrar o histórico no anúncio", ai_assistant: "Assistente de sintomas com IA",
+};

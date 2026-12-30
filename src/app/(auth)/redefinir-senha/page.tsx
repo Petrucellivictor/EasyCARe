@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionAuth } from "@/lib/auth";
 import { NewPasswordForm } from "../AuthForms";
 
+export const metadata: Metadata = { title: "Nova senha" };
+
 export default async function ResetPage() {
-  if (!(await getSessionUser())) redirect("/entrar?erro=link");
+  const auth = await getSessionAuth();
+  if (!auth) redirect("/entrar?erro=link");
+  if (auth.needsMfa) redirect("/entrar/mfa?next=/redefinir-senha");
   return (
     <>
       <h1 className="text-[32px] leading-[1.05] font-extrabold tracking-[-0.03em]">Nova senha</h1>

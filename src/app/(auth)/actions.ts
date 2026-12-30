@@ -4,20 +4,16 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
+import { safeNext } from "@/lib/redirects";
 import { LEGAL_VERSION } from "@/lib/legal";
 
-export type AuthState = { error?: string; ok?: string } | undefined;
+export type AuthState = { error?: string; ok?: string; needsCode?: boolean } | undefined;
 
 const passwordRule = z
   .string()
   .min(10, "A senha precisa ter pelo menos 10 caracteres.")
   .regex(/[A-Za-z]/, "Inclua ao menos uma letra.")
   .regex(/[0-9]/, "Inclua ao menos um número.");
-
-function safeNext(next: FormDataEntryValue | null) {
-  const n = typeof next === "string" ? next : "";
-  return n.startsWith("/") && !n.startsWith("//") ? n : "/app";
-}
 
 async function origin() {
   const h = await headers();
@@ -54,10 +50,16 @@ export async function verifyMfa(_: AuthState, form: FormData): Promise<AuthState
   if (!/^\d{6}$/.test(code)) return { error: "Informe o código de 6 dígitos do aplicativo autenticador." };
   const supabase = await createClient();
   const { data: factors } = await supabase.auth.mfa.listFactors();
-  const totp = factors?.totp?.find((f) => f.status === "verified");
-  if (!totp) return { error: "Nenhum autenticador verificado encontrado." };
-  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: totp.id, code });
-  if (error) return { error: "Código inválido ou expirado." };
+  const list = (factors?.totp ?? []).filter((f) => f.status === "verified");
+  if (!list.length) return { error: "Nenhum autenticador verificado encontrado." };
+  // A pessoa pode ter mais de um aplicativo: vale o código de qualquer um deles.
+  let ok = false;
+  for (const f of list) {
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: f.id, code });
+    if (!error) { ok = true; break; }
+    if (error.status === 429) return { error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." };
+  }
+  if (!ok) return { error: "Código inválido ou expirado." };
   redirect(safeNext(form.get("next")));
 }
 
@@ -74,7 +76,7 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      emailRedirectTo: `${await origin()}/auth/confirm?next=/app`,
+      emailRedirectTo: `${await origin()}/auth/confirm?next=${encodeURIComponent(safeNext(form.get("next")))}`,
       data: { full_name: parsed.data.full_name, terms_version: LEGAL_VERSION, privacy_version: LEGAL_VERSION },
     },
   });
@@ -96,8 +98,19 @@ export async function updatePassword(_: AuthState, form: FormData): Promise<Auth
   if (!pw.success) return { error: pw.error.issues[0].message };
   if (form.get("password") !== form.get("confirm")) return { error: "As senhas não conferem." };
   const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password: pw.data });
-  if (error) return { error: translateAuthError(error.message) };
+  const nonce = String(form.get("nonce") ?? "").replace(/\s/g, "");
+  if (form.has("nonce") && !/^\d{6,10}$/.test(nonce)) return { error: "Digite o código que enviamos por e-mail.", needsCode: true };
+  const { error } = await supabase.auth.updateUser({ password: pw.data, ...(nonce ? { nonce } : {}) });
+  if (error?.code === "reauthentication_needed") {
+    // Sessão com mais de 24 horas: o Supabase exige um código enviado ao e-mail da conta.
+    const { error: sendError } = await supabase.auth.reauthenticate();
+    if (sendError) return { error: translateAuthError(sendError.message) };
+    return { needsCode: true };
+  }
+  if (error?.code === "reauthentication_not_valid") return { error: "Código inválido ou expirado. Confira o e-mail mais recente.", needsCode: true };
+  if (error?.code === "same_password") return { error: "A nova senha precisa ser diferente da atual.", needsCode: Boolean(nonce) };
+  if (error?.code === "insufficient_aal") redirect("/entrar/mfa?next=/redefinir-senha");
+  if (error) return { error: translateAuthError(error.message), needsCode: Boolean(nonce) };
   redirect("/app?senha=atualizada");
 }
 

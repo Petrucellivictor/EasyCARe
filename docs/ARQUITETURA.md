@@ -16,7 +16,7 @@ Next.js 16 (App Router) — frontend + backend (Node.js)
 Supabase
    ├─ PostgreSQL 16: dados, RLS, gatilhos de regra de negócio, auditoria
    ├─ Auth: e-mail/senha, verificação de e-mail, recuperação, MFA (TOTP), sessões
-   └─ Storage privado (bucket vehicle-files) com URLs assinadas temporárias
+   └─ Storage privado com URLs assinadas de 60 s; arquivos grandes entram pelo bucket de passagem upload-inbox (DT-022)
    │
    ├─ Job diário (Vercel Cron → /api/cron/maintenance): recalcula previsões e notifica
    ├─ Resend (e-mail) · Web Push (VAPID) · WhatsApp (futuro)
@@ -63,7 +63,12 @@ Correspondência com a lista da especificação: Users → `auth.users` + `profi
 - Uma notificação por faixa e ciclo: `dedupe_key` único no banco (`usuário:agenda:ciclo:gatilho`).
 - Canais: no app (sempre), e-mail (Resend), push (VAPID). Cada envio fica em `notification_deliveries` (enviado, falhou, ignorado por falta de configuração).
 
-## Preparação para o futuro
-- **GPS/OBD-II/telemática**: `telemetry_sources` (com consentimento vinculado em `consents`, `location_tracking`) e `vehicle_odometer_readings.source` (`phone_gps`, `obd2`, `tracker`, `oem_api`). Trajetos não são armazenados: apenas a km resultante. Inserções de telemetria entrarão por um endpoint de ingestão com o cliente admin.
-- **IA de apoio**: deve consumir apenas dados autorizados; documentos dos usuários não são usados para treinamento.
-- **API pública (Frota Pro)**: as regras já vivem no banco, então uma API REST com tokens por organização reaproveita RLS e funções.
+## Equipe de agentes e memória
+`.claude/agents` define os papéis (CEO, CTO, CMO, CFO, pesquisador, backend, frontend, testador, auditor, fiscalizador, RH, memória) e `/piloto` conduz um pedido grande: plano, construção, testes, auditoria, correção e relatório. `nucleo/` guarda memória, plano, tarefas e diário em Markdown (abre como cofre do Obsidian). `npm run nucleo -- buscar "termo"` procura nesses textos.
+
+## Módulos avançados
+- **Classificados:** `/app/classificados` e `/anuncios`; documentos de verificação cifrados com `DATA_ENCRYPTION_KEY`.
+- **Tempo real:** conversas pelo Supabase Realtime, com o mesmo RLS das tabelas.
+- **Frota e integrações:** `/app/frota`, API `/api/v1` com chave guardada só como hash, telemetria e viagem por GPS com consentimento.
+- **IA:** `src/lib/ai` retira dados pessoais antes do envio e aplica alertas de segurança fixos, fora do modelo.
+- **Decisão sobre o que foi visto:** `service_order_view` entrega o conteúdo e a impressão na mesma leitura (DT-019).

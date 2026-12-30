@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Bell, CalendarClock, FileText, Gauge, ShieldCheck, Store, Truck, Users, ScrollText, Tag } from "lucide-react";
+import { connection } from "next/server";
+import { Bell, FileText, Gauge, ShieldCheck, Store, Users, ScrollText, Tag } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
 import { MaintenanceRoad } from "@/components/maintenance/MaintenanceRoad";
 import { Silhouette } from "@/components/vehicle/Silhouette";
@@ -15,7 +16,8 @@ const FEATURES = [
   { icon: ShieldCheck, title: "Segurança e LGPD", text: "Isolamento de dados por conta no banco, verificação em duas etapas, auditoria e portabilidade dos seus dados." },
 ];
 
-export default function Home() {
+export default async function Home() {
+  await connection(); // página gerada na visita, para receber o nonce da política de conteúdo
   return (
     <main>
       <section className="relative overflow-hidden bg-rail text-white">
@@ -31,10 +33,10 @@ export default function Home() {
               </div>
               <p className="mt-4 text-sm text-white/55">Grátis para até 2 veículos. Sem cartão.</p>
             </div>
-            <div className="relative h-[220px] animate-fade-up [animation-delay:120ms]" aria-hidden>
-              <Silhouette type="car" tone="night" className="absolute right-0 bottom-0 w-full max-w-[520px]" />
-              <div className="absolute top-2 left-0 flex flex-col gap-3">
-                <Plate plate="ABC1D23" size="lg" />
+            <div className="relative flex animate-fade-up flex-col lg:block lg:h-[260px] [animation-delay:120ms]" aria-hidden>
+              <Silhouette type="car" tone="night" className="mx-auto w-full max-w-[520px] lg:absolute lg:right-0 lg:bottom-0" />
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 max-lg:order-first lg:absolute lg:top-0 lg:left-0 lg:mb-0">
+                <Plate plate="ABC1D23" />
                 <Odometer km={48200} className="text-[30px]" />
               </div>
             </div>
@@ -82,15 +84,24 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-slate-200 bg-panel py-16">
+      <section className="border-t border-slate-200 bg-panel py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <h2 className="text-xl font-bold">Em desenvolvimento</h2>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">Próximas etapas do EasyCARe, já previstas na arquitetura:</p>
-          <div className="mt-6 flex flex-wrap gap-3 text-sm text-slate-700">
-            {[[Store, "EasyCARe Oficina: agenda, OS, checklists e garantias"], [CalendarClock, "Agendamento e chat com oficinas"], [Tag, "Classificados com histórico de manutenção"], [Truck, "Km automática por GPS e OBD-II"]].map(([Icon, t]) => {
-              const I = Icon as typeof Store;
-              return <span key={String(t)} className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5"><I className="size-4" />{String(t)}</span>;
-            })}
+          <h2 className="max-w-2xl text-[32px] leading-[1.1] font-bold tracking-[-0.03em]">Da revisão à venda, no mesmo lugar.</h2>
+          <div className="mt-10 grid gap-5 lg:grid-cols-2">
+            <article className="flex flex-col rounded-[24px] bg-rail p-6 text-white sm:p-8">
+              <Store className="size-7 text-[#2ec4b6]" aria-hidden />
+              <h3 className="mt-5 text-2xl font-extrabold tracking-[-0.02em]">Oficinas conectadas</h3>
+              <p className="mt-3 text-white/70">Agende com oficinas aprovadas pela equipe, aprove o orçamento item por item e converse pelo app. O serviço entregue entra sozinho no histórico do veículo.</p>
+              <p className="mt-3 text-white/70">Para a oficina: agenda, ordens de serviço, checklist de entrada e saída e relatórios.</p>
+              <div className="mt-auto pt-7"><Link href="/cadastro" className="inline-flex min-h-11 items-center rounded-[14px] px-5 text-sm font-bold text-white ring-1 ring-white/25 transition hover:bg-white/10">Criar conta</Link></div>
+            </article>
+            <article className="flex flex-col rounded-[24px] bg-accent-50 p-6 sm:p-8">
+              <Tag className="size-7 text-accent-600" aria-hidden />
+              <h3 className="mt-5 text-2xl font-extrabold tracking-[-0.02em]">Classificados com histórico</h3>
+              <p className="mt-3 text-slate-700">Cada anúncio só vai ao ar depois que a equipe analisa os documentos do veículo. Quando o dono autoriza, você vê quantas manutenções foram feitas e com que regularidade.</p>
+              <p className="mt-3 text-sm text-slate-600">A análise é documental. Não é uma consulta oficial ao Detran e não substitui a vistoria.</p>
+              <div className="mt-auto pt-7"><Link href="/anuncios" className={buttonClass("primary")}>Ver anúncios</Link></div>
+            </article>
           </div>
         </div>
       </section>

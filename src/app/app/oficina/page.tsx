@@ -4,7 +4,7 @@ import { CalendarClock, ClipboardList, Hourglass, Star } from "lucide-react";
 import { requireWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, Stat, buttonClass } from "@/components/ui/primitives";
 import { APPOINTMENT_STATUS_LABEL, SO_STATUS_LABEL, WORKSHOP_STATUS_LABEL } from "@/lib/labels";
-import { formatBRL, formatDateTime, formatPlate, todayIso, vehicleLabel } from "@/lib/format";
+import { formatBRL, formatDateTime, formatPlate, plural, todayIso, vehicleLabel } from "@/lib/format";
 import type { AppointmentStatus, ServiceOrderStatus } from "@/lib/types";
 import { switchWorkshop } from "./actions";
 
@@ -79,7 +79,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
           <div className="rounded-[22px] bg-brand-950 p-6 text-white"><p className="text-sm text-[#9fb0c8]">Faturamento</p><p className="mt-2 text-sm text-white/75">Visível para o responsável e gerentes da oficina.</p></div>
         )}
         <Card className="p-5">
-          <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-extrabold">Agenda de hoje</h2><Link href="/app/oficina/agenda" className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Agenda</Link></div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-extrabold">Agenda de hoje</h2><Link href="/app/oficina/agenda" className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Agenda</Link></div>
           {todayList.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Nenhum horário confirmado para hoje.</p> : (
             <ul className="divide-y divide-slate-200">
               {todayList.map((a) => (
@@ -95,17 +95,17 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Link href="/app/oficina/solicitacoes?aba=pedidos" className="block rounded-[20px] transition duration-200 hover:-translate-y-0.5" aria-label={`${requested} pedido(s) de agendamento: abrir solicitações`}>
+        <Link href="/app/oficina/solicitacoes?aba=pedidos" className="block rounded-[20px] transition duration-200 hover:-translate-y-0.5" aria-label={`${requested} ${plural(requested, "pedido", "pedidos")} de agendamento: abrir solicitações`}>
           <Stat label="Pedidos de agendamento" value={requested} hint={requested ? "Responder agora" : undefined} icon={<CalendarClock className="size-4" />} tone="bg-brand-50 text-brand-700" />
         </Link>
         <Stat label="OS em aberto" value={soList.length} icon={<ClipboardList className="size-4" />} />
         <Stat label="Aguardando aprovação" value={soList.filter((s) => s.status === "awaiting_approval").length} icon={<Hourglass className="size-4" />} tone="bg-accent-50 text-accent-700" />
-        <Stat label="Avaliação média" value={rating ? `${rating.avg_rating} ★` : "—"} hint={rating ? `${rating.review_count} avaliação(ões)` : "Sem avaliações ainda"} icon={<Star className="size-4" />} />
+        <Stat label="Avaliação média" value={rating ? `${rating.avg_rating} ★` : "—"} hint={rating ? `${rating.review_count} ${plural(rating.review_count, "avaliação", "avaliações")}` : "Sem avaliações ainda"} icon={<Star className="size-4" />} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Próximos agendamentos</h2><Link href="/app/oficina/agenda" className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver agenda</Link></div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Próximos agendamentos</h2><Link href="/app/oficina/agenda" className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver agenda</Link></div>
           {apList.length === 0 ? <EmptyState title="Nenhum agendamento pendente" /> : (
             <ul className="divide-y divide-slate-200 text-sm">
               {apList.slice(0, 8).map((a) => (
@@ -121,7 +121,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
           )}
         </Card>
         <Card className="p-5">
-          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Ordens de serviço em aberto</h2><Link href="/app/oficina/os" className="text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver todas</Link></div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Ordens de serviço em aberto</h2><Link href="/app/oficina/os" className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Ver todas</Link></div>
           {soList.length === 0 ? <EmptyState title="Nenhuma OS em aberto" /> : (
             <ul className="divide-y divide-slate-200 text-sm">
               {soList.slice(0, 8).map((s) => (

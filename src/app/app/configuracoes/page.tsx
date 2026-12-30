@@ -1,26 +1,33 @@
 import type { Metadata } from "next";
 import { getContext } from "@/lib/auth";
 import { env, integrations } from "@/lib/env";
-import { Card, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Card, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { formatDate } from "@/lib/format";
-import { ROLE_LABEL } from "@/lib/labels";
+import { CONSENT_LABEL, DSR_KIND_LABEL, DSR_STATUS_LABEL, ROLE_LABEL } from "@/lib/labels";
+import { EXPORT_ERROR } from "@/lib/export-response";
 import { requestDataSubject, saveNotificationPrefs, saveProfile, signOutEverywhere, signOutOthers } from "./actions";
 import { MfaSection, PushSection } from "./Security";
 
 export const metadata: Metadata = { title: "Configurações" };
 
-export default async function SettingsPage() {
+const isKey = <T extends object>(map: T, k: PropertyKey): k is keyof T => Object.hasOwn(map, k);
+
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ mfa?: string; erro?: string }> }) {
+  const { mfa, erro } = await searchParams;
   const ctx = await getContext();
   const [{ data: prefs }, { data: consents }, { data: requests }] = await Promise.all([
     ctx.supabase.from("notification_preferences").select("*").eq("user_id", ctx.user.id).single(),
     ctx.supabase.from("consents").select("kind, version, granted, created_at").eq("user_id", ctx.user.id).order("created_at", { ascending: false }),
     ctx.supabase.from("data_subject_requests").select("kind, status, created_at").eq("user_id", ctx.user.id).order("created_at", { ascending: false }),
   ]);
+  const isStaff = (ctx.profile?.platform_role ?? "user") !== "user";
   return (
     <>
       <PageHeader title="Configurações" />
+      {erro === "exportacao" && <div className="mb-6"><Notice tone="error">{EXPORT_ERROR}</Notice></div>}
+      {isStaff && mfa === "obrigatoria" && <div className="mb-6"><Notice tone="warn">O painel administrativo exige a verificação em duas etapas. Ative abaixo, em Segurança, e depois abra o painel.</Notice></div>}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
           <h2 className="mb-4 font-bold">Perfil</h2>
@@ -34,12 +41,12 @@ export default async function SettingsPage() {
         <Card className="p-5">
           <h2 className="mb-4 font-bold">Notificações</h2>
           <ActionForm action={saveNotificationPrefs} submitLabel="Salvar preferências">
-            <fieldset className="space-y-2 text-sm">
+            <fieldset className="text-sm">
               <legend className="mb-1 font-medium">Canais</legend>
-              <label className="flex items-center gap-2"><input type="checkbox" checked disabled className="size-4" /> No aplicativo (sempre ativo)</label>
-              <label className="flex items-center gap-2"><input type="checkbox" name="email" defaultChecked={prefs?.email} className="size-4" /> E-mail {!integrations.email && <span className="text-xs text-slate-500">(envio ainda não configurado na plataforma)</span>}</label>
-              <label className="flex items-center gap-2"><input type="checkbox" name="push" defaultChecked={prefs?.push} className="size-4" /> Push</label>
-              <label className="flex items-center gap-2 text-slate-400"><input type="checkbox" disabled className="size-4" /> WhatsApp (futuro, mediante integração autorizada)</label>
+              <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked disabled className="size-4" /> No aplicativo (sempre ativo)</label>
+              <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="email" defaultChecked={prefs?.email} className="size-4 shrink-0" /> <span>E-mail{!integrations.email && <span className="block text-xs text-slate-500">Ainda não disponível. Os avisos ficam no aplicativo.</span>}</span></label>
+              <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="push" defaultChecked={prefs?.push} className="size-4 shrink-0" /> <span>Notificação no celular ou computador{!integrations.push && <span className="block text-xs text-slate-500">Ainda não disponível.</span>}</span></label>
+              <label className="flex min-h-11 items-center gap-3 text-slate-500"><input type="checkbox" disabled className="size-4" /> WhatsApp (ainda não disponível)</label>
             </fieldset>
             <Field label="Avisar com quantos dias de antecedência" htmlFor="days_before" hint="Separe por vírgula. Padrão: 30, 20, 15, 7, 1, 0 (no dia).">
               <Input id="days_before" name="days_before" defaultValue={(prefs?.days_before ?? []).join(", ")} className="num" />
@@ -47,13 +54,13 @@ export default async function SettingsPage() {
             <Field label="Avisar quando faltarem (km)" htmlFor="km_before" hint="Padrão: 1000, 500, 200."><Input id="km_before" name="km_before" defaultValue={(prefs?.km_before ?? []).join(", ")} className="num" /></Field>
             <Field label="Após o vencimento, lembrar a cada (dias)" htmlFor="overdue_repeat_days"><Input id="overdue_repeat_days" name="overdue_repeat_days" defaultValue={prefs?.overdue_repeat_days ?? 7} className="num max-w-24" /></Field>
           </ActionForm>
-          <div className="mt-5 border-t border-slate-200 pt-4"><h3 className="mb-2 text-sm font-medium">Push neste dispositivo</h3><PushSection vapidKey={env.vapidPublicKey ?? null} /></div>
+          <div className="mt-5 border-t border-slate-200 pt-4"><h3 className="mb-2 text-sm font-medium">Notificações neste dispositivo</h3><PushSection vapidKey={env.vapidPublicKey ?? null} /></div>
         </Card>
 
         <Card className="p-5">
           <h2 className="mb-4 font-bold">Segurança</h2>
-          <h3 className="mb-2 text-sm font-medium">Verificação em duas etapas (MFA)</h3>
-          <MfaSection />
+          <h3 className="mb-2 text-sm font-medium">Verificação em duas etapas</h3>
+          <MfaSection isStaff={isStaff} />
           <h3 className="mt-6 mb-2 text-sm font-medium">Sessões</h3>
           <div className="flex flex-wrap gap-2">
             <ActionForm action={signOutOthers} submitLabel="Encerrar outras sessões" variant="secondary" />
@@ -72,11 +79,11 @@ export default async function SettingsPage() {
               <Field label="Tipo" htmlFor="kind"><Select id="kind" name="kind"><option value="access">Acesso aos dados</option><option value="correction">Correção</option><option value="portability">Portabilidade</option><option value="deletion">Exclusão da conta e dados</option></Select></Field>
               <Field label="Detalhes" htmlFor="details"><Textarea id="details" name="details" className="min-h-16" /></Field>
             </ActionForm>
-            {(requests ?? []).length > 0 && <ul className="mt-3 space-y-1 text-xs text-slate-600">{(requests ?? []).map((r: { kind: string; status: string; created_at: string }, i: number) => <li key={i}>{formatDate(r.created_at)} · {r.kind} · {r.status}</li>)}</ul>}
+            {(requests ?? []).length > 0 && <ul className="mt-3 space-y-1 text-xs text-slate-600">{(requests ?? []).map((r: { kind: string; status: string; created_at: string }, i: number) => <li key={i}>{formatDate(r.created_at)} · {isKey(DSR_KIND_LABEL, r.kind) ? DSR_KIND_LABEL[r.kind] : "Solicitação"} · {isKey(DSR_STATUS_LABEL, r.status) ? DSR_STATUS_LABEL[r.status] : "Em análise"}</li>)}</ul>}
           </div>
           <div className="mt-5 border-t border-slate-200 pt-4">
             <h3 className="mb-2 text-sm font-medium">Consentimentos</h3>
-            <ul className="space-y-1 text-xs text-slate-600">{(consents ?? []).map((c: { kind: string; version: string; granted: boolean; created_at: string }, i: number) => <li key={i}>{c.kind} v{c.version} · {c.granted ? "aceito" : "revogado"} em {formatDate(c.created_at)}</li>)}</ul>
+            <ul className="space-y-1 text-xs text-slate-600">{(consents ?? []).map((c: { kind: string; version: string; granted: boolean; created_at: string }, i: number) => <li key={i}>{CONSENT_LABEL[c.kind] ?? "Outro consentimento"} · versão {c.version} · {c.granted ? "aceito" : "revogado"} em {formatDate(c.created_at)}</li>)}</ul>
           </div>
         </Card>
       </div>

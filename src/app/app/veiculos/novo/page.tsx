@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Warehouse } from "lucide-react";
 import { getContext, canManage } from "@/lib/auth";
-import { PageHeader, Notice, Card } from "@/components/ui/primitives";
+import { Card, EmptyState, LinkButton, Notice, PageHeader } from "@/components/ui/primitives";
 import { VehicleForm } from "@/components/vehicle/VehicleForm";
 import { createVehicle } from "../actions";
+import { plural } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Cadastrar veículo" };
 
@@ -17,10 +18,9 @@ export default async function NewVehiclePage() {
       {!canManage(ctx.role) ? (
         <Notice tone="warn">Seu papel nesta conta não permite cadastrar veículos.</Notice>
       ) : atLimit ? (
-        <Notice tone="warn">
-          Seu plano {ctx.plan?.name} permite até {max} veículo(s) ativo(s) e você já tem {ctx.vehicleCount}.{" "}
-          <Link href="/app/assinatura" className="font-medium underline">Ver planos</Link> ou arquive um veículo para liberar a vaga.
-        </Notice>
+        <EmptyState icon={<Warehouse className="size-6" />} title="Sua garagem está cheia"
+          description={`Seu plano ${ctx.plan?.name} permite até ${max} ${plural(max, "veículo ativo", "veículos ativos")} e você já tem ${ctx.vehicleCount}. Mude de plano ou arquive um veículo para abrir espaço. O histórico do arquivado fica guardado.`}
+          action={<div className="flex flex-wrap justify-center gap-2"><LinkButton href="/app/assinatura">Ver planos</LinkButton><LinkButton href="/app/garagem" variant="secondary">Voltar à garagem</LinkButton></div>} />
       ) : (
         <Card className="p-5 sm:p-8"><VehicleForm action={createVehicle} submitLabel="Cadastrar veículo" /></Card>
       )}

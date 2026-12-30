@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { ACTIVE_ORG_COOKIE, getContext } from "@/lib/auth";
 import { dbErrorMessage } from "@/lib/validation";
+import { inviteErrorCode } from "@/lib/invites";
 import { hashToken, newToken } from "@/lib/tokens";
 import { env, integrations } from "@/lib/env";
 import { sendEmail } from "@/lib/notifications/channels";
@@ -119,7 +120,7 @@ export async function leaveOrg() {
 export async function acceptInvite(token: string) {
   const ctx = await getContext();
   const { data, error } = await ctx.supabase.rpc("accept_invitation", { p_token_hash: hashToken(token) });
-  if (error || typeof data !== "string") redirect(`/convite/${token}?erro=${encodeURIComponent(dbErrorMessage(error?.message))}`);
+  if (error || typeof data !== "string") redirect(`/convite/${token}?erro=${inviteErrorCode(error?.message)}`);
   await setActiveOrg(data);
   revalidatePath("/app", "layout");
   redirect("/app?convite=aceito");

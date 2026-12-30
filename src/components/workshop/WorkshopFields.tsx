@@ -26,7 +26,7 @@ export function WorkshopFields({ w }: { w?: Workshop | null }) {
       <Field label="Especialidades" htmlFor="specialties" hint="Separe por vírgula. Ex.: injeção eletrônica, freios, diesel, ar-condicionado.">
         <Input id="specialties" name="specialties" defaultValue={(w?.specialties ?? []).join(", ")} />
       </Field>
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="mb-1.5 text-sm font-medium text-slate-800">Veículos atendidos <span className="text-accent-600" aria-hidden>*</span></legend>
         <div className="flex flex-wrap gap-2">
           {TYPES.map((t) => (

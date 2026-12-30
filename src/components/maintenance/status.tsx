@@ -1,10 +1,11 @@
 import type { MaintenanceStatus } from "@/lib/maintenance/engine";
 import { STATUS_STYLE } from "@/lib/labels";
 
-export function StatusBadge({ status, className = "" }: { status: MaintenanceStatus; className?: string }) {
+/** `solid`: selo branco para fundo escuro nos dois temas, onde a cor translúcida perde o contraste. */
+export function StatusBadge({ status, className = "", solid = false }: { status: MaintenanceStatus; className?: string; solid?: boolean }) {
   const s = STATUS_STYLE[status];
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${s.badge} ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${solid ? "bg-white font-bold text-brand-950" : `font-medium ring-1 ring-inset ${s.badge}`} ${className}`}>
       <span className={`size-1.5 rounded-full ${s.dot}`} aria-hidden />
       {s.short}
     </span>

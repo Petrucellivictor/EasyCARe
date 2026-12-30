@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { ActionForm } from "@/components/ui/ActionForm";
-import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form";
 import { buttonClass } from "@/components/ui/primitives";
 import { DOC_TYPE_LABEL } from "@/lib/labels";
 import { DEADLINE_KINDS, DEADLINE_KIND_LABEL } from "@/lib/deadlines";
@@ -23,6 +23,19 @@ export function OdometerForm({ action, currentKm, weekly }: { action: Act; curre
       </div>
       <Field label="Observação" htmlFor="note"><Input id="note" name="note" maxLength={500} /></Field>
     </ActionForm>
+  );
+}
+
+export function CorrectKmForm({ action, currentKm }: { action: Act; currentKm: number }) {
+  return (
+    <details className="mt-4 border-t border-slate-200 pt-2">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-brand-700">Corrigir quilometragem</summary>
+      <ActionForm action={action} submitLabel="Salvar correção" variant="secondary" pendingText="Recalculando…" className="pt-2">
+        <p className="text-sm text-slate-600">Use quando um número foi digitado errado. A leitura antiga fica guardada, e a correção aparece no histórico com o motivo.</p>
+        <Field label="Quilometragem certa" htmlFor="correct_km" hint={`Hoje: ${currentKm.toLocaleString("pt-BR")} km`} required><Input id="correct_km" name="km" inputMode="numeric" required className="num" /></Field>
+        <Field label="Motivo" htmlFor="correct_reason" required><Input id="correct_reason" name="reason" required minLength={5} maxLength={300} placeholder="Ex.: digitei um zero a mais" /></Field>
+      </ActionForm>
+    </details>
   );
 }
 
@@ -83,6 +96,22 @@ const SPEC_FIELDS: [string, string, string?][] = [
   ["tire_pressure_rear", "Calibragem traseira"],
 ];
 
+/** Leitura para quem não edita: só os campos preenchidos, com a fonte. */
+export function SpecsView({ values }: { values: Record<string, unknown> }) {
+  const text = (v: unknown) => (typeof v === "number" ? v.toLocaleString("pt-BR") : typeof v === "string" ? v.trim() : "");
+  const rows = SPEC_FIELDS.map(([name, label]) => ({ name, label, value: text(values[name]) })).filter((r) => r.value !== "");
+  if (rows.length === 0) return <p className="text-sm text-slate-600">Nenhuma especificação cadastrada. O titular, um administrador ou um gestor da conta pode preencher.</p>;
+  const source = text(values.source_reference);
+  return (
+    <>
+      <dl className="grid gap-x-8 sm:grid-cols-2">
+        {rows.map((r) => <div key={r.name} className="flex justify-between gap-4 border-b border-slate-200 py-3 text-sm"><dt className="text-slate-600">{r.label}</dt><dd className="num text-right font-medium">{r.value}</dd></div>)}
+      </dl>
+      <p className="mt-4 text-sm text-slate-600">Fonte: {source || "não informada"}</p>
+    </>
+  );
+}
+
 export function SpecsForm({ action, values }: { action: Act; values: Record<string, string | number | null> }) {
   return (
     <ActionForm action={action} submitLabel="Salvar especificações">
@@ -96,16 +125,24 @@ export function SpecsForm({ action, values }: { action: Act; values: Record<stri
   );
 }
 
+const errorOf = (r: unknown): string | null => (typeof r === "object" && r !== null && "error" in r && typeof r.error === "string" ? r.error : null);
+
+/** Ação com confirmação em dois toques. Se a ação devolver `{ error }`, a mensagem aparece aqui. */
 export function ConfirmButton({ action, label, confirmLabel, variant = "secondary" }: { action: () => Promise<unknown>; label: string; confirmLabel: string; variant?: "secondary" | "danger" | "ghost" }) {
   const [armed, setArmed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  return armed ? (
-    <span className="inline-flex gap-2">
-      <button type="button" disabled={pending} onClick={() => start(async () => { await action(); setArmed(false); })} className={buttonClass("danger", "min-h-9 px-3 text-xs")}>{pending ? "Aguarde…" : confirmLabel}</button>
-      <button type="button" onClick={() => setArmed(false)} className={buttonClass("ghost", "min-h-9 px-3 text-xs")}>Cancelar</button>
+  const run = () => start(async () => { const r = await action(); setError(errorOf(r)); setArmed(false); });
+  return (
+    <span className="inline-flex flex-col items-end gap-1">
+      {armed ? (
+        <span className="inline-flex gap-2">
+          <button type="button" disabled={pending} onClick={run} className={buttonClass("danger", "min-h-11 px-3 text-xs")}>{pending ? "Aguarde…" : confirmLabel}</button>
+          <button type="button" onClick={() => setArmed(false)} className={buttonClass("ghost", "min-h-11 px-3 text-xs")}>Cancelar</button>
+        </span>
+      ) : <button type="button" onClick={() => { setError(null); setArmed(true); }} className={buttonClass(variant, "min-h-11 px-3 text-xs")}>{label}</button>}
+      <FormError message={error ?? undefined} />
     </span>
-  ) : (
-    <button type="button" onClick={() => setArmed(true)} className={buttonClass(variant, "min-h-9 px-3 text-xs")}>{label}</button>
   );
 }
 

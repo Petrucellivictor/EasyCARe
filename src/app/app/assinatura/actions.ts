@@ -4,11 +4,14 @@ import { revalidatePath } from "next/cache";
 import { getContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { integrations } from "@/lib/env";
-import { cancelSubscription, createCustomer, createSubscription, firstPaymentUrl } from "@/lib/payments/asaas";
+import { cancelAtPeriodEnd } from "@/lib/payments/change-plan";
+import { cancelAtGateway, closeIntent, reconcileIntents } from "@/lib/payments/billing";
+import { cancelSubscription, createCustomer, createSubscription, findSubscriptions, firstPaymentUrl, maybeCreated } from "@/lib/payments/asaas";
 import { dbErrorMessage } from "@/lib/validation";
-import { todayIso } from "@/lib/format";
+import { formatLastDay, isoDay, nowMs, todayIso } from "@/lib/format";
 import type { Plan } from "@/lib/types";
 
+const START_ERROR = "Não foi possível iniciar o pagamento agora. Tente novamente em instantes.";
 type State = { error?: string; ok?: string } | undefined;
 
 function validCpfCnpj(v: string): boolean {
@@ -39,40 +42,77 @@ export async function startCheckout(planCode: string, _: State, form: FormData):
   const doc = String(form.get("cpf_cnpj") ?? "").replace(/\D/g, "");
   if (!validCpfCnpj(doc)) return { error: "CPF ou CNPJ inválido." };
 
+  const admin = createAdminClient(); // papel conferido acima
+  const { data: active, error: activeError } = await admin.from("gateway_checkouts").select("plan_id, billing_cycle").eq("org_id", ctx.org.id).eq("state", "active").maybeSingle();
+  if (activeError) return { error: START_ERROR };
+  if (active && active.plan_id === plan.id && active.billing_cycle === cycle && ctx.plan?.id === plan.id) return { error: "Este já é o plano e o ciclo atual da conta." };
+
+  // Plano cancelado que ainda vale: no mesmo plano a cobrança começa quando ele acaba; em outro, os dias restantes se perdem, e a pessoa confirma.
+  const { data: sub, error: subError } = await admin.from("subscriptions").select("plan_id, current_period_end").eq("org_id", ctx.org.id).eq("status", "active").eq("cancel_at_period_end", true)
+    .gt("current_period_end", new Date(nowMs()).toISOString()).maybeSingle<{ plan_id: string; current_period_end: string }>();
+  if (subError) return { error: START_ERROR };
+  if (sub && sub.plan_id !== plan.id && form.get("lose_days") !== "on") {
+    return { error: `Seu plano atual já está pago até ${formatLastDay(sub.current_period_end)}. O novo começa assim que o pagamento for confirmado e esses dias não são devolvidos nem somados. Marque a confirmação para continuar.` };
+  }
+  const firstDue = sub?.plan_id === plan.id ? isoDay(sub.current_period_end)! : todayIso();
+
   let url: string | null = null;
+  let created: string | null = null;
+  let intent: string | null = null;
   try {
-    const admin = createAdminClient();
+    // Uma tentativa sem resposta pode ter criado a assinatura: registra antes, para ser cancelada logo abaixo.
+    await reconcileIntents(admin, ctx.org.id);
+    // Contratação anterior sem pagamento sai do gateway antes, para a pessoa não pagar duas.
+    const { data: open, error: openError } = await admin.from("gateway_checkouts").select("gateway_subscription_id").eq("org_id", ctx.org.id).eq("state", "pending");
+    if (openError) throw new Error(openError.message);
+    await cancelAtGateway(admin, (open as { gateway_subscription_id: string }[]).map((o) => o.gateway_subscription_id));
+
     const customer = await createCustomer({ name: ctx.profile?.full_name || ctx.org.name, email: ctx.user.email!, cpfCnpj: doc, externalReference: ctx.org.id });
-    const sub = await createSubscription({
-      customer: customer.id, value: price / 100, cycle: cycle === "yearly" ? "YEARLY" : "MONTHLY", nextDueDate: todayIso(),
-      description: `EasyCARe — plano ${plan.name} (${cycle === "yearly" ? "anual" : "mensal"})`, externalReference: `${ctx.org.id}:${plan.code}`,
+    const { data: opened, error: intentError } = await admin.from("gateway_checkout_intents").insert({
+      org_id: ctx.org.id, plan_id: plan.id, billing_cycle: cycle, amount_cents: price, gateway_customer_id: customer.id, created_by: ctx.user.id,
+    }).select("id").single<{ id: string }>();
+    if (intentError) throw new Error(intentError.message);
+    const reference = opened.id;
+    intent = reference;
+    const subscriptionId = await createSubscription({
+      customer: customer.id, value: price / 100, cycle: cycle === "yearly" ? "YEARLY" : "MONTHLY", nextDueDate: firstDue,
+      description: `EasyCARe, plano ${plan.name} (${cycle === "yearly" ? "anual" : "mensal"})`, externalReference: reference,
+    }).then((r) => r.id, async (e: unknown) => {
+      if (!maybeCreated(e)) throw e;
+      // Sem resposta: a assinatura pode existir. Se não aparecer agora, a intenção continua aberta.
+      intent = null;
+      const [found] = await findSubscriptions(reference);
+      if (!found) throw e;
+      intent = reference;
+      return found;
     });
-    const { data: current } = await admin.from("subscriptions").select("id").eq("org_id", ctx.org.id).in("status", ["trialing", "active", "past_due"]).single();
-    await admin.from("subscription_events").insert({
-      subscription_id: current!.id, org_id: ctx.org.id, event: "checkout_started", to_plan_id: plan.id, actor_id: ctx.user.id,
-      metadata: { gateway: "asaas", gateway_subscription_id: sub.id, gateway_customer_id: customer.id, plan_code: plan.code, cycle },
-    });
+    created = subscriptionId;
+    const { error } = await admin.rpc("link_checkout_intent", { p_intent: reference, p_subscription: subscriptionId });
+    if (error) throw new Error(error.message);
+    intent = null;
+    created = null;
     await ctx.supabase.from("organizations").update({ tax_id: doc }).eq("id", ctx.org.id);
-    url = await firstPaymentUrl(sub.id);
+    url = await firstPaymentUrl(subscriptionId);
   } catch (e) {
     console.error("[easycare] checkout", e);
-    return { error: "Não foi possível iniciar o pagamento agora. Tente novamente em instantes." };
+    // Assinatura criada lá e não registrada aqui cobraria sem liberar o plano: desfaz.
+    const lost = created;
+    const gone = lost ? await cancelSubscription(lost).then(() => true, (err: unknown) => { console.error("[easycare] assinatura órfã no gateway", lost, err); return false; }) : true;
+    // Só fecha a intenção quando é certo que não sobrou assinatura lá.
+    if (intent && gone) await closeIntent(admin, intent).catch((err: unknown) => console.error("[easycare] intenção não encerrada", err));
+    return { error: START_ERROR };
   }
   if (!url) return { ok: "Assinatura criada. A cobrança será enviada para o seu e-mail." };
   redirect(url);
 }
 
+/** Volta ao gratuito. A cobrança para na hora, só com a confirmação do gateway; o que já foi pago vale até o fim. */
 export async function downgradeToFree(): Promise<State> {
   const ctx = await getContext();
-  if (ctx.role !== "owner" && ctx.role !== "admin") return { error: "Apenas o titular pode cancelar a assinatura." };
-  const admin = createAdminClient();
-  const { data: sub } = await admin.from("subscriptions").select("id, gateway_subscription_id").eq("org_id", ctx.org.id).in("status", ["trialing", "active", "past_due"]).single();
-  const { error } = await admin.rpc("change_org_plan", { p_org: ctx.org.id, p_plan_code: "free", p_actor: ctx.user.id });
-  if (error) return { error: dbErrorMessage(error.message) };
-  if (sub?.gateway_subscription_id) {
-    try { await cancelSubscription(sub.gateway_subscription_id); } catch (e) { console.error("[easycare] cancelamento no gateway", e); }
-    await admin.from("subscriptions").update({ gateway_subscription_id: null, canceled_at: new Date().toISOString() }).eq("id", sub.id);
-  }
+  if (ctx.role !== "owner" && ctx.role !== "admin") return { error: "Apenas o titular ou administradores podem cancelar a assinatura." };
+  const r = await cancelAtPeriodEnd(ctx.org.id, ctx.user.id);
+  if (r.error) return { error: r.error };
   revalidatePath("/app", "layout");
+  if (r.until) return { ok: `Assinatura cancelada. Não haverá nova cobrança e o plano vale até ${formatLastDay(r.until)}.` };
   return { ok: "Assinatura cancelada. Sua conta voltou ao plano Gratuito, sem perda de dados." };
 }

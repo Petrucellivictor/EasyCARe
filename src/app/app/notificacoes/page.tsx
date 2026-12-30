@@ -1,3 +1,4 @@
+import { ScrollNav } from "@/components/ui/ScrollNav";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
@@ -57,7 +58,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
     <>
       <PageHeader title="Alertas" description="Manutenção, prazos de documentos, oficina e conta. Ajuste canais e antecedência em Configurações."
         actions={unread.length > 0 ? <form action={markAllRead}><button className={buttonClass("secondary")}>Marcar todos como lidos</button></form> : undefined} />
-      <nav aria-label="Filtrar alertas" className="-mx-4 mb-5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <ScrollNav label="Filtrar alertas" activeKey={group.id} className="-mx-4 mb-5 px-4 sm:mx-0 sm:px-0">
         <div className="inline-flex gap-1 rounded-[16px] bg-brand-100 p-1 dark:bg-slate-100">
           {GROUPS.map((g) => {
             const n = unreadIn(g.kinds);
@@ -70,7 +71,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             );
           })}
         </div>
-      </nav>
+      </ScrollNav>
       {items.length === 0 ? (
         <EmptyState icon={<Bell className="size-6" />} title={group.kinds ? `Nenhum alerta de ${group.label.toLowerCase()}` : "Nenhum alerta"}
           description="Você recebe avisos antes do vencimento da manutenção (por data e por km), dos prazos dos documentos e quando a oficina atualizar seus serviços." />

@@ -6,11 +6,17 @@ import { z } from "zod";
 import { getContext } from "@/lib/auth";
 import { ACTIVE_WS_COOKIE, canManageWorkshop, getWorkshopMemberships, requireWorkshop } from "@/lib/workshop";
 import { dbErrorMessage } from "@/lib/validation";
-import { brasiliaLocalToIso, formatDateTime, parseMoneyToCents } from "@/lib/format";
-import { CHECKLIST_TEMPLATE, SO_NEXT, SO_STATUS_LABEL } from "@/lib/labels";
+import { brasiliaLocalToIso, formatDate, formatDateTime, parseMoneyToCents } from "@/lib/format";
+import { CHECKLIST_TEMPLATE, SO_NEXT, SO_STATUS_LABEL, WORKSHOP_ROLE_LABEL } from "@/lib/labels";
 import { notifyUsers, orgDecisionMakers } from "@/lib/notifications/inapp";
 import { safeRecompute } from "@/lib/vehicles";
+import { receiveUploads } from "@/lib/uploads";
+import { pickedFiles, uploadWorkshopFile, validateFiles, WORKSHOP_BUCKET } from "@/lib/workshop-files";
+import { readOpeningHours } from "@/lib/workshop-hours";
 import { VEHICLE_TYPES } from "@/lib/validation";
+import { hashToken, newToken } from "@/lib/tokens";
+import { sendEmail } from "@/lib/notifications/channels";
+import { env, integrations } from "@/lib/env";
 import type { ServiceOrderStatus } from "@/lib/types";
 
 type State = { error?: string; ok?: string } | undefined;
@@ -28,7 +34,7 @@ const workshopSchema = z.object({
   state: z.string().trim().toUpperCase().refine((v) => v === "" || /^[A-Z]{2}$/.test(v), "UF com 2 letras.").transform((v) => v || null),
   postal_code: optText(12),
   description: optText(2000),
-  specialties: z.array(z.string().trim().min(1).max(60)).max(20),
+  specialties: z.array(z.string().trim().min(1).max(60, "Cada especialidade pode ter até 60 letras.")).max(20, "Informe até 20 especialidades."),
   vehicle_types: z.array(z.enum(VEHICLE_TYPES)).min(1, "Marque ao menos um tipo de veículo atendido."),
 });
 function readWorkshop(form: FormData) {
@@ -63,10 +69,89 @@ export async function updateWorkshop(_: State, form: FormData): Promise<State> {
   if (!canManageWorkshop(w.wsRole)) return { error: "Somente responsável ou gerente altera os dados da oficina." };
   const p = readWorkshop(form);
   if (!p.success) return { error: p.error.issues[0]?.message ?? "Revise os dados." };
-  const { error } = await w.supabase.from("workshops").update(p.data).eq("id", w.workshop.id);
+  const { data, error } = await w.supabase.from("workshops").update(p.data).eq("id", w.workshop.id).select("status").maybeSingle<{ status: string }>();
   if (error) return { error: error.message.includes("workshops_cnpj_key") ? "Já existe oficina com este CNPJ." : dbErrorMessage(error.message) };
   revalidatePath("/app", "layout");
+  // Nome, razão social ou CNPJ novos: o banco devolve a oficina para análise.
+  if (w.workshop.status === "approved" && data?.status === "pending") {
+    return { ok: "Dados salvos. Como o nome ou o CNPJ mudou, a oficina voltou para análise e fica fora da busca até a equipe aprovar." };
+  }
   return { ok: "Dados da oficina salvos." };
+}
+
+const listField = (form: FormData, name: string) => String(form.get(name) ?? "").split(/[,\n]/).map((v) => v.trim()).filter(Boolean);
+
+export async function saveCertifications(_: State, form: FormData): Promise<State> {
+  const w = await requireWorkshop();
+  if (!canManageWorkshop(w.wsRole)) return { error: "Somente responsável ou gerente altera os dados da oficina." };
+  const p = z.array(z.string().max(100, "Cada certificação pode ter até 100 letras.")).max(20, "Informe até 20 certificações.").safeParse(listField(form, "certifications"));
+  if (!p.success) return { error: p.error.issues[0]?.message };
+  const { error } = await w.supabase.from("workshops").update({ certifications: [...new Set(p.data)] }).eq("id", w.workshop.id);
+  if (error) return { error: dbErrorMessage(error.message) };
+  revalidatePath("/app/oficina/perfil");
+  return { ok: "Certificações salvas." };
+}
+
+export async function saveOpeningHours(_: State, form: FormData): Promise<State> {
+  const w = await requireWorkshop();
+  if (!canManageWorkshop(w.wsRole)) return { error: "Somente responsável ou gerente altera os horários." };
+  const read = readOpeningHours(form);
+  if ("error" in read) return read;
+  const bays = z.coerce.number().int().min(1).max(50).safeParse(form.get("bays"));
+  if (!bays.success) return { error: "Informe de 1 a 50 atendimentos simultâneos." };
+  const { error } = await w.supabase.from("workshops").update({ opening_hours: read.hours, bays: bays.data }).eq("id", w.workshop.id);
+  if (error) return { error: dbErrorMessage(error.message) };
+  revalidatePath("/app/oficina/perfil");
+  return { ok: "Horários salvos. Os clientes já veem as novas vagas." };
+}
+
+export async function saveLocation(_: State, form: FormData): Promise<State> {
+  const w = await requireWorkshop();
+  if (!canManageWorkshop(w.wsRole)) return { error: "Somente responsável ou gerente altera a localização." };
+  const lat = String(form.get("latitude") ?? "").trim().replace(",", ".");
+  const lng = String(form.get("longitude") ?? "").trim().replace(",", ".");
+  if ((lat === "") !== (lng === "")) return { error: "Preencha latitude e longitude, ou deixe as duas em branco." };
+  const p = z.object({ latitude: z.coerce.number().min(-90).max(90), longitude: z.coerce.number().min(-180).max(180) }).safeParse({ latitude: lat || 0, longitude: lng || 0 });
+  if (!p.success) return { error: "Coordenadas inválidas. Ex.: -23.55052 e -46.63331." };
+  const { error } = await w.supabase.from("workshops").update(lat ? p.data : { latitude: null, longitude: null }).eq("id", w.workshop.id);
+  if (error) return { error: dbErrorMessage(error.message) };
+  revalidatePath("/app/oficina/perfil");
+  return { ok: lat ? "Localização salva." : "Localização removida." };
+}
+
+export async function addWorkshopPhotos(_: State, form: FormData): Promise<State> {
+  const w = await requireWorkshop();
+  if (!canManageWorkshop(w.wsRole)) return { error: "Somente responsável ou gerente altera as fotos." };
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
+  const files = pickedFiles(form, "photos");
+  if (!files.length) return { error: "Escolha ao menos uma foto." };
+  const invalid = await validateFiles(files, { max: 6, imagesOnly: true });
+  if (invalid) return { error: invalid };
+  let added = 0;
+  for (const file of files) {
+    const path = await uploadWorkshopFile(w.supabase, "gallery", w.workshop.id, file);
+    if (!path) break;
+    const { error } = await w.supabase.from("workshop_photos").insert({ workshop_id: w.workshop.id, path, created_by: w.user.id });
+    if (error) {
+      await w.supabase.storage.from(WORKSHOP_BUCKET).remove([path]);
+      revalidatePath("/app/oficina/perfil");
+      return { error: `${added ? added === 1 ? "1 foto enviada. " : `${added} fotos enviadas. ` : ""}${dbErrorMessage(error.message)}` };
+    }
+    added++;
+  }
+  revalidatePath("/app/oficina/perfil");
+  if (added < files.length) return { error: `${added} de ${files.length} fotos enviadas. Tente as restantes de novo.` };
+  return { ok: added === 1 ? "Foto adicionada." : `${added} fotos adicionadas.` };
+}
+
+export async function removeWorkshopPhoto(form: FormData) {
+  const w = await requireWorkshop();
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success || !canManageWorkshop(w.wsRole)) return;
+  const { data } = await w.supabase.from("workshop_photos").delete().eq("id", id.data).eq("workshop_id", w.workshop.id).select("path").maybeSingle();
+  if (data) await w.supabase.storage.from(WORKSHOP_BUCKET).remove([data.path as string]);
+  revalidatePath("/app/oficina/perfil");
 }
 
 export async function switchWorkshop(form: FormData) {
@@ -79,15 +164,45 @@ export async function switchWorkshop(form: FormData) {
 }
 
 // ---------- Equipe ----------------------------------------------------------
-export async function addEmployee(_: State, form: FormData): Promise<State> {
+/** Ninguém entra na equipe sem aceitar: o convite vai por e-mail (ou link) e só vale para o e-mail convidado. */
+export async function inviteEmployee(_: State, form: FormData): Promise<State> {
   const w = await requireWorkshop();
   const p = z.object({ email: z.email("E-mail inválido."), role: z.enum(["manager", "mechanic", "attendant"]) })
-    .safeParse({ email: String(form.get("email") ?? "").trim(), role: form.get("role") });
+    .safeParse({ email: String(form.get("email") ?? "").trim().toLowerCase(), role: form.get("role") });
   if (!p.success) return { error: p.error.issues[0]?.message };
-  const { error } = await w.supabase.rpc("add_workshop_employee", { p_ws: w.workshop.id, p_email: p.data.email, p_role: p.data.role });
+  const token = newToken();
+  const { error } = await w.supabase.rpc("invite_workshop_employee", { p_ws: w.workshop.id, p_email: p.data.email, p_role: p.data.role, p_token_hash: hashToken(token) });
   if (error) return { error: dbErrorMessage(error.message) };
   revalidatePath("/app/oficina/equipe");
-  return { ok: "Pessoa adicionada à equipe." };
+  const link = `${env.appUrl}/convite/oficina/${token}`;
+  if (integrations.email) {
+    const r = await sendEmail(p.data.email, `Convite para a equipe da ${w.workshop.name} no EasyCARe`,
+      `${w.profile?.full_name ?? "O responsável"} convidou você para a equipe da oficina "${w.workshop.name}" no EasyCARe como ${WORKSHOP_ROLE_LABEL[p.data.role]}.\n\nO convite vale por 7 dias.`, link);
+    if (r.status === "sent") return { ok: `Convite enviado para ${p.data.email}.` };
+    return { ok: `Convite criado, mas o e-mail não saiu. Envie este link para a pessoa (vale 7 dias e só funciona com o e-mail convidado): ${link}` };
+  }
+  return { ok: `Convite criado. O envio de e-mail não está configurado: envie este link para a pessoa (vale 7 dias e só funciona com o e-mail convidado): ${link}` };
+}
+
+export async function revokeEmployeeInvite(form: FormData) {
+  const w = await requireWorkshop();
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success || w.wsRole !== "owner") return;
+  await w.supabase.from("workshop_invitations").delete().eq("id", id.data).eq("workshop_id", w.workshop.id).is("accepted_at", null);
+  revalidatePath("/app/oficina/equipe");
+}
+
+/** O erro volta como código, nunca como texto na URL. */
+export async function acceptWorkshopInvite(token: string) {
+  const ctx = await getContext();
+  const { data, error } = await ctx.supabase.rpc("accept_workshop_invitation", { p_token_hash: hashToken(token) });
+  if (error || typeof data !== "string") {
+    const code = error?.message.match(/^INVITE_(NOT_FOUND|USED|EXPIRED|EMAIL_MISMATCH)/)?.[1].toLowerCase() ?? "falha";
+    redirect(`/convite/oficina/${encodeURIComponent(token)}?erro=${code}`);
+  }
+  (await cookies()).set(ACTIVE_WS_COOKIE, data, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
+  revalidatePath("/app", "layout");
+  redirect("/app/oficina");
 }
 
 export async function setEmployee(form: FormData) {
@@ -268,6 +383,13 @@ export async function saveChecklist(_: State, form: FormData): Promise<State> {
   if (!so) return { error: "OS não encontrada." };
   const kind = z.enum(["check_in", "check_out"]).safeParse(form.get("kind"));
   if (!kind.success) return { error: "Tipo de checklist inválido." };
+  const slots = CHECKLIST_TEMPLATE.flatMap(({ section, items }) => items.map((label, idx) => ({ section, label, key: `${section}::${idx}` })));
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
+  const itemPhotos = new Map(slots.flatMap((i) => { const [f] = pickedFiles(form, `p:${i.key}`); return f ? [[i.key, f] as const] : []; }));
+  const general = pickedFiles(form, "photos");
+  const invalid = await validateFiles([...itemPhotos.values(), ...general], { max: slots.length + 8, imagesOnly: true });
+  if (invalid) return { error: invalid };
   const kmRaw = String(form.get("km") ?? "").replace(/\D/g, "");
   const fuelRaw = String(form.get("fuel_level") ?? "");
   const header = {
@@ -277,25 +399,47 @@ export async function saveChecklist(_: State, form: FormData): Promise<State> {
   };
   const { data: existing } = await w.supabase.from("checklists").select("id").eq("service_order_id", so.id).eq("kind", kind.data).maybeSingle();
   let checklistId = existing?.id as string | undefined;
+  // Fotos já guardadas continuam no item quando o checklist é editado.
+  const kept = new Map<string, string>();
+  if (checklistId) {
+    const { data: prev } = await w.supabase.from("checklist_items").select("section, label, photo_path").eq("checklist_id", checklistId);
+    for (const i of (prev ?? []) as { section: string; label: string; photo_path: string | null }[]) if (i.photo_path) kept.set(`${i.section}|${i.label}`, i.photo_path);
+  }
   if (checklistId) {
     const { error } = await w.supabase.from("checklists").update(header).eq("id", checklistId);
-    if (error) return { error: dbErrorMessage(error.message) };
+    if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
     const { error: delErr } = await w.supabase.from("checklist_items").delete().eq("checklist_id", checklistId);
-    if (delErr) return { error: dbErrorMessage(delErr.message) };
+    if (delErr) { await up.keep(); return { error: dbErrorMessage(delErr.message) }; }
   } else {
     const { data, error } = await w.supabase.from("checklists").insert(header).select("id").single();
-    if (error) return { error: dbErrorMessage(error.message) };
+    if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
     checklistId = data.id as string;
   }
-  const items = CHECKLIST_TEMPLATE.flatMap(({ section, items: labels }) => labels.map((label, idx) => {
-    const key = `${section}::${idx}`;
+  let lost = 0;
+  const uploaded = new Map(await Promise.all([...itemPhotos].map(async ([key, file]) => {
+    const path = await uploadWorkshopFile(w.supabase, "checklist", so.id, file);
+    if (!path) lost++;
+    return [key, path] as const;
+  })));
+  const items = slots.map(({ section, label, key }) => {
     const status = String(form.get(`s:${key}`) ?? "ok");
-    return { checklist_id: checklistId, section, label, status: ["ok", "attention", "damaged", "na"].includes(status) ? status : "ok", note: String(form.get(`n:${key}`) ?? "").trim() || null };
-  }));
+    return {
+      checklist_id: checklistId, section, label, status: ["ok", "attention", "damaged", "na"].includes(status) ? status : "ok",
+      note: String(form.get(`n:${key}`) ?? "").trim().slice(0, 300) || null, photo_path: uploaded.get(key) ?? kept.get(`${section}|${label}`) ?? null,
+    };
+  });
   const { error: itemsErr } = await w.supabase.from("checklist_items").insert(items);
   if (itemsErr) return { error: dbErrorMessage(itemsErr.message) };
+  let photoErr: string | null = null;
+  for (const file of general) {
+    const path = await uploadWorkshopFile(w.supabase, "checklist", so.id, file);
+    const { error } = path ? await w.supabase.from("checklist_photos").insert({ checklist_id: checklistId, path, created_by: w.user.id }) : { error: null };
+    if (!path) lost++;
+    if (error) { photoErr = dbErrorMessage(error.message); break; }
+  }
   if (so.vehicles) await notifyUsers(await orgDecisionMakers(so.vehicles.org_id), { kind: "service_order", title: `Checklist da OS ${so.number}`, body: "A oficina registrou um checklist do seu veículo. Confira e confirme no app.", link: `/app/agendamentos/os/${so.id}`, orgId: so.vehicles.org_id, vehicleId: so.vehicle_id });
   revalidatePath(`/app/oficina/os/${so.id}`);
+  if (photoErr || lost) return { error: `Checklist salvo, mas ${photoErr ? `faltaram fotos: ${photoErr}` : `${lost === 1 ? "1 foto não foi enviada" : `${lost} fotos não foram enviadas`}. Edite e tente de novo.`}` };
   return { ok: "Checklist salvo. O cliente pode conferir e confirmar." };
 }
 
@@ -318,10 +462,49 @@ export async function addWarranty(_: State, form: FormData): Promise<State> {
   });
   if (!p.success) return { error: p.error.issues[0]?.message };
   if (!p.data.warranty_until && !p.data.km_limit) return { error: "Informe a validade (data) ou o limite de km da garantia." };
-  const { error } = await w.supabase.from("warranties").insert({ ...p.data, vehicle_id: so.vehicle_id, workshop_id: w.workshop.id, created_by: w.user.id });
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
+  const invoice = pickedFiles(form, "invoice");
+  const photo = pickedFiles(form, "photo");
+  const invalid = await validateFiles(invoice, { max: 1 }) ?? await validateFiles(photo, { max: 1, imagesOnly: true });
+  if (invalid) return { error: invalid };
+  const { data: created, error } = await w.supabase.from("warranties")
+    .insert({ ...p.data, service_order_id: so.id, vehicle_id: so.vehicle_id, workshop_id: w.workshop.id, created_by: w.user.id }).select("id").single();
+  if (error) await up.keep();
   if (error) return { error: error.message.includes("warranty_until") ? "A validade não pode ser anterior à instalação." : dbErrorMessage(error.message) };
+  const problem = await storeWarrantyFiles(created.id as string, [...invoice.map((f) => ["invoice", f] as const), ...photo.map((f) => ["photo", f] as const)]);
+  if (so.vehicles) await notifyUsers(await orgDecisionMakers(so.vehicles.org_id), { kind: "service_order", title: `Garantia registrada na OS ${so.number}`, body: `${p.data.part_name}${p.data.warranty_until ? `, válida até ${formatDate(p.data.warranty_until)}` : ""}.`, link: `/app/agendamentos/os/${so.id}`, orgId: so.vehicles.org_id, vehicleId: so.vehicle_id });
   revalidatePath(`/app/oficina/os/${so.id}`);
+  if (problem) return { ok: `Garantia registrada, mas o arquivo não foi enviado: ${problem} Anexe de novo em Garantias.` };
   return { ok: "Garantia registrada no veículo." };
+}
+
+async function storeWarrantyFiles(warrantyId: string, files: (readonly ["invoice" | "photo", File])[]): Promise<string | null> {
+  const w = await requireWorkshop();
+  for (const [kind, file] of files) {
+    const path = await uploadWorkshopFile(w.supabase, "warranty", warrantyId, file);
+    if (!path) return "falha no envio.";
+    const { error } = await w.supabase.from("warranty_files").insert({ warranty_id: warrantyId, kind, path, name: file.name.slice(-160), created_by: w.user.id });
+    if (error) return dbErrorMessage(error.message);
+  }
+  return null;
+}
+
+/** Nota fiscal ou foto da peça em uma garantia já registrada. */
+export async function attachWarrantyFile(_: State, form: FormData): Promise<State> {
+  await requireWorkshop();
+  const p = z.object({ id: z.uuid(), kind: z.enum(["invoice", "photo"]) }).safeParse({ id: form.get("id"), kind: form.get("kind") });
+  if (!p.success) return { error: "Garantia inválida." };
+  const up = await receiveUploads(form);
+  if (up.error) return { error: up.error };
+  const files = pickedFiles(form, "file");
+  if (!files.length) return { error: "Escolha o arquivo." };
+  const invalid = await validateFiles(files, { max: 1, imagesOnly: p.data.kind === "photo" });
+  if (invalid) return { error: invalid };
+  const problem = await storeWarrantyFiles(p.data.id, files.map((f) => [p.data.kind, f] as const));
+  if (problem) return { error: problem };
+  revalidatePath("/app/oficina/garantias");
+  return { ok: "Arquivo anexado." };
 }
 
 export async function deliverServiceOrder(_: State, form: FormData): Promise<State> {
