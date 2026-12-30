@@ -10,7 +10,7 @@ export const SOURCE_KIND_LABEL: Record<DeviceKind | "phone_gps", string> = {
 export const TELEMETRY_ERROR: Record<string, string> = {
   invalid_request: "Dados inválidos.",
   km_decrease: "A quilometragem enviada é menor que a atual do veículo.",
-  implausible: "O valor é maior do que o veículo poderia ter rodado nesse tempo. Se a quilometragem do cadastro estiver errada, corrija pelo painel do veículo.",
+  implausible: "O valor é maior do que o veículo poderia ter rodado nesse tempo. Se a quilometragem do cadastro estiver errada, corrija na página do veículo.",
   future_date: "O horário enviado está no futuro.",
   vehicle_archived: "O veículo está arquivado.",
   source_disabled: "Esta fonte está desligada.",
