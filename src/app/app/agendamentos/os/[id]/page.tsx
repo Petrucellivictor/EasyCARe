@@ -13,7 +13,7 @@ import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "@/components/w
 import { signWorkshopFiles } from "@/lib/workshop-files";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
-import { formatDate, formatDateTime, formatKm, formatPlate, todayIso, vehicleLabel } from "@/lib/format";
+import { formatDate, formatDateTime, formatKm, formatPlate, plural, todayIso, vehicleLabel } from "@/lib/format";
 import type { QuoteDecision, ServiceOrderItem, ServiceOrderStatus } from "@/lib/types";
 import { decideQuote, submitReview } from "../../actions";
 
@@ -133,7 +133,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
                     <legend className="mb-1.5 text-sm font-medium">Nota</legend>
                     <div className="flex gap-1">{[1, 2, 3, 4, 5].map((n) => (
                       <label key={n} className="grid size-11 cursor-pointer place-items-center rounded-xl text-lg ring-1 ring-inset ring-slate-200 has-[:checked]:bg-amber-50 has-[:checked]:ring-amber-400">
-                        <input type="radio" name="rating" value={n} className="sr-only" required /><span aria-hidden>{n}★</span><span className="sr-only">{n} estrela(s)</span>
+                        <input type="radio" name="rating" value={n} className="sr-only" required /><span aria-hidden>{n}★</span><span className="sr-only">{n} {plural(n, "estrela", "estrelas")}</span>
                       </label>
                     ))}</div>
                   </fieldset>

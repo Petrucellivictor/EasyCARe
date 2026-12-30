@@ -1,3 +1,4 @@
+import { ScrollNav } from "@/components/ui/ScrollNav";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarClock, FileCheck2, Inbox, MessageSquare, Timer } from "lucide-react";
@@ -7,7 +8,7 @@ import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input } from "@/components/ui/form";
 import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
 import { QUOTE_DECISION_LABEL } from "@/lib/labels";
-import { formatDateTime, formatPlate, vehicleLabel } from "@/lib/format";
+import { formatDateTime, formatPlate, plural, vehicleLabel } from "@/lib/format";
 import { daysAgoIso, formatHours, medianResponseHours, waitLabel, waitLevel, type WaitLevel } from "@/lib/inbox";
 import type { QuoteDecision, ServiceOrderStatus, VehicleType } from "@/lib/types";
 import { messagePreview, type ChatKind } from "@/lib/chat";
@@ -91,18 +92,18 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         <Card className="p-4">
           <div className="flex items-center gap-1.5 text-xs text-slate-500"><CalendarClock className="size-4" /> Tempo de resposta a pedidos</div>
           <div className="num mt-1 text-2xl font-bold">{median != null ? formatHours(median) : "—"}</div>
-          <div className="text-[11px] text-slate-500">mediana dos últimos 30 dias · <span className="num">{reqCountRes.count ?? 0}</span> pedido(s)</div>
+          <div className="text-[11px] text-slate-500">mediana dos últimos 30 dias · <span className="num">{reqCountRes.count ?? 0}</span> {plural(reqCountRes.count ?? 0, "pedido", "pedidos")}</div>
         </Card>
       </div>
 
-      <nav aria-label="Filtrar solicitações" className="mb-5 flex gap-1.5 overflow-x-auto pb-1">
+      <ScrollNav label="Filtrar solicitações" activeKey={tab} className="mb-5 flex gap-1.5 p-px pb-1">
         {TABS.map((t) => (
           <Link key={t.id} href={t.id === "todas" ? "/app/oficina/solicitacoes" : `/app/oficina/solicitacoes?aba=${t.id}`} aria-current={tab === t.id ? "page" : undefined}
             className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${tab === t.id ? "bg-brand-600 text-white" : "bg-panel text-slate-600 ring-1 ring-slate-200 hover:text-ink"}`}>
             {t.label} {counts[t.id] > 0 && <span className={`num rounded-full px-1.5 text-xs ${tab === t.id ? "bg-white/20" : "bg-slate-100"}`}>{counts[t.id]}</span>}
           </Link>
         ))}
-      </nav>
+      </ScrollNav>
 
       {entries.length === 0 ? (
         <EmptyState icon={<Inbox className="size-6" />} title="Nada esperando por você" description="Novos pedidos de horário, respostas de orçamento e mensagens de clientes aparecem aqui." />

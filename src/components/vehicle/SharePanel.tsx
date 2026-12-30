@@ -4,7 +4,7 @@ import { ConfirmButton } from "@/app/app/veiculos/[id]/forms";
 import { ShareCreateForm } from "./ShareCreateForm";
 import { createShareLink, revokeShareLink } from "@/app/app/veiculos/compartilhar-actions";
 import { shareLinkState } from "@/lib/share";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, plural } from "@/lib/format";
 
 export interface ShareLinkRow {
   id: string; label: string | null; include_costs: boolean; show_plate: boolean;
@@ -49,7 +49,7 @@ export function SharePanel({ vehicleId, links, manage }: { vehicleId: string; li
                     Criado em <span className="num">{formatDate(l.created_at)}</span> · {st === "revoked" ? <>revogado em <span className="num">{formatDate(l.revoked_at)}</span></> : <>{st === "active" ? "vale até" : "expirou em"} <span className="num">{formatDate(l.expires_at)}</span></>}
                     {" · "}{l.include_costs ? "com valores" : "sem valores"} · placa {l.show_plate ? "completa" : "parcial"}
                   </p>
-                  <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500"><Eye className="size-3.5" aria-hidden /> <span className="num">{l.view_count}</span> visualização(ões){l.last_viewed_at ? <>, última em <span className="num">{formatDateTime(l.last_viewed_at)}</span></> : ""}</p>
+                  <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500"><Eye className="size-3.5" aria-hidden /> <span className="num">{l.view_count}</span> {plural(l.view_count, "visualização", "visualizações")}{l.last_viewed_at ? <>, última em <span className="num">{formatDateTime(l.last_viewed_at)}</span></> : ""}</p>
                 </div>
                 {manage && st === "active" && <ConfirmButton action={revokeShareLink.bind(null, vehicleId, l.id)} label="Revogar" confirmLabel="Revogar link" />}
               </li>

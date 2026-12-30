@@ -4,7 +4,7 @@ import { requireWorkshop, canManageWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, Notice, PageHeader, Stat } from "@/components/ui/primitives";
 import { HorizontalBars, MonthlyBars } from "@/components/charts/Charts";
 import { SO_STATUS_LABEL } from "@/lib/labels";
-import { formatBRL, formatDate } from "@/lib/format";
+import { formatBRL, formatDate, plural } from "@/lib/format";
 import { formatHours } from "@/lib/inbox";
 import type { ServiceOrderStatus } from "@/lib/types";
 
@@ -55,7 +55,7 @@ export default async function WorkshopReports({ searchParams }: { searchParams: 
         <Stat label="Faturamento 12 meses" value={formatBRL(revenue)} />
         <Stat label="OS entregues" value={delivered} hint={`${open} em andamento agora`} />
         <Stat label="Ticket médio" value={delivered ? formatBRL(Math.round(revenue / delivered)) : "—"} />
-        <Stat label="Aprovação de itens" value={decided ? `${Math.round((x.items.approved / decided) * 100)}%` : "—"} hint={rating ? `Nota ${rating.avg_rating.toLocaleString("pt-BR")} · ${rating.review_count} avaliação(ões)` : "Sem avaliações ainda"} />
+        <Stat label="Aprovação de itens" value={decided ? `${Math.round((x.items.approved / decided) * 100)}%` : "—"} hint={rating ? `Nota ${rating.avg_rating.toLocaleString("pt-BR")} · ${rating.review_count} ${plural(rating.review_count, "avaliação", "avaliações")}` : "Sem avaliações ainda"} />
       </div>
       {delivered === 0 && open === 0 ? (
         <div className="mt-6"><EmptyState title="Ainda sem movimento" description="Os relatórios aparecem assim que a oficina abrir e entregar ordens de serviço." /></div>

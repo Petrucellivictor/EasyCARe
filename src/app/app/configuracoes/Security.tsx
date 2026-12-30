@@ -28,7 +28,7 @@ export function MfaSection() {
   async function start() {
     setMsg(null);
     const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `EasyCARe ${new Date().toLocaleDateString("pt-BR")}` });
-    if (error || !data) return setMsg("Não foi possível iniciar. Verifique se o MFA está habilitado no projeto Supabase.");
+    if (error || !data) return setMsg("Não foi possível iniciar. Tente de novo em instantes; se continuar assim, fale com o suporte.");
     setEnroll({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
   }
   async function verify() {
@@ -79,8 +79,8 @@ export function PushSection({ vapidKey }: { vapidKey: string | null }) {
     if (!("serviceWorker" in navigator)) return;
     navigator.serviceWorker.getRegistration("/sw.js").then(async (reg) => { if (await reg?.pushManager.getSubscription()) setState("on"); });
   }, []);
-  if (!vapidKey) return <p className="text-sm text-slate-500">Notificações push ainda não foram configuradas na plataforma (chaves VAPID).</p>;
-  if (state === "unsupported") return <p className="text-sm text-slate-500">Este navegador não suporta notificações push.</p>;
+  if (!vapidKey) return <p className="text-sm text-slate-500">Ainda não disponível. Os avisos continuam na tela Alertas do aplicativo.</p>;
+  if (state === "unsupported") return <p className="text-sm text-slate-500">Este navegador não recebe notificações. No iPhone, adicione o EasyCARe à Tela de Início e abra por lá.</p>;
   async function subscribe() {
     try {
       const perm = await Notification.requestPermission();
@@ -91,9 +91,9 @@ export function PushSection({ vapidKey }: { vapidKey: string | null }) {
       setState(res.ok ? "on" : "error");
     } catch { setState("error"); }
   }
-  return state === "on" ? <p className="text-sm text-green-800">✓ Este dispositivo recebe notificações push.</p> : (
-    <div className="space-y-2"><Button variant="secondary" onClick={subscribe}>Ativar push neste dispositivo</Button>
-      {state === "denied" && <p className="text-xs text-slate-600">Permissão negada no navegador.</p>}
+  return state === "on" ? <p className="text-sm text-green-800">✓ Este dispositivo recebe notificações.</p> : (
+    <div className="space-y-2"><Button variant="secondary" onClick={subscribe}>Ativar notificações</Button>
+      {state === "denied" && <p className="text-xs text-slate-600">O navegador está bloqueando as notificações. Libere nas configurações do site e tente de novo.</p>}
       {state === "error" && <p className="text-xs text-red-700">Não foi possível ativar.</p>}</div>
   );
 }

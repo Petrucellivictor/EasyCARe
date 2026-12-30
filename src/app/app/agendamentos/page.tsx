@@ -4,7 +4,7 @@ import { CalendarClock, MessageSquare } from "lucide-react";
 import { canManage, getContext } from "@/lib/auth";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { APPOINTMENT_STATUS_LABEL, GRANT_SCOPE_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
-import { formatDate, formatDateTime, formatPlate, vehicleLabel } from "@/lib/format";
+import { formatDate, formatDateTime, formatPlate, plural, vehicleLabel } from "@/lib/format";
 import type { AppointmentStatus, GrantScope, ServiceOrderStatus } from "@/lib/types";
 import { startConversation } from "@/app/app/chat/actions";
 import { PhotoStrip } from "@/components/workshop/PhotoStrip";
@@ -40,9 +40,9 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
   return (
     <>
       <PageHeader title="Agendamentos e ordens de serviço" actions={<LinkButton href="/app/oficinas">Agendar em uma oficina</LinkButton>} />
-      {pedido && <div className="mb-4"><Notice tone="success">Pedido enviado. Você será avisado quando a oficina responder.{fotos && ` ${fotos} foto(s) não foram enviadas; mande pela conversa.`}</Notice></div>}
+      {pedido && <div className="mb-4"><Notice tone="success">Pedido enviado. Você será avisado quando a oficina responder.{fotos && ` ${fotos} ${plural(Number(fotos), "foto não foi enviada", "fotos não foram enviadas")}; mande pela conversa.`}</Notice></div>}
       {erro && <div className="mb-4"><Notice tone="error">Não foi possível atualizar o agendamento. Se era um horário proposto, ele pode ter sido ocupado: fale com a oficina.</Notice></div>}
-      {awaiting.length > 0 && <div className="mb-4"><Notice tone="warn">{awaiting.length} orçamento(s) aguardando sua aprovação: {awaiting.map((s) => <Link key={s.id} href={`/app/agendamentos/os/${s.id}`} className="num ml-1 font-semibold underline">OS #{s.number}</Link>)}</Notice></div>}
+      {awaiting.length > 0 && <div className="mb-4"><Notice tone="warn">{awaiting.length} {plural(awaiting.length, "orçamento", "orçamentos")} aguardando sua aprovação: {awaiting.map((s) => <Link key={s.id} href={`/app/agendamentos/os/${s.id}`} className="num ml-1 font-semibold underline">OS #{s.number}</Link>)}</Notice></div>}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">

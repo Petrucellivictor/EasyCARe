@@ -6,6 +6,7 @@ import { Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select } from "@/components/ui/form";
 import { formatBRL, formatDate } from "@/lib/format";
+import { PAYMENT_STATUS_LABEL } from "@/lib/labels";
 import type { Plan } from "@/lib/types";
 import { downgradeToFree, startCheckout } from "./actions";
 
@@ -37,14 +38,14 @@ export default async function SubscriptionPage() {
       {sub?.status === "past_due" && <div className="mb-4"><Notice tone="warn">Há um pagamento em atraso. Regularize para manter os recursos do plano.</Notice></div>}
       <div className="mb-8 grid gap-4 md:grid-cols-3">
         <Card className="p-5"><div className="text-sm text-slate-600">Plano atual</div><div className="mt-1 text-xl font-semibold">{current?.name}</div>
-          <div className="mt-1 text-xs text-slate-500">{sub?.current_period_end ? `Renova em ${formatDate(sub.current_period_end)}` : "Sem cobrança"}</div></Card>
+          <div className="mt-1 text-xs text-slate-500">{current?.code !== "free" && sub?.current_period_end ? `Renova em ${formatDate(sub.current_period_end)}` : "Sem cobrança"}</div></Card>
         <Card className="p-5"><div className="text-sm text-slate-600">Veículos ativos</div><div className="num mt-1 text-xl font-semibold">{ctx.vehicleCount}{current?.max_vehicles != null ? ` / ${current.max_vehicles}` : ""}</div>
           {current?.max_vehicles != null && <div className="mt-2 h-1.5 rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, (ctx.vehicleCount / current.max_vehicles) * 100)}%` }} /></div>}</Card>
         <Card className="p-5"><div className="text-sm text-slate-600">Armazenamento</div><div className="num mt-1 text-xl font-semibold">{usedMb} MB / {current?.storage_quota_mb} MB</div></Card>
       </div>
 
       {!integrations.payments && (
-        <div className="mb-6"><Notice tone="info">A cobrança online ainda não foi ativada pela plataforma (integração Asaas pendente de credenciais). Os planos abaixo mostram o que cada um inclui; a contratação será liberada assim que os pagamentos forem configurados.</Notice></div>
+        <div className="mb-6"><Notice tone="info">O pagamento pelo app ainda não está disponível, por isso não dá para contratar um plano agora. Veja abaixo o que cada um inclui. Nada será cobrado.</Notice></div>
       )}
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
@@ -94,7 +95,7 @@ export default async function SubscriptionPage() {
           <h2 className="mb-3 font-bold">Pagamentos</h2>
           <ul className="divide-y divide-slate-200 text-sm">
             {(payments ?? []).map((p: { id: string; amount_cents: number; status: string; due_date: string | null; invoice_url: string | null }) => (
-              <li key={p.id} className="flex justify-between py-2"><span className="num">{formatDate(p.due_date)}</span><span>{p.status}</span>
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"><span className="num">{formatDate(p.due_date)}</span><span>{PAYMENT_STATUS_LABEL[p.status] ?? "Em análise"}</span>
                 <span className="num">{formatBRL(p.amount_cents)}</span>{p.invoice_url && <a href={p.invoice_url} target="_blank" rel="noopener" className="text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Fatura</a>}</li>
             ))}
           </ul>

@@ -4,7 +4,7 @@ import { ScrollText, Download } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { Input, Select } from "@/components/ui/form";
-import { formatBRL, formatDate, formatKm } from "@/lib/format";
+import { formatBRL, formatDate, formatKm, plural } from "@/lib/format";
 import { PERFORMER_LABEL, SYSTEM_LABEL } from "@/lib/labels";
 import type { MaintenanceRecord, VehicleSystem } from "@/lib/types";
 
@@ -34,26 +34,26 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       <PageHeader title="Histórico" description="Linha do tempo de todas as intervenções registradas. Registros anulados permanecem visíveis para auditoria."
         actions={<a href={csvHref} className={buttonClass("secondary")}><Download className="size-4" /> Exportar CSV</a>} />
       <Card className="mb-6 p-4">
-        <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_150px_150px_1fr_auto]">
-          <Select name="veiculo" defaultValue={sp.veiculo ?? ""} aria-label="Veículo">
+        <form role="search" className="grid grid-cols-2 items-end gap-3 lg:grid-cols-12">
+          <Select name="veiculo" defaultValue={sp.veiculo ?? ""} aria-label="Veículo" className="max-sm:col-span-2 lg:col-span-6">
             <option value="">Todos os veículos</option>
             {(vehicles ?? []).map((v: { id: string; make_name: string; model_name: string }) => <option key={v.id} value={v.id}>{v.make_name} {v.model_name}</option>)}
           </Select>
-          <Select name="sistema" defaultValue={sp.sistema ?? ""} aria-label="Sistema">
+          <Select name="sistema" defaultValue={sp.sistema ?? ""} aria-label="Sistema" className="max-sm:col-span-2 lg:col-span-6">
             <option value="">Todos os sistemas</option>
             {Object.entries(SYSTEM_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </Select>
-          <Input type="date" name="de" defaultValue={sp.de} aria-label="De" />
-          <Input type="date" name="ate" defaultValue={sp.ate} aria-label="Até" />
-          <Input name="q" defaultValue={sp.q} placeholder="Buscar serviço" aria-label="Buscar" />
-          <button className={buttonClass("primary")}>Filtrar</button>
+          <label className="lg:col-span-3 text-xs font-semibold text-slate-600">De<Input type="date" name="de" defaultValue={sp.de} className="mt-1 px-2.5 font-normal" /></label>
+          <label className="lg:col-span-3 text-xs font-semibold text-slate-600">Até<Input type="date" name="ate" defaultValue={sp.ate} className="mt-1 px-2.5 font-normal" /></label>
+          <Input name="q" defaultValue={sp.q} placeholder="Buscar serviço" aria-label="Buscar serviço" className="max-lg:col-span-2 lg:col-span-4" />
+          <button className={buttonClass("primary", "min-h-12 max-lg:col-span-2 lg:col-span-2")}>Filtrar</button>
         </form>
       </Card>
       {rows.length === 0 ? (
         <EmptyState icon={<ScrollText className="size-6" />} title="Nenhum registro encontrado" description="Ajuste os filtros ou registre manutenções na página de cada veículo." />
       ) : (
         <>
-          <p className="mb-3 text-sm text-slate-600"><span className="num">{rows.length}</span> registro(s) · total válido <span className="num font-medium">{formatBRL(total)}</span></p>
+          <p className="mb-3 text-sm text-slate-600"><span className="num">{rows.length}</span> {plural(rows.length, "registro", "registros")} · total válido <span className="num font-medium">{formatBRL(total)}</span></p>
           <ol className="space-y-3">
             {rows.map((r) => (
               <li key={r.id}>

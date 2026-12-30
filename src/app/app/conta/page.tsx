@@ -6,7 +6,7 @@ import { Card, Notice, PageHeader, buttonClass } from "@/components/ui/primitive
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select } from "@/components/ui/form";
 import { ROLE_LABEL } from "@/lib/labels";
-import { formatDate } from "@/lib/format";
+import { formatDate, plural } from "@/lib/format";
 import type { OrgRole } from "@/lib/types";
 import { changeMemberRole, createOrg, inviteMember, leaveOrg, removeMember, renameOrg, revokeInvite, switchOrg } from "./actions";
 
@@ -108,7 +108,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               <h2 className="mb-1 font-bold">Convidar pessoa</h2>
               <p className="mb-4 text-sm text-slate-600">A pessoa precisa entrar (ou se cadastrar) com o mesmo e-mail convidado.</p>
               {full ? (
-                <Notice tone="warn">O plano {ctx.plan?.name} permite até {maxMembers} pessoa(s) nesta conta. Faça upgrade em <Link className="underline" href="/app/assinatura">Assinatura</Link> para convidar mais.</Notice>
+                <Notice tone="warn">O plano {ctx.plan?.name} permite até {maxMembers} {plural(maxMembers ?? 0, "pessoa", "pessoas")} nesta conta. Faça upgrade em <Link className="underline" href="/app/assinatura">Assinatura</Link> para convidar mais.</Notice>
               ) : (
                 <ActionForm action={inviteMember} submitLabel="Criar convite" pendingText="Criando…">
                   <div className="grid gap-4 sm:grid-cols-2">
