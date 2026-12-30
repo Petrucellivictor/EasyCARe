@@ -5,8 +5,8 @@ import { getContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { integrations } from "@/lib/env";
 import { changePlanStoppingBilling } from "@/lib/payments/change-plan";
-import { cancelAtGateway } from "@/lib/payments/billing";
-import { cancelSubscription, createCustomer, createSubscription, firstPaymentUrl } from "@/lib/payments/asaas";
+import { cancelAtGateway, closeIntent, reconcileIntents } from "@/lib/payments/billing";
+import { cancelSubscription, createCustomer, createSubscription, findSubscriptions, firstPaymentUrl, maybeCreated } from "@/lib/payments/asaas";
 import { dbErrorMessage } from "@/lib/validation";
 import { todayIso } from "@/lib/format";
 import type { Plan } from "@/lib/types";
@@ -49,29 +49,48 @@ export async function startCheckout(planCode: string, _: State, form: FormData):
 
   let url: string | null = null;
   let created: string | null = null;
+  let intent: string | null = null;
   try {
+    // Uma tentativa sem resposta pode ter criado a assinatura: registra antes, para ser cancelada logo abaixo.
+    await reconcileIntents(admin, ctx.org.id);
     // Contratação anterior sem pagamento sai do gateway antes, para a pessoa não pagar duas.
     const { data: open, error: openError } = await admin.from("gateway_checkouts").select("gateway_subscription_id").eq("org_id", ctx.org.id).eq("state", "pending");
     if (openError) throw new Error(openError.message);
     await cancelAtGateway(admin, (open as { gateway_subscription_id: string }[]).map((o) => o.gateway_subscription_id));
 
     const customer = await createCustomer({ name: ctx.profile?.full_name || ctx.org.name, email: ctx.user.email!, cpfCnpj: doc, externalReference: ctx.org.id });
-    const sub = await createSubscription({
+    const { data: opened, error: intentError } = await admin.from("gateway_checkout_intents").insert({
+      org_id: ctx.org.id, plan_id: plan.id, billing_cycle: cycle, amount_cents: price, gateway_customer_id: customer.id, created_by: ctx.user.id,
+    }).select("id").single<{ id: string }>();
+    if (intentError) throw new Error(intentError.message);
+    const reference = opened.id;
+    intent = reference;
+    const subscriptionId = await createSubscription({
       customer: customer.id, value: price / 100, cycle: cycle === "yearly" ? "YEARLY" : "MONTHLY", nextDueDate: todayIso(),
-      description: `EasyCARe, plano ${plan.name} (${cycle === "yearly" ? "anual" : "mensal"})`, externalReference: `${ctx.org.id}:${plan.code}`,
+      description: `EasyCARe, plano ${plan.name} (${cycle === "yearly" ? "anual" : "mensal"})`, externalReference: reference,
+    }).then((r) => r.id, async (e: unknown) => {
+      if (!maybeCreated(e)) throw e;
+      // Sem resposta: a assinatura pode existir. Se não aparecer agora, a intenção continua aberta.
+      intent = null;
+      const [found] = await findSubscriptions(reference);
+      if (!found) throw e;
+      intent = reference;
+      return found;
     });
-    created = sub.id;
-    const { error } = await admin.from("gateway_checkouts").insert({
-      gateway_subscription_id: sub.id, gateway_customer_id: customer.id, org_id: ctx.org.id, plan_id: plan.id, billing_cycle: cycle, amount_cents: price, created_by: ctx.user.id,
-    });
+    created = subscriptionId;
+    const { error } = await admin.rpc("link_checkout_intent", { p_intent: reference, p_subscription: subscriptionId });
     if (error) throw new Error(error.message);
+    intent = null;
     created = null;
     await ctx.supabase.from("organizations").update({ tax_id: doc }).eq("id", ctx.org.id);
-    url = await firstPaymentUrl(sub.id);
+    url = await firstPaymentUrl(subscriptionId);
   } catch (e) {
     console.error("[easycare] checkout", e);
     // Assinatura criada lá e não registrada aqui cobraria sem liberar o plano: desfaz.
-    if (created) await cancelSubscription(created).catch((err: unknown) => console.error("[easycare] assinatura órfã no gateway", created, err));
+    const lost = created;
+    const gone = lost ? await cancelSubscription(lost).then(() => true, (err: unknown) => { console.error("[easycare] assinatura órfã no gateway", lost, err); return false; }) : true;
+    // Só fecha a intenção quando é certo que não sobrou assinatura lá.
+    if (intent && gone) await closeIntent(admin, intent).catch((err: unknown) => console.error("[easycare] intenção não encerrada", err));
     return { error: START_ERROR };
   }
   if (!url) return { ok: "Assinatura criada. A cobrança será enviada para o seu e-mail." };

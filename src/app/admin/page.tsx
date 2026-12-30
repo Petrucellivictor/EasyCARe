@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Card, PageHeader, Stat } from "@/components/ui/primitives";
-import { formatBRL, formatDateTime } from "@/lib/format";
+import { Card, Notice, PageHeader, Stat } from "@/components/ui/primitives";
+import { formatBRL, formatDateTime, plural } from "@/lib/format";
 import { describeAdminAudit } from "@/lib/admin-audit";
+import { listBillingAlerts } from "@/lib/payments/alerts";
 import { integrations } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Admin" };
 
 export default async function AdminHome() {
-  await requireStaff(["admin", "finance", "support", "moderator"]);
+  const ctx = await requireStaff(["admin", "finance", "support", "moderator"]);
   const admin = createAdminClient();
   const count = async (table: string) => {
     const { count: c } = await admin.from(table).select("*", { count: "exact", head: true });
@@ -28,9 +30,12 @@ export default async function AdminHome() {
   const actors = [...new Set(recent.map((a) => a.actor_id).filter((x): x is string => !!x))];
   const { data: people } = actors.length ? await admin.from("profiles").select("id, full_name").in("id", actors) : { data: [] };
   const names = new Map(((people ?? []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name ?? "Sem nome"]));
+  const role = ctx.profile?.platform_role;
+  const alerts = role === "admin" || role === "finance" || role === "super_admin" ? (await listBillingAlerts(ctx.supabase)).length : 0;
   return (
     <>
       <PageHeader title="Visão geral da plataforma" />
+      {alerts > 0 && <div className="mb-5"><Notice tone="error"><span className="num">{alerts}</span> {plural(alerts, "pagamento precisa", "pagamentos precisam")} de conferência. <Link href="/admin/assinaturas#conferir" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Ver em Assinaturas</Link></Notice></div>}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Usuários" value={users} /><Stat label="Veículos" value={vehicles} /><Stat label="Oficinas" value={workshops} />
         <Stat label="Assinaturas pagas ativas" value={paid.length} /><Stat label="Receita recorrente mensal" value={formatBRL(mrr)} />

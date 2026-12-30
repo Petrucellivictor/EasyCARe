@@ -39,6 +39,21 @@ export async function createSubscription(input: { customer: string; value: numbe
   return asaas<{ id: string; status: string }>("/subscriptions", { method: "POST", body: JSON.stringify({ ...input, billingType: "UNDEFINED" }) });
 }
 
+/**
+ * A falha não diz se o pedido foi aceito: tempo esgotado, conexão perdida ou erro do lado do Asaas.
+ * Uma recusa clara (4xx) garante que nada foi criado.
+ */
+export function maybeCreated(e: unknown): boolean {
+  return !(e instanceof PaymentsNotConfiguredError) && !(e instanceof AsaasError && e.status < 500 && e.status !== 408);
+}
+
+/** Assinaturas vivas criadas com esta referência. Docs: https://docs.asaas.com/reference/listar-assinaturas */
+export async function findSubscriptions(externalReference: string): Promise<string[]> {
+  const list = await asaas<{ data?: { id: string; deleted?: boolean; externalReference?: string | null }[] }>(`/subscriptions?externalReference=${encodeURIComponent(externalReference)}`);
+  if (!Array.isArray(list.data)) throw new Error("O Asaas não devolveu a lista de assinaturas.");
+  return list.data.filter((s) => !s.deleted && s.externalReference === externalReference).map((s) => s.id);
+}
+
 export async function firstPaymentUrl(subscriptionId: string): Promise<string | null> {
   const list = await asaas<{ data: { invoiceUrl?: string; status: string }[] }>(`/subscriptions/${encodeURIComponent(subscriptionId)}/payments`);
   return list.data.find((p) => p.status === "PENDING")?.invoiceUrl ?? list.data[0]?.invoiceUrl ?? null;

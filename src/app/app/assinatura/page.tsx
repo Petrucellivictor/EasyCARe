@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Check } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { integrations } from "@/lib/env";
-import { Card, Notice, PageHeader } from "@/components/ui/primitives";
+import { buttonClass, Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select } from "@/components/ui/form";
 import { formatBRL, formatDate, formatDateTime } from "@/lib/format";
@@ -32,6 +32,7 @@ export default async function SubscriptionPage() {
   const usedMb = Math.round(Number(storage ?? 0) / 1024 / 1024);
   // O banco já devolve o plano que vale agora: se difere do contratado, a carência acabou.
   const suspended = Boolean(sub && current && sub.plan_id !== current.id);
+  const paidUntil = sub?.gateway && sub.status === "active" && sub.current_period_end ? formatDate(sub.current_period_end) : null;
   const isAdmin = ctx.role === "owner" || ctx.role === "admin";
 
   return (
@@ -75,7 +76,20 @@ export default async function SubscriptionPage() {
               </ul>
               <div className="mt-5">
                 {isCurrent && !(suspended && p.code === "free") ? null : p.code === "free" ? (
-                  isAdmin && (current?.code !== "free" || suspended) && <ActionForm action={downgradeToFree} submitLabel="Voltar ao Gratuito" variant="secondary" submitClassName="w-full" />
+                  isAdmin && (current?.code !== "free" || suspended) && (
+                    <details>
+                      <summary className={buttonClass("secondary", "w-full cursor-pointer list-none")}>Voltar ao Gratuito</summary>
+                      <div className="mt-3 space-y-3 text-sm text-slate-700">
+                        <p className="font-semibold">O que acontece ao confirmar:</p>
+                        <ul className="list-disc space-y-1.5 pl-5">
+                          {sub?.gateway && <li>A cobrança é cancelada no Asaas e não se renova.</li>}
+                          {!suspended && <li>O plano {current?.name} termina na hora{paidUntil && <>, mesmo já pago até <span className="num">{paidUntil}</span>. O valor não volta automaticamente. Para usar até o fim, cancele perto dessa data</>}.</li>}
+                          <li>Os recursos que só existem nos planos pagos param de funcionar. Nenhum dado é apagado.</li>
+                        </ul>
+                        <ActionForm action={downgradeToFree} submitLabel="Confirmar e voltar ao Gratuito" pendingText="Cancelando…" variant="danger" submitClassName="w-full" />
+                      </div>
+                    </details>
+                  )
                 ) : isAdmin && integrations.payments && priced ? (
                   <details>
                     <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl bg-brand-600 text-sm font-medium text-white hover:brightness-110">Contratar {p.name}</summary>

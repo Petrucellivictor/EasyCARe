@@ -247,6 +247,17 @@ export async function handleListingReport(form: FormData) {
   revalidatePath("/admin/moderacao");
 }
 
+/** A função do banco confere o papel (financeiro ou administrador) e registra na auditoria. */
+export async function resolveBillingAlert(_: State, form: FormData): Promise<State> {
+  const ctx = await requireStaff(["admin", "finance"]);
+  const id = z.coerce.number().int().positive().safeParse(form.get("id"));
+  if (!id.success) return { error: "Dados inválidos." };
+  const { error } = await ctx.supabase.rpc("resolve_billing_alert", { p_id: id.data });
+  if (error) return { error: dbErrorMessage(error.message) };
+  revalidatePath("/admin", "layout");
+  return { ok: "Marcado como conferido." };
+}
+
 /** Concluir um pedido de exclusão apaga os dados pessoais e o acesso em uma transação no banco. O banco exige que quem pede seja administrador. */
 async function deleteAccount(actor: string, r: { id: string; user: string; response: string }, confirmed: boolean): Promise<State> {
   if (!confirmed) return { error: "Marque a confirmação: concluir este pedido exclui a conta e não pode ser desfeito." };

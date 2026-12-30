@@ -7,8 +7,9 @@ import { required } from "./support/env";
  * Servidor HTTP que responde no lugar do Asaas, só durante este teste. O app fala com
  * ele pela mesma integração usada em produção (ASAAS_BASE_URL definido em support/env.ts).
  */
-interface Sub { id: string; value: number; deleted: boolean }
-const gateway = { subs: new Map<string, Sub>(), failDelete: false, seq: 0 };
+interface Sub { id: string; value: number; deleted: boolean; ref?: string }
+/** loseAnswer: cria a assinatura e derruba a conexão, como num tempo esgotado. failList: a busca pela referência também falha. */
+const gateway = { subs: new Map<string, Sub>(), failDelete: false, loseAnswer: false, failList: false, seq: 0 };
 let server: Server;
 
 async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -32,8 +33,14 @@ test.beforeAll(async () => {
       if (req.method === "POST" && url === "/customers") return send(200, { id: `cus_${run}` });
       if (req.method === "POST" && url === "/subscriptions") {
         const id = `sub_${run}_${++gateway.seq}`;
-        gateway.subs.set(id, { id, value: Number(body.value), deleted: false });
+        gateway.subs.set(id, { id, value: Number(body.value), deleted: false, ref: String(body.externalReference) });
+        if (gateway.loseAnswer) return void req.socket.destroy();
         return send(200, { id, status: "ACTIVE" });
+      }
+      if (req.method === "GET" && url.startsWith("/subscriptions?")) {
+        if (gateway.failList) return send(500, { errors: [{ description: "indisponível" }] });
+        const ref = new URL(url, "http://x").searchParams.get("externalReference");
+        return send(200, { data: [...gateway.subs.values()].filter((s) => s.ref === ref && !s.deleted).map((s) => ({ id: s.id, deleted: false, externalReference: s.ref })) });
       }
       const sub = gateway.subs.get(/^\/subscriptions\/([^/]+)/.exec(url)?.[1] ?? "");
       if (!sub) return send(404, { errors: [{ description: "não encontrada" }] });
@@ -114,11 +121,13 @@ test("contratar, trocar, falhar ao cancelar e cancelar de verdade", async ({ bro
   // O gateway recusa o cancelamento: o plano não muda e a cobrança segue registrada.
   gateway.failDelete = true;
   await page.goto("/app/assinatura");
-  await page.getByRole("button", { name: "Voltar ao Gratuito" }).click();
+  await page.getByText("Voltar ao Gratuito", { exact: true }).click();
+  await expect(page.getByText(/termina na hora, mesmo já pago até/)).toBeVisible();
+  await page.getByRole("button", { name: "Confirmar e voltar ao Gratuito" }).click();
   await expect(page.getByText("O Asaas não confirmou o cancelamento")).toBeVisible();
   expect(await planOf(u.orgId)).toBe(plans[1].code);
   gateway.failDelete = false;
-  await page.getByRole("button", { name: "Voltar ao Gratuito" }).click();
+  await page.getByRole("button", { name: "Confirmar e voltar ao Gratuito" }).click();
   await expect.poll(() => planOf(u.orgId)).toBe("free");
   expect(gateway.subs.get(second)?.deleted).toBe(true);
   await context.close();
@@ -159,5 +168,62 @@ test("contestação suspende o plano e a tela explica", async ({ browser, reques
   const { page, context } = await login(browser, u);
   await page.goto("/app/assinatura");
   await expect(page.getByText("O plano pago está suspenso")).toBeVisible();
+  await context.close();
+});
+
+test("sem resposta do Asaas não sobra assinatura órfã nem cobrança dobrada", async ({ browser, request }) => {
+  const u = await createUser("sem-resposta");
+  const { page, context } = await login(browser, u);
+  const submit = async () => {
+    await page.goto("/app/assinatura");
+    await page.getByText(`Contratar ${plans[0].name}`).click();
+    const card = page.locator("details[open]");
+    await card.getByLabel("CPF ou CNPJ do titular").fill("529.982.247-25");
+    await card.getByRole("button", { name: "Ir para pagamento" }).click();
+  };
+  const mine = async () => {
+    const rows = await must(admin().from("gateway_checkout_intents").select("id, state").eq("org_id", u.orgId).order("created_at")) as { id: string; state: string }[];
+    return { states: rows.map((r) => r.state), alive: [...gateway.subs.values()].filter((s) => !s.deleted && rows.some((r) => r.id === s.ref)) };
+  };
+  // A resposta se perde e a busca também falha: a pessoa vê o erro e a intenção fica aberta.
+  gateway.loseAnswer = gateway.failList = true;
+  await submit();
+  await expect(page.getByText("Não foi possível iniciar o pagamento agora")).toBeVisible();
+  expect((await mine()).states).toEqual(["open"]);
+  expect((await mine()).alive).toHaveLength(1);
+  // Nova tentativa: a órfã é achada e cancelada, e a nova é achada pela referência mesmo sem resposta.
+  gateway.failList = false;
+  await submit();
+  await expect(page).toHaveURL(/\/termos\?fatura=/);
+  gateway.loseAnswer = false;
+  const after = await mine();
+  expect(after.states).toEqual(["linked", "linked"]);
+  expect(after.alive.map((s) => s.id)).toEqual([new URL(page.url()).searchParams.get("fatura")]);
+  expect(await (await hook(request, event("PAYMENT_RECEIVED", after.alive[0].id, `pay_${run}_sr`))).json()).toMatchObject({ result: "paid" });
+  expect(await planOf(u.orgId)).toBe(plans[0].code);
+  // Cobrança vencida apagada no Asaas tira o aviso de atraso.
+  await hook(request, event("PAYMENT_OVERDUE", after.alive[0].id, `pay_${run}_sr2`, { status: "OVERDUE", dueDate: day(-1) }));
+  await page.goto("/app/assinatura");
+  await expect(page.getByText("Há um pagamento em atraso")).toBeVisible();
+  expect(await (await hook(request, event("PAYMENT_DELETED", after.alive[0].id, `pay_${run}_sr2`, { status: "OVERDUE", dueDate: day(-1) }))).json()).toMatchObject({ result: "settled" });
+  await page.reload();
+  await expect(page.getByText("Há um pagamento em atraso")).toHaveCount(0);
+  await context.close();
+});
+
+test("pagamento sem conta avisa a equipe até alguém conferir", async ({ browser, request }) => {
+  const boss = await createUser("confere", { staff: "finance" });
+  const payment = `pay_${run}_orfao`;
+  expect(await (await hook(request, event("PAYMENT_RECEIVED", `sub_${run}_orfa`, payment))).json()).toMatchObject({ result: "unknown_subscription" });
+  const { page, context } = await login(browser, boss);
+  await page.goto("/admin");
+  await expect(page.getByText(/de conferência/)).toBeVisible();
+  await page.getByRole("link", { name: "Ver em Assinaturas" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: payment });
+  await expect(row).toContainText("sem conta correspondente");
+  await row.getByRole("button", { name: "Já conferi" }).click();
+  await expect(row).toHaveCount(0);
+  // As falhas provocadas neste arquivo também saem da lista.
+  await admin().from("payment_webhook_events").update({ resolved_at: new Date().toISOString() }).like("event_id", `evt_${run}_%`).not("error", "is", null);
   await context.close();
 });

@@ -147,3 +147,11 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - **Arquivos:** excluir a linha põe o arquivo na fila `storage_deletions`; a tarefa diária apaga do Storage depois de uma hora, se nada mais o cita.
 - **Exclusão de conta (LGPD):** concluir o pedido chama `anonymize_user`, em uma transação: apaga dados pessoais e acesso e preserva histórico, OS e financeiro sem identificação.
 - **Plano vigente:** as regras internas usam `org_plan_internal`; `org_current_plan` só responde a quem é da conta. Mudança no cálculo do plano vai em `org_plan_internal`.
+
+## DT-021 — Cobrança e telas, segunda auditoria (migration 0800)
+- **Contratação sem resposta do Asaas:** `gateway_checkout_intents` é gravada antes do pedido e o id dela vai como `externalReference`. Sem resposta, a assinatura é procurada por essa referência na hora, na próxima tentativa, no cancelamento, no aviso de pagamento e na tarefa diária. Depois de dois dias sem aparecer, a intenção é encerrada.
+- **Pagamento sem conta conhecida** fica em `payment_webhook_events.error` e aparece para financeiro e administradores em `/admin` e `/admin/assinaturas` até alguém marcar como conferido (com auditoria).
+- **Cobrança vencida apagada ou adiada** tira a conta do atraso quando não resta outra vencida nem estorno mais novo. Se foi adiada, o período acompanha o novo vencimento. `payments.activated_at` marca o que liberou o plano: só o estorno dessas cobranças o derruba.
+- **Voltar ao Gratuito** vale na hora, com aviso antes de confirmar. Manter o plano até o fim do período pago ficou de fora: exigiria cancelamento agendado e tratar estorno de assinatura já cancelada.
+- **Anúncios:** abrir contato e enviar mensagem exigem as duas etapas de quem as ativou. **Push:** a lista de serviços também é uma restrição no banco. **PDF** precisa começar com `%PDF-`.
+- **Assistente:** nomes da conta saem do texto em qualquer caixa e sem acento. Sobrenome que é palavra comum (Correia, Luz) só sai com maiúscula.

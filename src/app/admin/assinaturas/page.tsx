@@ -7,6 +7,7 @@ import { Input, Select } from "@/components/ui/form";
 import { PAYMENT_STATUS_LABEL, SUB_STATUS_LABEL } from "@/lib/labels";
 import { formatBRL, formatDate, formatDateTime, plural } from "@/lib/format";
 import { integrations } from "@/lib/env";
+import { BillingAlerts } from "@/components/admin/BillingAlerts";
 import { changeOrgPlan } from "../actions";
 
 export const metadata: Metadata = { title: "Assinaturas" };
@@ -16,7 +17,7 @@ const STATUSES = Object.keys(SUB_STATUS_LABEL) as SubStatus[];
 const KIND: Record<string, string> = { personal: "Pessoal", family: "Família", company: "Empresa" };
 type Row = { org_id: string; org_name: string; kind: string; owner_email: string | null; plan_code: string | null; plan_name: string | null; sub_status: SubStatus | null;
   sub_id: string | null; gateway_subscription_id: string | null; current_period_end: string | null; vehicles: number; members: number; created_at: string; total: number };
-const EVENT_LABEL: Record<string, string> = { created: "Criada", upgraded: "Upgrade", downgraded: "Downgrade", canceled: "Cancelada", renewed: "Renovada", payment_failed: "Pagamento falhou", changed: "Plano alterado",
+const EVENT_LABEL: Record<string, string> = { created: "Criada", upgraded: "Mudou para um plano maior", downgraded: "Mudou para um plano menor", canceled: "Cancelada", renewed: "Renovada", payment_failed: "Pagamento falhou", changed: "Plano alterado",
   checkout_started: "Contratação iniciada", payment_reversed: "Pagamento estornado ou contestado: plano suspenso", amount_mismatch: "Valor pago menor que o contratado: conferir",
   activation_blocked: "Pago, mas a conta não cabe no plano: conferir", paid_after_cancel: "Pagamento em assinatura cancelada: devolver" };
 
@@ -43,8 +44,9 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
 
   return (
     <>
-      <PageHeader title="Contas e assinaturas" description="Plano, uso e situação de cada conta. Mudanças de plano respeitam os limites de veículos e de pessoas no banco." />
-      {!integrations.payments && <div className="mb-5"><Notice tone="warn">Cobrança automática (Asaas) desligada até configurar as credenciais. Pagamentos só aparecem depois que o gateway estiver ativo.</Notice></div>}
+      <PageHeader title="Contas e assinaturas" description="Plano, uso e situação de cada conta. Mudanças de plano só são aceitas se a conta couber nos limites de veículos e de pessoas do novo plano." />
+      {!integrations.payments && <div className="mb-5"><Notice tone="warn">Cobrança automática (Asaas) desligada até configurar as credenciais. Pagamentos só aparecem depois que ela estiver ligada.</Notice></div>}
+      {canChange && <BillingAlerts supabase={ctx.supabase} />}
       <form className="mb-5 flex flex-wrap items-end gap-3" role="search">
         <div className="min-w-56 flex-1"><label htmlFor="q" className="mb-1.5 block text-sm font-semibold">Conta ou e-mail do titular</label><Input id="q" name="q" defaultValue={sp.q ?? ""} placeholder="Buscar" /></div>
         <div className="w-52"><label htmlFor="status" className="mb-1.5 block text-sm font-semibold">Situação</label>

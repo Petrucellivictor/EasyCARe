@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { serverEnv } from "@/lib/env";
+import { integrations, serverEnv } from "@/lib/env";
 import { runDeadlinesJob, runMaintenanceJob } from "@/lib/notifications/dispatch";
 import { runDriverLicensesJob } from "@/lib/notifications/fleet-jobs";
-import { cancelSuperseded } from "@/lib/payments/billing";
+import { cancelSuperseded, reconcileIntents } from "@/lib/payments/billing";
 import { purgeClosedVerifications } from "@/lib/listings-server";
 import { removeOrphanFiles } from "@/lib/storage-cleanup";
 import { runAppointmentRemindersJob, runWarrantiesJob } from "@/lib/notifications/workshop-jobs";
@@ -39,6 +39,8 @@ export async function GET(request: NextRequest) {
     ["appointments", () => runAppointmentRemindersJob(admin)],
     ["warranties", () => runWarrantiesJob(admin)],
     ["licenses", () => runDriverLicensesJob(admin)],
+    // Antes dos cancelamentos: uma assinatura achada tarde pode já nascer trocada por outra.
+    ["gateway_intents", async () => (integrations.payments ? reconcileIntents(admin) : { linked: [], open: 0 })],
     ["gateway_cancellations", async () => {
       const r = await cancelSuperseded(admin);
       if (r.pending) throw new Error(`Assinaturas trocadas ainda ativas no gateway: ${r.pending}`);
