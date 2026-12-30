@@ -10,6 +10,7 @@ import { QUOTE_DECISION_LABEL } from "@/lib/labels";
 import { formatDateTime, formatPlate, vehicleLabel } from "@/lib/format";
 import { daysAgoIso, formatHours, medianResponseHours, waitLabel, waitLevel, type WaitLevel } from "@/lib/inbox";
 import type { QuoteDecision, ServiceOrderStatus, VehicleType } from "@/lib/types";
+import { messagePreview, type ChatKind } from "@/lib/chat";
 import { respondAppointment } from "../actions";
 
 export const metadata: Metadata = { title: "Solicitações" };
@@ -28,13 +29,13 @@ const WAIT_CLS: Record<WaitLevel, string> = {
 
 interface Req { id: string; created_at: string; requested_start: string; description: string | null; contact_name: string | null; contact_phone: string | null; catalog_ids: string[]; vehicles: V }
 interface Quote { id: string; decision: QuoteDecision; note: string | null; decided_at: string; service_orders: { id: string; number: number; status: ServiceOrderStatus; vehicles: V } }
-interface Msg { id: string; body: string | null; created_at: string; sender_id: string; chat_conversations: { service_order_id: string | null; vehicles: V } }
+interface Msg { id: string; body: string | null; created_at: string; sender_side: string; conversation_id: string; kind: ChatKind; chat_conversations: { vehicles: V } }
 interface Ev { created_at: string; appointments: { created_at: string } }
 
 type Entry =
   | { kind: "request"; at: string; data: Req }
   | { kind: "quote"; at: string; data: Quote }
-  | { kind: "chat"; at: string; data: { soId: string; count: number; last: Msg } };
+  | { kind: "chat"; at: string; data: { id: string; count: number; last: Msg } };
 
 export default async function InboxPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const { aba } = await searchParams;
@@ -42,7 +43,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const w = await requireWorkshop();
   const since = daysAgoIso(30);
 
-  const [reqRes, quoteRes, msgRes, staffRes, evRes, reqCountRes, catRes] = await Promise.all([
+  const [reqRes, quoteRes, msgRes, evRes, reqCountRes, catRes] = await Promise.all([
     w.supabase.from("appointments")
       .select("id, created_at, requested_start, description, contact_name, contact_phone, catalog_ids, vehicles(make_name, model_name, model_year, plate, vehicle_type)")
       .eq("workshop_id", w.workshop.id).eq("status", "requested").order("created_at").limit(50),
@@ -51,25 +52,23 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       .eq("service_orders.workshop_id", w.workshop.id).eq("service_orders.status", "awaiting_approval")
       .gte("decided_at", since).order("decided_at", { ascending: false }).limit(50),
     w.supabase.from("chat_messages")
-      .select("id, body, created_at, sender_id, chat_conversations!inner(workshop_id, service_order_id, vehicles(make_name, model_name, model_year, plate, vehicle_type))")
-      .eq("chat_conversations.workshop_id", w.workshop.id).is("read_at", null).order("created_at", { ascending: false }).limit(200),
-    w.supabase.from("workshop_employees").select("user_id").eq("workshop_id", w.workshop.id),
+      .select("id, body, kind, created_at, sender_side, conversation_id, chat_conversations!inner(workshop_id, vehicles(make_name, model_name, model_year, plate, vehicle_type))")
+      .eq("chat_conversations.workshop_id", w.workshop.id).eq("sender_side", "customer").is("read_at", null).order("created_at", { ascending: false }).limit(200),
     w.supabase.from("appointment_events").select("created_at, appointments!inner(created_at, workshop_id)")
       .eq("appointments.workshop_id", w.workshop.id).eq("from_status", "requested").gte("created_at", since).limit(500),
     w.supabase.from("appointments").select("id", { count: "exact", head: true }).eq("workshop_id", w.workshop.id).gte("created_at", since),
     w.supabase.from("maintenance_catalog").select("id, name"),
   ]);
 
-  const staff = new Set(((staffRes.data ?? []) as { user_id: string }[]).map((s) => s.user_id));
   const requests = (reqRes.data ?? []) as unknown as Req[];
   // Só a decisão mais recente de cada OS.
   const quotes = [...new Map(((quoteRes.data ?? []) as unknown as Quote[]).map((q) => [q.service_orders.id, q] as const)).values()];
-  const msgs = ((msgRes.data ?? []) as unknown as Msg[]).filter((m) => !staff.has(m.sender_id) && m.chat_conversations.service_order_id);
-  const chats = new Map<string, { soId: string; count: number; last: Msg }>();
+  const msgs = ((msgRes.data ?? []) as unknown as Msg[]);
+  const chats = new Map<string, { id: string; count: number; last: Msg }>();
   for (const m of msgs) {
-    const id = m.chat_conversations.service_order_id as string;
+    const id = m.conversation_id;
     const c = chats.get(id);
-    if (c) c.count++; else chats.set(id, { soId: id, count: 1, last: m });
+    if (c) c.count++; else chats.set(id, { id, count: 1, last: m });
   }
   const names = new Map(((catRes.data ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
   const median = medianResponseHours(((evRes.data ?? []) as unknown as Ev[]).map((e) => ({ requestedAt: e.appointments.created_at, respondedAt: e.created_at })));
@@ -159,11 +158,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             }
             const c = e.data;
             return (
-              <li key={`c-${c.soId}`}>
-                <Link href={`/app/oficina/os/${c.soId}#conversa`} className="block rounded-[20px] transition hover:-translate-y-0.5">
+              <li key={`c-${c.id}`}>
+                <Link href={`/app/oficina/conversas/${c.id}`} className="block rounded-[20px] transition hover:-translate-y-0.5">
                   <Card className="p-4 sm:p-5">
                     <Head icon={<MessageSquare className="size-4" />} tag={c.count === 1 ? "1 mensagem nova" : `${c.count} mensagens novas`} v={c.last.chat_conversations.vehicles} wait={wait} />
-                    <p className="mt-2 line-clamp-2 text-sm text-slate-700">“{c.last.body ?? "Anexo"}”</p>
+                    <p className="mt-2 line-clamp-2 text-sm text-slate-700">{messagePreview(c.last)}</p>
                     <p className="mt-1 text-xs font-semibold text-brand-700">Responder</p>
                   </Card>
                 </Link>

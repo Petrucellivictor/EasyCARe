@@ -1,20 +1,26 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CalendarClock } from "lucide-react";
 import { requireWorkshop } from "@/lib/workshop";
-import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
+import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input } from "@/components/ui/form";
 import { APPOINTMENT_STATUS_LABEL } from "@/lib/labels";
 import { formatDateTime, formatKm, formatPlate, vehicleLabel } from "@/lib/format";
 import type { AppointmentStatus, VehicleType } from "@/lib/types";
 import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
+import { MessageSquare } from "lucide-react";
+import { startConversation } from "@/app/app/chat/actions";
+import { PhotoStrip } from "@/components/workshop/PhotoStrip";
+import { signWorkshopFiles } from "@/lib/workshop-files";
+import { hasOpeningHours, minutesLabel } from "@/lib/workshop-hours";
 import { respondAppointment } from "../actions";
 
 export const metadata: Metadata = { title: "Agenda da oficina" };
 
 interface Appt {
   id: string; status: AppointmentStatus; requested_start: string; confirmed_start: string | null; description: string | null;
-  contact_name: string | null; contact_phone: string | null; response_note: string | null; catalog_ids: string[];
+  contact_name: string | null; contact_phone: string | null; response_note: string | null; catalog_ids: string[]; service_ids: string[]; duration_minutes: number; appointment_photos: { path: string }[];
   vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; vehicle_type: VehicleType; current_km: number } | null;
 }
 
@@ -23,18 +29,23 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const w = await requireWorkshop();
   const past = ver === "historico";
   let q = w.supabase.from("appointments")
-    .select("id, status, requested_start, confirmed_start, description, contact_name, contact_phone, response_note, catalog_ids, vehicles(make_name, model_name, model_year, plate, vehicle_type, current_km)")
+    .select("id, status, requested_start, confirmed_start, description, contact_name, contact_phone, response_note, catalog_ids, service_ids, duration_minutes, appointment_photos(path), vehicles(make_name, model_name, model_year, plate, vehicle_type, current_km)")
     .eq("workshop_id", w.workshop.id);
   q = past ? q.in("status", ["declined", "canceled", "completed", "no_show"]).order("requested_start", { ascending: false }).limit(100)
     : q.in("status", ["requested", "reschedule_proposed", "confirmed"]).order("requested_start");
-  const [{ data }, { data: catalog }] = await Promise.all([q, w.supabase.from("maintenance_catalog").select("id, name")]);
+  const [{ data }, { data: catalog }, { data: services }] = await Promise.all([q, w.supabase.from("maintenance_catalog").select("id, name"),
+    w.supabase.from("workshop_services").select("id, name").eq("workshop_id", w.workshop.id)]);
   const list = (data ?? []) as unknown as Appt[];
   const names = new Map(((catalog ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
+
+  const svc = new Map(((services ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
+  const urls = await signWorkshopFiles(w.supabase, list.flatMap((a) => a.appointment_photos.map((p) => p.path)));
 
   return (
     <>
       <PageHeader eyebrow={w.workshop.name} title="Agenda" description="Horários em horário de Brasília."
         actions={<LinkButton variant="secondary" href={past ? "/app/oficina/agenda" : "/app/oficina/agenda?ver=historico"}>{past ? "Ver pendentes" : "Ver histórico"}</LinkButton>} />
+      {!past && !hasOpeningHours(w.workshop.opening_hours) && <div className="mb-5"><Notice tone="info">Cadastre os horários de funcionamento em <Link className="font-semibold underline" href="/app/oficina/perfil#horarios">Dados da oficina</Link> para o cliente escolher só horários com vaga.</Notice></div>}
       {list.length === 0 ? <EmptyState icon={<CalendarClock className="size-6" />} title={past ? "Sem histórico de agendamentos" : "Nenhum agendamento pendente"}
         description={w.workshop.status === "approved" ? "Os pedidos dos clientes aparecem aqui." : "Sua oficina precisa ser aprovada para receber agendamentos."} /> : (
         <div className="space-y-4">
@@ -54,8 +65,11 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                   {a.status === "reschedule_proposed" && <div className="text-xs text-slate-500">pedido original: <span className="num">{formatDateTime(a.requested_start)}</span></div>}
                 </div>
               </div>
-              {a.catalog_ids.length > 0 && <p className="mt-3 text-sm"><span className="text-slate-500">Serviços:</span> {a.catalog_ids.map((c) => names.get(c) ?? "—").join(", ")}</p>}
+              {a.service_ids.length > 0 && <p className="mt-3 text-sm"><span className="text-slate-500">Pediu:</span> {a.service_ids.map((c) => svc.get(c) ?? "Serviço").join(", ")} <span className="num text-slate-500">({minutesLabel(a.duration_minutes)})</span></p>}
+              {a.catalog_ids.length > 0 && <p className="mt-3 text-sm"><span className="text-slate-500">Itens do plano:</span> {a.catalog_ids.map((c) => names.get(c) ?? "—").join(", ")}</p>}
               {a.description && <p className="mt-1 text-sm"><span className="text-slate-500">Relato do cliente:</span> {a.description}</p>}
+              {a.appointment_photos.length > 0 && <div className="mt-3"><PhotoStrip photos={a.appointment_photos.map((p) => p.path)} urls={urls} label="Foto do problema" /></div>}
+              {!past && <form action={startConversation} className="mt-3"><input type="hidden" name="appointment" value={a.id} /><input type="hidden" name="side" value="workshop" /><button className={buttonClass("secondary")}><MessageSquare className="size-4" aria-hidden /> Conversar com o cliente</button></form>}
               {a.response_note && <p className="mt-1 text-sm"><span className="text-slate-500">Sua observação:</span> {a.response_note}</p>}
 
               {a.status === "requested" && (
@@ -80,10 +94,13 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                   <ActionForm action={respondAppointment} submitLabel="Não compareceu" variant="secondary">
                     <input type="hidden" name="id" value={a.id} /><input type="hidden" name="action" value="no_show" />
                   </ActionForm>
-                  <ActionForm action={respondAppointment} submitLabel="Cancelar agendamento" variant="danger" className="min-w-64">
-                    <input type="hidden" name="id" value={a.id} /><input type="hidden" name="action" value="cancel" />
-                    <Field label="Motivo" htmlFor={`c-${a.id}`}><Input id={`c-${a.id}`} name="note" required /></Field>
-                  </ActionForm>
+                  <details className="basis-full">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-status-overdue-ink">Cancelar agendamento</summary>
+                    <ActionForm action={respondAppointment} submitLabel="Cancelar agendamento" variant="danger" className="mt-2 max-w-md">
+                      <input type="hidden" name="id" value={a.id} /><input type="hidden" name="action" value="cancel" />
+                      <Field label="Motivo" htmlFor={`c-${a.id}`}><Input id={`c-${a.id}`} name="note" required /></Field>
+                    </ActionForm>
+                  </details>
                 </div>
               )}
               {a.status === "reschedule_proposed" && <p className="mt-3 text-sm text-slate-600">Aguardando o cliente aceitar o novo horário.</p>}
