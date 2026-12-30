@@ -63,6 +63,18 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
         </div>
       )}
 
+      {report.km_corrections.length > 0 && (
+        <div className="mb-6 flex items-start gap-3 rounded-[18px] bg-status-urgent/12 p-4 text-sm text-status-urgent-ink">
+          <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <div>
+            <p>O proprietário corrigiu a quilometragem deste veículo {report.km_corrections.length === 1 ? "uma vez" : <><span className="num">{report.km_corrections.length}</span> vezes</>}. Vale perguntar o motivo e conferir o painel.</p>
+            <ul className="mt-1.5 space-y-0.5">
+              {report.km_corrections.map((c, i) => <li key={i}><span className="num">{formatDate(c.corrected_at)}</span>: {c.from_km != null && <>de <span className="num">{formatKm(c.from_km)}</span> </>}para <span className="num">{formatKm(c.to_km)}</span></li>)}
+            </ul>
+          </div>
+        </div>
+      )}
+
       <h2 className="mb-3 text-lg font-extrabold">Linha do tempo</h2>
       {records.length === 0 ? (
         <Card className="p-6 text-sm text-slate-600">O proprietário ainda não registrou serviços para este veículo.</Card>

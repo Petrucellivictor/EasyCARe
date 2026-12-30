@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canManage, getContext } from "@/lib/auth";
+import { vehicleAccess } from "@/lib/telemetry/access";
 import { Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
@@ -30,6 +31,9 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const ctx = await getContext();
+  // Antes do conteúdo, de propósito: se a oficina mexer enquanto a página carrega, a decisão é recusada em vez de valer para algo não visto.
+  const { data: prints } = await ctx.supabase.rpc("service_order_fingerprints", { p_so: id });
+  const seen = (prints ?? { quote: null, checklists: {} }) as { quote: string | null; checklists: Record<string, string> };
   const { data } = await ctx.supabase.from("service_orders")
     .select("id, number, status, entry_km, requested_services, diagnosis, recommended_services, estimated_completion, discount_cents, created_at, vehicle_id, appointment_id, workshops(id, name, phone), vehicles(org_id, make_name, model_name, model_year, plate, current_km)")
     .eq("id", id).maybeSingle();
@@ -48,7 +52,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   ]);
   const itemList = (items ?? []) as ServiceOrderItem[];
   const pending = itemList.filter((i) => i.approval_status === "pending");
-  // Total que o banco confere antes de gravar a decisão: itens ainda não recusados menos o desconto.
+  // Itens ainda não recusados menos o desconto.
   const quoteTotal = Math.max(0, itemList.filter((i) => i.approval_status !== "rejected").reduce((t, i) => t + itemTotalCents(i), 0) - so.discount_cents);
   const memberRole = ctx.memberships.find((m) => m.org_id === so.vehicles?.org_id)?.role;
   const decider = memberRole ? canManage(memberRole) : false;
@@ -56,6 +60,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   const problemPhotos = ((photos ?? []) as { path: string }[]).map((x) => x.path);
   const urls = await signWorkshopFiles(ctx.supabase, [...problemPhotos, ...checklistPaths(ckList)]);
   const guard = ((warranties ?? []) as unknown as WarrantyRow[]).map((g) => ({ ...g, currentKm: so.vehicles?.current_km ?? null }));
+  const { log: receiver } = await vehicleAccess(ctx.supabase, so.vehicle_id);
   const closed = so.status === "delivered" || so.status === "canceled";
 
   return (
@@ -73,7 +78,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
             {pending.length > 0 && decider && !closed ? (
               <ActionForm action={decideQuote} submitLabel="Enviar decisão" pendingText="Enviando…">
                 <input type="hidden" name="so" value={so.id} />
-                <input type="hidden" name="expected_total" value={quoteTotal} />
+                <input type="hidden" name="seen" value={seen.quote ?? ""} />
                 <Notice tone="warn">Nenhum serviço é executado sem a sua aprovação. Desmarque o que não quiser fazer agora.</Notice>
                 <SoItemsTable items={itemList} discountCents={so.discount_cents} soId={so.id} selectable />
                 <p className="flex justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm font-semibold"><span>Total se você aprovar tudo</span><span className="num">{formatBRL(quoteTotal)}</span></p>
@@ -121,7 +126,8 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
               <div className="mb-1 flex items-center justify-between gap-2"><h2 className="font-bold">{CHECKLIST_KIND_LABEL[ck.kind]}</h2>
                 <Link href={`/app/agendamentos/os/${so.id}/documento/${ck.kind === "check_in" ? "recepcao" : "entrega"}`} className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">Documento</Link></div>
               <ChecklistView checklist={ck} urls={urls} />
-              {!ck.customer_confirmed_at && <ConfirmChecklist soId={so.id} checklistId={ck.id} />}
+              {!ck.customer_confirmed_at && (receiver ? <ConfirmChecklist soId={so.id} checklistId={ck.id} seen={seen.checklists[ck.id] ?? ""} />
+                : <p className="mt-3 text-sm text-slate-600">Quem só visualiza a conta não confirma o checklist.</p>)}
             </Card>
           ))}
 

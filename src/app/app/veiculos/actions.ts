@@ -337,12 +337,16 @@ export async function uploadDocument(vehicleId: string, _: ActionState, form: Fo
   return { ok: "Documento enviado." };
 }
 
-export async function deleteDocument(vehicleId: string, documentId: string): Promise<void> {
+export async function deleteDocument(vehicleId: string, documentId: string): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
   const { data: doc } = await ctx.supabase.from("vehicle_documents").select("id, storage_path").eq("id", documentId).eq("vehicle_id", vehicle.id).maybeSingle();
-  if (!doc) return;
-  const { error } = await ctx.supabase.from("vehicle_documents").delete().eq("id", doc.id);
-  if (!error) await ctx.supabase.storage.from(BUCKET).remove([doc.storage_path]);
+  if (!doc) return { error: "Documento não encontrado. Recarregue a página." };
+  const { data: gone, error } = await ctx.supabase.from("vehicle_documents").delete().eq("id", doc.id).select("id");
+  if (error) return { error: dbErrorMessage(error.message) };
+  if (!gone?.length) return { error: "Você não tem permissão para excluir este documento." };
+  // Se o arquivo não sair agora, a tarefa diária apaga: ele já está na fila.
+  await ctx.supabase.storage.from(BUCKET).remove([doc.storage_path]);
   revalidatePath(`/app/veiculos/${vehicle.id}`);
+  return undefined;
 }
