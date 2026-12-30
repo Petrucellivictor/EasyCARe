@@ -31,10 +31,10 @@ export default function Home() {
               </div>
               <p className="mt-4 text-sm text-white/55">Grátis para até 2 veículos. Sem cartão.</p>
             </div>
-            <div className="relative h-[220px] animate-fade-up [animation-delay:120ms]" aria-hidden>
-              <Silhouette type="car" tone="night" className="absolute right-0 bottom-0 w-full max-w-[520px]" />
-              <div className="absolute top-2 left-0 flex flex-col gap-3">
-                <Plate plate="ABC1D23" size="lg" />
+            <div className="relative flex animate-fade-up flex-col lg:block lg:h-[260px] [animation-delay:120ms]" aria-hidden>
+              <Silhouette type="car" tone="night" className="mx-auto w-full max-w-[520px] lg:absolute lg:right-0 lg:bottom-0" />
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 max-lg:order-first lg:absolute lg:top-0 lg:left-0 lg:mb-0">
+                <Plate plate="ABC1D23" />
                 <Odometer km={48200} className="text-[30px]" />
               </div>
             </div>
