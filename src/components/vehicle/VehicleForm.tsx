@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import { useKeepAction } from "@/components/ui/useKeepAction";
 import { Field, FormError, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
 import { FUEL_LABEL, SEVERE_CONDITIONS, TRANSMISSION_LABEL, USAGE_LABEL, VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import type { Vehicle, VehicleType } from "@/lib/types";
@@ -16,14 +17,14 @@ export function VehicleForm({ action, vehicle, submitLabel }: {
   vehicle?: Vehicle;
   submitLabel: string;
 }) {
-  const [state, formAction] = useActionState(action, undefined);
+  const { state, pending, props: formProps } = useKeepAction<ActionState>(action, undefined);
   const [type, setType] = useState<VehicleType>(vehicle?.vehicle_type ?? "car");
   const [severe, setSevere] = useState(vehicle?.severe_usage ?? false);
   const fe = state?.fieldErrors ?? {};
   const isEdit = Boolean(vehicle);
 
   return (
-    <form action={formAction} className="space-y-8">
+    <form {...formProps} className="space-y-8">
       <fieldset>
         <legend className="mb-3 text-sm font-semibold">Tipo de veículo</legend>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-7">
@@ -97,7 +98,7 @@ export function VehicleForm({ action, vehicle, submitLabel }: {
       </section>
 
       <FormError message={state?.error} />
-      <div className="flex justify-end"><SubmitButton>{submitLabel}</SubmitButton></div>
+      <div className="flex justify-end"><SubmitButton pending={pending}>{submitLabel}</SubmitButton></div>
     </form>
   );
 }

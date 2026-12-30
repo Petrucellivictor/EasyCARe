@@ -1,7 +1,8 @@
 "use client";
-import { useActionState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { FormError, SubmitButton } from "./form";
 import { Notice } from "./primitives";
+import { useKeepAction } from "./useKeepAction";
 
 type State = { error?: string; ok?: string } | undefined;
 
@@ -15,13 +16,13 @@ export function ActionForm({ action, children, submitLabel, pendingText, variant
   className?: string;
   submitClassName?: string;
 }) {
-  const [state, formAction] = useActionState(action, undefined);
+  const { state, pending, props } = useKeepAction<State>(action, undefined, (s) => Boolean(s?.ok));
   return (
-    <form action={formAction} className={`space-y-4 ${className}`}>
+    <form {...props} className={`space-y-4 ${className}`}>
       {children}
-      <FormError message={state?.error} />
-      {state?.ok && <Notice tone="success">{state.ok}</Notice>}
-      <SubmitButton variant={variant} pendingText={pendingText} className={submitClassName}>{submitLabel}</SubmitButton>
+      {!pending && <FormError message={state?.error} />}
+      {!pending && state?.ok && <Notice tone="success">{state.ok}</Notice>}
+      <SubmitButton pending={pending} variant={variant} pendingText={pendingText} className={submitClassName}>{submitLabel}</SubmitButton>
     </form>
   );
 }

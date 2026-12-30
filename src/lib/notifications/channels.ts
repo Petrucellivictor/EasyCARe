@@ -11,10 +11,10 @@ export async function sendEmail(to: string, subject: string, text: string, link?
   const resend = new Resend(serverEnv.resendApiKey);
   const url = link ? new URL(link, env.appUrl).toString() : env.appUrl;
   const html = `<div style="font-family:Segoe UI,Roboto,Arial,sans-serif;max-width:560px;margin:auto;color:#0f172a">
-  <p style="font-size:13px;color:#1D4ED8;font-weight:700;letter-spacing:.04em">EASYCARE · MANUTENÇÃO PREVENTIVA</p>
+  <p style="font-size:13px;color:#0e1a2b;font-weight:700;letter-spacing:.04em">EASYCARE · MANUTENÇÃO PREVENTIVA</p>
   <h1 style="font-size:20px">${escapeHtml(subject)}</h1>
   <p style="font-size:15px;line-height:1.5">${escapeHtml(text)}</p>
-  <p><a href="${url}" style="background:#1D4ED8;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none">Abrir no EasyCARe</a></p>
+  <p><a href="${url}" style="background:#0e1a2b;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none">Abrir no EasyCARe</a></p>
   <p style="font-size:12px;color:#64748b">Você recebe este e-mail porque ativou alertas por e-mail. Ajuste em Configurações › Notificações.</p></div>`;
   const { data, error } = await resend.emails.send({ from: serverEnv.emailFrom!, to, subject, text: `${text}\n\n${url}`, html });
   if (error) return { status: "failed", error: error.message };

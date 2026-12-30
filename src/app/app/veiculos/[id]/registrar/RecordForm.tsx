@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import { useKeepAction } from "@/components/ui/useKeepAction";
 import { Plus, Trash2 } from "lucide-react";
 import { Field, FormError, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
 import { DOC_TYPE_LABEL, PERFORMER_LABEL, SYSTEM_LABEL } from "@/lib/labels";
@@ -13,7 +14,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
   currentKm: number;
   preselected?: string;
 }) {
-  const [state, formAction] = useActionState(action, undefined);
+  const { state, pending, props: formProps } = useKeepAction<ActionState>(action, undefined);
   const [performer, setPerformer] = useState("workshop");
   const [parts, setParts] = useState<number[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set(preselected ? [preselected] : []));
@@ -24,7 +25,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
   const suggestedTitle = catalog.filter((c) => selected.has(c.id)).map((c) => c.name).join(" + ");
 
   return (
-    <form action={formAction} className="space-y-8">
+    <form {...formProps} className="space-y-8">
       <section>
         <h2 className="mb-1 text-sm font-bold">Quais itens foram feitos?</h2>
         <p className="mb-3 text-xs text-slate-500">Cada item selecionado reinicia o seu ciclo de manutenção a partir desta data e quilometragem.</p>
@@ -98,7 +99,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
       </section>
 
       <FormError message={state?.error} />
-      <div className="flex justify-end"><SubmitButton pendingText="Registrando…">Registrar manutenção</SubmitButton></div>
+      <div className="flex justify-end"><SubmitButton pending={pending} pendingText="Registrando…">Registrar manutenção</SubmitButton></div>
     </form>
   );
 }

@@ -5,7 +5,7 @@ import { Card, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { formatDate } from "@/lib/format";
-import { ROLE_LABEL } from "@/lib/labels";
+import { CONSENT_LABEL, ROLE_LABEL } from "@/lib/labels";
 import { requestDataSubject, saveNotificationPrefs, saveProfile, signOutEverywhere, signOutOthers } from "./actions";
 import { MfaSection, PushSection } from "./Security";
 
@@ -76,7 +76,7 @@ export default async function SettingsPage() {
           </div>
           <div className="mt-5 border-t border-slate-200 pt-4">
             <h3 className="mb-2 text-sm font-medium">Consentimentos</h3>
-            <ul className="space-y-1 text-xs text-slate-600">{(consents ?? []).map((c: { kind: string; version: string; granted: boolean; created_at: string }, i: number) => <li key={i}>{c.kind} v{c.version} · {c.granted ? "aceito" : "revogado"} em {formatDate(c.created_at)}</li>)}</ul>
+            <ul className="space-y-1 text-xs text-slate-600">{(consents ?? []).map((c: { kind: string; version: string; granted: boolean; created_at: string }, i: number) => <li key={i}>{CONSENT_LABEL[c.kind] ?? c.kind} · versão {c.version} · {c.granted ? "aceito" : "revogado"} em {formatDate(c.created_at)}</li>)}</ul>
           </div>
         </Card>
       </div>

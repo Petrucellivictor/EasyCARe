@@ -152,6 +152,10 @@ select pg_temp.assert((select approved_by from public.service_order_items where 
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d5', false);
 select pg_temp.expect_error(format($q$update public.service_order_items set unit_price_cents = 99999 where id = %L$q$, :'i1'), 'ITEM_LOCKED');
+-- desconto: depois da aprovação só pode aumentar
+update public.service_orders set discount_cents = discount_cents + 100 where id = :'so';
+select pg_temp.expect_error(format($q$update public.service_orders set discount_cents = discount_cents - 1 where id = %L$q$, :'so'), 'DISCOUNT_LOCKED');
+update public.service_orders set requested_services = requested_services where id = :'so';
 select pg_temp.expect_error(format($q$delete from public.service_order_items where id = %L$q$, :'i2'), 'ITEM_LOCKED');
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'so', 'part', 'Filtro extra', 8000) returning id as i4 \gset
 select pg_temp.assert((select is_additional from public.service_order_items where id = :'i4'), 'item posterior marcado como adicional');

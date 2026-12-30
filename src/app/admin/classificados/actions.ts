@@ -16,6 +16,7 @@ export async function openVerification(id: string): Promise<{ error?: string; da
   if (!z.uuid().safeParse(id).success) return { error: "Verificação inválida." };
   const { data, error } = await ctx.supabase.rpc("reveal_listing_verification", { p_verification: id }).single<{ renavam_cipher: string; chassis_cipher: string; document_path: string | null }>();
   if (error || !data) return { error: dbErrorMessage(error?.message) };
+  if (!data.renavam_cipher) return { error: "Os dados desta verificação já foram apagados pelo prazo de retenção de 90 dias." };
   let out: SensitiveData;
   try {
     out = { renavam: decryptField(data.renavam_cipher), chassis: decryptField(data.chassis_cipher), documentUrl: null };

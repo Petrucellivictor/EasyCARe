@@ -136,6 +136,7 @@ export function dbErrorMessage(message: string | undefined): string {
     ["ITEM_LOCKED", "Itens já decididos pelo cliente não podem ser alterados."],
     ["APPROVAL_REQUIRES_CUSTOMER", "Somente o cliente pode aprovar o orçamento."],
     ["NOTE_REQUIRED", "Escreva sua dúvida para a oficina."],
+    ["DISCOUNT_LOCKED", "O cliente já aprovou o orçamento com este desconto. Ele só pode aumentar."],
     ["CHECKLIST_LOCKED", "Checklist já confirmado pelo cliente não pode ser alterado."],
     ["CHAT_CLOSED", "Esta conversa foi encerrada com o cancelamento do atendimento."],
     ["CHAT_EMPTY", "Escreva a mensagem."],

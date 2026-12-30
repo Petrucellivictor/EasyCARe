@@ -55,3 +55,21 @@ export async function getPublishedListings(supabase: SupabaseClient, ids: string
   const all = await Promise.all(ids.map((id) => getListing(supabase, id)));
   return all.filter((x) => x !== null && x.detail.status === "published") as NonNullable<Awaited<ReturnType<typeof getListing>>>[];
 }
+
+/** Retenção (LGPD): 90 dias depois do fim do anúncio, apaga documento, RENAVAM e chassi. Fica só o resultado da análise. */
+export async function purgeClosedVerifications(admin: SupabaseClient) {
+  const { data, error } = await admin.rpc("verifications_to_purge", { p_limit: 200 });
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as { id: string; document_path: string | null }[];
+  const paths = rows.flatMap((r) => (r.document_path ? [r.document_path] : []));
+  if (paths.length) {
+    const { error: rm } = await admin.storage.from(VERIFICATION_BUCKET).remove(paths);
+    if (rm) throw new Error(rm.message); // tenta de novo no dia seguinte; o registro ainda aponta para o arquivo
+  }
+  if (rows.length) {
+    const { error: up } = await admin.from("listing_verifications")
+      .update({ renavam_cipher: "", chassis_cipher: "", document_path: null, purged_at: new Date().toISOString() }).in("id", rows.map((r) => r.id));
+    if (up) throw new Error(up.message);
+  }
+  return { purged: rows.length };
+}
