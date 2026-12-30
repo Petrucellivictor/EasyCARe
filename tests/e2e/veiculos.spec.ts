@@ -238,8 +238,7 @@ test.fixme("registro anulado continua visível, com o motivo", async ({ browser 
   await context.close();
 });
 
-// Real: src/app/api/relatorios/historico.csv/route.ts ignora `q`/`sistema` e não filtra por org_id.
-test.fixme("CSV respeita a busca e a conta em uso", async ({ browser }) => {
+test("CSV respeita a busca e a conta em uso", async ({ browser }) => {
   const u = await createUser("csv");
   await withHistory(u);
   const family = await must((await clientFor(u)).rpc("create_organization", { p_name: "Família CSV", p_kind: "family" }));
@@ -252,6 +251,7 @@ test.fixme("CSV respeita a busca e a conta em uso", async ({ browser }) => {
   await expect(page.getByText("Nenhum registro encontrado")).toBeVisible();
   const empty = await (await context.request.get((await page.getByRole("link", { name: "Exportar CSV" }).getAttribute("href"))!)).text();
   expect.soft(empty, "o CSV não deve misturar contas").not.toContain("Troca de óleo antiga");
+  expect((await context.request.get("/api/relatorios/historico.csv?veiculo=abc")).status()).toBe(400);
   await context.close();
 });
 
@@ -280,4 +280,19 @@ test("link de histórico: comprador vê sem conta, sem dados sensíveis, e perde
   await anon.reload();
   await expect(anon.getByText("Troca de óleo antiga")).toHaveCount(0);
   await anon.context().close(); await context.close();
+});
+
+test("exportação de dados e CSV trazem tudo, além das 1000 linhas por consulta", async ({ browser }) => {
+  const u = await createUser("muitos");
+  const id = await createVehicle(u);
+  await must(admin().from("maintenance_records").insert(Array.from({ length: 1205 }, (_, i) => ({
+    vehicle_id: id, org_id: u.orgId, created_by: u.id, title: `Serviço ${i}`, performed_at: "2025-01-10", km: 1000, performer_type: "self",
+  }))).select("id").limit(1));
+  const { context } = await login(browser, u);
+  const csv = await (await context.request.get("/api/relatorios/historico.csv")).text();
+  expect(csv.split("\r\n")).toHaveLength(1206);
+  expect(csv).toContain("Por conta própria");
+  const data = (await (await context.request.get("/api/me/export")).json()) as { maintenance_records: { id: string }[] };
+  expect(new Set(data.maintenance_records.map((r) => r.id)).size).toBe(1205);
+  await context.close();
 });

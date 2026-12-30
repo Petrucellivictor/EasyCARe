@@ -1,50 +1,75 @@
-import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { requireApiUser } from "@/lib/auth";
+import { exportFailed } from "@/lib/export-response";
+import { chunks, fetchAll } from "@/lib/paginate";
 import { createClient } from "@/lib/supabase/server";
 
-/** LGPD — portabilidade/acesso: exporta os dados do titular em JSON (somente o que o RLS permite ver). */
-export async function GET() {
+type Row = Record<string, unknown>;
+
+/**
+ * LGPD, portabilidade e acesso: exporta os dados do titular em JSON (somente o que o RLS permite ver).
+ * Lê todas as páginas de cada tabela. Se uma leitura falhar, não entrega arquivo incompleto.
+ */
+export async function GET(request: NextRequest) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
-  const uid = auth.user.id;
-  const { data: orgs } = await supabase.from("organization_members").select("org_id, role, organizations(*)").eq("user_id", uid);
-  const ownedOrgIds = (orgs ?? []).filter((o: { role: string }) => o.role === "owner").map((o: { org_id: string }) => o.org_id);
-  const q = <T,>(p: PromiseLike<{ data: T | null }>) => p.then((r) => r.data ?? []);
-  const vehicles = await q(supabase.from("vehicles").select("*").in("org_id", ownedOrgIds));
-  const vIds = (vehicles as { id: string }[]).map((v) => v.id);
-  const payload = {
-    exported_at: new Date().toISOString(),
-    account: { id: uid, email: auth.user.email, created_at: auth.user.created_at },
-    profile: (await supabase.from("profiles").select("*").eq("id", uid).single()).data,
-    organizations: orgs,
-    vehicles,
-    odometer_readings: await q(supabase.from("vehicle_odometer_readings").select("*").in("vehicle_id", vIds)),
-    specifications: await q(supabase.from("vehicle_specifications").select("*").in("vehicle_id", vIds)),
-    maintenance_records: await q(supabase.from("maintenance_records").select("*, maintenance_record_items(*), maintenance_record_parts(*), maintenance_attachments(file_name, doc_type, created_at)").in("vehicle_id", vIds)),
-    maintenance_intervals_defined_by_you: await q(supabase.from("maintenance_intervals").select("*").in("vehicle_id", vIds)),
-    documents: await q(supabase.from("vehicle_documents").select("title, doc_type, mime_type, size_bytes, expires_at, created_at").in("vehicle_id", vIds)),
-    notifications: await q(supabase.from("notifications").select("*").eq("user_id", uid)),
-    notification_preferences: (await supabase.from("notification_preferences").select("*").eq("user_id", uid).maybeSingle()).data,
-    consents: await q(supabase.from("consents").select("*").eq("user_id", uid)),
-    data_subject_requests: await q(supabase.from("data_subject_requests").select("*").eq("user_id", uid)),
-    fuel_logs: await q(supabase.from("fuel_logs").select("*").in("vehicle_id", vIds)),
-    deadlines: await q(supabase.from("vehicle_deadlines").select("*").in("vehicle_id", vIds)),
-    pre_trip_checklists: await q(supabase.from("vehicle_checklists").select("*").in("vehicle_id", vIds)),
-    appointments: await q(supabase.from("appointments").select("*").in("org_id", ownedOrgIds)),
-    service_orders: await q(supabase.from("service_orders").select("*, service_order_items(*), quote_approvals(*)").in("vehicle_id", vIds)),
-    warranties: await q(supabase.from("warranties").select("*").in("vehicle_id", vIds)),
-    messages_sent: await q(supabase.from("chat_messages").select("conversation_id, kind, body, created_at").eq("sender_id", uid)),
-    reviews: await q(supabase.from("reviews").select("workshop_id, rating, comment, created_at").eq("author_id", uid)),
-    listings: await q(supabase.from("vehicle_listings").select("*").in("org_id", ownedOrgIds)),
-    listing_favorites: await q(supabase.from("listing_favorites").select("listing_id, created_at").eq("user_id", uid)),
-    listing_messages: await q(supabase.from("listing_messages").select("*").eq("sender_id", uid)),
-    driver_license: await q(supabase.from("driver_licenses").select("*").eq("user_id", uid)),
-    driver_periods: await q(supabase.from("vehicle_drivers").select("*").eq("user_id", uid)),
-    odometer_devices: await q(supabase.from("telemetry_sources").select("id, vehicle_id, kind, created_at").in("vehicle_id", vIds)),
-    assistant_consultations: await q(supabase.from("ai_consultations").select("*").eq("user_id", uid)),
-    note: "Arquivos (fotos, notas fiscais, documentos) podem ser baixados individualmente no aplicativo.",
+
+  /** Tabela inteira filtrada por uma coluna; `order` é a chave única que mantém as páginas estáveis. */
+  const all = async (table: string, columns: string, column: string, values: string[], order = "id"): Promise<Row[]> => {
+    const parts: Row[] = [];
+    for (const ids of chunks(values)) {
+      parts.push(...await fetchAll<Row>((from, to) => supabase.from(table).select(columns, { count: "exact" }).in(column, ids).order(order).range(from, to).returns<Row[]>()));
+    }
+    return parts;
   };
-  return new NextResponse(JSON.stringify(payload, null, 2), {
-    headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="easycare-meus-dados.json"`, "Cache-Control": "no-store" },
-  });
+
+  try {
+    const me = [user.id];
+    const memberships = await all("organization_members", "org_id, role, organizations(*)", "user_id", me, "org_id");
+    const orgs = memberships.filter((o) => o.role === "owner").map((o) => String(o.org_id));
+    const vehicles = await all("vehicles", "*", "org_id", orgs);
+    const v = vehicles.map((x) => String(x.id));
+    const [profile, prefs] = await Promise.all([all("profiles", "*", "id", me), all("notification_preferences", "*", "user_id", me, "user_id")]);
+    const payload = {
+      exported_at: new Date().toISOString(),
+      account: { id: user.id, email: user.email, created_at: user.created_at },
+      profile: profile[0] ?? null,
+      organizations: memberships,
+      vehicles,
+      odometer_readings: await all("vehicle_odometer_readings", "*", "vehicle_id", v),
+      specifications: await all("vehicle_specifications", "*", "vehicle_id", v),
+      maintenance_records: await all("maintenance_records", "*, maintenance_record_items(*), maintenance_record_parts(*), maintenance_attachments(file_name, doc_type, created_at)", "vehicle_id", v),
+      maintenance_intervals_defined_by_you: await all("maintenance_intervals", "*", "vehicle_id", v),
+      documents: await all("vehicle_documents", "title, doc_type, mime_type, size_bytes, expires_at, created_at", "vehicle_id", v),
+      notifications: await all("notifications", "*", "user_id", me),
+      notification_preferences: prefs[0] ?? null,
+      consents: await all("consents", "*", "user_id", me),
+      data_subject_requests: await all("data_subject_requests", "*", "user_id", me),
+      fuel_logs: await all("fuel_logs", "*", "vehicle_id", v),
+      deadlines: await all("vehicle_deadlines", "*", "vehicle_id", v),
+      pre_trip_checklists: await all("vehicle_checklists", "*", "vehicle_id", v),
+      appointments: await all("appointments", "*", "org_id", orgs),
+      service_orders: await all("service_orders", "*, service_order_items(*), quote_approvals(*)", "vehicle_id", v),
+      warranties: await all("warranties", "*", "vehicle_id", v),
+      messages_sent: await all("chat_messages", "conversation_id, kind, body, created_at", "sender_id", me),
+      reviews: await all("reviews", "workshop_id, rating, comment, created_at", "author_id", me),
+      listings: await all("vehicle_listings", "*", "org_id", orgs),
+      listing_favorites: await all("listing_favorites", "listing_id, created_at", "user_id", me, "listing_id"),
+      listing_messages: await all("listing_messages", "*", "sender_id", me),
+      driver_license: await all("driver_licenses", "*", "user_id", me, "org_id"),
+      driver_periods: await all("vehicle_drivers", "*", "user_id", me),
+      odometer_devices: await all("telemetry_sources", "id, vehicle_id, kind, created_at", "vehicle_id", v),
+      assistant_consultations: await all("ai_consultations", "*", "user_id", me),
+      payments: await all("payments", "amount_cents, status, method, due_date, paid_at, invoice_url, created_at", "org_id", orgs),
+      note: "Arquivos (fotos, notas fiscais, documentos) podem ser baixados individualmente no aplicativo.",
+    };
+    return new Response(JSON.stringify(payload, null, 2), {
+      headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="easycare-meus-dados.json"`, "Cache-Control": "no-store" },
+    });
+  } catch (e) {
+    console.error("[easycare] exportação de dados falhou:", e instanceof Error ? e.message : e);
+    return exportFailed(request, "/app/configuracoes");
+  }
 }
