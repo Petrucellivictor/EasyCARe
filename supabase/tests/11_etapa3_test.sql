@@ -141,13 +141,13 @@ insert into public.service_order_items(service_order_id, kind, description, part
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'so', 'labor', 'Lavagem do motor', 10000) returning id as i3 \gset
 select pg_temp.expect_error(format($q$update public.service_orders set status = 'in_service' where id = %L$q$, :'so'), 'SO_PENDING_APPROVAL');
 update public.service_orders set status = 'awaiting_approval', diagnosis = 'Óleo vencido' where id = :'so';
-select pg_temp.expect_error(format($q$select public.decide_quote(%L, array[%L]::uuid[], 'approved_partial', 240000)$q$, :'so', :'i1'), 'APPROVAL_REQUIRES_CUSTOMER');
+select pg_temp.expect_error(format($q$select public.decide_quote(%L, array[%L]::uuid[], 'approved_partial', 'x')$q$, :'so', :'i1'), 'APPROVAL_REQUIRES_CUSTOMER');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d2', false); -- gerente da conta
 select pg_temp.expect_error(format($q$select public.decide_quote(%L, null, 'clarification_requested', null, '')$q$, :'so'), 'NOTE_REQUIRED');
 select public.decide_quote(:'so', null, 'clarification_requested', null, 'A lavagem é necessária?');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false);
-select public.decide_quote(:'so', array[:'i1', :'i2']::uuid[], 'approved_partial', 240000);
+select public.decide_quote(:'so', array[:'i1', :'i2']::uuid[], 'approved_partial', public.quote_fingerprint(:'so'));
 select pg_temp.assert((select decision from public.quote_approvals where service_order_id = :'so' order by decided_at desc, decision limit 1) = 'approved_partial', 'decisão parcial');
 select pg_temp.assert((select approval_status from public.service_order_items where id = :'i3') = 'rejected', 'item não aprovado fica rejeitado');
 select pg_temp.assert((select approved_by from public.service_order_items where id = :'i1') = '00000000-0000-0000-0000-0000000000d1', 'quem aprovou');
@@ -169,9 +169,9 @@ update public.service_orders set status = 'in_service', discount_cents = 5000 wh
 insert into public.checklists(service_order_id, kind, performed_by, km, fuel_level) values (:'so', 'check_in', auth.uid(), 150500, 50) returning id as ck \gset
 insert into public.checklist_items(checklist_id, section, label, status) values (:'ck', 'Externo', 'Para-choque', 'damaged');
 select pg_temp.expect_error(format($q$update public.checklists set customer_confirmed_at = now() where id = %L$q$, :'ck'), 'CHECKLIST_CONFIRM_VIA_FUNCTION');
-select pg_temp.expect_error(format($q$select public.confirm_checklist(%L)$q$, :'ck'), 'FORBIDDEN');
+select pg_temp.expect_error(format($q$select public.confirm_checklist(%L, 'x')$q$, :'ck'), 'FORBIDDEN');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false);
-select public.confirm_checklist(:'ck');
+select public.confirm_checklist(:'ck', public.checklist_fingerprint(:'ck'));
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d5', false);
 select pg_temp.expect_error(format($q$update public.checklists set notes = 'x' where id = %L$q$, :'ck'), 'CHECKLIST_LOCKED');
 select pg_temp.expect_error(format($q$insert into public.checklist_items(checklist_id, section, label, status) values (%L, 'Externo', 'Porta', 'ok')$q$, :'ck'), 'CHECKLIST_LOCKED');

@@ -68,6 +68,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-000000001801');
 select pg_temp.assert((select title from public.vehicle_listings where id = :'l') = 'C3 Aircross 2020', 'terceiro não edita');
 select pg_temp.expect_error(format($q$insert into public.listing_photos(listing_id, storage_path, mime_type, size_bytes) values (%L, 'outro/x.jpg', 'image/jpeg', 10)$q$, :'l'), 'LISTING_PHOTO_PATH');
 select pg_temp.expect_error(format($q$insert into public.listing_photos(listing_id, storage_path, mime_type, size_bytes) values (%L, %L, 'application/pdf', 10)$q$, :'l', :'l' || '/x.pdf'), 'check constraint');
+insert into storage.objects(bucket_id, name) values ('listing-photos', :'l' || '/1.jpg');
 insert into public.listing_photos(listing_id, storage_path, mime_type, size_bytes)
 select :'l', :'l' || '/' || g || '.jpg', 'image/jpeg', 1000 from generate_series(1, 12) g;
 select pg_temp.expect_error(format($q$insert into public.listing_photos(listing_id, storage_path, mime_type, size_bytes) values (%L, %L, 'image/jpeg', 10)$q$, :'l', :'l' || '/13.jpg'), 'LISTING_PHOTO_LIMIT');
@@ -75,7 +76,6 @@ select pg_temp.expect_error(format($q$select public.reorder_listing_photos(%L, a
 select id as last_photo from public.listing_photos where listing_id = :'l' order by position desc limit 1 \gset
 select public.reorder_listing_photos(:'l', (select array_agg(id order by position desc) from public.listing_photos where listing_id = :'l'));
 select pg_temp.assert((select id from public.listing_photos where listing_id = :'l' order by position limit 1) = :'last_photo', 'nova capa');
-insert into storage.objects(bucket_id, name) values ('listing-photos', :'l' || '/1.jpg');
 select pg_temp.expect_error(format($q$insert into storage.objects(bucket_id, name) values ('listing-verification', %L)$q$, :'l' || '/1.pdf'), 'row-level security');
 
 -- ===== Verificação =====
