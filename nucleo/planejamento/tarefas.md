@@ -31,6 +31,6 @@ Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 
 ## Depende do Victor
 - ⬜ Supabase na nuvem e modelos de e-mail
-- ⬜ Preços dos planos
+- ✅ Preços dos planos (definidos pela equipe, DT-024)
 - ⬜ Credenciais Resend, VAPID, Asaas e Anthropic
 - ⬜ Revisão jurídica dos textos LGPD e prazos de guarda

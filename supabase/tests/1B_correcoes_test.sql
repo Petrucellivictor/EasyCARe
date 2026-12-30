@@ -278,6 +278,9 @@ select id as o1 from public.organizations where name = 'Conta 1' \gset
 insert into public.vehicles(org_id, created_by, vehicle_type, make_name, model_name, current_km) values (:'org3', auth.uid(), 'car', 'A', 'B', 1) returning id as va \gset
 insert into public.vehicles(org_id, created_by, vehicle_type, make_name, model_name, current_km) values (:'o1', auth.uid(), 'car', 'A', 'C', 1) returning id as vb \gset
 insert into public.consents(user_id, kind, version, granted) values (auth.uid(), 'ai_assistant', 'v1', true);
+reset role; -- aqui importa o teto diário da pessoa; o mensal do plano é testado no 1H
+update public.subscription_plans set ai_monthly_limit = 100 where code = 'free';
+set role authenticated;
 select count(public.ai_reserve(:'va')) from generate_series(1, 6);
 select pg_temp.assert(public.ai_reserve(:'vb') = 3, 'a pessoa já gastou 7, somando as contas');
 select count(public.ai_reserve(:'vb')) from generate_series(1, 3);
@@ -286,6 +289,9 @@ reset role;
 select public.ai_refund(:'o1', '00000000-0000-4000-8000-0000000b0003');
 set role authenticated;
 select pg_temp.assert(public.ai_reserve(:'vb') = 0, 'consulta que falhou é devolvida à pessoa');
+reset role;
+update public.subscription_plans set ai_monthly_limit = 3 where code = 'free';
+set role authenticated;
 
 -- ===== M4: selo do anúncio ====================================================
 select pg_temp.login('001');

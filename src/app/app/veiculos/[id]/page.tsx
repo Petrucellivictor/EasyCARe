@@ -53,7 +53,7 @@ type RecordFull = MaintenanceRecord & {
   maintenance_attachments: { id: string; file_name: string; storage_path: string; doc_type: DocumentType; mime_type: string }[];
 };
 
-export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; novo?: string; foto?: string; registrado?: string }> }) {
+export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; novo?: string; foto?: string; registrado?: string; anexos?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const tab: Tab = (TABS.find((t) => t.id === sp.aba)?.id ?? "visao");
@@ -106,6 +106,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
     <>
       {sp.novo && <div className="mb-4"><Notice tone="success">Veículo cadastrado! Agora configure o plano de manutenção com os intervalos do manual e registre as últimas manutenções realizadas.</Notice></div>}
       {sp.foto === "0" && <div className="mb-4"><Notice tone="warn">A foto não foi guardada. Tente de novo em Editar.</Notice></div>}
+      {sp.registrado && /^\d{1,2}$/.test(sp.anexos ?? "") && <div className="mb-4"><Notice tone="warn">O serviço foi registrado, mas {sp.anexos === "1" ? "1 anexo não foi salvo" : `${sp.anexos} anexos não foram salvos`}. Não registre de novo: envie o que faltou na aba Documentos.</Notice></div>}
       {sp.registrado && <div className="mb-4"><Notice tone="success">Manutenção registrada. O ciclo foi reiniciado e as previsões foram recalculadas.</Notice></div>}
       {v.archived_at && <div className="mb-4"><Notice tone="warn">Veículo arquivado em {formatDate(v.archived_at)}. O histórico está preservado; reative para voltar a receber alertas.</Notice></div>}
 

@@ -221,6 +221,7 @@ export function dbErrorMessage(message: string | undefined): string {
     ["API_KEY_EXPIRY_INVALID", "A validade precisa ficar entre 1 e 730 dias."],
     ["CONSENT_REQUIRED", "É preciso autorizar o uso antes de continuar."],
     ["TELEMETRY_LIMIT", "Este veículo já tem 3 aparelhos ligados. Desligue um antes de adicionar outro."],
+    ["AI_MONTHLY_LIMIT", "A conta já usou as consultas deste mês. O limite volta no dia 1º, e planos maiores incluem mais consultas."],
     ["AI_DAILY_LIMIT", "A conta já usou as consultas de hoje. O limite volta a zerar à meia-noite."],
     ["ANNOUNCEMENT_ALREADY_SENT", "Este comunicado já foi enviado."],
     ["ANNOUNCEMENT_EMPTY", "Ninguém faz parte desse público no momento."],

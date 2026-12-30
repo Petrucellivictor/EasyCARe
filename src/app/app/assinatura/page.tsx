@@ -80,6 +80,7 @@ export default async function SubscriptionPage() {
               <ul className="mt-4 flex-1 space-y-1.5 text-sm text-slate-700">
                 {Object.entries(p.features).filter(([, on]) => on).map(([k]) => <li key={k} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" />{FEATURE_LABEL[k] ?? k}</li>)}
                 <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" /><span className="num">{p.storage_quota_mb >= 1024 ? `${p.storage_quota_mb / 1024} GB` : `${p.storage_quota_mb} MB`}</span> para documentos</li>
+                {integrations.ai && p.ai_monthly_limit > 0 && <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" /><span className="num">{p.ai_monthly_limit}</span> consultas por mês ao assistente</li>}
               </ul>
               <div className="mt-5">
                 {isCurrent && !endsOn && !(suspended && p.code === "free") ? null : p.code === "free" ? (

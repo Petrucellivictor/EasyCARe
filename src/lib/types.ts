@@ -125,6 +125,7 @@ export interface Plan {
   price_monthly_cents: number;
   price_yearly_cents: number;
   trial_days: number;
+  ai_monthly_limit: number;
   features: Record<string, boolean>;
   is_active: boolean;
   sort_order: number;

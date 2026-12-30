@@ -250,8 +250,8 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
   }
   await safeRecompute(vehicle.id);
   revalidatePath("/app", "layout");
-  if (failed.length) return { error: `Serviço registrado, mas alguns anexos não foram salvos: ${failed.join("; ")}` };
-  redirect(`/app/veiculos/${vehicle.id}?aba=historico&registrado=1`);
+  // O serviço já existe: voltar ao formulário faria um novo envio duplicar o registro.
+  redirect(`/app/veiculos/${vehicle.id}?aba=historico&registrado=1${failed.length ? `&anexos=${failed.length}` : ""}`);
 }
 
 export async function voidRecord(vehicleId: string, recordId: string, _: ActionState, form: FormData): Promise<ActionState> {

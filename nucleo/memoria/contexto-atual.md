@@ -16,7 +16,7 @@ As cinco etapas do roadmap estão implementadas. PR 1 (`feat/mvp-proprietario`) 
 `npm run check`, `npm run test:db`, `npm run test:e2e` (precisa de `npm run db:start`). O CI roda os três.
 
 ## Pendências de configuração
-Supabase na nuvem, modelos de e-mail, primeiro super_admin, preços, credenciais, revisão jurídica. Passo a passo em `docs/PUBLICAR.md`; `npm run verificar` diz o que falta.
+Supabase na nuvem, modelos de e-mail, primeiro super_admin, credenciais, revisão jurídica. Passo a passo em `docs/PUBLICAR.md`; `npm run verificar` diz o que falta.
 
 ## Ressalvas conhecidas
 - Asaas e IA só testados com servidor falso; rastreador real e aparelho real não testados.

@@ -145,7 +145,8 @@ Mudou uma variável? Ela só vale depois de publicar de novo (**Deployments**, m
    ```
 3. No app, abra **Configurações** e ative a **verificação em duas etapas** com um aplicativo autenticador. Sem ela, o painel não abre.
 4. Abra `/admin/configuracao`. A tela mostra o que está certo e o que falta no servidor no ar.
-5. Em `/admin/planos`, defina os preços. Plano com preço zero não pode ser contratado.
+5. Confira os preços em `/admin/planos`. A instalação já traz os valores definidos em `docs/PRECOS.md`. Plano com preço zero não pode ser contratado.
+6. No Asaas, os avisos ao cliente por e-mail e SMS vêm ligados e custam por cobrança paga; a ligação em atraso é cobrada à parte. Desligue o que não quiser nas configurações de notificação da conta.
 
 Depois, ligue o aviso de pagamentos. No Asaas de testes, menu do usuário, **Integrações, Webhooks, Criar Webhook**:
 

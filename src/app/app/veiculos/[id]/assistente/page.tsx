@@ -5,14 +5,14 @@ import { getContext } from "@/lib/auth";
 import { getVehicleOr404 } from "@/lib/vehicles";
 import { Card, LinkButton, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
-import { AssistantForm } from "@/components/fleet/AssistantForm";
+import { AssistantForm, type AiQuota } from "@/components/fleet/AssistantForm";
 import { ConfirmForm } from "@/components/fleet/ConfirmForm";
 import { DiagnosisView, SafetyNotice } from "@/components/fleet/DiagnosisView";
 import { alertByKey } from "@/lib/ai/safety";
 import { diagnosisSchema, URGENCY_LABEL } from "@/lib/ai/schema";
 import { integrations } from "@/lib/env";
 import { vehicleAccess } from "@/lib/telemetry/access";
-import { formatDateTime, todayIso, vehicleLabel } from "@/lib/format";
+import { formatDateTime, vehicleLabel } from "@/lib/format";
 import { askAssistant, deleteConsultation, setAiConsent } from "./actions";
 
 export const metadata: Metadata = { title: "Assistente de sintomas" };
@@ -22,15 +22,14 @@ export default async function AssistantPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const ctx = await getContext();
   const v = await getVehicleOr404(ctx.supabase, id);
-  const [access, consentRes, limitRes, usageRes, historyRes] = await Promise.all([
-    vehicleAccess(ctx.supabase, v.id), ctx.supabase.rpc("ai_consented"), ctx.supabase.rpc("ai_daily_limit"),
-    ctx.supabase.from("ai_usage_daily").select("used").eq("org_id", v.org_id).eq("day", todayIso()).maybeSingle(),
+  const [access, consentRes, quotaRes, historyRes] = await Promise.all([
+    vehicleAccess(ctx.supabase, v.id), ctx.supabase.rpc("ai_consented"), ctx.supabase.rpc("ai_remaining", { p_vehicle: v.id }),
     ctx.supabase.from("ai_consultations").select("id, user_id, symptom, alerts, answer, created_at, profiles:user_id(full_name)").eq("vehicle_id", v.id).order("created_at", { ascending: false }).limit(20),
   ]);
   const on = integrations.ai;
   const consented = consentRes.data === true;
   const log = access.log && !v.archived_at;
-  const remaining = Math.max(0, Number(limitRes.data ?? 0) - Number((usageRes.data as { used: number } | null)?.used ?? 0));
+  const quota = (quotaRes.data ?? { month_limit: 0, month_left: 0, day_left: 0 }) as AiQuota;
   const history = (historyRes.data ?? []) as unknown as { id: string; user_id: string | null; symptom: string; alerts: string[]; answer: unknown; created_at: string; profiles: { full_name: string | null } | null }[];
   const admin = ctx.role === "owner" || ctx.role === "admin";
 
@@ -54,7 +53,7 @@ export default async function AssistantPage({ params }: { params: Promise<{ id: 
                 <label className="flex min-h-11 items-start gap-3 text-sm font-medium"><input type="checkbox" name="consent" required className="mt-0.5 size-5 shrink-0 accent-[#1b4f8a]" /> Autorizo o envio desses dados para gerar a orientação</label>
               </ActionForm>
             </Card>
-          ) : <AssistantForm action={on ? askAssistant.bind(null, v.id) : null} remaining={remaining} />}
+          ) : <AssistantForm action={on ? askAssistant.bind(null, v.id) : null} quota={quota} />}
 
         <Card className="flex flex-wrap items-center gap-4 p-5"><Store className="size-6 text-brand-700" aria-hidden /><p className="min-w-52 flex-1 text-sm text-slate-600">Quer uma avaliação de verdade? Encontre uma oficina e peça um agendamento.</p><LinkButton href="/app/oficinas" variant="secondary">Encontrar oficinas</LinkButton></Card>
 

@@ -209,3 +209,10 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Verificação:** `src/lib/setup/checks.mjs` serve ao `npm run verificar` e a `/admin/configuracao` (só super administrador). Nenhum texto contém valor de variável, e um teste cobra isso. No banco, `setup_status()` só responde à chave secreta, que já lê tudo.
 - **Região:** `vercel.json` fixa `gru1`, a mesma do banco (`sa-east-1`). O Hobby da Vercel não serve: os termos restringem a uso pessoal ou não comercial.
 - **Exclusão de conta:** o motivo da devolução, escrito pela equipe, é apagado. Valor, situação e datas ficam, como os pagamentos.
+
+## DT-024 — Preços iniciais e limite mensal da IA (migration 1200)
+- **Preços** definidos pela equipe em 30/12/2026, a pedido do Victor: Família R$ 14,90 por mês ou R$ 119 por ano; Frota R$ 129 ou R$ 1.290; Frota Pro R$ 399 ou R$ 3.990. Fontes e contas em `docs/PRECOS.md`. Mudam a qualquer momento em `/admin/planos`.
+- **Frota Pro até 200 veículos.** Preço fixo sem teto deixaria 500 veículos pelo valor de 51.
+- **IA por mês e por conta:** Gratuito 3, Família 10, Frota 30, Frota Pro 60, além do teto de 10 por dia. Só com o teto diário, uma conta Família no limite custaria mais do que paga.
+- **Modelo:** mantido o padrão. Um modelo mais barato (`ANTHROPIC_MODEL`) só depois de comparar as respostas em relatos reais, porque o assunto envolve segurança.
+- **Anexo que falha** depois de o serviço ser registrado leva ao histórico com aviso, em vez de voltar ao formulário, onde um novo envio duplicaria o registro.
