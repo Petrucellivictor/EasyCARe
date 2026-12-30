@@ -1,0 +1,165 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { recomputeVehicleSchedules } from "@/lib/maintenance/service";
+import { buildMaintenanceMessage, dedupeKey, notificationTrigger, DEFAULT_PREFS, type NotificationPrefs } from "@/lib/maintenance/notifications";
+import { sendEmail, sendPush } from "./channels";
+import { todayIso, vehicleLabel } from "@/lib/format";
+import { deadlineDedupeKey, deadlineMessage, deadlineStatus, deadlineTrigger } from "@/lib/deadlines";
+
+interface Prefs { user_id: string; in_app: boolean; email: boolean; push: boolean; days_before: number[]; km_before: number[]; overdue_repeat_days: number }
+
+/**
+ * Job diário: recalcula previsões e cria notificações (sem duplicar) para os
+ * membros com papel de gestão/motorista de cada organização dona do veículo.
+ */
+export async function runMaintenanceJob(admin: SupabaseClient, opts: { batchSize?: number } = {}) {
+  const batch = opts.batchSize ?? 200;
+  const summary = { vehicles: 0, notifications: 0, emails: 0, pushes: 0, skipped: 0, errors: [] as string[] };
+  for (let from = 0; ; from += batch) {
+    const { data: vehicles, error } = await admin
+      .from("vehicles").select("id, org_id").is("archived_at", null).order("id").range(from, from + batch - 1);
+    if (error) throw error;
+    if (!vehicles?.length) break;
+    for (const v of vehicles as { id: string; org_id: string }[]) {
+      try {
+        const r = await processVehicle(admin, v.id, v.org_id);
+        summary.vehicles++;
+        summary.notifications += r.created;
+        summary.emails += r.emails;
+        summary.pushes += r.pushes;
+        summary.skipped += r.skipped;
+      } catch (e) {
+        summary.errors.push(`${v.id}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    if (vehicles.length < batch) break;
+  }
+  return summary;
+}
+
+async function processVehicle(admin: SupabaseClient, vehicleId: string, orgId: string) {
+  const { vehicle, items } = await recomputeVehicleSchedules(admin, vehicleId);
+  const out = { created: 0, emails: 0, pushes: 0, skipped: 0 };
+  const due = items.filter((i) => i.isEnabled && i.forecast.cycleKey);
+  if (!due.length) return out;
+
+  const { data: members } = await admin.from("organization_members").select("user_id").eq("org_id", orgId).in("role", ["owner", "admin", "manager", "driver"]);
+  const userIds = (members ?? []).map((m: { user_id: string }) => m.user_id);
+  if (!userIds.length) return out;
+  const { data: prefsRows } = await admin.from("notification_preferences").select("*").in("user_id", userIds);
+  const prefsByUser = new Map((prefsRows as Prefs[] | null ?? []).map((p) => [p.user_id, p]));
+  const { data: schedules } = await admin.from("maintenance_schedules").select("id, catalog_id").eq("vehicle_id", vehicleId);
+  const scheduleId = new Map((schedules ?? []).map((s: { id: string; catalog_id: string }) => [s.catalog_id, s.id]));
+
+  for (const userId of userIds) {
+    const p = prefsByUser.get(userId);
+    const prefs: NotificationPrefs = p ? { daysBefore: p.days_before, kmBefore: p.km_before, overdueRepeatDays: p.overdue_repeat_days } : DEFAULT_PREFS;
+    for (const item of due) {
+      const trigger = notificationTrigger(item.forecast, prefs);
+      const sid = scheduleId.get(item.catalog.id);
+      if (!trigger || !sid || !item.forecast.cycleKey) continue;
+      const msg = buildMaintenanceMessage({ serviceName: item.catalog.name, vehicleLabel: vehicleLabel(vehicle), forecast: item.forecast, trigger });
+      const key = dedupeKey(userId, sid, item.forecast.cycleKey, trigger.code);
+      const link = `/app/veiculos/${vehicle.id}`;
+      const { data: inserted, error } = await admin.from("notifications").insert({
+        user_id: userId, org_id: orgId, vehicle_id: vehicle.id, schedule_id: sid, kind: trigger.kind,
+        title: msg.title, body: msg.body, link, dedupe_key: key,
+        data: { trigger: trigger.code, catalog_code: item.catalog.code, status: item.forecast.status },
+      }).select("id").single();
+      if (error) {
+        if (error.code === "23505") continue; // já notificado neste ciclo/gatilho
+        throw error;
+      }
+      out.created++;
+      await deliver(admin, inserted.id as string, userId, p, msg, link, out);
+    }
+  }
+  return out;
+}
+
+interface OpenDeadline {
+  id: string; org_id: string; vehicle_id: string; title: string; due_on: string;
+  vehicles: { make_name: string; model_name: string; model_year: number | null; archived_at: string | null } | null;
+}
+
+/**
+ * Avisos de prazos (licenciamento, IPVA, seguro...): 30, 15, 7, 1 e 0 dias antes
+ * e a cada 7 dias depois de vencido. Sem duplicar (dedupe_key único no banco).
+ */
+export async function runDeadlinesJob(admin: SupabaseClient, today: string = todayIso()) {
+  const summary = { deadlines: 0, notifications: 0, emails: 0, pushes: 0, skipped: 0, errors: [] as string[] };
+  const horizon = new Date(Date.parse(`${today}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
+  const { data, error } = await admin.from("vehicle_deadlines")
+    .select("id, org_id, vehicle_id, title, due_on, vehicles(make_name, model_name, model_year, archived_at)")
+    .is("completed_at", null).is("canceled_at", null).lte("due_on", horizon).order("due_on").limit(5000);
+  if (error) throw error;
+  const memberCache = new Map<string, string[]>();
+  for (const d of (data ?? []) as unknown as OpenDeadline[]) {
+    if (!d.vehicles || d.vehicles.archived_at) continue;
+    summary.deadlines++;
+    const { days } = deadlineStatus(d.due_on, today);
+    const code = deadlineTrigger(days);
+    if (!code) continue;
+    try {
+      let userIds = memberCache.get(d.org_id);
+      if (!userIds) {
+        const { data: members } = await admin.from("organization_members").select("user_id").eq("org_id", d.org_id).in("role", ["owner", "admin", "manager", "driver"]);
+        userIds = (members ?? []).map((m: { user_id: string }) => m.user_id);
+        memberCache.set(d.org_id, userIds);
+      }
+      const msg = deadlineMessage({ title: d.title, vehicleLabel: vehicleLabel(d.vehicles), dueOn: d.due_on, days });
+      const link = `/app/veiculos/${d.vehicle_id}?aba=prazos`;
+      for (const userId of userIds) {
+        const { data: inserted, error: insErr } = await admin.from("notifications").insert({
+          user_id: userId, org_id: d.org_id, vehicle_id: d.vehicle_id, deadline_id: d.id, kind: "document_expiring",
+          title: msg.title, body: msg.body, link, dedupe_key: deadlineDedupeKey(userId, d.id, d.due_on, code),
+          data: { trigger: code, due_on: d.due_on },
+        }).select("id").single();
+        if (insErr) {
+          if (insErr.code === "23505") continue;
+          throw insErr;
+        }
+        summary.notifications++;
+        const { data: p } = await admin.from("notification_preferences").select("*").eq("user_id", userId).maybeSingle();
+        await deliver(admin, inserted.id as string, userId, (p as Prefs | null) ?? undefined, msg, link, summary);
+      }
+    } catch (e) {
+      summary.errors.push(`${d.id}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return summary;
+}
+
+async function deliver(
+  admin: SupabaseClient, notificationId: string, userId: string, p: Prefs | undefined,
+  msg: { title: string; body: string }, link: string, out: { emails: number; pushes: number; skipped: number },
+) {
+  const record = async (channel: "email" | "push", status: string, error?: string, providerId?: string) => {
+    await admin.from("notification_deliveries").upsert({
+      notification_id: notificationId, channel, status, attempts: 1, last_error: error ?? null,
+      provider_message_id: providerId ?? null, sent_at: status === "sent" ? new Date().toISOString() : null,
+    }, { onConflict: "notification_id,channel" });
+  };
+  if (p?.email ?? true) {
+    const { data: u } = await admin.auth.admin.getUserById(userId);
+    const email = u?.user?.email;
+    if (email) {
+      const r = await sendEmail(email, msg.title, msg.body, link);
+      await record("email", r.status, r.error, r.providerId);
+      if (r.status === "sent") out.emails++; else out.skipped++;
+    }
+  }
+  if (p?.push) {
+    const { data: subs } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", userId);
+    let status: "sent" | "failed" | "skipped" = "skipped";
+    let lastErr: string | undefined;
+    for (const s of (subs ?? []) as { id: string; endpoint: string; p256dh: string; auth: string }[]) {
+      const r = await sendPush(s, { title: msg.title, body: msg.body, link });
+      if (r.gone) await admin.from("push_subscriptions").delete().eq("id", s.id);
+      if (r.status === "sent") status = "sent"; else lastErr = r.error;
+      if (r.status === "skipped") break;
+    }
+    await record("push", status, status === "sent" ? undefined : lastErr ?? "Nenhum dispositivo inscrito");
+    if (status === "sent") out.pushes++; else out.skipped++;
+  }
+}

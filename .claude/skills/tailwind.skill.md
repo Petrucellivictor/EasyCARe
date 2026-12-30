@@ -2,7 +2,7 @@
 
 ## Conceitos
 - **Utility-first:** compor estilos via classes utilitárias em vez de CSS customizado por componente.
-- **Tema configurável:** tokens do Design System (`docs/04-ui-ux/design-system.md`) mapeados em `tailwind.config`.
+- **Tema configurável:** tokens do Design System (`docs/legado/04-ui-ux/design-system.md`) mapeados em `tailwind.config`.
 
 ## Padrões
 - `bg-primary`, nunca `bg-[#1D4ED8]` arbitrário.

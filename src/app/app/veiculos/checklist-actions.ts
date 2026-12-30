@@ -1,0 +1,46 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { canLog, getContext } from "@/lib/auth";
+import { dbErrorMessage } from "@/lib/validation";
+import { getVehicleOr404, safeRecompute } from "@/lib/vehicles";
+import { CHECK_RESULT_LABEL, checklistFor, checklistResult, isCheckStatus } from "@/lib/checklist";
+
+export type ChecklistState = { error?: string; ok?: string; savedAt?: number } | undefined;
+
+export async function createChecklist(vehicleId: string, _: ChecklistState, form: FormData): Promise<ChecklistState> {
+  const ctx = await getContext();
+  if (!canLog(ctx.role)) return { error: "Seu papel nesta conta não permite registrar checklists." };
+  const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
+  if (vehicle.archived_at) return { error: "Veículo arquivado." };
+
+  const defs = checklistFor(vehicle.vehicle_type);
+  const items = [];
+  for (const d of defs) {
+    const status = form.get(`status_${d.key}`);
+    if (!isCheckStatus(status)) return { error: `Responda o item “${d.label}”.` };
+    const note = String(form.get(`note_${d.key}`) ?? "").trim().slice(0, 300);
+    if ((status === "fail" || status === "attention") && note.length < 3) return { error: `Descreva o que encontrou em “${d.label}”.` };
+    items.push({ key: d.key, label: d.label, status, ...(note ? { note } : {}) });
+  }
+  const result = checklistResult(items.map((i) => i.status));
+  if (!result) return { error: "Marque pelo menos um item como verificado." };
+
+  const kmRaw = String(form.get("km") ?? "").replace(/\D/g, "");
+  const km = kmRaw ? Number(kmRaw) : null;
+  if (km != null && km < vehicle.current_km) return { error: `A quilometragem não pode ser menor que a atual (${vehicle.current_km.toLocaleString("pt-BR")} km).` };
+  const notes = String(form.get("notes") ?? "").trim().slice(0, 1000);
+
+  const { error } = await ctx.supabase.from("vehicle_checklists").insert({
+    vehicle_id: vehicle.id, org_id: vehicle.org_id, km, items, notes: notes || null,
+  });
+  if (error) return { error: dbErrorMessage(error.message) };
+  if (km != null && km > vehicle.current_km) await safeRecompute(vehicle.id);
+  revalidatePath(`/app/veiculos/${vehicle.id}/checklist`);
+  revalidatePath(`/app/veiculos/${vehicle.id}`);
+  return {
+    ok: result === "ok" ? "Checklist salvo. Boa viagem!"
+      : result === "attention" ? `Checklist salvo: ${CHECK_RESULT_LABEL.attention.toLowerCase()}. Os gestores da conta foram avisados.`
+      : "Checklist salvo com problema. Os gestores da conta foram avisados. Resolva antes de sair.",
+    savedAt: Date.now(),
+  };
+}

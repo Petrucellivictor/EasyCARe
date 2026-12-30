@@ -1,0 +1,70 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Wrench } from "lucide-react";
+import { getContext } from "@/lib/auth";
+import { listVehiclesWithStatus } from "@/lib/queries";
+import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { StatusBadge, StatusLegend } from "@/components/maintenance/status";
+import { STATUS_SEVERITY, type MaintenanceStatus } from "@/lib/maintenance/engine";
+import { formatDate, formatKm, relativeDays, vehicleLabel } from "@/lib/format";
+import { STATUS_STYLE } from "@/lib/labels";
+
+export const metadata: Metadata = { title: "Manutenções" };
+
+const FILTERS: { id: string; label: string; statuses: MaintenanceStatus[] }[] = [
+  { id: "pendentes", label: "Pendentes", statuses: ["overdue", "urgent", "soon"] },
+  { id: "todas", label: "Todas configuradas", statuses: ["overdue", "urgent", "soon", "scheduled", "ok"] },
+  { id: "configurar", label: "A configurar", statuses: ["needs_baseline"] },
+];
+
+export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ filtro?: string; veiculo?: string }> }) {
+  const sp = await searchParams;
+  const filter = FILTERS.find((f) => f.id === sp.filtro) ?? FILTERS[0];
+  const ctx = await getContext();
+  const vehicles = await listVehiclesWithStatus(ctx.supabase, ctx.org.id);
+  const rows = vehicles
+    .filter((v) => !sp.veiculo || v.id === sp.veiculo)
+    .flatMap((v) => v.schedules.filter((s) => s.is_enabled && filter.statuses.includes(s.status)).map((s) => ({ ...s, vehicle: v })))
+    .sort((a, b) => STATUS_SEVERITY[b.status] - STATUS_SEVERITY[a.status] || (a.estimated_due_date ?? "9").localeCompare(b.estimated_due_date ?? "9"));
+  const qs = (f: string, veh?: string) => `/app/manutencoes?filtro=${f}${veh ? `&veiculo=${veh}` : ""}`;
+  return (
+    <>
+      <PageHeader title="Manutenções" description="Planejamento preventivo de todos os veículos, pelo primeiro limite atingido: quilometragem ou tempo." />
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        {FILTERS.map((f) => (
+          <Link key={f.id} href={qs(f.id, sp.veiculo)} className={`rounded-full px-3.5 py-1.5 text-sm ring-1 ring-inset ${f.id === filter.id ? "bg-brand-600 text-white ring-brand-600" : "bg-panel ring-slate-200 hover:ring-slate-300"}`}>{f.label}</Link>
+        ))}
+        {vehicles.length > 1 && (
+          <div className="ml-auto flex flex-wrap gap-2 text-sm">
+            <Link href={qs(filter.id)} className={!sp.veiculo ? "font-medium text-brand-700" : "text-slate-600"}>Todos</Link>
+            {vehicles.map((v) => <Link key={v.id} href={qs(filter.id, v.id)} className={sp.veiculo === v.id ? "font-medium text-brand-700" : "text-slate-600 hover:text-ink"}>{v.model_name}</Link>)}
+          </div>
+        )}
+      </div>
+      <div className="mb-4"><StatusLegend /></div>
+      {rows.length === 0 ? (
+        <EmptyState icon={<Wrench className="size-6" />} title={filter.id === "pendentes" ? "Nenhuma manutenção pendente" : "Nada por aqui"}
+          description={filter.id === "configurar" ? "Todos os itens com intervalo já têm a última realização registrada." : "Configure intervalos no plano de manutenção de cada veículo para ver as previsões."} />
+      ) : (
+        <Card className="overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="hidden bg-slate-50 text-left text-xs text-slate-500 md:table-header-group">
+              <tr><th className="px-5 py-3 font-medium">Manutenção</th><th className="px-3 py-3 font-medium">Veículo</th><th className="px-3 py-3 font-medium">Previsão</th><th className="px-3 py-3 font-medium">Km restante</th><th className="px-5 py-3 text-right font-medium">Status</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {rows.map((r) => (
+                <tr key={`${r.vehicle.id}-${r.catalog_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 md:table-row md:p-0">
+                  <td className="w-full md:w-auto md:px-5 md:py-3"><Link href={`/app/veiculos/${r.vehicle.id}?aba=manutencoes`} className="flex items-center gap-2 font-medium hover:underline"><span className={`size-2 rounded-full ${STATUS_STYLE[r.status].dot}`} aria-hidden />{r.maintenance_catalog.name}</Link></td>
+                  <td className="text-slate-600 md:px-3 md:py-3">{vehicleLabel(r.vehicle)}</td>
+                  <td className="num text-slate-600 md:px-3 md:py-3">{r.estimated_due_date ? `${formatDate(r.estimated_due_date)} · ${relativeDays(r.remaining_days)}` : "—"}{r.due_by ? <span className="ml-1 text-xs text-slate-400">({r.due_by === "km" ? "km" : "tempo"})</span> : null}</td>
+                  <td className="num text-slate-600 md:px-3 md:py-3">{r.remaining_km != null ? formatKm(r.remaining_km) : "—"}</td>
+                  <td className="ml-auto md:px-5 md:py-3 md:text-right"><StatusBadge status={r.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,63 @@
+import type { Metadata } from "next";
+import { revalidatePath } from "next/cache";
+import { requireStaff } from "@/lib/auth";
+import { Card, PageHeader } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/ActionForm";
+import { Field, Input } from "@/components/ui/form";
+import { parseMoneyToCents } from "@/lib/format";
+import type { Plan } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Planos" };
+
+async function savePlan(planId: string, _: { error?: string; ok?: string } | undefined, form: FormData) {
+  "use server";
+  const ctx = await requireStaff(["admin", "finance"]);
+  const num = (k: string) => { const v = String(form.get(k) ?? "").trim(); return v === "" ? null : Number(v); };
+  const max = num("max_vehicles");
+  const maxMembers = num("max_members");
+  const min = num("min_vehicles") ?? 0;
+  const quota = num("storage_quota_mb") ?? 100;
+  const trial = num("trial_days") ?? 0;
+  if ([min, quota, trial].some((n) => !Number.isInteger(n) || n < 0) || (max != null && (!Number.isInteger(max) || max < min)) || (maxMembers != null && (!Number.isInteger(maxMembers) || maxMembers < 1))) return { error: "Valores inválidos." };
+  // Atualização com o cliente do usuário: o RLS exige papel admin/finance e a alteração é auditada.
+  const { error } = await ctx.supabase.from("subscription_plans").update({
+    name: String(form.get("name") ?? "").trim(), description: String(form.get("description") ?? "").trim() || null,
+    price_monthly_cents: parseMoneyToCents(String(form.get("price_monthly") ?? "")), price_yearly_cents: parseMoneyToCents(String(form.get("price_yearly") ?? "")),
+    min_vehicles: min, max_vehicles: max, max_members: maxMembers, storage_quota_mb: quota, trial_days: trial, is_active: form.get("is_active") === "on",
+  }).eq("id", planId);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/planos");
+  return { ok: "Plano atualizado (registrado na auditoria)." };
+}
+
+export default async function PlansAdmin() {
+  const ctx = await requireStaff(["admin", "finance"]);
+  const { data } = await ctx.supabase.from("subscription_plans").select("*").order("sort_order");
+  const brl = (c: number) => (c / 100).toFixed(2).replace(".", ",");
+  return (
+    <>
+      <PageHeader title="Planos e preços" description="Preços e limites validados pelo banco de dados. Limite de veículos vazio = ilimitado." />
+      <div className="grid gap-6 lg:grid-cols-2">
+        {((data ?? []) as Plan[]).map((p) => (
+          <Card key={p.id} className="p-5">
+            <div className="mb-3 text-xs text-slate-500">código: <span className="num">{p.code}</span></div>
+            <ActionForm action={savePlan.bind(null, p.id)} submitLabel="Salvar plano">
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Nome" htmlFor={`n-${p.id}`}><Input id={`n-${p.id}`} name="name" defaultValue={p.name} required /></Field>
+                <Field label="Descrição" htmlFor={`d-${p.id}`}><Input id={`d-${p.id}`} name="description" defaultValue={p.description ?? ""} /></Field>
+                <Field label="Preço mensal (R$)" htmlFor={`pm-${p.id}`}><Input id={`pm-${p.id}`} name="price_monthly" defaultValue={brl(p.price_monthly_cents)} className="num" /></Field>
+                <Field label="Preço anual (R$)" htmlFor={`py-${p.id}`}><Input id={`py-${p.id}`} name="price_yearly" defaultValue={brl(p.price_yearly_cents)} className="num" /></Field>
+                <Field label="Mín. veículos" htmlFor={`mi-${p.id}`}><Input id={`mi-${p.id}`} name="min_vehicles" defaultValue={p.min_vehicles} className="num" /></Field>
+                <Field label="Máx. veículos" htmlFor={`ma-${p.id}`}><Input id={`ma-${p.id}`} name="max_vehicles" defaultValue={p.max_vehicles ?? ""} className="num" /></Field>
+                <Field label="Máx. pessoas na conta" htmlFor={`mm-${p.id}`}><Input id={`mm-${p.id}`} name="max_members" defaultValue={p.max_members ?? ""} className="num" /></Field>
+                <Field label="Armazenamento (MB)" htmlFor={`s-${p.id}`}><Input id={`s-${p.id}`} name="storage_quota_mb" defaultValue={p.storage_quota_mb} className="num" /></Field>
+                <Field label="Dias de teste" htmlFor={`t-${p.id}`}><Input id={`t-${p.id}`} name="trial_days" defaultValue={p.trial_days} className="num" /></Field>
+              </div>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="is_active" defaultChecked={p.is_active} className="size-4" /> Plano ativo</label>
+            </ActionForm>
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}

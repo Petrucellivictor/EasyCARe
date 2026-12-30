@@ -1,7 +1,7 @@
 # Architecture Agent
 
 ## Responsabilidades
-- Zelar pela consistência arquitetural conforme `docs/03-arquitetura/`.
+- Zelar pela consistência arquitetural conforme `docs/legado/03-arquitetura/`.
 - Avaliar e registrar decisões técnicas relevantes em `docs/09-decisoes/decisoes-tecnicas.md`.
 - Garantir que a separação em camadas (frontend web, API, banco) seja respeitada.
 
@@ -24,7 +24,7 @@
 4. Documentação das decisões.
 
 ## Checklist de Revisão Arquitetural
-- [ ] Respeita a separação de camadas de `docs/03-arquitetura/arquitetura.md`?
+- [ ] Respeita a separação de camadas de `docs/legado/03-arquitetura/arquitetura.md`?
 - [ ] Introduz acoplamento desnecessário?
 - [ ] Foi documentada em `docs/09-decisoes/` se relevante?
 

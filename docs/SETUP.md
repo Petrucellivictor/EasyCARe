@@ -1,0 +1,49 @@
+# Configuração e implantação
+
+## 1. Requisitos
+- Node.js 20.9+ (recomendado 22) e npm.
+- Conta Supabase (plano gratuito serve para desenvolvimento).
+- (Produção) Conta Vercel ou outro host Node.js com HTTPS.
+
+## 2. Banco de dados (Supabase)
+1. Crie um projeto em supabase.com (região São Paulo, `sa-east-1`).
+2. Instale o Supabase CLI e vincule: `supabase link --project-ref <ref>`.
+3. Aplique as migrations: `supabase db push` (cria tabelas, RLS, funções, bucket privado, planos e catálogo).
+4. Em **Authentication › Providers › Email**: confirmação de e-mail ligada, senha mínima 10.
+5. Em **Authentication › URL Configuration**: Site URL = URL do app; Redirect URLs inclui `https://SEU-DOMINIO/auth/confirm`.
+6. Em **Authentication › Email Templates**, troque os links para o formato com `token_hash` (recomendado pelo Supabase para SSR):
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/app` (confirmação) e
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/redefinir-senha` (recuperação).
+7. **MFA**: em Authentication › Multi-Factor, deixe TOTP habilitado.
+8. **SMTP próprio** (Authentication › SMTP): o SMTP padrão do Supabase tem limites baixos; use o mesmo provedor do e-mail transacional.
+9. Primeiro administrador: após criar sua conta, rode no SQL Editor
+   `update public.profiles set platform_role = 'super_admin' where id = (select id from auth.users where email = 'seu@email');`
+
+Ambiente local: `supabase start` + `supabase db reset` (aplica migrations e o **seed de demonstração**, login `demo@easycare.local` / `Demo12345678`).
+
+## 3. Variáveis de ambiente
+Copie `.env.example` para `.env.local` e preencha. Obrigatórias: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_APP_URL`.
+
+| Integração | Variáveis | Sem configurar |
+|---|---|---|
+| E-mail (Resend) | `RESEND_API_KEY`, `EMAIL_FROM` (domínio verificado) | Alertas só no app; envio registrado como "ignorado" |
+| Push | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Botão de push mostra "não configurado" |
+| Pagamentos (Asaas) | `ASAAS_API_KEY`, `ASAAS_BASE_URL`, `ASAAS_WEBHOOK_TOKEN` | Planos visíveis, contratação desabilitada |
+| Criptografia (Classificados) | `DATA_ENCRYPTION_KEY` | Necessária só na Etapa 5 |
+
+## 4. Job diário
+`vercel.json` agenda `GET /api/cron/maintenance` às 10:00 UTC (07:00 em Brasília). A Vercel envia `Authorization: Bearer $CRON_SECRET` automaticamente quando a variável `CRON_SECRET` existe. Em outro host, agende uma chamada equivalente (ou use `pg_cron` + `pg_net` no Supabase).
+
+## 5. Asaas
+1. Crie a conta (sandbox primeiro) e gere a chave de API.
+2. Em Integrações › Webhooks, cadastre `https://SEU-DOMINIO/api/webhooks/asaas` com um token secreto (o mesmo de `ASAAS_WEBHOOK_TOKEN`) e os eventos de cobrança (`PAYMENT_*`).
+3. No Admin do EasyCARe (`/admin/planos`), defina os preços. Planos com preço zero não podem ser contratados.
+
+## 6. Deploy (Vercel)
+1. Importe o repositório, framework Next.js.
+2. Cadastre as variáveis de ambiente (Production e Preview).
+3. Domínio com HTTPS é automático. Confira o cron em Settings › Cron Jobs.
+
+## 7. Verificação
+- `npm run check` (tipos, lint, testes unitários) e `npm run test:db` (PostgreSQL 16 local: migrations, RLS e regras).
+- Fluxo manual: cadastro → confirmar e-mail → cadastrar veículo → configurar intervalo → registrar última troca → ver previsão → atualizar km → chamar o cron e ver a notificação.

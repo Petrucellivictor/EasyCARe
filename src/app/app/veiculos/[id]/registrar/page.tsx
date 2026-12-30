@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+import { canLog, getContext } from "@/lib/auth";
+import { getVehicleOr404 } from "@/lib/vehicles";
+import { catalogAppliesTo } from "@/lib/maintenance/service";
+import { Card, Notice, PageHeader } from "@/components/ui/primitives";
+import { todayIso, vehicleLabel } from "@/lib/format";
+import type { CatalogItem } from "@/lib/types";
+import { recordMaintenance } from "../../actions";
+import { RecordForm } from "./RecordForm";
+
+export const metadata: Metadata = { title: "Registrar manutenção" };
+
+export default async function RegisterPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ item?: string }> }) {
+  const { id } = await params;
+  const { item } = await searchParams;
+  const ctx = await getContext();
+  const v = await getVehicleOr404(ctx.supabase, id);
+  const { data } = await ctx.supabase.from("maintenance_catalog").select("*").eq("is_active", true).order("sort_order");
+  const catalog = ((data ?? []) as CatalogItem[]).filter((c) => catalogAppliesTo(c, v));
+  return (
+    <>
+      <PageHeader eyebrow={vehicleLabel(v)} title="Registrar manutenção" description="Serviços em oficina ou feitos por você. Use também para registrar manutenções antigas e iniciar a contagem dos ciclos." />
+      {!canLog(ctx.role) || v.archived_at ? <Notice tone="warn">Não é possível registrar manutenções neste veículo.</Notice> : (
+        <Card className="p-5 sm:p-8">
+          <RecordForm action={recordMaintenance.bind(null, v.id)} catalog={catalog} today={todayIso()} currentKm={v.current_km} preselected={item} />
+        </Card>
+      )}
+    </>
+  );
+}

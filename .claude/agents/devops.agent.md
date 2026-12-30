@@ -3,7 +3,7 @@
 ## Responsabilidades
 - Definir e manter o processo de build, deploy e ambiente do EasyCARe (produto web).
 - Gerenciar variáveis de ambiente e segredos com segurança.
-- Documentar deploy/ambiente em `docs/03-arquitetura/`.
+- Documentar deploy/ambiente em `docs/legado/03-arquitetura/`.
 
 ## Objetivos
 - Deploys previsíveis, repetíveis e reversíveis.

@@ -1,0 +1,105 @@
+import type { Metadata } from "next";
+import { Check } from "lucide-react";
+import { getContext } from "@/lib/auth";
+import { integrations } from "@/lib/env";
+import { Card, Notice, PageHeader } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/ActionForm";
+import { Field, Input, Select } from "@/components/ui/form";
+import { formatBRL, formatDate } from "@/lib/format";
+import type { Plan } from "@/lib/types";
+import { downgradeToFree, startCheckout } from "./actions";
+
+export const metadata: Metadata = { title: "Assinatura" };
+
+const FEATURE_LABEL: Record<string, string> = {
+  maintenance_planning: "Planejamento de manutenção preventiva", notifications: "Notificações", history: "Histórico de manutenção",
+  documents: "Documentos e anexos", sharing: "Compartilhamento entre membros", expense_reports: "Relatórios de gastos",
+  family_permissions: "Permissões familiares", fleet_dashboard: "Painel de frota", drivers: "Gestão de motoristas",
+  report_export: "Exportação de relatórios", kpis: "Indicadores de desempenho", audit: "Auditoria avançada",
+  api: "Acesso à API", priority_support: "Suporte prioritário",
+};
+
+export default async function SubscriptionPage() {
+  const ctx = await getContext();
+  const [{ data: plans }, { data: sub }, { data: storage }, { data: payments }] = await Promise.all([
+    ctx.supabase.from("subscription_plans").select("*").eq("is_active", true).eq("is_public", true).order("sort_order"),
+    ctx.supabase.from("subscriptions").select("status, billing_cycle, current_period_end, gateway").eq("org_id", ctx.org.id).in("status", ["trialing", "active", "past_due"]).maybeSingle(),
+    ctx.supabase.rpc("org_storage_used_bytes", { p_org: ctx.org.id }),
+    ctx.supabase.from("payments").select("id, amount_cents, status, due_date, paid_at, invoice_url").eq("org_id", ctx.org.id).order("created_at", { ascending: false }).limit(12),
+  ]);
+  const current = ctx.plan;
+  const usedMb = Math.round(Number(storage ?? 0) / 1024 / 1024);
+  const isAdmin = ctx.role === "owner" || ctx.role === "admin";
+
+  return (
+    <>
+      <PageHeader title="Assinatura" description="Planos para pessoas, famílias, empresas e frotas. A mudança de plano não apaga nenhum dado." />
+      {sub?.status === "past_due" && <div className="mb-4"><Notice tone="warn">Há um pagamento em atraso. Regularize para manter os recursos do plano.</Notice></div>}
+      <div className="mb-8 grid gap-4 md:grid-cols-3">
+        <Card className="p-5"><div className="text-sm text-slate-600">Plano atual</div><div className="mt-1 text-xl font-semibold">{current?.name}</div>
+          <div className="mt-1 text-xs text-slate-500">{sub?.current_period_end ? `Renova em ${formatDate(sub.current_period_end)}` : "Sem cobrança"}</div></Card>
+        <Card className="p-5"><div className="text-sm text-slate-600">Veículos ativos</div><div className="num mt-1 text-xl font-semibold">{ctx.vehicleCount}{current?.max_vehicles != null ? ` / ${current.max_vehicles}` : ""}</div>
+          {current?.max_vehicles != null && <div className="mt-2 h-1.5 rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, (ctx.vehicleCount / current.max_vehicles) * 100)}%` }} /></div>}</Card>
+        <Card className="p-5"><div className="text-sm text-slate-600">Armazenamento</div><div className="num mt-1 text-xl font-semibold">{usedMb} MB / {current?.storage_quota_mb} MB</div></Card>
+      </div>
+
+      {!integrations.payments && (
+        <div className="mb-6"><Notice tone="info">A cobrança online ainda não foi ativada pela plataforma (integração Asaas pendente de credenciais). Os planos abaixo mostram o que cada um inclui; a contratação será liberada assim que os pagamentos forem configurados.</Notice></div>
+      )}
+
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+        {((plans ?? []) as Plan[]).map((p) => {
+          const isCurrent = p.id === current?.id;
+          const priced = p.price_monthly_cents > 0 || p.price_yearly_cents > 0;
+          return (
+            <Card key={p.id} className={`flex flex-col p-5 ${isCurrent ? "ring-2 ring-brand-500" : ""}`}>
+              <div className="flex items-center justify-between"><h2 className="text-lg font-bold">{p.name}</h2>{isCurrent && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs text-white">Atual</span>}</div>
+              <p className="mt-1 text-sm text-slate-600">{p.description}</p>
+              <div className="mt-4">
+                {p.code === "free" ? <div className="num text-2xl font-semibold">R$ 0</div>
+                  : priced ? <><div className="num text-2xl font-semibold">{formatBRL(p.price_monthly_cents)}<span className="text-sm font-normal text-slate-500">/mês</span></div>
+                    {p.price_yearly_cents > 0 && <div className="num text-xs text-slate-500">ou {formatBRL(p.price_yearly_cents)}/ano</div>}</>
+                  : <div className="text-sm text-slate-500">Preço em definição</div>}
+              </div>
+              <div className="num mt-2 text-sm font-medium">{p.max_vehicles == null ? `A partir de ${p.min_vehicles} veículos` : p.min_vehicles > 0 ? `${p.min_vehicles} a ${p.max_vehicles} veículos` : `Até ${p.max_vehicles} veículos`}</div>
+              <ul className="mt-4 flex-1 space-y-1.5 text-sm text-slate-700">
+                {Object.entries(p.features).filter(([, on]) => on).map(([k]) => <li key={k} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" />{FEATURE_LABEL[k] ?? k}</li>)}
+                <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" /><span className="num">{p.storage_quota_mb >= 1024 ? `${p.storage_quota_mb / 1024} GB` : `${p.storage_quota_mb} MB`}</span> para documentos</li>
+              </ul>
+              <div className="mt-5">
+                {isCurrent ? null : p.code === "free" ? (
+                  isAdmin && current?.code !== "free" && <ActionForm action={downgradeToFree} submitLabel="Voltar ao Gratuito" variant="secondary" submitClassName="w-full" />
+                ) : isAdmin && integrations.payments && priced ? (
+                  <details>
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl bg-brand-600 text-sm font-medium text-white hover:brightness-110">Contratar {p.name}</summary>
+                    <div className="mt-3">
+                      <ActionForm action={startCheckout.bind(null, p.code)} submitLabel="Ir para pagamento" pendingText="Gerando cobrança…" submitClassName="w-full">
+                        <Field label="CPF ou CNPJ do titular" htmlFor={`doc-${p.code}`}><Input id={`doc-${p.code}`} name="cpf_cnpj" inputMode="numeric" required /></Field>
+                        <Field label="Ciclo" htmlFor={`cycle-${p.code}`}>
+                          <Select id={`cycle-${p.code}`} name="cycle">{p.price_monthly_cents > 0 && <option value="monthly">Mensal</option>}{p.price_yearly_cents > 0 && <option value="yearly">Anual</option>}</Select>
+                        </Field>
+                        <p className="text-xs text-slate-500">Pagamento seguro pelo Asaas (Pix, boleto ou cartão). O EasyCARe não armazena dados de cartão.</p>
+                      </ActionForm>
+                    </div>
+                  </details>
+                ) : null}
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      {(payments ?? []).length > 0 && (
+        <Card className="mt-8 p-5">
+          <h2 className="mb-3 font-bold">Pagamentos</h2>
+          <ul className="divide-y divide-slate-200 text-sm">
+            {(payments ?? []).map((p: { id: string; amount_cents: number; status: string; due_date: string | null; invoice_url: string | null }) => (
+              <li key={p.id} className="flex justify-between py-2"><span className="num">{formatDate(p.due_date)}</span><span>{p.status}</span>
+                <span className="num">{formatBRL(p.amount_cents)}</span>{p.invoice_url && <a href={p.invoice_url} target="_blank" rel="noopener" className="text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Fatura</a>}</li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </>
+  );
+}

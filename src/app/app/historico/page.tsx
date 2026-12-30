@@ -1,0 +1,75 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ScrollText, Download } from "lucide-react";
+import { getContext } from "@/lib/auth";
+import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Input, Select } from "@/components/ui/form";
+import { formatBRL, formatDate, formatKm } from "@/lib/format";
+import { PERFORMER_LABEL, SYSTEM_LABEL } from "@/lib/labels";
+import type { MaintenanceRecord, VehicleSystem } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Histórico" };
+
+type Row = MaintenanceRecord & { vehicles: { make_name: string; model_name: string; plate: string | null }; maintenance_record_items: { maintenance_catalog: { name: string; system: VehicleSystem } }[] };
+
+export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ veiculo?: string; de?: string; ate?: string; sistema?: string; q?: string }> }) {
+  const sp = await searchParams;
+  const ctx = await getContext();
+  const { data: vehicles } = await ctx.supabase.from("vehicles").select("id, make_name, model_name").eq("org_id", ctx.org.id).order("created_at");
+  let q = ctx.supabase.from("maintenance_records")
+    .select("*, vehicles(make_name, model_name, plate), maintenance_record_items(maintenance_catalog(name, system))")
+    .eq("org_id", ctx.org.id).order("performed_at", { ascending: false }).limit(300);
+  if (sp.veiculo) q = q.eq("vehicle_id", sp.veiculo);
+  if (sp.de && /^\d{4}-\d{2}-\d{2}$/.test(sp.de)) q = q.gte("performed_at", sp.de);
+  if (sp.ate && /^\d{4}-\d{2}-\d{2}$/.test(sp.ate)) q = q.lte("performed_at", sp.ate);
+  if (sp.q) q = q.ilike("title", `%${sp.q.replace(/[%_]/g, "")}%`);
+  const { data } = await q;
+  let rows = (data ?? []) as Row[];
+  if (sp.sistema) rows = rows.filter((r) => r.maintenance_record_items.some((i) => i.maintenance_catalog.system === sp.sistema));
+  const total = rows.filter((r) => !r.voided_at).reduce((a, r) => a + r.total_cost_cents, 0);
+  const csvHref = `/api/relatorios/historico.csv?${new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString()}`;
+
+  return (
+    <>
+      <PageHeader title="Histórico" description="Linha do tempo de todas as intervenções registradas. Registros anulados permanecem visíveis para auditoria."
+        actions={<a href={csvHref} className={buttonClass("secondary")}><Download className="size-4" /> Exportar CSV</a>} />
+      <Card className="mb-6 p-4">
+        <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_150px_150px_1fr_auto]">
+          <Select name="veiculo" defaultValue={sp.veiculo ?? ""} aria-label="Veículo">
+            <option value="">Todos os veículos</option>
+            {(vehicles ?? []).map((v: { id: string; make_name: string; model_name: string }) => <option key={v.id} value={v.id}>{v.make_name} {v.model_name}</option>)}
+          </Select>
+          <Select name="sistema" defaultValue={sp.sistema ?? ""} aria-label="Sistema">
+            <option value="">Todos os sistemas</option>
+            {Object.entries(SYSTEM_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </Select>
+          <Input type="date" name="de" defaultValue={sp.de} aria-label="De" />
+          <Input type="date" name="ate" defaultValue={sp.ate} aria-label="Até" />
+          <Input name="q" defaultValue={sp.q} placeholder="Buscar serviço" aria-label="Buscar" />
+          <button className={buttonClass("primary")}>Filtrar</button>
+        </form>
+      </Card>
+      {rows.length === 0 ? (
+        <EmptyState icon={<ScrollText className="size-6" />} title="Nenhum registro encontrado" description="Ajuste os filtros ou registre manutenções na página de cada veículo." />
+      ) : (
+        <>
+          <p className="mb-3 text-sm text-slate-600"><span className="num">{rows.length}</span> registro(s) · total válido <span className="num font-medium">{formatBRL(total)}</span></p>
+          <ol className="space-y-3">
+            {rows.map((r) => (
+              <li key={r.id}>
+                <Link href={`/app/veiculos/${r.vehicle_id}?aba=historico`} className={`card flex flex-wrap items-center gap-4 p-4 hover:shadow-md ${r.voided_at ? "opacity-60" : ""}`}>
+                  <div className="num w-24 shrink-0 text-sm"><div className="font-medium">{formatDate(r.performed_at)}</div><div className="text-xs text-slate-500">{formatKm(r.km)}</div></div>
+                  <div className="min-w-0 flex-1">
+                    <div className={`font-medium ${r.voided_at ? "line-through" : ""}`}>{r.title}</div>
+                    <div className="truncate text-xs text-slate-500">{r.vehicles.make_name} {r.vehicles.model_name} · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}{r.voided_at ? " · ANULADO" : ""}</div>
+                  </div>
+                  <div className="num font-medium">{formatBRL(r.total_cost_cents)}</div>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </>
+  );
+}

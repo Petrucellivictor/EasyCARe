@@ -1,53 +1,45 @@
-<img width="1024" height="1024" alt="LogoEasyCARe" src="https://github.com/user-attachments/assets/a9da82d9-8d19-4ab4-9e9f-8b8ff014a83a" />
-
 # EasyCARe
 
-Plataforma **web** que conecta proprietários de veículos e oficinas mecânicas — um prontuário digital do veículo com histórico de manutenção, orçamentos, serviços realizados e comunicação direta entre as partes.
+Plataforma SaaS de gestão automotiva: manutenção preventiva inteligente para carros, motos, picapes, vans, caminhões e ônibus, conectando proprietários, oficinas e frotas.
 
-## Status
+> **Status:** Etapa 2 (MVP do proprietário) implementada. Oficina, Admin completo e Classificados têm banco e segurança prontos; telas nas próximas etapas. Ver [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-🚧 **Fundação** — documentação, agentes e skills organizados. Nenhum código de produção foi escrito ainda.
-
-## Por onde começar
-
-1. Leia `CLAUDE.md` (raiz) — fonte de verdade técnica do projeto.
-2. Leia `docs/00-visao-geral/visao-geral.md` para entender o produto.
-3. Consulte `docs/07-roadmap/roadmap.md` para a ordem de implementação.
-4. Use `.claude/commands/proxima-tarefa.md` para iniciar o desenvolvimento incremental.
-
-## Estrutura
-
-```
-EasyCARe/
-├── .claude/          # Agentes, skills, comandos, templates e memória para trabalho com Claude
-├── docs/              # Documentação completa do produto, numerada por tema (00 a 09)
-├── frontend/            # React + TypeScript + Tailwind (SPA web responsiva)
-├── backend/               # Node.js + Express + TypeScript (API REST)
-├── database/                 # Migrations e seeds do PostgreSQL
-├── assets/                     # Assets brutos de design
-├── tests/                        # Testes de integração e e2e
-└── README.md
-```
+## O que já funciona
+- Cadastro/login com verificação de e-mail, recuperação de senha, **MFA** e gestão de sessões.
+- Garagem virtual e página completa de cada veículo (identificação, plano de manutenção, histórico, despesas, documentos e fotos, especificações, oficinas utilizadas, indicador preventivo).
+- **Motor de manutenção**: km e tempo, o que vencer primeiro, com média semanal, uso severo e fonte de cada intervalo. Sem intervalos inventados.
+- Registro de serviços (oficina ou por conta própria) com peças, garantias e anexos privados; histórico imutável com anulação justificada; exportação PDF e CSV.
+- Notificações 30/20/15/7/1/0 dias e por km, sem duplicidade; no app, e-mail e push.
+- Planos Gratuito, Família, Frota e Frota Pro com limite de veículos validado **no banco**; cobrança recorrente via Asaas.
+- LGPD: consentimentos, exportação dos dados, solicitações do titular, auditoria.
 
 ## Stack
+Next.js 16 (React 19, TypeScript, Tailwind CSS 4) · Supabase (PostgreSQL 16 com RLS, Auth, Storage privado) · Resend · Web Push · Asaas · Vercel Cron.
 
-- **Frontend:** React + TypeScript (strict) + Tailwind CSS — projeto **exclusivamente web**, responsivo, sem app nativo.
-- **Backend:** Node.js + Express + TypeScript.
-- **Banco:** PostgreSQL.
-- **Armazenamento:** Object storage S3-compatível (fotos/documentos).
+## Começando
+```bash
+npm install
+cp .env.example .env.local   # preencha as chaves do Supabase
+supabase start && supabase db reset   # banco local com dados de demonstração
+npm run dev
+```
+Guia completo: [`docs/SETUP.md`](docs/SETUP.md). Arquitetura: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 
-Detalhes completos em `CLAUDE.md` e `docs/03-arquitetura/`.
+## Testes
+```bash
+npm run check     # tipos + lint + testes unitários (motor, notificações, validação, criptografia)
+npm run test:db   # sobe um PostgreSQL 16 temporário: migrations + RLS + regras de negócio
+```
 
-## Monetização
-
-Gratuito para proprietários; taxa de 15% sobre o valor final de cada serviço concluído; licença mensal/anual para oficinas (valor a definir).
-
-## Trabalhando neste projeto com Claude
-
-Este projeto foi estruturado para uso com Claude (Cowork, Claude Code ou chat):
-
-- `.claude/agents/`: 10 agentes especializados (frontend, backend, database, UI/UX, segurança, testes, performance, devops, arquitetura, revisão).
-- `.claude/skills/`: 16 guias técnicos de referência (React, TypeScript, Tailwind, auth, API, banco, segurança, acessibilidade, etc.).
-- `.claude/commands/`: fluxos reutilizáveis (`/proxima-tarefa`, `/nova-feature`, `/corrigir-bug`, `/revisar-codigo`, `/atualizar-documentacao`).
-- `.claude/templates/`: templates de ADR, endpoint de API, componente, regra de negócio e relatório de entrega.
-- `.claude/memory/`: contexto persistente entre sessões — leia `estado-do-projeto.md` antes de continuar o trabalho.
+## Estrutura
+```
+src/app/(public)     página inicial, termos, privacidade
+src/app/(auth)       entrar, cadastro, MFA, recuperação de senha
+src/app/app          ambiente do proprietário
+src/app/admin        EasyCARe Admin
+src/app/api          arquivos, exportações, push, cron, webhooks
+src/lib/maintenance  motor de manutenção e regras de notificação (puro, testado)
+supabase/migrations  esquema, RLS, funções, storage, configuração
+supabase/tests       testes de banco
+docs/                arquitetura, configuração, roadmap, decisões (docs/legado: documentação anterior)
+```

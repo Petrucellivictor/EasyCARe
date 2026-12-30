@@ -1,0 +1,99 @@
+import Link from "next/link";
+import { Bell, CalendarClock, FileText, Gauge, ShieldCheck, Store, Truck, Users, ScrollText, Tag } from "lucide-react";
+import { buttonClass } from "@/components/ui/primitives";
+import { MaintenanceRoad } from "@/components/maintenance/MaintenanceRoad";
+import { Silhouette } from "@/components/vehicle/Silhouette";
+import { Odometer } from "@/components/vehicle/Odometer";
+import { Plate } from "@/components/vehicle/Plate";
+
+const FEATURES = [
+  { icon: Gauge, title: "Km e tempo, o que vier primeiro", text: "O motor do EasyCARe cruza o intervalo do fabricante, a sua média semanal e o histórico para prever a data exata de cada manutenção." },
+  { icon: Bell, title: "Alertas sem excesso", text: "Avisos 30, 20, 15, 7 e 1 dia antes, no dia e por proximidade de quilometragem. Nunca duas vezes para o mesmo ciclo." },
+  { icon: ScrollText, title: "Prontuário digital", text: "Cada serviço com data, km, valores, peças, garantia e anexos. Nada é apagado: correções ficam registradas." },
+  { icon: FileText, title: "Documentos protegidos", text: "Notas fiscais, laudos e garantias em armazenamento privado, com links temporários e controle de acesso." },
+  { icon: Users, title: "Família e frotas", text: "Do carro de casa a frotas com dezenas de caminhões e ônibus, com papéis e permissões por pessoa." },
+  { icon: ShieldCheck, title: "Segurança e LGPD", text: "Isolamento de dados por conta no banco, verificação em duas etapas, auditoria e portabilidade dos seus dados." },
+];
+
+export default function Home() {
+  return (
+    <main>
+      <section className="relative overflow-hidden bg-rail text-white">
+        <div className="relative mx-auto max-w-6xl px-4 pt-16 pb-14 sm:px-6 lg:pt-24">
+          <div className="grid items-end gap-10 lg:grid-cols-[1.15fr_1fr]">
+            <div className="animate-fade-up">
+              <p className="mb-5 text-sm font-medium text-[#2ec4b6]">Carros, motos, picapes, vans, caminhões e ônibus</p>
+              <h1 className="text-[40px] leading-[1.03] font-extrabold tracking-[-0.035em] sm:text-[56px] lg:text-[64px]">Saiba exatamente quando seu veículo precisa de manutenção.</h1>
+              <p className="mt-6 max-w-xl text-lg text-white/70">O EasyCARe transforma o manual do fabricante, a sua quilometragem e o histórico de serviços em um plano preventivo personalizado, com alertas antecipados.</p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link href="/cadastro" className={buttonClass("accent", "h-12 px-6 text-base")}>Começar grátis</Link>
+                <Link href="/entrar" className="inline-flex h-12 items-center rounded-[13px] px-6 text-base font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/10">Já tenho conta</Link>
+              </div>
+              <p className="mt-4 text-sm text-white/55">Grátis para até 2 veículos. Sem cartão.</p>
+            </div>
+            <div className="relative h-[220px] animate-fade-up [animation-delay:120ms]" aria-hidden>
+              <Silhouette type="car" tone="night" className="absolute right-0 bottom-0 w-full max-w-[520px]" />
+              <div className="absolute top-2 left-0 flex flex-col gap-3">
+                <Plate plate="ABC1D23" size="lg" />
+                <Odometer km={48200} className="text-[30px]" />
+              </div>
+            </div>
+          </div>
+          <div className="mt-12 animate-fade-up rounded-[24px] bg-white/[0.04] p-5 ring-1 ring-white/10 [animation-delay:240ms] sm:p-6">
+            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2"><span className="text-lg font-semibold">Estrada da manutenção</span><span className="text-sm text-white/55">Ilustração com valores de exemplo</span></div>
+            <MaintenanceRoad tone="night" currentKm={48200} weeklyKm={400}
+              stops={[{ key: "a", name: "Óleo + filtro", dueKm: 48900, status: "soon" }, { key: "b", name: "Pastilhas de freio", dueKm: 52000, status: "ok" }, { key: "c", name: "Alinhamento", dueKm: 50000, status: "scheduled" }]} />
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+        <h2 className="max-w-2xl text-[32px] leading-[1.1] font-bold tracking-[-0.03em]">Manutenção preventiva evita falhas, reduz custos e preserva o valor do seu veículo.</h2>
+        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map(({ icon: Icon, title, text }) => (
+            <div key={title} className="card card-hover p-6">
+              <div className="mb-4 grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-200"><Icon className="size-5" /></div>
+              <h3 className="font-bold">{title}</h3><p className="mt-2 text-sm text-slate-600">{text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="bg-surface py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <h2 className="text-3xl font-bold tracking-tight">Como o cálculo funciona</h2>
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            {[["1", "Intervalo com fonte", "Ex.: troca de óleo a cada 10.000 km ou 12 meses, conforme o manual do seu modelo. Sem valores inventados."],
+              ["2", "Seu uso real", "Com 400 km por semana (~57 km/dia), os próximos 10.000 km chegam em cerca de 25 semanas."],
+              ["3", "O primeiro limite vence", "Como 25 semanas vêm antes de 12 meses, a manutenção vence por quilometragem. Registrou o serviço? O ciclo recomeça."]].map(([n, t, d]) => (
+              <div key={n} className="card p-6"><div className="num text-3xl font-semibold text-brand-700">{n}</div><h3 className="mt-3 font-bold">{t}</h3><p className="mt-2 text-sm text-slate-600">{d}</p></div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+        <h2 className="text-3xl font-bold tracking-tight">Planos para cada garagem</h2>
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[["Gratuito", "Até 2 veículos", "Planejamento, alertas, histórico e documentos."], ["Família", "3 a 9 veículos", "Compartilhamento entre membros e relatórios de gastos."],
+            ["Frota", "10 a 50 veículos", "Painel de frota, motoristas e exportação de relatórios."], ["Frota Pro", "51+ veículos", "Indicadores, auditoria, integrações e API."]].map(([n, l, d]) => (
+            <div key={n} className="card card-hover p-6"><h3 className="font-bold">{n}</h3><div className="num mt-1 text-sm text-brand-700">{l}</div><p className="mt-3 text-sm text-slate-600">{d}</p></div>
+          ))}
+        </div>
+      </section>
+
+      <section className="border-t border-slate-200 bg-panel py-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <h2 className="text-xl font-bold">Em desenvolvimento</h2>
+          <p className="mt-2 max-w-2xl text-sm text-slate-600">Próximas etapas do EasyCARe, já previstas na arquitetura:</p>
+          <div className="mt-6 flex flex-wrap gap-3 text-sm text-slate-700">
+            {[[Store, "EasyCARe Oficina: agenda, OS, checklists e garantias"], [CalendarClock, "Agendamento e chat com oficinas"], [Tag, "Classificados com histórico de manutenção"], [Truck, "Km automática por GPS e OBD-II"]].map(([Icon, t]) => {
+              const I = Icon as typeof Store;
+              return <span key={String(t)} className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5"><I className="size-4" />{String(t)}</span>;
+            })}
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}

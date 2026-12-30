@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+/* =====================================================================
+   EasyCARe — Design system "Marinho e verde-água" (DT-012, evolui o DT-011)
+   Marinho = marca e ações principais · Verde-água = o que pede ação · Azul-claro = apoio · Branco só em detalhes.
+   Temas claro e escuro: cada cor é light-dark(claro, escuro) e segue
+   o color-scheme do <html> (sistema por padrão; data-theme força um tema).
+   Estados de manutenção: verde, azul, amarelo, laranja, vermelho, cinza.
+   ===================================================================== */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains), "SF Mono", "Roboto Mono", ui-monospace, monospace;
+
+  /* Neutros: no escuro a escala vira azul-noite. */
+  --color-slate-50: light-dark(#f1f7fc, #101a2b);
+  --color-slate-100: light-dark(#e3effa, #142036);
+  --color-slate-200: light-dark(#d6e4f2, #1d2b44);
+  --color-slate-300: light-dark(#c3d5e8, #2a3a57);
+  --color-slate-400: light-dark(#8a93a1, #6f7f9a);
+  --color-slate-500: light-dark(#5b6472, #9fb0c8);
+  --color-slate-600: light-dark(#4a5361, #b2c0d4);
+  --color-slate-700: light-dark(#343c4a, #c8d3e3);
+  --color-slate-800: light-dark(#1d2533, #dfe6f0);
+  --color-slate-900: light-dark(#0b1220, #eef2f8);
+
+  --color-ink: light-dark(#0b1220, #eef2f8);
+  --color-surface: light-dark(#eaf3fb, #0a1120);
+  --color-panel: light-dark(#ffffff, #111b2d);
+  --color-rail: light-dark(#0e1a2b, #070d18);
+
+  /* Marinho: a cor da marca, dos botões principais e dos cartões de destaque.
+     No escuro, links e realces viram azul-claro para manter contraste. */
+  --color-brand-50: light-dark(#e3effa, #16233a);
+  --color-brand-100: light-dark(#d6eafa, #1b2a44);
+  --color-brand-200: light-dark(#a9d3f3, #2a3d60);
+  --color-brand-300: light-dark(#7cc4f5, #a6dcfb);
+  --color-brand-400: light-dark(#4a8fc9, #7cc4f5);
+  --color-brand-500: light-dark(#1b4f8a, #7cc4f5);
+  --color-brand-600: light-dark(#0e1a2b, #22406e);
+  --color-brand-700: light-dark(#1b4f8a, #7cc4f5);
+  --color-brand-800: light-dark(#163f6e, #a6dcfb);
+  --color-brand-900: light-dark(#0e1a2b, #d6eefd);
+  --color-brand-950: #0e1a2b;
+
+  /* Verde-água: o que pede ação e os realces. 500 é preenchimento (texto marinho por cima);
+     600/700 são texto verde-água com contraste AA sobre fundo claro. Azul-claro vem da escala brand (300). */
+  --color-accent-50: light-dark(#d8f3ef, #0f2b2c);
+  --color-accent-500: #2ec4b6;
+  --color-accent-600: light-dark(#0d6b63, #5eddd0);
+  --color-accent-700: light-dark(#0b5d56, #8ee8df);
+
+  /* Avisos */
+  --color-red-50: light-dark(#fef2f2, #2a1215);
+  --color-red-200: light-dark(#fecaca, #5c2328);
+  --color-red-700: light-dark(#b91c1c, #ff8a8a);
+  --color-red-900: light-dark(#7f1d1d, #ffd4d4);
+  --color-green-50: light-dark(#f0fdf4, #0f2419);
+  --color-green-200: light-dark(#bbf7d0, #1d4a31);
+  --color-green-800: light-dark(#166534, #8ef0b5);
+  --color-green-900: light-dark(#14532d, #c9f7da);
+  --color-amber-50: light-dark(#fffbeb, #261f0c);
+  --color-amber-100: light-dark(#fef3c7, #33290d);
+  --color-amber-200: light-dark(#fde68a, #4d3d12);
+  --color-amber-400: light-dark(#fbbf24, #f5c542);
+  --color-amber-600: light-dark(#b45309, #f5c542);
+  --color-amber-700: light-dark(#a16207, #f5c542);
+  --color-amber-800: light-dark(#92400e, #f8d77a);
+  --color-amber-900: light-dark(#78350f, #fbe6a8);
+  --color-orange-50: light-dark(#fff7ed, #2a1708);
+
+  /* Luzes de estado da manutenção */
+  --color-status-ok: light-dark(#16a34a, #3ddc84);
+  --color-status-ok-ink: light-dark(#15803d, #5be39a);
+  --color-status-scheduled: light-dark(#2563eb, #6a8eff);
+  --color-status-scheduled-ink: light-dark(#1d4ed8, #9bb4ff);
+  --color-status-soon: light-dark(#eab308, #f5c542);
+  --color-status-soon-ink: light-dark(#854d0e, #f5c542);
+  --color-status-urgent: light-dark(#f97316, #ff7a2f);
+  --color-status-urgent-ink: light-dark(#c2410c, #ff9a5c);
+  --color-status-overdue: light-dark(#dc2626, #ff5c5c);
+  --color-status-overdue-ink: light-dark(#b91c1c, #ff8a8a);
+  --color-status-none: light-dark(#8f98a8, #6e788a);
+
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade-up: fade-up 0.6s var(--ease-out-soft) both;
+  --animate-pop: pop 0.5s var(--ease-out-soft) both;
+  --animate-signal: signal 2s ease-out infinite;
+  --animate-lane: lane 1.4s linear 2;
+  @keyframes fade-up { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.85); } }
+  @keyframes signal {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); }
+    60% { box-shadow: 0 0 0 9px transparent; }
+  }
+  @keyframes lane { to { background-position: -112px 0; } }
+  @keyframes ring-draw { from { stroke-dasharray: 0 999; } }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
+}
+
+@layer base {
+  :root { color-scheme: light dark; }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  html { -webkit-tap-highlight-color: transparent; }
+  body {
+    @apply bg-surface text-ink antialiased;
+    transition: background-color 0.4s, color 0.4s;
+  }
+  h1, h2, h3 { letter-spacing: -0.015em; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+  ::selection { background: color-mix(in srgb, var(--color-brand-500) 30%, transparent); }
+}
+
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+@utility card {
+  @apply rounded-[18px] border border-slate-200 bg-panel;
+  box-shadow: 0 1px 2px light-dark(rgba(10, 13, 20, 0.04), transparent);
+}
+
+/* Cartão interativo: sobe 2px e acende a borda com o ponteiro. */
+@utility card-hover {
+  transition: transform 0.3s var(--ease-out-soft), border-color 0.3s, box-shadow 0.3s;
+  &:hover, &:focus-visible {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--color-brand-500) 55%, var(--color-slate-200));
+    box-shadow: 0 14px 36px -20px color-mix(in srgb, var(--color-brand-500) 70%, transparent);
+  }
+}
+
+/* Fundo de "estúdio" para a ilustração ou foto do veículo. */
+@utility studio {
+  background: radial-gradient(120% 95% at 50% 15%, light-dark(#ffffff, #22324d) 0%, light-dark(#eceff3, #14213a) 62%, light-dark(#dadfe6, #0e1a2b) 100%);
+}
+@utility studio-night {
+  background: radial-gradient(110% 90% at 50% 10%, #22324d 0%, #14213a 55%, #0e1a2b 100%);
+}
+
+/* Entrada em sequência dos filhos diretos. */
+@utility stagger {
+  & > * { animation: fade-up 0.6s var(--ease-out-soft) both; }
+  & > *:nth-child(2) { animation-delay: 70ms; }
+  & > *:nth-child(3) { animation-delay: 140ms; }
+  & > *:nth-child(4) { animation-delay: 210ms; }
+  & > *:nth-child(5) { animation-delay: 280ms; }
+  & > *:nth-child(n + 6) { animation-delay: 340ms; }
+}
+
+/* Transição entre telas (React <ViewTransition default="page">). */
+::view-transition-old(.page) { animation: 140ms ease-in both vt-out; }
+::view-transition-new(.page) { animation: 340ms var(--ease-out-soft) both vt-in; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(12px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  :root { color-scheme: light; }
+  body { background: white; }
+}
+
+@keyframes bar-rise { from { transform: scaleY(0); } }
+@keyframes bar-grow { from { transform: scaleX(0); } }
+@keyframes drawer-in { from { transform: translateX(-100%); } }
+@keyframes road-car { from { opacity: 0; transform: translateX(-140px); } }
+::view-transition-group(.morph) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }

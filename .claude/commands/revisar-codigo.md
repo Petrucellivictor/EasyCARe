@@ -2,8 +2,8 @@
 
 Aplica o checklist do `.claude/agents/review.agent.md`:
 
-1. Segue o Style Guide (React/TypeScript) descrito em `docs/03-arquitetura/`?
-2. UI segue `docs/04-ui-ux/design-system.md`?
+1. Segue o Style Guide (React/TypeScript) descrito em `docs/legado/03-arquitetura/`?
+2. UI segue `docs/legado/04-ui-ux/design-system.md`?
 3. Zero uso de `any`?
 4. Estados de loading/vazio/erro/sucesso cobertos?
 5. Nenhuma funcionalidade existente foi quebrada?

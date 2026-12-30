@@ -6,7 +6,7 @@
 - **Constraint vs. regra de aplicação:** o banco garante integridade estrutural; regras mais complexas (ex: "orçamento só decidido uma vez") vivem no service.
 
 ## Padrões
-- Toda entidade principal (`vehicles`, `repair_shops`, `quotes`, `service_orders`) documentada em `docs/06-banco-de-dados/` com diagrama Mermaid atualizado.
+- Toda entidade principal (`vehicles`, `repair_shops`, `quotes`, `service_orders`) documentada em `docs/legado/06-banco-de-dados/` com diagrama Mermaid atualizado.
 - Relacionamentos sempre via FK explícita.
 
 ## Regras
@@ -40,7 +40,7 @@ CREATE INDEX idx_service_orders_shop_scheduled ON service_orders(shop_id, schedu
 ## Boas Práticas
 - Nomear FK sempre como `<entidade_singular>_id`.
 - Documentar colunas sensíveis com comentário explícito.
-- Revisar `docs/06-banco-de-dados/` a cada migration.
+- Revisar `docs/legado/06-banco-de-dados/` a cada migration.
 
 ## Checklist de Validação
 - [ ] Tabela nova tem `id`, `created_at`, `updated_at`, `deleted_at` quando aplicável?

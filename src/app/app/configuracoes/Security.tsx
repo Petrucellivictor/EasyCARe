@@ -1,0 +1,99 @@
+"use client";
+import { useEffect, useState } from "react";
+import { createBrowserSupabase } from "@/lib/supabase/browser";
+import { Button } from "@/components/ui/primitives";
+import { Input } from "@/components/ui/form";
+
+type Factor = { id: string; status: string; friendly_name?: string };
+
+/** MFA via TOTP (Google Authenticator, 1Password, Authy...). */
+export function MfaSection() {
+  const supabase = createBrowserSupabase();
+  const [factors, setFactors] = useState<Factor[]>([]);
+  const [enroll, setEnroll] = useState<{ id: string; qr: string; secret: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function load() {
+    const { data } = await supabase.auth.mfa.listFactors();
+    setFactors((data?.totp ?? []) as Factor[]);
+  }
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.mfa.listFactors().then(({ data }) => { if (alive) setFactors((data?.totp ?? []) as Factor[]); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function start() {
+    setMsg(null);
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `EasyCARe ${new Date().toLocaleDateString("pt-BR")}` });
+    if (error || !data) return setMsg("Não foi possível iniciar. Verifique se o MFA está habilitado no projeto Supabase.");
+    setEnroll({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
+  }
+  async function verify() {
+    if (!enroll) return;
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: enroll.id, code });
+    if (error) return setMsg("Código inválido. Tente novamente.");
+    setEnroll(null); setCode(""); setMsg("Verificação em duas etapas ativada."); void load();
+  }
+  async function remove(id: string) {
+    const { error } = await supabase.auth.mfa.unenroll({ factorId: id });
+    setMsg(error ? "Para remover, entre novamente usando o código do autenticador." : "Autenticador removido."); void load();
+  }
+
+  const verified = factors.filter((f) => f.status === "verified");
+  return (
+    <div className="space-y-3 text-sm">
+      {verified.length > 0 ? (
+        <ul className="space-y-2">{verified.map((f) => (
+          <li key={f.id} className="flex items-center justify-between rounded-xl bg-green-50 px-3 py-2 text-green-900"><span>✓ {f.friendly_name ?? "Autenticador"}</span>
+            <button onClick={() => remove(f.id)} className="text-xs underline">Remover</button></li>
+        ))}</ul>
+      ) : !enroll && <Button variant="secondary" onClick={start}>Ativar verificação em duas etapas</Button>}
+      {enroll && (
+        <div className="space-y-3 rounded-xl bg-slate-50 p-4">
+          <p>Escaneie o QR code no seu aplicativo autenticador e digite o código gerado.</p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- SVG data URL gerado pelo Supabase */}
+          <img src={enroll.qr} alt="QR code para o autenticador" className="size-40 rounded-lg bg-panel p-2" />
+          <p className="num text-xs break-all text-slate-500">Chave manual: {enroll.secret}</p>
+          <div className="flex gap-2"><Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={6} placeholder="000000" className="num max-w-36" aria-label="Código" /><Button onClick={verify}>Confirmar</Button></div>
+        </div>
+      )}
+      {msg && <p role="status" className="text-slate-700">{msg}</p>}
+    </div>
+  );
+}
+
+function urlBase64ToUint8Array(base64: string) {
+  const padding = "=".repeat((4 - (base64.length % 4)) % 4);
+  const raw = atob((base64 + padding).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+
+/** Inscrição deste navegador para Web Push. */
+export function PushSection({ vapidKey }: { vapidKey: string | null }) {
+  const [state, setState] = useState<"idle" | "on" | "denied" | "unsupported" | "error">(() =>
+    typeof window !== "undefined" && !("PushManager" in window) ? "unsupported" : "idle");
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.getRegistration("/sw.js").then(async (reg) => { if (await reg?.pushManager.getSubscription()) setState("on"); });
+  }, []);
+  if (!vapidKey) return <p className="text-sm text-slate-500">Notificações push ainda não foram configuradas na plataforma (chaves VAPID).</p>;
+  if (state === "unsupported") return <p className="text-sm text-slate-500">Este navegador não suporta notificações push.</p>;
+  async function subscribe() {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") return setState("denied");
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidKey!) });
+      const res = await fetch("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub) });
+      setState(res.ok ? "on" : "error");
+    } catch { setState("error"); }
+  }
+  return state === "on" ? <p className="text-sm text-green-800">✓ Este dispositivo recebe notificações push.</p> : (
+    <div className="space-y-2"><Button variant="secondary" onClick={subscribe}>Ativar push neste dispositivo</Button>
+      {state === "denied" && <p className="text-xs text-slate-600">Permissão negada no navegador.</p>}
+      {state === "error" && <p className="text-xs text-red-700">Não foi possível ativar.</p>}</div>
+  );
+}

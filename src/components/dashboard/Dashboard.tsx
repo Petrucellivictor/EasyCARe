@@ -1,0 +1,206 @@
+/** Tela inicial do proprietário. Recebe os dados já carregados (a página busca no Supabase). */
+import Link from "next/link";
+import { CalendarClock, ClipboardCheck, Plus, Wrench, Gauge, Wallet, ScrollText, FileText, MapPin, ChevronRight } from "lucide-react";
+import { nextDue, type VehicleWithStatus } from "@/lib/queries";
+import { Card, LinkButton, Notice } from "@/components/ui/primitives";
+import { StatusBadge, StatusLegend } from "@/components/maintenance/status";
+import { StatusLight } from "@/components/maintenance/StatusLight";
+import { MaintenanceRoad } from "@/components/maintenance/MaintenanceRoad";
+import { STATUS_SEVERITY } from "@/lib/maintenance/engine";
+import { VehicleCard } from "@/components/vehicle/VehicleCard";
+import { Silhouette } from "@/components/vehicle/Silhouette";
+import { Welcome } from "./Welcome";
+import { STATUS_STYLE } from "@/lib/labels";
+import { deadlineStatus } from "@/lib/deadlines";
+import { formatBRL, formatDate, formatKm, relativeDays, todayIso, vehicleLabel } from "@/lib/format";
+
+export interface DashboardDeadline { id: string; title: string; due_on: string; vehicle_id: string; vehicleName: string }
+
+export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, canAddVehicle, deadlines = [] }: {
+  senha: boolean; firstName?: string; vehicles: VehicleWithStatus[]; awaiting: number; monthSpend: number; canAddVehicle: boolean; deadlines?: DashboardDeadline[];
+}) {
+  const todayStr = todayIso();
+  const all = vehicles.flatMap((v) => v.schedules.filter((s) => s.is_enabled).map((s) => ({ ...s, vehicle: v })));
+  const count = (st: string[]) => all.filter((s) => st.includes(s.status)).length;
+  const next = nextDue(all);
+  const nextVehicle = next ? all.find((s) => s === next)?.vehicle : null;
+  const attention = all.filter((s) => ["overdue", "urgent", "soon"].includes(s.status))
+    .sort((a, b) => (a.remaining_days ?? 9999) - (b.remaining_days ?? 9999)).slice(0, 8);
+  const attnCount = count(["overdue", "urgent", "soon"]);
+  const focus = [...vehicles].sort((a, b) => STATUS_SEVERITY[b.worst] - STATUS_SEVERITY[a.worst])[0];
+  const stops = (focus?.schedules ?? [])
+    .filter((s) => s.is_enabled && s.due_km != null && ["ok", "scheduled", "soon", "urgent", "overdue"].includes(s.status))
+    .map((s) => ({ key: s.catalog_id, name: s.maintenance_catalog.name, dueKm: s.due_km as number, status: s.status }));
+  const hero = nextVehicle ?? focus;
+  const heroNext = next && nextVehicle ? next : null;
+  const windowPct = heroNext?.remaining_days != null ? Math.max(4, Math.min(100, Math.round(((30 - heroNext.remaining_days) / 30) * 100))) : null;
+  const today = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(new Date(`${todayIso()}T12:00:00`));
+  const quick = [
+    hero
+      ? { href: `/app/veiculos/${hero.id}/checklist`, label: "Checklist", hint: "Antes de pegar a estrada", icon: ClipboardCheck }
+      : { href: "/app/historico", label: "Histórico", hint: "Serviços registrados", icon: ScrollText },
+    { href: "/app/manutencoes", label: "Manutenções", hint: attnCount ? `${attnCount} pedem atenção` : "Plano em dia", icon: Wrench, warn: attnCount > 0 },
+    { href: "/app/agendamentos", label: "Orçamentos e OS", hint: awaiting ? `${awaiting} aguardando você` : "Nada aguardando", icon: FileText, warn: awaiting > 0 },
+    { href: "/app/oficinas", label: "Oficinas", hint: "Encontrar e agendar", icon: MapPin },
+  ];
+  const lights = [
+    { label: "Em dia", n: count(["ok", "scheduled"]), cls: "bg-status-ok" },
+    { label: "Próximas", n: count(["soon", "urgent"]), cls: "bg-status-soon" },
+    { label: "Vencidas", n: count(["overdue"]), cls: "bg-status-overdue" },
+  ];
+
+  return (
+    <>
+      {senha && <div className="mb-4"><Notice tone="success">Senha atualizada com sucesso.</Notice></div>}
+      <header className="mb-6 flex animate-fade-up flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-slate-500 first-letter:uppercase">{today}</p>
+          <h1 className="mt-0.5 text-[30px] leading-tight font-extrabold tracking-[-0.025em] sm:text-[36px]">{firstName ? `Olá, ${firstName}` : "Sua garagem"}</h1>
+          {vehicles.length > 0 && (
+            <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${attnCount ? "bg-accent-50 text-accent-700" : "bg-status-ok/12 text-status-ok-ink"}`}>
+              <span aria-hidden className={`size-2 rounded-full ${attnCount ? "bg-accent-500" : "bg-status-ok"}`} />
+              {attnCount === 0 ? "Nada pede atenção agora" : `${attnCount} ${attnCount === 1 ? "item pede" : "itens pedem"} atenção`}
+            </span>
+          )}
+        </div>
+        {vehicles.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <LinkButton href={vehicles.length === 1 ? `/app/veiculos/${vehicles[0].id}?aba=visao#km` : "/app/garagem"} variant="secondary"><Gauge className="size-4" /> Atualizar km</LinkButton>
+            <LinkButton href={vehicles.length === 1 ? `/app/veiculos/${vehicles[0].id}/registrar` : "/app/manutencoes"}><Plus className="size-4" /> Novo registro</LinkButton>
+          </div>
+        )}
+      </header>
+
+      {vehicles.length === 0 ? (
+        <Welcome canAddVehicle={canAddVehicle} />
+      ) : (
+        <div className="stagger space-y-5">
+          {hero && (
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+              <Link href={`/app/veiculos/${hero.id}`} className="group relative flex flex-col overflow-hidden rounded-[22px] bg-brand-950 p-5 pb-0 text-white ring-1 ring-white/[0.06] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-28px_rgba(14,26,43,.8)] sm:p-6 sm:pb-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#9fb0c8]">{hero === nextVehicle ? "Próxima manutenção" : "Seu veículo"}</p>
+                    <h2 className="truncate text-xl font-extrabold">{hero.make_name} {hero.model_name}{hero.model_year ? ` ${hero.model_year}` : ""}</h2>
+                    <p className="num mt-0.5 text-xs text-[#c8d3e3]">{[hero.plate, hero.current_km != null ? formatKm(hero.current_km) : null].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-brand-950"><span aria-hidden className={`size-2 rounded-full ${STATUS_STYLE[hero.worst].dot}`} />{STATUS_STYLE[hero.worst].short}</span>
+                </div>
+                {heroNext ? (
+                  <div className="mt-4 rounded-[14px] border border-white/10 bg-white/[0.06] p-3">
+                    <div className="flex items-center justify-between gap-3 text-sm"><b className="truncate">{heroNext.maintenance_catalog.name}</b>
+                      <span className="num shrink-0 text-[#2ec4b6]">{heroNext.remaining_km != null && heroNext.due_by === "km" ? `em ${formatKm(heroNext.remaining_km)}` : relativeDays(heroNext.remaining_days)}</span></div>
+                    {windowPct != null && (
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.12]" role="img" aria-label={`Prevista para ${formatDate(heroNext.estimated_due_date)}`}>
+                        <div className="h-full origin-left animate-[bar-grow_1s_var(--ease-out-soft)_both] rounded-full bg-gradient-to-r from-[#2ec4b6] to-[#7cc4f5]" style={{ width: `${windowPct}%` }} />
+                      </div>
+                    )}
+                    <p className="mt-1.5 text-xs text-[#9fb0c8]">Previsão: <span className="num">{formatDate(heroNext.estimated_due_date)}</span> · por {heroNext.due_by === "km" ? "quilometragem" : "tempo"}, o que vier primeiro</p>
+                  </div>
+                ) : <p className="mt-4 text-sm text-[#9fb0c8]">Configure o plano de manutenção para ver a próxima parada.</p>}
+                <div className="relative mx-[-20px] mt-auto flex h-32 shrink-0 items-end pt-2 justify-center bg-[radial-gradient(60%_80%_at_50%_100%,rgba(46,196,182,.2),transparent)] sm:mx-[-24px]">
+                  {hero.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- URL assinada temporária
+                    <img src={hero.photoUrl} alt="" className="h-28 w-[80%] rounded-t-[16px] object-cover" />
+                  ) : <Silhouette type={hero.vehicle_type} tone="night" className="w-[78%] max-w-[340px] transition duration-500 ease-out-soft group-hover:translate-x-1" />}
+                </div>
+              </Link>
+              <div>
+                <h2 className="mb-3 text-lg font-extrabold">Acesso rápido</h2>
+                <div className="grid grid-cols-2 gap-3">
+                  {quick.map(({ href, label, hint, icon: Icon, warn }) => (
+                    <Link key={href} href={href} className="card card-hover block p-4">
+                      <span className={`grid size-11 place-items-center rounded-[14px] ${warn ? "bg-accent-50 text-accent-700" : "bg-slate-100 text-ink"}`}><Icon className="size-5" aria-hidden /></span>
+                      <span className="mt-3 block font-bold">{label}</span>
+                      <span className={`block text-xs ${warn ? "font-bold text-accent-700" : "text-slate-500"}`}>{hint}</span>
+                    </Link>
+                  ))}
+                </div>
+                <Card className="mt-3 flex items-center gap-4 p-4">
+                  <span className="grid size-11 place-items-center rounded-[14px] bg-slate-100 text-ink"><Wallet className="size-5" aria-hidden /></span>
+                  <div className="min-w-0 flex-1"><div className="text-xs text-slate-500">Gastos do mês · manutenção e combustível</div><div className="num text-lg font-semibold">{formatBRL(monthSpend)}</div></div>
+                  <Link href="/app/relatorios" className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-brand-700">Relatórios <ChevronRight className="size-4" aria-hidden /></Link>
+                </Card>
+              </div>
+            </div>
+          )}
+          {focus && (
+            <Card className="p-5 sm:p-6">
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                <h2 className="text-lg font-extrabold">Próximas paradas do {focus.make_name} {focus.model_name}</h2>
+                {focus.weekly_km_avg ? (
+                  <span className="text-sm text-slate-500">Faixa clara: próximos 30 dias, cerca de <span className="num">{Math.round((focus.weekly_km_avg / 7) * 30).toLocaleString("pt-BR")}</span> km no seu ritmo</span>
+                ) : <span className="text-sm text-slate-500">Informe a km com frequência para estimarmos seu ritmo.</span>}
+              </div>
+              {focus.current_km != null && stops.length > 0 ? (
+                <MaintenanceRoad currentKm={focus.current_km} weeklyKm={focus.weekly_km_avg} stops={stops} />
+              ) : (
+                <p className="py-8 text-sm text-slate-500">Sem paradas por quilometragem ainda. Configure os intervalos em km no <Link href={`/app/veiculos/${focus.id}?aba=manutencoes`} className="font-medium text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">plano de manutenção</Link>.</p>
+              )}
+            </Card>
+          )}
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <Card className="p-5 sm:p-6">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-extrabold">Precisa de atenção</h2><StatusLegend /></div>
+              {attention.length === 0 ? (
+                <p className="py-8 text-center text-sm text-slate-500">Nada pendente nos próximos 30 dias.</p>
+              ) : (
+                <ul className="-mx-2">
+                  {attention.map((s) => (
+                    <li key={`${s.vehicle.id}-${s.catalog_id}`}>
+                      <Link href={`/app/veiculos/${s.vehicle.id}?aba=manutencoes`} className="flex items-center gap-3 rounded-[14px] px-2 py-2.5 transition-colors hover:bg-slate-50">
+                        <StatusLight status={s.status} system={s.maintenance_catalog.system} />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[15px] font-semibold">{s.maintenance_catalog.name}</div>
+                          <div className="truncate text-sm text-slate-500">{vehicleLabel(s.vehicle)} · <span className="num">{formatDate(s.estimated_due_date)} ({relativeDays(s.remaining_days)})</span></div>
+                        </div>
+                        <StatusBadge status={s.status} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+            <div className="space-y-5">
+              <Card className="p-5">
+                <div className="mb-2 flex items-center justify-between gap-3"><h2 className="text-lg font-extrabold">Prazos e documentos</h2><CalendarClock className="size-5 text-slate-400" aria-hidden /></div>
+                {deadlines.length === 0 ? (
+                  <p className="text-sm text-slate-500">Cadastre licenciamento, IPVA e seguro na aba <b>Prazos</b> de cada veículo para receber avisos.</p>
+                ) : (
+                  <ul className="-mx-2">
+                    {deadlines.slice(0, 4).map((d) => {
+                      const { status, days } = deadlineStatus(d.due_on, todayStr);
+                      return (
+                        <li key={d.id}>
+                          <Link href={`/app/veiculos/${d.vehicle_id}?aba=prazos`} className="flex min-h-11 items-center gap-3 rounded-[12px] px-2 py-2 hover:bg-slate-50">
+                            <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${STATUS_STYLE[status].dot}`} />
+                            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{d.title}</span><span className="block truncate text-xs text-slate-500">{d.vehicleName}</span></span>
+                            <span className={`num shrink-0 text-xs font-semibold ${STATUS_STYLE[status].text}`} title={formatDate(d.due_on)}>{relativeDays(days)}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </Card>
+              <Card className="grid grid-cols-3 divide-x divide-slate-200 py-4">
+                {lights.map((l) => (
+                  <div key={l.label} className="px-3 text-center">
+                    <div className="num text-[26px] leading-none font-semibold">{l.n}</div>
+                    <div className="mt-2 inline-flex items-center gap-1.5 text-xs text-slate-500"><span className={`size-2 rounded-full ${l.cls}`} aria-hidden />{l.label}</div>
+                  </div>
+                ))}
+              </Card>
+            </div>
+          </div>
+
+          <div>
+            <h2 className="mt-5 mb-4 text-lg font-extrabold">Seus veículos</h2>
+            <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{vehicles.map((v) => <VehicleCard key={v.id} v={v} />)}</div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

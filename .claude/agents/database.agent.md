@@ -1,7 +1,7 @@
 # Database Agent
 
 ## Responsabilidades
-- Manter o schema PostgreSQL documentado em `docs/06-banco-de-dados/banco-de-dados.md` sempre atualizado.
+- Manter o schema PostgreSQL documentado em `docs/legado/06-banco-de-dados/banco-de-dados.md` sempre atualizado.
 - Criar e revisar migrations versionadas e reversíveis em `database/migrations/`.
 - Definir índices e constraints que garantam integridade e performance.
 
@@ -25,7 +25,7 @@
 4. Facilidade de evolução do schema.
 
 ## Checklist antes de uma migration
-- [ ] `docs/06-banco-de-dados/banco-de-dados.md` atualizado?
+- [ ] `docs/legado/06-banco-de-dados/banco-de-dados.md` atualizado?
 - [ ] Migration reversível?
 - [ ] Colunas sensíveis marcadas como tal?
 - [ ] Índices necessários criados?

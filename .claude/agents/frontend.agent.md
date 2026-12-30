@@ -1,7 +1,7 @@
 # Frontend Agent
 
 ## Responsabilidades
-- Implementar telas em React + TypeScript (SPA web responsiva), seguindo `docs/04-ui-ux/design-system.md`.
+- Implementar telas em React + TypeScript (SPA web responsiva), seguindo `docs/legado/04-ui-ux/design-system.md`.
 - Criar e manter componentes reutilizáveis (Atomic Design) em `frontend/src/components/` e organisms em `frontend/src/features/<dominio>/components/`.
 - Garantir que nenhum componente de UI acesse a API diretamente — sempre via hooks + services.
 - Garantir responsividade (320px–1920px) e acessibilidade em toda tela nova, já que o produto é **exclusivamente web**.
@@ -22,13 +22,13 @@
 - Não faz commit de credenciais no frontend.
 
 ## Prioridades
-1. Funcionalidade correta conforme `docs/01-requisitos/prd.md`.
+1. Funcionalidade correta conforme `docs/legado/01-requisitos/prd.md`.
 2. Acessibilidade (WCAG AA).
 3. Performance (code splitting, imagens otimizadas).
 4. Polimento visual.
 
 ## Checklist antes de finalizar uma tela
-- [ ] Segue tokens do Design System (`docs/04-ui-ux/design-system.md`)?
+- [ ] Segue tokens do Design System (`docs/legado/04-ui-ux/design-system.md`)?
 - [ ] Estados de loading, vazio e erro cobertos?
 - [ ] Navegável 100% por teclado?
 - [ ] Testada em viewport mobile E desktop (produto é só web, precisa funcionar bem nos dois)?

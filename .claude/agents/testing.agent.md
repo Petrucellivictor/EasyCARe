@@ -1,3 +1,5 @@
+> **Atualização 08/12/2026 (DT-006):** a stack agora é Next.js 16 (Server Actions/Route Handlers) + Supabase (Auth com MFA, PostgreSQL com RLS). Referências a Express e JWT próprio abaixo são históricas.
+
 # Testing Agent
 
 ## Responsabilidades
