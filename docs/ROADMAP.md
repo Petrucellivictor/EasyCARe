@@ -84,6 +84,5 @@ Visual "Marinho e verde-água" (DT-012): azul-marinho, azul-claro, verde-água e
 
 ## Próximos passos ⏳
 - Configurar Supabase na nuvem, preços e credenciais (ver `docs/SETUP.md`).
-- Envio de arquivos direto ao Storage por URL assinada, se a hospedagem limitar o tamanho do envio.
 - Conferir Asaas e IA nos serviços reais. Definir com o jurídico os prazos de guarda de dados.
 - Cancelamento agendado para o fim do período pago. Ilustrações de picape e van.

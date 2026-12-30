@@ -20,6 +20,6 @@ Supabase na nuvem, modelos de e-mail, primeiro super_admin, preços, credenciais
 
 ## Ressalvas conhecidas
 - Asaas e IA só testados com servidor falso; rastreador real e aparelho real não testados.
-- Hospedagem que limita o tamanho do envio (ex.: Vercel) exige envio direto ao Storage.
+- Arquivos que somam 4 MB ou mais vão direto ao Storage (DT-022). Testado no Supabase local; falta conferir na hospedagem e no Supabase na nuvem.
 - Duas contratações pagas em abas diferentes: a segunda é cancelada, mas o valor precisa de devolução manual (aparece no Admin).
-- Link assinado de arquivo emitido antes da exclusão da conta vale até expirar.
+- Link assinado de arquivo emitido antes da exclusão da conta vale até expirar (60 segundos; fotos de anúncio, 5 minutos).

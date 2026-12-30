@@ -16,7 +16,7 @@ Next.js 16 (App Router) — frontend + backend (Node.js)
 Supabase
    ├─ PostgreSQL 16: dados, RLS, gatilhos de regra de negócio, auditoria
    ├─ Auth: e-mail/senha, verificação de e-mail, recuperação, MFA (TOTP), sessões
-   └─ Storage privado (bucket vehicle-files) com URLs assinadas temporárias
+   └─ Storage privado com URLs assinadas de 60 s; arquivos grandes entram pelo bucket de passagem upload-inbox (DT-022)
    │
    ├─ Job diário (Vercel Cron → /api/cron/maintenance): recalcula previsões e notifica
    ├─ Resend (e-mail) · Web Push (VAPID) · WhatsApp (futuro)
