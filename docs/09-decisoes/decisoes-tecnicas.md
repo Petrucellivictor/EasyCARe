@@ -139,7 +139,7 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 
 ## DT-019 — Correções da auditoria no banco (migration 0500)
 - **Vínculos:** ninguém entra em conta ou oficina sem aceitar um convite com token (hash no banco, 7 dias, só para o e-mail convidado). Oficina: `invite_workshop_employee` / `accept_workshop_invitation` e página `/convite/oficina/[token]`.
-- **Orçamento:** `decide_quote` recebe o total que o cliente viu (pendentes + aprovados - desconto). Se mudou, recusa com `QUOTE_CHANGED`. A decisão guarda a foto dos itens, do desconto e do total.
+- **Orçamento:** `decide_quote` só aceita a decisão sobre o que o cliente viu (ver "Segunda rodada" abaixo). A decisão guarda a foto dos itens, do desconto e do total.
 - **Quilometragem:** teto de 5.000.000 km; salto máximo por leitura de 5.000 km mais 130 km por hora desde a última. São limites contra erro de digitação, não dados técnicos do veículo. Correção (inclusive para baixo) só por `correct_odometer`, com motivo e auditoria, e bloqueada enquanto houver anúncio ativo.
 - **Agendamento:** a oficina confirma só o horário pedido; outro horário vira proposta que o cliente aceita.
 - **Oficina aprovada** que muda nome, razão social ou CNPJ volta para análise. **Anúncio verificado** com título ou foto nova perde o selo e volta para a fila.
@@ -147,3 +147,27 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - **Arquivos:** excluir a linha põe o arquivo na fila `storage_deletions`; a tarefa diária apaga do Storage depois de uma hora, se nada mais o cita.
 - **Exclusão de conta (LGPD):** concluir o pedido chama `anonymize_user`, em uma transação: apaga dados pessoais e acesso e preserva histórico, OS e financeiro sem identificação.
 - **Plano vigente:** as regras internas usam `org_plan_internal`; `org_current_plan` só responde a quem é da conta. Mudança no cálculo do plano vai em `org_plan_internal`.
+
+### Segunda rodada (migration 0700)
+- **Impressão do que foi visto:** `quote_fingerprint` e `checklist_fingerprint` resumem todos os itens, preços, textos e fotos. A página busca `service_order_fingerprints` antes do conteúdo e devolve o valor na decisão. `decide_quote` e `confirm_checklist` conferem sob a trava e recusam com `QUOTE_CHANGED` ou `CHECKLIST_CHANGED`. Campo novo que o cliente veja no orçamento ou no checklist entra nessas funções. As duas mudaram de parâmetros: banco e aplicação são publicados juntos.
+- **Quem confirma o checklist:** quem registra no veículo (inclusive motorista). Quem só visualiza, não.
+- **Conta excluída:** `mfa_ok()` também exige conta ativa, então um token emitido antes da exclusão não lê nem escreve em tabela nenhuma.
+- **`easycare.anonymize`:** os gatilhos só aceitam o desvio com `anonymizing()`, que exige a configuração ligada e um papel que não seja `authenticated` nem `anon`. Gatilho novo que bloqueie alteração usa essa função.
+- **Arquivos:** arquivo citado por um registro não pode ser regravado nem apagado direto no Storage. Documento e anexo: o registro vem antes, e o envio é da mesma pessoa, em até uma hora, com o tamanho declarado. A cota soma o tamanho real. Foto de anúncio: o arquivo vem antes do registro. URL de envio assinada e envio em partes ficam recusados para usuários.
+- **Avaliação:** quem trabalha ou já trabalhou na oficina não a avalia (`workshop_former_employees`).
+- **Convites de conta** valem no máximo 7 dias. **`vehicle_org`** só responde a quem é da conta; regras internas usam `vehicle_org_internal`.
+- **Quilometragem corrigida:** o histórico compartilhado mostra data e valores de cada correção. Viagem encerrada antes da correção não soma de novo.
+
+**O que fica depois da exclusão da conta, e por quê**
+| Fica | Motivo |
+|---|---|
+| Pagamentos, assinaturas e valores das ordens de serviço | Registro contábil e fiscal |
+| Histórico técnico do veículo (datas, km, itens, peças, valores), sem placa, chassi, RENAVAM nem textos do titular | Regra 6: histórico não é apagado. Sem vínculo com a pessoa |
+| Nota da avaliação, sem o comentário | Mantém a média da oficina correta |
+| Diagnóstico, checklist e mensagens escritos pela oficina | São registros da oficina sobre o serviço dela. Podem citar a pessoa se a oficina escreveu o nome |
+| Nome da oficina do titular gravado no histórico dos clientes dela | O cliente precisa dele para garantia |
+| Registros feitos pelo titular em contas de outras pessoas ou em conta transferida | Pertencem a essas contas. O autor aparece como "Conta excluída" |
+| Pedido de exclusão com a resposta enviada, sem o texto do titular | Prova de atendimento do pedido |
+| Trilha de auditoria (ação, data, ids), sem textos | Segurança e apuração de fraude |
+
+Prazo de guarda de cada item ainda depende de definição jurídica.
