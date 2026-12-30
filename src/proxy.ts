@@ -1,10 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
+/** O redirecionamento leva junto os cookies da sessão que acabou de ser renovada. */
+function keepCookies(from: NextResponse, to: NextResponse) {
+  for (const c of from.cookies.getAll()) to.cookies.set(c);
+  return to;
+}
+
 /**
  * Renova a sessão do Supabase a cada navegação e faz o redirecionamento
  * otimista de rotas protegidas. A autorização real acontece no servidor
- * (getUser + RLS), não aqui.
+ * (getContext + RLS), não aqui.
  */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -31,8 +37,19 @@ export async function proxy(request: NextRequest) {
   if (isProtected && !data?.claims) {
     const login = request.nextUrl.clone();
     login.pathname = "/entrar";
-    login.search = `?next=${encodeURIComponent(request.nextUrl.pathname)}`;
-    return NextResponse.redirect(login);
+    login.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
+    return keepCookies(response, NextResponse.redirect(login));
+  }
+  // Duas etapas pendentes: primeira camada, pelo cookie. getContext e o RLS conferem de novo.
+  // Só na navegação: em envios de formulário, quem redireciona é a própria ação.
+  if (isProtected && (request.method === "GET" || request.method === "HEAD")) {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      const mfa = request.nextUrl.clone();
+      mfa.pathname = "/entrar/mfa";
+      mfa.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
+      return keepCookies(response, NextResponse.redirect(mfa));
+    }
   }
   return response;
 }

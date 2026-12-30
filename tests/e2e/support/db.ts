@@ -1,7 +1,9 @@
+import { execFileSync } from "node:child_process";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from "@playwright/test";
 import { required } from "./env";
+import { totp } from "./totp";
 
 export const PASSWORD = "Teste-e2e-2026";
 export type StaffRole = "support" | "moderator" | "finance" | "admin" | "super_admin";
@@ -67,6 +69,23 @@ export async function clientFor(user: Pick<TestUser, "email">, password = PASSWO
   return c;
 }
 
+const staffSecrets = new Map<string, string>();
+/** A equipe da plataforma só trabalha com duas etapas: ativa o autenticador e confirma o código, como na tela. */
+async function staffSecondStep(c: SupabaseClient, email: string) {
+  const { data: auth } = await c.auth.getUser();
+  const profile = await must(admin().from("profiles").select("platform_role").eq("id", auth.user!.id).single<{ platform_role: string }>());
+  if (profile.platform_role === "user") return;
+  let factorId = auth.user!.factors?.find((f) => f.status === "verified")?.id;
+  if (!factorId) {
+    const { data, error } = await c.auth.mfa.enroll({ factorType: "totp" });
+    if (error) throw error;
+    factorId = data.id;
+    staffSecrets.set(email, data.totp.secret);
+  }
+  const { error } = await c.auth.mfa.challengeAndVerify({ factorId, code: totp(staffSecrets.get(email)!) });
+  if (error) throw error;
+}
+
 /** Contexto do navegador já autenticado, com os mesmos cookies que o app grava no login. */
 export async function login(browser: Browser, user: Pick<TestUser, "email">, options: BrowserContextOptions = {}): Promise<{ context: BrowserContext; page: Page }> {
   const jar = new Map<string, string>();
@@ -75,9 +94,17 @@ export async function login(browser: Browser, user: Pick<TestUser, "email">, opt
   });
   const { error } = await c.auth.signInWithPassword({ email: user.email, password: PASSWORD });
   if (error) throw error;
+  await staffSecondStep(c, user.email);
   const context = await browser.newContext(options);
   await context.addCookies([...jar].map(([name, value]) => ({ name, value, url: required("NEXT_PUBLIC_APP_URL"), sameSite: "Lax" as const })));
   return { context, page: await context.newPage() };
+}
+
+/** Faz as sessões da pessoa parecerem abertas há dois dias (não há API para isso). */
+export function ageSessions(userId: string) {
+  if (!/^[0-9a-f-]{36}$/.test(userId)) throw new Error("Usuário inválido.");
+  execFileSync("psql", [process.env.E2E_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres", "-v", "ON_ERROR_STOP=1", "-qc",
+    `update auth.sessions set created_at = created_at - interval '2 days' where user_id = '${userId}'`]);
 }
 
 export interface VehicleSeed { vehicle_type?: string; make_name?: string; model_name?: string; plate?: string | null; current_km?: number; weekly_km_avg?: number | null; manufacture_year?: number; model_year?: number }

@@ -11,10 +11,8 @@
 3. Aplique as migrations: `supabase db push` (cria tabelas, RLS, funções, bucket privado, planos e catálogo).
 4. Em **Authentication › Providers › Email**: confirmação de e-mail ligada, senha mínima 10.
 5. Em **Authentication › URL Configuration**: Site URL = URL do app; Redirect URLs inclui `https://SEU-DOMINIO/auth/confirm`.
-6. Em **Authentication › Email Templates**, troque os links para o formato com `token_hash` (recomendado pelo Supabase para SSR):
-   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/app` (confirmação) e
-   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/redefinir-senha` (recuperação).
-7. **MFA**: em Authentication › Multi-Factor, deixe TOTP habilitado.
+6. Em **Authentication › Email Templates**, cole o conteúdo de `supabase/templates/`: `confirmation.html` (Confirm signup), `recovery.html` (Reset password) e `reauthentication.html` (Reauthentication). Os links usam `token_hash` e abrem em qualquer navegador; o modelo padrão só funciona no navegador que fez o cadastro. No ambiente local, o `supabase/config.toml` já aponta para eles (rode `supabase stop` e `supabase start` depois de mudar).
+7. **MFA**: em Authentication › Multi-Factor, deixe TOTP habilitado. Quem tem papel na equipe só abre `/admin` com a verificação em duas etapas ativa; sem ela, o app leva para Configurações, onde se ativa.
 8. **SMTP próprio** (Authentication › SMTP): o SMTP padrão do Supabase tem limites baixos; use o mesmo provedor do e-mail transacional.
 9. Primeiro administrador: após criar sua conta, rode no SQL Editor
    `update public.profiles set platform_role = 'super_admin' where id = (select id from auth.users where email = 'seu@email');`
