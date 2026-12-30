@@ -18,7 +18,7 @@ export function pickedFiles(form: FormData, name: string): File[] {
 }
 
 export function validateFiles(files: File[], opts: { max: number; imagesOnly?: boolean }): string | null {
-  if (files.length > opts.max) return `Envie no máximo ${opts.max} arquivo(s).`;
+  if (files.length > opts.max) return `Envie no máximo ${opts.max} ${opts.max === 1 ? "arquivo" : "arquivos"}.`;
   for (const f of files) {
     const err = validateUpload(f);
     if (err) return err;

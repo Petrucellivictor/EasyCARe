@@ -129,3 +129,14 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - `/app/oficina/solicitacoes` junta o que espera resposta: pedidos de horário, respostas de orçamento com a OS ainda aguardando aprovação e mensagens de clientes não lidas. Ordem: quem espera há mais tempo primeiro; selo de espera (até 4 h, até 24 h, mais de 24 h).
 - Tempo de resposta: mediana, nos últimos 30 dias, entre o pedido e a primeira mudança de status feita pela oficina (`appointment_events`).
 - Mensagens lidas: `mark_conversation_read(os)` marca como lidas apenas as mensagens do outro lado da conversa; é chamada ao abrir o chat. O remetente vê "lida".
+
+## DT-018 — Correções da auditoria no banco (migration 0500)
+- **Vínculos:** ninguém entra em conta ou oficina sem aceitar um convite com token (hash no banco, 7 dias, só para o e-mail convidado). Oficina: `invite_workshop_employee` / `accept_workshop_invitation` e página `/convite/oficina/[token]`.
+- **Orçamento:** `decide_quote` recebe o total que o cliente viu (pendentes + aprovados - desconto). Se mudou, recusa com `QUOTE_CHANGED`. A decisão guarda a foto dos itens, do desconto e do total.
+- **Quilometragem:** teto de 5.000.000 km; salto máximo por leitura de 5.000 km mais 130 km por hora desde a última. São limites contra erro de digitação, não dados técnicos do veículo. Correção (inclusive para baixo) só por `correct_odometer`, com motivo e auditoria, e bloqueada enquanto houver anúncio ativo.
+- **Agendamento:** a oficina confirma só o horário pedido; outro horário vira proposta que o cliente aceita.
+- **Oficina aprovada** que muda nome, razão social ou CNPJ volta para análise. **Anúncio verificado** com título ou foto nova perde o selo e volta para a fila.
+- **Limites por pessoa:** 3 contas gratuitas além da pessoal, 3 oficinas aguardando aprovação e 10 consultas à IA por dia somando as contas.
+- **Arquivos:** excluir a linha põe o arquivo na fila `storage_deletions`; a tarefa diária apaga do Storage depois de uma hora, se nada mais o cita.
+- **Exclusão de conta (LGPD):** concluir o pedido chama `anonymize_user`, em uma transação: apaga dados pessoais e acesso e preserva histórico, OS e financeiro sem identificação.
+- **Plano vigente:** as regras internas usam `org_plan_internal`; `org_current_plan` só responde a quem é da conta. Mudança no cálculo do plano vai em `org_plan_internal`.

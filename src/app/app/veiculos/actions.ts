@@ -133,6 +133,22 @@ export async function addOdometerReading(vehicleId: string, _: ActionState, form
   return { ok: "Quilometragem atualizada e previsões recalculadas." };
 }
 
+/** Correção (para mais ou para menos). O banco confere o papel, exige o motivo e registra na auditoria. */
+export async function correctOdometer(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const ctx = await getContext();
+  const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
+  const raw = String(form.get("km") ?? "").replace(/\./g, "").trim();
+  const km = raw ? Number(raw) : NaN;
+  if (!Number.isInteger(km) || km < 0) return { error: "Informe uma quilometragem válida." };
+  const reason = String(form.get("reason") ?? "").trim();
+  if (reason.length < 5) return { error: "Escreva o motivo (mínimo 5 letras)." };
+  const { error } = await ctx.supabase.rpc("correct_odometer", { p_vehicle: vehicle.id, p_km: km, p_reason: reason.slice(0, 300) });
+  if (error) return { error: dbErrorMessage(error.message) };
+  await safeRecompute(vehicle.id);
+  revalidatePath("/app", "layout");
+  return { ok: "Quilometragem corrigida. A leitura anterior continua no histórico." };
+}
+
 const recordSchema = z.object({
   title: z.string().trim().min(2, "Descreva o serviço.").max(160),
   performed_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),

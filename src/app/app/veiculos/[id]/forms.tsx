@@ -26,6 +26,19 @@ export function OdometerForm({ action, currentKm, weekly }: { action: Act; curre
   );
 }
 
+export function CorrectKmForm({ action, currentKm }: { action: Act; currentKm: number }) {
+  return (
+    <details className="mt-4 border-t border-slate-200 pt-2">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-brand-700">Corrigir quilometragem</summary>
+      <ActionForm action={action} submitLabel="Salvar correção" variant="secondary" pendingText="Recalculando…" className="pt-2">
+        <p className="text-sm text-slate-600">Use quando um número foi digitado errado. A leitura antiga fica guardada, e a correção aparece no histórico com o motivo.</p>
+        <Field label="Quilometragem certa" htmlFor="correct_km" hint={`Hoje: ${currentKm.toLocaleString("pt-BR")} km`} required><Input id="correct_km" name="km" inputMode="numeric" required className="num" /></Field>
+        <Field label="Motivo" htmlFor="correct_reason" required><Input id="correct_reason" name="reason" required minLength={5} maxLength={300} placeholder="Ex.: digitei um zero a mais" /></Field>
+      </ActionForm>
+    </details>
+  );
+}
+
 export function IntervalForm({ action, defaults }: { action: Act; defaults?: { km: number | null; months: number | null; skm: number | null; smonths: number | null; notes: string | null } }) {
   return (
     <ActionForm action={action} submitLabel="Salvar intervalo" variant="secondary">

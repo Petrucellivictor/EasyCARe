@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { canManage, getContext } from "@/lib/auth";
+import { canLog, canManage, getContext } from "@/lib/auth";
 import { dbErrorMessage } from "@/lib/validation";
 import { brasiliaLocalToIso, formatDateTime, vehicleLabel } from "@/lib/format";
 import { notifyUsers, workshopStaff } from "@/lib/notifications/inapp";
@@ -99,7 +99,7 @@ export async function updateMyAppointment(form: FormData) {
   const ctx = await getContext();
   const id = z.uuid().safeParse(form.get("id"));
   const action = form.get("action");
-  if (!id.success || (action !== "cancel" && action !== "accept")) return;
+  if (!id.success || (action !== "cancel" && action !== "accept") || !canLog(ctx.role)) return;
   const { data, error } = await ctx.supabase.from("appointments").update({ status: action === "cancel" ? "canceled" : "confirmed" })
     .eq("id", id.data).eq("org_id", ctx.org.id).select("workshop_id, contact_name, confirmed_start").maybeSingle();
   if (error) redirect("/app/agendamentos?erro=1");
@@ -135,12 +135,15 @@ export async function decideQuote(_: State, form: FormData): Promise<State> {
   const approved = decision.data === "approve" ? form.getAll("approved").map(String).filter((v) => z.uuid().safeParse(v).success) : [];
   if (decision.data === "approve" && approved.length === 0) return { error: "Marque ao menos um item para aprovar, ou use “Recusar orçamento”." };
   const note = String(form.get("note") ?? "").trim() || null;
+  const expected = z.coerce.number().int().min(0).safeParse(form.get("expected_total") || undefined);
+  if (!expected.success) return { error: "Recarregue a página para ver o orçamento atual." };
   const { error } = await ctx.supabase.rpc("decide_quote", {
-    p_so: so.id, p_approved: approved, p_decision: decision.data === "clarify" ? "clarification_requested" : decision.data === "reject" ? "rejected" : "approved_partial", p_note: note,
+    p_so: so.id, p_approved: approved, p_expected_total_cents: expected.data, p_decision: decision.data === "clarify" ? "clarification_requested" : decision.data === "reject" ? "rejected" : "approved_partial", p_note: note,
   });
+  if (error?.message.includes("QUOTE_CHANGED")) revalidatePath(`/app/agendamentos/os/${so.id}`); // mostra o orçamento novo junto com o aviso
   if (error) return { error: dbErrorMessage(error.message) };
   const title = decision.data === "clarify" ? `Cliente pediu esclarecimento na OS ${so.number}` : decision.data === "reject" ? `Orçamento da OS ${so.number} recusado` : `Orçamento da OS ${so.number} aprovado`;
-  await notifyUsers(await workshopStaff(so.workshop_id), { kind: "service_order", title, body: note ?? (decision.data === "approve" ? `${approved.length} item(ns) aprovado(s).` : "Veja os detalhes na OS."), link: `/app/oficina/os/${so.id}` });
+  await notifyUsers(await workshopStaff(so.workshop_id), { kind: "service_order", title, body: note ?? (decision.data === "approve" ? approved.length === 1 ? "1 item aprovado." : `${approved.length} itens aprovados.` : "Veja os detalhes na OS."), link: `/app/oficina/os/${so.id}` });
   revalidatePath(`/app/agendamentos/os/${so.id}`);
   return { ok: decision.data === "clarify" ? "Pergunta enviada à oficina." : "Decisão registrada. A oficina foi avisada." };
 }

@@ -103,6 +103,28 @@ test("exportação LGPD traz as seções novas e só os dados do titular", async
   await context.close();
 });
 
+test("concluir o pedido de exclusão apaga os dados pessoais e o acesso", async ({ browser }) => {
+  const [person, boss] = await Promise.all([createUser("lgpd-sai", { name: "Titular Saindo" }), createUser("lgpd-admin", { staff: "admin" })]);
+  const vehicle = await createVehicle(person);
+  const req = await must((await clientFor(person)).from("data_subject_requests").insert({ user_id: person.id, kind: "deletion", details: "Quero sair" }).select("id").single<{ id: string }>());
+  const { page, context } = await login(browser, boss);
+  await page.goto("/admin/moderacao?aba=lgpd");
+  const form = page.locator("form").filter({ has: page.locator(`input[value="${req.id}"]`) });
+  await form.locator("select[name=status]").selectOption("completed");
+  await form.locator("textarea").fill("Seus dados pessoais foram excluídos.");
+  await form.getByRole("button", { name: "Salvar" }).click();
+  await expect(form.getByText(/Marque a confirmação/)).toBeVisible();
+  await form.locator("select[name=status]").selectOption("completed");
+  await form.locator("textarea").fill("Seus dados pessoais foram excluídos.");
+  await form.getByRole("checkbox").check();
+  await form.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.locator(`input[value="${req.id}"]`)).toHaveCount(0);
+  expect(await must(admin().from("profiles").select("full_name, phone").eq("id", person.id).single())).toEqual({ full_name: "Conta excluída", phone: null });
+  expect(await must(admin().from("vehicles").select("plate").eq("id", vehicle).single())).toEqual({ plate: null });
+  await expect(clientFor(person)).rejects.toThrow();
+  await context.close();
+});
+
 test("quem sai ou é removido da conta perde o acesso na hora", async ({ browser }) => {
   const [owner, member] = await Promise.all([createUser("remove-dono"), createUser("removido")]);
   const org = await company(owner, "Empresa Remove");

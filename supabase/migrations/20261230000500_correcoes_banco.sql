@@ -189,11 +189,11 @@ alter table public.vehicle_odometer_readings
   add column if not exists is_correction boolean not null default false,
   add column if not exists previous_km int;
 
--- Salto aceito numa leitura: 2.000 km de folga mais 130 km por hora desde a última.
+-- Salto aceito numa leitura: 5.000 km de folga mais 130 km por hora desde a última.
 -- Acima disso o dono usa correct_odometer, com motivo.
 create or replace function public.km_plausible(p_current int, p_since timestamptz, p_new int) returns boolean
 language sql stable set search_path = '' as $$
-  select p_new - p_current <= 2000 + greatest(extract(epoch from (now() - p_since)) / 3600.0, 0) * 130;
+  select p_new - p_current <= 5000 + greatest(extract(epoch from (now() - p_since)) / 3600.0, 0) * 130;
 $$;
 
 create or replace function public.last_km_correction(p_vehicle uuid) returns bigint
@@ -842,15 +842,14 @@ create trigger trg_file_path before insert or update of storage_path on public.v
 drop trigger if exists trg_file_path on public.maintenance_attachments;
 create trigger trg_file_path before insert or update of storage_path on public.maintenance_attachments for each row execute function public.tg_vehicle_file_path();
 
--- Versão interna, sem checagem de vínculo (ver B1).
-create or replace function public.org_plan_internal(p_org uuid) returns public.subscription_plans
-language sql stable security definer set search_path = '' as $$
-  select p.* from public.subscription_plans p
-  where p.id = coalesce(
-    (select s.plan_id from public.subscriptions s
-      where s.org_id = p_org and s.status in ('trialing','active','past_due') limit 1),
-    (select f.id from public.subscription_plans f where f.code = 'free'));
-$$;
+-- Versão interna, sem checagem de vínculo (ver B1): é o cálculo de plano vigente
+-- neste banco, com outro nome. Assim a regra de carência, se já existir, vai junto.
+do $$
+declare v_def text := pg_get_functiondef('public.org_current_plan(uuid)'::regprocedure);
+begin
+  if v_def like '%org_plan_internal%' then return; end if; -- já convertida
+  execute replace(v_def, 'FUNCTION public.org_current_plan(', 'FUNCTION public.org_plan_internal(');
+end $$;
 
 -- Conta o maior entre o tamanho declarado e o do arquivo guardado. to_jsonb tolera a ausência da coluna metadata.
 create or replace function public.org_storage_used_bytes(p_org uuid) returns bigint

@@ -35,6 +35,7 @@ export default async function WorkshopProfilePage() {
         <div className="space-y-6">
           <Card id="dados" className="scroll-mt-24 p-5 sm:p-6">
             <h2 className="mb-4 text-lg font-bold">Dados e contato</h2>
+            {manage && w.workshop.status === "approved" && <div className="mb-4"><Notice tone="info">Mudar o nome, a razão social ou o CNPJ manda a oficina de volta para análise. Os outros dados podem mudar a qualquer momento.</Notice></div>}
             <KeepForm action={updateWorkshop} submitLabel="Salvar dados" submitDisabled={!manage}>
               <fieldset disabled={!manage} className="min-w-0 space-y-4"><WorkshopFields w={w.workshop} /></fieldset>
             </KeepForm>

@@ -13,7 +13,7 @@ import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "@/components/w
 import { signWorkshopFiles } from "@/lib/workshop-files";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
-import { formatDate, formatDateTime, formatKm, formatPlate, todayIso, vehicleLabel } from "@/lib/format";
+import { formatBRL, formatDate, formatDateTime, formatKm, itemTotalCents, formatPlate, todayIso, vehicleLabel } from "@/lib/format";
 import type { QuoteDecision, ServiceOrderItem, ServiceOrderStatus } from "@/lib/types";
 import { decideQuote, submitReview } from "../../actions";
 
@@ -48,6 +48,8 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   ]);
   const itemList = (items ?? []) as ServiceOrderItem[];
   const pending = itemList.filter((i) => i.approval_status === "pending");
+  // Total que o banco confere antes de gravar a decisão: itens ainda não recusados menos o desconto.
+  const quoteTotal = Math.max(0, itemList.filter((i) => i.approval_status !== "rejected").reduce((t, i) => t + itemTotalCents(i), 0) - so.discount_cents);
   const memberRole = ctx.memberships.find((m) => m.org_id === so.vehicles?.org_id)?.role;
   const decider = memberRole ? canManage(memberRole) : false;
   const ckList = (checklists ?? []) as unknown as Checklist[];
@@ -71,8 +73,10 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
             {pending.length > 0 && decider && !closed ? (
               <ActionForm action={decideQuote} submitLabel="Enviar decisão" pendingText="Enviando…">
                 <input type="hidden" name="so" value={so.id} />
+                <input type="hidden" name="expected_total" value={quoteTotal} />
                 <Notice tone="warn">Nenhum serviço é executado sem a sua aprovação. Desmarque o que não quiser fazer agora.</Notice>
                 <SoItemsTable items={itemList} discountCents={so.discount_cents} soId={so.id} selectable />
+                <p className="flex justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm font-semibold"><span>Total se você aprovar tudo</span><span className="num">{formatBRL(quoteTotal)}</span></p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Decisão" htmlFor="decision">
                     <Select id="decision" name="decision" defaultValue="approve">

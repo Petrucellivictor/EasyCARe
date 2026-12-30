@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarClock, MessageSquare } from "lucide-react";
-import { canManage, getContext } from "@/lib/auth";
+import { canLog, canManage, getContext } from "@/lib/auth";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { APPOINTMENT_STATUS_LABEL, GRANT_SCOPE_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
 import { formatDate, formatDateTime, formatPlate, vehicleLabel } from "@/lib/format";
@@ -63,11 +63,11 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
                   {active.includes(a) && (
                     <div className="mt-2 flex flex-wrap gap-2">
                     <form action={startConversation}><input type="hidden" name="appointment" value={a.id} /><input type="hidden" name="side" value="customer" /><button className={buttonClass("secondary")}><MessageSquare className="size-4" aria-hidden /> Conversar</button></form>
-                    <form action={updateMyAppointment} className="flex flex-wrap gap-2">
+                    {canLog(ctx.role) && <form action={updateMyAppointment} className="flex flex-wrap gap-2">
                       <input type="hidden" name="id" value={a.id} />
                       {a.status === "reschedule_proposed" && <button name="action" value="accept" className={buttonClass("primary")}>Aceitar {formatDateTime(a.confirmed_start)}</button>}
                       <button name="action" value="cancel" className={buttonClass("danger")}>Cancelar</button>
-                    </form>
+                    </form>}
                     </div>
                   )}
                 </li>

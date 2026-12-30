@@ -225,8 +225,7 @@ test("histórico filtra, exporta CSV seguro e imprime", async ({ browser }) => {
   await context.close();
 });
 
-// Real: tg_records_immutable compara total_cost_cents, coluna gerada que ainda está nula no gatilho BEFORE.
-test.fixme("registro anulado continua visível, com o motivo", async ({ browser }) => {
+test("registro anulado continua visível, com o motivo", async ({ browser }) => {
   const u = await createUser("anular");
   const id = await withHistory(u);
   const { page, context } = await login(browser, u);
@@ -235,6 +234,25 @@ test.fixme("registro anulado continua visível, com o motivo", async ({ browser 
   await page.locator("#reason").fill("Lançado no veículo errado");
   await page.getByRole("button", { name: "Confirmar anulação" }).click();
   await expect(page.getByText(/Anulado em .*Lançado no veículo errado/)).toBeVisible();
+  await context.close();
+});
+
+test("quilometragem absurda é recusada, e a correção para baixo guarda o motivo", async ({ browser }) => {
+  const u = await createUser("km");
+  const id = await createVehicle(u, { current_km: 400000 });
+  const { page, context } = await login(browser, u);
+  await page.goto(`/app/veiculos/${id}`);
+  await page.locator("#km input[name=km]").first().fill("900000");
+  await page.getByRole("button", { name: "Atualizar quilometragem" }).click();
+  await expect(page.getByText(/muito acima da última registrada/)).toBeVisible();
+  await page.getByText("Corrigir quilometragem", { exact: true }).click();
+  await page.getByLabel(/Quilometragem certa/).fill("40.000");
+  await page.locator("#correct_reason").fill("Digitei um zero a mais");
+  await page.getByRole("button", { name: "Salvar correção" }).click();
+  await expect(page.getByText("Quilometragem corrigida.")).toBeVisible();
+  expect(await must(admin().from("vehicles").select("current_km").eq("id", id).single())).toEqual({ current_km: 40000 });
+  expect(await must(admin().from("vehicle_odometer_readings").select("km, previous_km, note").eq("vehicle_id", id).eq("is_correction", true).single()))
+    .toEqual({ km: 40000, previous_km: 400000, note: "Correção: Digitei um zero a mais" });
   await context.close();
 });
 

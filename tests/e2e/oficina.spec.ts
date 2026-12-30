@@ -157,6 +157,69 @@ test("do pedido de horário à avaliação, com aprovação parcial do orçament
   await c.context.close(); await w.context.close();
 });
 
+test("ninguém entra na equipe sem aceitar o convite", async ({ browser }) => {
+  const [{ owner, id, name }, guest, other] = await Promise.all([createWorkshop("convite"), createUser("conv-mec"), createUser("conv-outro")]);
+  const o = await login(browser, owner);
+  await o.page.goto("/app/oficina/equipe");
+  await o.page.locator("#email").fill(guest.email.toUpperCase());
+  await o.page.getByRole("button", { name: "Enviar convite" }).click();
+  const notice = o.page.getByText(/\/convite\/oficina\//);
+  await expect(notice).toBeVisible();
+  const path = /\/convite\/oficina\/[\w-]+/.exec((await notice.textContent())!)![0];
+  const members = async () => (await must(admin().from("workshop_employees").select("user_id, role").eq("workshop_id", id).neq("role", "owner")));
+  expect(await members()).toEqual([]);
+
+  const x = await login(browser, other);
+  await x.page.goto(path);
+  await expect(x.page.getByText(/Este convite é para/)).toBeVisible();
+  await expect(x.page.getByRole("button", { name: "Aceitar convite" })).toHaveCount(0);
+
+  const g = await login(browser, guest);
+  await g.page.goto(path);
+  await expect(g.page.getByRole("heading", { name: `Convite para a equipe da ${name}` })).toBeVisible();
+  await g.page.getByRole("button", { name: "Aceitar convite" }).click();
+  await expect(g.page).toHaveURL(/\/app\/oficina$/);
+  expect(await members()).toEqual([{ user_id: guest.id, role: "mechanic" }]);
+  await g.page.goto(path);
+  await expect(g.page.getByText("Este convite já foi aceito.")).toBeVisible();
+
+  // Convite cancelado deixa de abrir.
+  await o.page.locator("#email").fill(other.email);
+  await o.page.getByRole("button", { name: "Enviar convite" }).click();
+  const second = o.page.getByText(new RegExp(`/convite/oficina/(?!${path.split("/").pop()})`));
+  await expect(second).toBeVisible();
+  const path2 = /\/convite\/oficina\/[\w-]+/.exec((await second.textContent())!)![0];
+  await o.page.getByRole("button", { name: `Cancelar convite de ${other.email}` }).click();
+  await expect(o.page.getByRole("heading", { name: "Convites pendentes" })).toHaveCount(0);
+  await x.page.goto(path2);
+  await expect(x.page.getByRole("heading", { name: "Convite não encontrado" })).toBeVisible();
+  for (const c of [o, x, g]) await c.context.close();
+});
+
+test("orçamento alterado depois de aberto não é aprovado às cegas", async ({ browser }) => {
+  const [ws, customer] = await Promise.all([createWorkshop("preco"), createUser("preco-cli")]);
+  const vehicle = await createVehicle(customer);
+  await must(admin().from("vehicle_access_grants").insert({ vehicle_id: vehicle, workshop_id: ws.id, scope: "basic", granted_by: customer.id }).select("id"));
+  const api = await clientFor(ws.owner);
+  const so = (await must(api.rpc("open_service_order", { p_ws: ws.id, p_vehicle: vehicle, p_appointment: null, p_entry_km: 40000, p_requested: "Freios" }))) as string;
+  const item = await must(api.from("service_order_items").insert({ service_order_id: so, kind: "part", description: "Pastilha", quantity: 1, unit_price_cents: 20000 }).select("id").single<{ id: string }>());
+  await must(api.from("service_orders").update({ status: "awaiting_approval" }).eq("id", so).select("id"));
+  const { page, context } = await login(browser, customer);
+  await page.goto(`/app/agendamentos/os/${so}`);
+  await expect(page.getByText("Total se você aprovar tudo")).toBeVisible();
+  await must(api.from("service_order_items").update({ unit_price_cents: 90000 }).eq("id", item.id).select("id"));
+  await page.getByRole("button", { name: "Enviar decisão" }).click();
+  await expect(page.getByText(/A oficina mudou o orçamento/)).toBeVisible();
+  const status = async () => must(admin().from("service_order_items").select("approval_status").eq("id", item.id).single());
+  expect(await status()).toEqual({ approval_status: "pending" });
+  await expect(page.getByText("Total se você aprovar tudo").locator("..")).toContainText("900,00");
+  await page.getByRole("button", { name: "Enviar decisão" }).click();
+  await expect(page.getByRole("row", { name: /Pastilha/ })).toContainText("Aprovado");
+  expect(await status()).toEqual({ approval_status: "approved" });
+  expect(await must(admin().from("quote_approvals").select("decision, total_cents").eq("service_order_id", so).single())).toEqual({ decision: "approved_all", total_cents: 90000 });
+  await context.close();
+});
+
 test("outra oficina e outro cliente não abrem a OS", async ({ browser }) => {
   const [ws, rival, customer, stranger] = await Promise.all([createWorkshop("os-a"), createWorkshop("os-b"), createUser("os-c"), createUser("os-d")]);
   const vehicle = await createVehicle(customer);

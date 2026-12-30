@@ -145,6 +145,7 @@ async function DataRequests({ ctx, all }: { ctx: Ctx; all: boolean }) {
                   <div><label htmlFor={`s-${d.id}`} className="mb-1.5 block text-sm font-semibold">Nova situação</label>
                     <Select id={`s-${d.id}`} name="status" defaultValue="in_progress"><option value="in_progress">Em andamento</option><option value="completed">Concluído</option><option value="rejected">Recusado</option></Select></div>
                   <div><label htmlFor={`a-${d.id}`} className="mb-1.5 block text-sm font-semibold">Resposta ao titular</label><Textarea id={`a-${d.id}`} name="response" maxLength={4000} defaultValue={d.response ?? ""} /></div>
+                  {d.kind === "deletion" && <label className="flex min-h-11 items-start gap-3 text-sm text-slate-700"><input type="checkbox" name="confirm" className="mt-0.5 size-5 shrink-0" /><span>Confirmo: escolher Concluído exclui os dados pessoais e o acesso desta pessoa. Não pode ser desfeito e só administradores podem fazer.</span></label>}
                 </ActionForm>
               )}
             </Card>

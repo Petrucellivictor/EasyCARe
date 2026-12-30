@@ -36,7 +36,7 @@ export async function askAssistant(vehicleId: string, _: AskState, form: FormDat
   const { data: services } = await ctx.supabase.from("maintenance_records").select("title, performed_at, km").eq("vehicle_id", v.id).is("voided_at", null).order("performed_at", { ascending: false }).limit(8);
   const admin = createAdminClient(); // acesso já conferido por ai_reserve
   const r = await diagnose(buildPrompt(v, (services ?? []) as { title: string; performed_at: string; km: number }[], p.data.symptom));
-  if (!r.ok) { await admin.rpc("ai_refund", { p_org: v.org_id }); return { error: r.error, symptom: p.data.symptom }; }
+  if (!r.ok) { await admin.rpc("ai_refund", { p_org: v.org_id, p_user: ctx.user.id }); return { error: r.error, symptom: p.data.symptom }; }
   const alerts = safetyAlerts(p.data.symptom).map((a) => a.key);
   const answer = enforceSafety(r.answer, alerts.length > 0);
   const { error: saveError } = await admin.from("ai_consultations").insert({ org_id: v.org_id, vehicle_id: v.id, user_id: ctx.user.id, symptom: p.data.symptom, alerts, answer, model: r.model });
