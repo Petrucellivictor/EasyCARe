@@ -8,6 +8,6 @@
 - Assistente de IA e telemetria valem em todos os planos; IA com 10 consultas por dia por conta e por pessoa.
 - Documento de verificação recusada é apagado após 90 dias.
 - "Histórico regular" no anúncio: 3 serviços ou mais, sem intervalo maior que 12 meses.
-- Atraso no pagamento: 7 dias de carência antes de voltar ao Gratuito. Estorno suspende na hora.
+- Atraso no pagamento: 7 dias de carência antes de voltar ao Gratuito. Estorno suspende na hora. Cancelamento vale até o fim do período pago.
 - Limites por pessoa: 3 contas gratuitas além da pessoal e 3 oficinas aguardando aprovação.
 - Motorista pode assinar checklist; quem só visualiza, não.

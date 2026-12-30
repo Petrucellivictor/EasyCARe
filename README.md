@@ -26,7 +26,7 @@ cp .env.example .env.local   # preencha as chaves do Supabase
 npm run db:start && npm run db:reset   # Supabase local (precisa de Docker) com dados de demonstração
 npm run dev
 ```
-Guia completo: [`docs/SETUP.md`](docs/SETUP.md). Arquitetura: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
+Para colocar no ar: [`docs/PUBLICAR.md`](docs/PUBLICAR.md). Ambiente e detalhes técnicos: [`docs/SETUP.md`](docs/SETUP.md). Arquitetura: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 
 ## Testes
 ```bash

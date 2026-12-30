@@ -10,7 +10,7 @@ const VEHICLE = ["?aba=visao", "?aba=manutencoes", "?aba=prazos", "?aba=abasteci
   "/editar", "/registrar", "/checklist", "/viagem", "/assistente", "/imprimir"];
 const WORKSHOP = ["", "/solicitacoes", "/agenda", "/os", "/os/nova", "/conversas", "/garantias", "/clientes", "/servicos", "/veiculos", "/relatorios", "/equipe", "/perfil"];
 const FLEET = ["", "/motoristas", "/auditoria", "/integracoes", "/integracoes/documentacao"];
-const ADMIN = ["", "/usuarios", "/assinaturas", "/planos", "/oficinas", "/moderacao", "/classificados", "/notificacoes", "/relatorios", "/catalogo", "/veiculos", "/intervalos", "/auditoria"];
+const ADMIN = ["", "/usuarios", "/assinaturas", "/planos", "/oficinas", "/moderacao", "/classificados", "/notificacoes", "/relatorios", "/catalogo", "/veiculos", "/intervalos", "/auditoria", "/configuracao"];
 
 // Todas as páginas em 390 px: abrem, têm título, não rolam para o lado e não geram erro no console.
 test("páginas públicas no celular", async ({ browser }) => {

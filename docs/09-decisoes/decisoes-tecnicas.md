@@ -176,7 +176,7 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Contratação sem resposta do Asaas:** `gateway_checkout_intents` é gravada antes do pedido e o id dela vai como `externalReference`. Sem resposta, a assinatura é procurada por essa referência na hora, na próxima tentativa, no cancelamento, no aviso de pagamento e na tarefa diária. Depois de dois dias sem aparecer, a intenção é encerrada.
 - **Pagamento sem conta conhecida** fica em `payment_webhook_events.error` e aparece para financeiro e administradores em `/admin` e `/admin/assinaturas` até alguém marcar como conferido (com auditoria).
 - **Cobrança vencida apagada ou adiada** tira a conta do atraso quando não resta outra vencida nem estorno mais novo. Se foi adiada, o período acompanha o novo vencimento. `payments.activated_at` marca o que liberou o plano: só o estorno dessas cobranças o derruba.
-- **Voltar ao Gratuito** vale na hora, com aviso antes de confirmar. Manter o plano até o fim do período pago ficou de fora: exigiria cancelamento agendado e tratar estorno de assinatura já cancelada.
+- **Voltar ao Gratuito** valia na hora. Substituído pelo DT-023: o plano segue até o fim do período pago.
 - **Anúncios:** abrir contato e enviar mensagem exigem as duas etapas de quem as ativou. **Push:** a lista de serviços também é uma restrição no banco. **PDF** precisa começar com `%PDF-`.
 - **Assistente:** nomes da conta saem do texto em qualquer caixa e sem acento. Sobrenome que é palavra comum (Correia, Luz) só sai com maiúscula.
 
@@ -191,3 +191,21 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Exportações** (LGPD e CSV) são montadas por completo e só então transmitidas em pedaços (`fileResponse`). Transmitir enquanto lê o banco gastaria menos memória, mas uma falha no meio deixaria uma planilha cortada com cara de inteira. Assim todo erro aparece antes do primeiro byte.
 - **Links de arquivo:** nenhuma página guarda URL assinada. Miniaturas apontam para `/api/arquivos`, que confere o acesso a cada abertura e assina por 60 segundos. Preferimos isso a só encurtar a validade: a página pode ficar aberta o dia todo, e quem perde o acesso deixa de ver na hora. Custa um pedido a mais por foto.
 - **Anúncio:** o resumo do histórico mostra data e valores de cada correção de quilometragem, sem o motivo. O texto da autorização cita isso (consentimento `anuncio-2`).
+
+## DT-023 — Cancelamento no fim do período, devolução e verificação da configuração (migration 1100)
+- **Voltar ao Gratuito** para a cobrança no Asaas e, só com a confirmação dele, liga `subscriptions.cancel_at_period_end`. O plano vale até `current_period_end`, sem carência, e `org_plan_internal` já devolve o Gratuito no minuto seguinte; a tarefa diária (`finish_canceled_subscriptions`) só acerta o registro. A data vem do que foi pago (`paid_period_end`), não de cobrança adiada. A tela mostra o último dia inteiro.
+- **Em atraso, ou plano dado pela equipe (sem período pago):** Gratuito na hora.
+- **Limite de veículos do Gratuito não impede cancelar.** Obrigar a arquivar veículos para parar de pagar seria injusto. A conta fica acima do limite e só não cadastra outros, como já acontecia na suspensão. A mudança pela equipe continua respeitando o limite.
+- **`gateway_subscription_id` fica vazio** ao cancelar, porque nada mais cobra (por isso a exclusão de conta não trava). `ended_gateway_subscription_id` liga o período à assinatura que o pagou: estorno ou contestação dela derruba o plano na hora, e contestação vencida o devolve se ainda houver período.
+- **Contratar de novo antes do fim:** no mesmo plano, a primeira cobrança vence no dia em que o período acaba, então nenhum dia se perde. Em outro plano, a cobrança é hoje e os dias restantes se perdem: a pessoa precisa marcar que entendeu, e o servidor confere.
+- **Mudança pela equipe** durante o período cancelado vale na hora e encerra o período. O Admin avisa.
+- **Cartão avisa duas vezes** (confirmado e, semanas depois, recebido). Se a assinatura foi cancelada ou trocada nesse meio tempo, o segundo aviso marcava como "devolver" um pagamento que valeu. Agora `activated_at` separa os casos.
+- **Devolução:** aparece em `/admin/assinaturas` o dinheiro recebido em assinatura cancelada ou trocada, inclusive de conta já excluída. Só financeiro e super administrador devolvem, com duas etapas, valor, conta, motivo e confirmação. Valor sempre total.
+  - O pedido é gravado em `payment_refunds` antes de chamar o Asaas; um índice único impede dois pedidos vivos para a mesma cobrança.
+  - Aceito não é devolvido. Conclui com o aviso `PAYMENT_REFUNDED` ou quando a consulta da cobrança no Asaas mostra a devolução concluída.
+  - Sem resposta do Asaas, o pedido fica travado até "Conferir no Asaas" ou a tarefa diária descobrirem o que houve. Essas conferências só leem.
+  - **Boleto** usa outro endereço e devolve um link: quem pagou informa a conta e envia documentos. A tela diz isso e mostra o link para enviar.
+  - Nada é devolvido automaticamente.
+- **Verificação:** `src/lib/setup/checks.mjs` serve ao `npm run verificar` e a `/admin/configuracao` (só super administrador). Nenhum texto contém valor de variável, e um teste cobra isso. No banco, `setup_status()` só responde à chave secreta, que já lê tudo.
+- **Região:** `vercel.json` fixa `gru1`, a mesma do banco (`sa-east-1`). O Hobby da Vercel não serve: os termos restringem a uso pessoal ou não comercial.
+- **Exclusão de conta:** o motivo da devolução, escrito pela equipe, é apagado. Valor, situação e datas ficam, como os pagamentos.

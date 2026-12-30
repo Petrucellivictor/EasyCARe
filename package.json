@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:db": "bash supabase/tests/run_db_tests.sh",
     "check": "npm run typecheck && npm run lint && npm test",
+    "verificar": "node scripts/verificar.mjs",
+    "chaves": "node scripts/chaves.mjs",
     "nucleo": "node scripts/nucleo.mjs",
     "db:start": "supabase start -x studio,imgproxy,vector,logflare,edge-runtime,postgres-meta,supavisor",
     "db:reset": "supabase db reset",

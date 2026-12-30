@@ -13,7 +13,7 @@ export class PaymentsNotConfiguredError extends Error {
 }
 
 export class AsaasError extends Error {
-  constructor(readonly status: number, message: string) { super(`Asaas ${status}: ${message}`); }
+  constructor(readonly status: number, readonly detail: string) { super(`Asaas ${status}: ${detail}`); }
 }
 
 async function asaas<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -73,6 +73,33 @@ export async function cancelSubscription(subscriptionId: string): Promise<void> 
     if (e instanceof AsaasError && e.status === 404) return;
     throw e;
   }
+}
+
+/**
+ * Devolve o valor total de uma cobrança paga por cartão (confirmada ou recebida) ou Pix (recebida).
+ * As tarifas não voltam. Sem saldo na conta Asaas, o Pix responde 400.
+ * Aceito não quer dizer devolvido: a confirmação vem no aviso PAYMENT_REFUNDED.
+ * Docs: https://docs.asaas.com/reference/estornar-cobranca
+ */
+export async function refundPayment(paymentId: string, input: { value: number; description: string }): Promise<void> {
+  await asaas<unknown>(`/payments/${encodeURIComponent(paymentId)}/refund`, { method: "POST", body: JSON.stringify(input) });
+}
+
+/**
+ * Boleto: o Asaas só abre o pedido e devolve um link, no qual quem pagou informa a conta e envia os documentos.
+ * Docs: https://docs.asaas.com/reference/estornar-boleto
+ */
+export async function refundBankSlip(paymentId: string): Promise<string | null> {
+  const r = await asaas<{ requestUrl?: unknown }>(`/payments/${encodeURIComponent(paymentId)}/bankSlip/refund`, { method: "POST" });
+  return typeof r.requestUrl === "string" && r.requestUrl.startsWith("https://") ? r.requestUrl : null;
+}
+
+export interface GatewayPayment { status: string; refunds: { status: string; value: number }[] }
+/** Situação da cobrança e das devoluções dela. Docs: https://docs.asaas.com/docs/estornos */
+export async function getPayment(paymentId: string): Promise<GatewayPayment> {
+  const p = await asaas<{ status?: unknown; refunds?: { status?: unknown; value?: unknown }[] | null }>(`/payments/${encodeURIComponent(paymentId)}`);
+  if (typeof p.status !== "string") throw new Error("O Asaas não devolveu a situação da cobrança.");
+  return { status: p.status, refunds: (p.refunds ?? []).map((r) => ({ status: String(r.status), value: Number(r.value) || 0 })) };
 }
 
 /** Valida o cabeçalho asaas-access-token em tempo constante. */

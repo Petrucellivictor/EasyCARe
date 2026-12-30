@@ -87,4 +87,6 @@ export function isoToBrasiliaLocal(iso: string): string {
 export function itemTotalCents(i: { quantity: number | string; unit_price_cents: number }): number {
   return Math.round(Number(i.quantity) * i.unit_price_cents);
 }
+/** Último dia inteiro antes de um limite: período que acaba à 0h do dia 30 vale até o dia 29. */
+export const formatLastDay = (end: string | null | undefined) => (end ? formatDate(new Date(Date.parse(end) - 1).toISOString()) : "—");
 export const nowMs = () => Date.now();

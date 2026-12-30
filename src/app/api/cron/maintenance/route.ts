@@ -5,6 +5,7 @@ import { integrations, serverEnv } from "@/lib/env";
 import { runDeadlinesJob, runMaintenanceJob } from "@/lib/notifications/dispatch";
 import { runDriverLicensesJob } from "@/lib/notifications/fleet-jobs";
 import { cancelSuperseded, reconcileIntents } from "@/lib/payments/billing";
+import { checkOpenRefunds } from "@/lib/payments/refunds";
 import { purgeClosedVerifications } from "@/lib/listings-server";
 import { removeOrphanFiles } from "@/lib/storage-cleanup";
 import { purgeUploadInbox } from "@/lib/uploads";
@@ -26,8 +27,9 @@ function authorized(request: NextRequest) {
  * de manutenção e de prazos (licenciamento, IPVA, seguro...), lembra os
  * agendamentos do dia seguinte, as garantias e as CNHs perto de vencer e apaga
  * RENAVAM, chassi e documento de anúncios encerrados ou recusados há mais de
- * 90 dias, além dos arquivos cujas linhas foram excluídas e das
- * sobras de envio direto com mais de 24 horas.
+ * 90 dias, além dos arquivos cujas linhas foram excluídas e das sobras de envio direto
+ * com mais de 24 horas. Também passa ao Gratuito os planos cancelados cujo período pago
+ * terminou e confere as devoluções em aberto.
  * Uma tarefa que falha não impede as outras; nesse caso a resposta é 500.
  * Agendada pelo Vercel Cron (vercel.json) ou pelo pg_cron do Supabase, com
  * o cabeçalho Authorization: Bearer $CRON_SECRET.
@@ -48,6 +50,13 @@ export async function GET(request: NextRequest) {
       if (r.pending) throw new Error(`Assinaturas trocadas ainda ativas no gateway: ${r.pending}`);
       return r;
     }],
+    ["canceled_plans", async () => {
+      const { data, error } = await admin.rpc("finish_canceled_subscriptions");
+      if (error) throw new Error(error.message);
+      return { ended: data as number };
+    }],
+    // Só confere no gateway pedidos feitos pela equipe. Nunca envia dinheiro.
+    ["refund_checks", async () => (integrations.payments ? checkOpenRefunds(admin) : { open: 0, done: 0, failed: 0 })],
     ["verification_purge", () => purgeClosedVerifications(admin)],
     ["storage_cleanup", () => removeOrphanFiles(admin)],
     ["upload_inbox", () => purgeUploadInbox(admin)],

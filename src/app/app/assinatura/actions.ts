@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { getContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { integrations } from "@/lib/env";
-import { changePlanStoppingBilling } from "@/lib/payments/change-plan";
+import { cancelAtPeriodEnd } from "@/lib/payments/change-plan";
 import { cancelAtGateway, closeIntent, reconcileIntents } from "@/lib/payments/billing";
 import { cancelSubscription, createCustomer, createSubscription, findSubscriptions, firstPaymentUrl, maybeCreated } from "@/lib/payments/asaas";
 import { dbErrorMessage } from "@/lib/validation";
-import { todayIso } from "@/lib/format";
+import { formatLastDay, isoDay, nowMs, todayIso } from "@/lib/format";
 import type { Plan } from "@/lib/types";
 
 const START_ERROR = "Não foi possível iniciar o pagamento agora. Tente novamente em instantes.";
@@ -47,6 +47,15 @@ export async function startCheckout(planCode: string, _: State, form: FormData):
   if (activeError) return { error: START_ERROR };
   if (active && active.plan_id === plan.id && active.billing_cycle === cycle && ctx.plan?.id === plan.id) return { error: "Este já é o plano e o ciclo atual da conta." };
 
+  // Plano cancelado que ainda vale: no mesmo plano a cobrança começa quando ele acaba; em outro, os dias restantes se perdem, e a pessoa confirma.
+  const { data: sub, error: subError } = await admin.from("subscriptions").select("plan_id, current_period_end").eq("org_id", ctx.org.id).eq("status", "active").eq("cancel_at_period_end", true)
+    .gt("current_period_end", new Date(nowMs()).toISOString()).maybeSingle<{ plan_id: string; current_period_end: string }>();
+  if (subError) return { error: START_ERROR };
+  if (sub && sub.plan_id !== plan.id && form.get("lose_days") !== "on") {
+    return { error: `Seu plano atual já está pago até ${formatLastDay(sub.current_period_end)}. O novo começa assim que o pagamento for confirmado e esses dias não são devolvidos nem somados. Marque a confirmação para continuar.` };
+  }
+  const firstDue = sub?.plan_id === plan.id ? isoDay(sub.current_period_end)! : todayIso();
+
   let url: string | null = null;
   let created: string | null = null;
   let intent: string | null = null;
@@ -66,7 +75,7 @@ export async function startCheckout(planCode: string, _: State, form: FormData):
     const reference = opened.id;
     intent = reference;
     const subscriptionId = await createSubscription({
-      customer: customer.id, value: price / 100, cycle: cycle === "yearly" ? "YEARLY" : "MONTHLY", nextDueDate: todayIso(),
+      customer: customer.id, value: price / 100, cycle: cycle === "yearly" ? "YEARLY" : "MONTHLY", nextDueDate: firstDue,
       description: `EasyCARe, plano ${plan.name} (${cycle === "yearly" ? "anual" : "mensal"})`, externalReference: reference,
     }).then((r) => r.id, async (e: unknown) => {
       if (!maybeCreated(e)) throw e;
@@ -97,12 +106,13 @@ export async function startCheckout(planCode: string, _: State, form: FormData):
   redirect(url);
 }
 
-/** Volta ao gratuito. A ordem protege quem paga: regras do plano, cancelamento confirmado no gateway e só então o plano muda. */
+/** Volta ao gratuito. A cobrança para na hora, só com a confirmação do gateway; o que já foi pago vale até o fim. */
 export async function downgradeToFree(): Promise<State> {
   const ctx = await getContext();
   if (ctx.role !== "owner" && ctx.role !== "admin") return { error: "Apenas o titular ou administradores podem cancelar a assinatura." };
-  const r = await changePlanStoppingBilling(ctx.org.id, "free", ctx.user.id);
-  if (r.error) return r;
+  const r = await cancelAtPeriodEnd(ctx.org.id, ctx.user.id);
+  if (r.error) return { error: r.error };
   revalidatePath("/app", "layout");
+  if (r.until) return { ok: `Assinatura cancelada. Não haverá nova cobrança e o plano vale até ${formatLastDay(r.until)}.` };
   return { ok: "Assinatura cancelada. Sua conta voltou ao plano Gratuito, sem perda de dados." };
 }

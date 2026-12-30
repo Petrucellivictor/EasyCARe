@@ -16,10 +16,10 @@ As cinco etapas do roadmap estão implementadas. PR 1 (`feat/mvp-proprietario`) 
 `npm run check`, `npm run test:db`, `npm run test:e2e` (precisa de `npm run db:start`). O CI roda os três.
 
 ## Pendências de configuração
-Supabase na nuvem, modelos de e-mail, primeiro super_admin, preços, credenciais, revisão jurídica. Ver `docs/SETUP.md`.
+Supabase na nuvem, modelos de e-mail, primeiro super_admin, preços, credenciais, revisão jurídica. Passo a passo em `docs/PUBLICAR.md`; `npm run verificar` diz o que falta.
 
 ## Ressalvas conhecidas
 - Asaas e IA só testados com servidor falso; rastreador real e aparelho real não testados.
 - Arquivos que somam 4 MB ou mais vão direto ao Storage (DT-022). Testado no Supabase local; falta conferir na hospedagem e no Supabase na nuvem.
-- Duas contratações pagas em abas diferentes: a segunda é cancelada, mas o valor precisa de devolução manual (aparece no Admin).
+- Pagamento em dobro ou em assinatura cancelada: o financeiro devolve pelo Admin, com um clique confirmado (DT-023). Ainda não conferido no Asaas real.
 - Link assinado de arquivo emitido antes da exclusão da conta vale até expirar (60 segundos; fotos de anúncio, 5 minutos).

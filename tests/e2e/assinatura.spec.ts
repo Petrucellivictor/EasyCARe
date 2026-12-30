@@ -2,14 +2,17 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { admin, createUser, day, login, must } from "./support/db";
 import { required } from "./support/env";
+import { expectNoOverflow } from "./support/page";
 
 /**
  * Servidor HTTP que responde no lugar do Asaas, só durante este teste. O app fala com
  * ele pela mesma integração usada em produção (ASAAS_BASE_URL definido em support/env.ts).
  */
-interface Sub { id: string; value: number; deleted: boolean; ref?: string }
+interface Sub { id: string; value: number; deleted: boolean; ref?: string; due?: string }
 /** loseAnswer: cria a assinatura e derruba a conexão, como num tempo esgotado. failList: a busca pela referência também falha. */
-const gateway = { subs: new Map<string, Sub>(), failDelete: false, loseAnswer: false, failList: false, seq: 0 };
+const gateway = { subs: new Map<string, Sub>(), failDelete: false, loseAnswer: false, failList: false, seq: 0,
+  /** Pedidos de devolução recebidos e como responder a eles. */
+  refunds: [] as { path: string; body: Record<string, unknown> }[], refundAnswer: "ok" as "ok" | "no_balance" | "lost", payments: new Map<string, string>() };
 let server: Server;
 
 async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -33,7 +36,7 @@ test.beforeAll(async () => {
       if (req.method === "POST" && url === "/customers") return send(200, { id: `cus_${run}` });
       if (req.method === "POST" && url === "/subscriptions") {
         const id = `sub_${run}_${++gateway.seq}`;
-        gateway.subs.set(id, { id, value: Number(body.value), deleted: false, ref: String(body.externalReference) });
+        gateway.subs.set(id, { id, value: Number(body.value), deleted: false, ref: String(body.externalReference), due: String(body.nextDueDate) });
         if (gateway.loseAnswer) return void req.socket.destroy();
         return send(200, { id, status: "ACTIVE" });
       }
@@ -41,6 +44,14 @@ test.beforeAll(async () => {
         if (gateway.failList) return send(500, { errors: [{ description: "indisponível" }] });
         const ref = new URL(url, "http://x").searchParams.get("externalReference");
         return send(200, { data: [...gateway.subs.values()].filter((s) => s.ref === ref && !s.deleted).map((s) => ({ id: s.id, deleted: false, externalReference: s.ref })) });
+      }
+      const pay = /^\/payments\/([^/]+)(\/bankSlip)?(\/refund)?$/.exec(url);
+      if (pay && req.method === "GET") return send(200, { id: pay[1], status: gateway.payments.get(pay[1]) ?? "RECEIVED", refunds: null });
+      if (pay && req.method === "POST" && pay[3]) {
+        gateway.refunds.push({ path: url, body });
+        if (gateway.refundAnswer === "lost") return void req.socket.destroy();
+        if (gateway.refundAnswer === "no_balance") return send(400, { errors: [{ description: "Saldo insuficiente para o estorno" }] });
+        return send(200, pay[2] ? { requestUrl: "https://www.asaas.com/estorno/abc" } : { id: pay[1], status: "RECEIVED", refunds: [{ status: "PENDING", value: body.value }] });
       }
       const sub = gateway.subs.get(/^\/subscriptions\/([^/]+)/.exec(url)?.[1] ?? "");
       if (!sub) return send(404, { errors: [{ description: "não encontrada" }] });
@@ -68,9 +79,18 @@ test.afterAll(async () => {
 const hook = (request: APIRequestContext, body: unknown, token = required("ASAAS_WEBHOOK_TOKEN")) =>
   request.post("/api/webhooks/asaas", { data: body, headers: { "asaas-access-token": token } });
 const planOf = async (orgId: string) => (await must(admin().rpc("org_current_plan", { p_org: orgId }).single<{ code: string }>())).code;
+const subOf = (orgId: string) => must(admin().from("subscriptions").select("cancel_at_period_end, current_period_end").eq("org_id", orgId).in("status", ["active", "past_due"]).single<{ cancel_at_period_end: boolean; current_period_end: string | null }>());
+/** Assinatura do plano A já criada no gateway, ainda sem pagamento. */
+async function subscribe(orgId: string, tag: string): Promise<string> {
+  const id = `sub_${run}_${tag}`;
+  gateway.subs.set(id, { id, value: 19.9, deleted: false });
+  const plan = await must(admin().from("subscription_plans").select("id").eq("code", plans[0].code).single<{ id: string }>());
+  await must(admin().from("gateway_checkouts").insert({ gateway_subscription_id: id, gateway_customer_id: "cus", org_id: orgId, plan_id: plan.id, billing_cycle: "monthly", amount_cents: 1990 }).select("org_id"));
+  return id;
+}
 let ev = 0;
 const event = (name: string, sub: string, payment: string, over: Record<string, unknown> = {}) => ({
-  id: `evt_${run}_${++ev}`, event: name, dateCreated: `2026-01-01 10:00:${String(ev).padStart(2, "0")}`,
+  id: `evt_${run}_${++ev}`, event: name, dateCreated: `2026-01-01 10:${String(Math.floor(ev / 60)).padStart(2, "0")}:${String(ev % 60).padStart(2, "0")}`,
   payment: { id: payment, subscription: sub, status: "RECEIVED", value: 19.9, billingType: "PIX", dueDate: day(), paymentDate: day(), invoiceUrl: "https://example.com/f", ...over },
 });
 
@@ -122,14 +142,125 @@ test("contratar, trocar, falhar ao cancelar e cancelar de verdade", async ({ bro
   gateway.failDelete = true;
   await page.goto("/app/assinatura");
   await page.getByText("Voltar ao Gratuito", { exact: true }).click();
-  await expect(page.getByText(/termina na hora, mesmo já pago até/)).toBeVisible();
+  await expect(page.getByText(/continua até .*o fim do período já pago/)).toBeVisible();
   await page.getByRole("button", { name: "Confirmar e voltar ao Gratuito" }).click();
   await expect(page.getByText("O Asaas não confirmou o cancelamento")).toBeVisible();
-  expect(await planOf(u.orgId)).toBe(plans[1].code);
+  expect((await subOf(u.orgId)).cancel_at_period_end).toBe(false);
   gateway.failDelete = false;
   await page.getByRole("button", { name: "Confirmar e voltar ao Gratuito" }).click();
-  await expect.poll(() => planOf(u.orgId)).toBe("free");
+  await expect(page.getByText(/^Cancelada, vale até \d{2}\/\d{2}\/\d{4}$/)).toBeVisible();
   expect(gateway.subs.get(second)?.deleted).toBe(true);
+  expect(await planOf(u.orgId)).toBe(plans[1].code);
+
+  // Mesmo plano de novo: a cobrança começa quando o período pago acaba.
+  const end = (await subOf(u.orgId)).current_period_end!;
+  const again = await (async () => {
+    await page.goto("/app/assinatura");
+    await page.getByText("Contratar de novo", { exact: true }).click();
+    const card = page.locator("details[open]");
+    await expect(card.getByText("Você não perde nenhum dia")).toBeVisible();
+    await card.getByLabel("CPF ou CNPJ do titular").fill("529.982.247-25");
+    await card.getByRole("button", { name: "Ir para pagamento" }).click();
+    await expect(page).toHaveURL(/\/termos\?fatura=/);
+    return new URL(page.url()).searchParams.get("fatura")!;
+  })();
+  expect(gateway.subs.get(again)?.due).toBe(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(end)));
+  // Outro plano: avisa que os dias restantes se perdem e só segue com a confirmação.
+  await page.goto("/app/assinatura");
+  await page.getByText(`Contratar ${plans[0].name}`).click();
+  const other = page.locator("details[open]");
+  await other.getByLabel("CPF ou CNPJ do titular").fill("529.982.247-25");
+  await other.locator("form").evaluate((f: HTMLFormElement) => { f.noValidate = true; });
+  await other.getByRole("button", { name: "Ir para pagamento" }).click();
+  await expect(other.getByText("Marque a confirmação para continuar")).toBeVisible();
+  await other.getByRole("checkbox").check();
+  await other.getByRole("button", { name: "Ir para pagamento" }).click();
+  await expect(page).toHaveURL(/\/termos\?fatura=/);
+  expect(gateway.subs.get(again)?.deleted).toBe(true);
+  expect(gateway.subs.get(new URL(page.url()).searchParams.get("fatura")!)?.due).toBe(day());
+
+  // O período acaba: Gratuito, com explicação, e a tarefa diária acerta o registro.
+  await must(admin().from("subscriptions").update({ current_period_end: new Date(Date.now() - 1000).toISOString() }).eq("org_id", u.orgId).eq("status", "active").select("id"));
+  await page.goto("/app/assinatura");
+  await expect(page.getByText("O período pago do plano cancelado terminou")).toBeVisible();
+  expect(await planOf(u.orgId)).toBe("free");
+  await must(admin().rpc("finish_canceled_subscriptions", { p_org: u.orgId }));
+  expect((await subOf(u.orgId)).cancel_at_period_end).toBe(false);
+  await context.close();
+});
+
+test("em atraso, voltar ao Gratuito vale na hora", async ({ browser, request }) => {
+  const u = await createUser("atraso");
+  const id = await subscribe(u.orgId, "atr");
+  await hook(request, event("PAYMENT_RECEIVED", id, `pay_${run}_atr`, { dueDate: day(-35) }));
+  await hook(request, event("PAYMENT_OVERDUE", id, `pay_${run}_atr2`, { status: "OVERDUE", dueDate: day(-2) }));
+  const { page, context } = await login(browser, u);
+  await page.goto("/app/assinatura");
+  await page.getByText("Voltar ao Gratuito", { exact: true }).click();
+  await expect(page.getByText("termina na hora, porque há pagamento em atraso")).toBeVisible();
+  await page.getByRole("button", { name: "Confirmar e voltar ao Gratuito" }).click();
+  await expect.poll(() => planOf(u.orgId)).toBe("free");
+  expect(gateway.subs.get(id)?.deleted).toBe(true);
+  await context.close();
+});
+
+test("devolver: só o financeiro, com confirmação, uma vez, e concluído só com o aviso do Asaas", async ({ browser, request }) => {
+  const [u, boss, adm] = await Promise.all([createUser("devolve", { name: "Cliente da Devolução" }), createUser("fin-dev", { staff: "finance" }), createUser("adm-dev", { staff: "admin" })]);
+  const id = await subscribe(u.orgId, "dev");
+  await must(admin().from("gateway_checkouts").update({ state: "canceled" }).eq("gateway_subscription_id", id).select("org_id"));
+  const pix = `pay_${run}_pix`, slip = `pay_${run}_slip`, lost = `pay_${run}_lost`;
+  await hook(request, event("PAYMENT_RECEIVED", id, pix));
+  await hook(request, event("PAYMENT_RECEIVED", id, slip, { billingType: "BOLETO" }));
+  await hook(request, event("PAYMENT_CONFIRMED", id, lost, { billingType: "CREDIT_CARD", status: "CONFIRMED" }));
+
+  const a = await login(browser, adm);
+  await a.page.goto("/admin/assinaturas");
+  await expect(a.page.getByRole("listitem").filter({ hasText: pix })).toContainText("Só o financeiro");
+  await expect(a.page.getByText("Devolver", { exact: true })).toHaveCount(0);
+  await a.context.close();
+
+  const { page, context } = await login(browser, boss, { viewport: { width: 390, height: 844 } });
+  await page.goto("/admin");
+  await page.getByRole("link", { name: "Ver devoluções" }).click();
+  const row = (p: string) => page.locator("#devolver > ul > li").filter({ hasText: p });
+  const send = async (p: string, button: string) => {
+    const li = row(p);
+    if (!(await li.locator("details[open]").count())) await li.locator("summary").click();
+    await li.getByLabel("Motivo").fill("Pagou depois de cancelar");
+    await expect(li.getByText(/Confirmo devolver R\$\s19,90 para a conta/)).toBeVisible();
+    await li.getByRole("checkbox").check();
+    await li.getByRole("button", { name: button }).dblclick();
+  };
+  // Sem saldo: nada muda e pode tentar de novo.
+  gateway.refundAnswer = "no_balance";
+  await send(pix, "Devolver R$");
+  await expect(row(pix)).toContainText("Saldo insuficiente para o estorno");
+  expect(gateway.refunds).toHaveLength(1);
+  gateway.refundAnswer = "ok";
+  await page.reload();
+  await send(pix, "Devolver R$");
+  await expect(row(pix)).toContainText("à espera da confirmação");
+  expect(gateway.refunds.map((r) => r.path)).toEqual([`/payments/${pix}/refund`, `/payments/${pix}/refund`]);
+  expect(gateway.refunds[1].body).toMatchObject({ value: 19.9 });
+  await hook(request, event("PAYMENT_REFUNDED", id, pix, { status: "REFUNDED" }));
+  await page.reload();
+  await expect(row(pix)).toContainText("Devolvido, com confirmação do Asaas");
+
+  // Boleto: link para quem pagou, sem dizer que devolveu.
+  await send(slip, "Abrir pedido de devolução");
+  await expect(row(slip).getByRole("link")).toHaveAttribute("href", "https://www.asaas.com/estorno/abc");
+  await expect(row(slip)).toContainText("À espera de quem pagou");
+
+  // Sem resposta: trava novo pedido e a conferência descobre o que aconteceu.
+  gateway.refundAnswer = "lost";
+  await send(lost, "Devolver R$");
+  await expect(row(lost)).toContainText("Sem resposta do Asaas");
+  await expect(row(lost).locator("summary")).toHaveCount(0);
+  gateway.payments.set(lost, "REFUNDED");
+  await row(lost).getByRole("button", { name: "Conferir no Asaas" }).click();
+  await expect(row(lost)).toContainText("Devolvido, com confirmação do Asaas");
+  expect(gateway.refunds).toHaveLength(4);
+  await expectNoOverflow(page, "/admin/assinaturas com devoluções");
   await context.close();
 });
 
