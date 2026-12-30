@@ -157,7 +157,7 @@ grant execute on function public.billing_grace_end(date) to service_role;
 -- Plano que vale agora. O plano pago cai para o gratuito quando a carência acaba,
 -- inclusive se nenhum aviso do gateway chegar depois do fim do período. Nada é
 -- apagado: ao pagar, o mesmo plano volta sozinho.
-create or replace function public.org_current_plan(p_org uuid)
+create or replace function public.org_plan_internal(p_org uuid)
 returns public.subscription_plans language sql stable security definer set search_path = '' as $$
   select p.* from public.subscription_plans p
   where p.id = coalesce(

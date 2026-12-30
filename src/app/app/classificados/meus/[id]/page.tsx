@@ -67,7 +67,7 @@ export default async function ManageListingPage({ params, searchParams }: { para
           {open && manage && (
             <Card className="p-5 sm:p-6">
               <h2 className="text-lg font-bold">Dados do anúncio</h2>
-              <p className="mt-1 mb-5 text-sm text-slate-600">Você pode mudar preço, texto e contato sem perder a análise dos documentos.</p>
+              <p className="mt-1 mb-5 text-sm text-slate-600">{l.is_verified ? "Preço, descrição e contato mudam sem perder a verificação. Um título novo ou uma foto nova manda o anúncio de volta para análise." : "Você pode mudar estes dados a qualquer momento."}</p>
               <StableForm action={updateListing.bind(null, l.id)} submitLabel="Salvar alterações" pendingText="Salvando…" className="space-y-5"><ListingFields v={l} /></StableForm>
             </Card>
           )}

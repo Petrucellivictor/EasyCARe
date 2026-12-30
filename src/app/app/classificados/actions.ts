@@ -24,6 +24,7 @@ function listingInput(form: FormData) {
 }
 
 // ---------- Vendedor ----------
+const IN_REVIEW = "O anúncio está em análise e só aparece na busca depois da aprovação.";
 
 export async function createListing(_: ListingState, form: FormData): Promise<ListingState> {
   const ctx = await getContext();
@@ -44,11 +45,12 @@ export async function updateListing(id: string, _: ListingState, form: FormData)
   const ctx = await getContext();
   const p = listingInput(form);
   if (!p.success) return { error: firstIssue(p.error) };
-  const { data, error } = await ctx.supabase.from("vehicle_listings").update(p.data).eq("id", id).select("id");
+  const { data, error } = await ctx.supabase.from("vehicle_listings").update(p.data).eq("id", id).select("id, title, status, is_verified");
   if (error) return { error: dbErrorMessage(error.message) };
   if (!data?.length) return { error: LOST };
   revalidatePath(manageUrl(id));
-  return { ok: "Anúncio salvo." };
+  revalidatePath("/app/classificados");
+  return { ok: data[0].status === "pending_verification" ? `Anúncio salvo. ${IN_REVIEW}` : "Anúncio salvo." };
 }
 
 export async function setListingStatus(id: string, status: "published" | "paused" | "sold" | "removed"): Promise<ListingState> {
@@ -81,8 +83,10 @@ export async function addPhoto(id: string, form: FormData): Promise<ListingState
     await ctx.supabase.storage.from(PHOTO_BUCKET).remove([path]);
     return { error: dbErrorMessage(error.message) };
   }
+  // Foto nova em anúncio publicado: o banco tira o selo e devolve para análise.
+  const { data: after } = await ctx.supabase.from("vehicle_listings").select("status").eq("id", id).maybeSingle<{ status: string }>();
   revalidatePath(manageUrl(id));
-  return { ok: "Foto enviada." };
+  return { ok: after?.status === "pending_verification" ? `Foto enviada. ${IN_REVIEW}` : "Foto enviada." };
 }
 
 export async function deletePhoto(id: string, photoId: string): Promise<ListingState> {

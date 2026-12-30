@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { Silhouette } from "@/components/vehicle/Silhouette";
@@ -6,7 +7,8 @@ import { buttonClass } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Página não encontrada" };
 
-export default function NotFound() {
+export default async function NotFound() {
+  await connection(); // a CSP usa nonce por visita
   return (
     <main className="studio-night flex min-h-dvh flex-col items-center justify-center px-5 py-12 text-center text-white">
       <Link href="/" aria-label="EasyCARe, página inicial" className="inline-flex min-h-11 items-center"><Logo light /></Link>

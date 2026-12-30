@@ -28,9 +28,9 @@ import {
 import { formatBRL, formatDate, formatKm, plural, relativeDays, vehicleLabel } from "@/lib/format";
 import type { CatalogItem, DocumentType, IntervalRow, MaintenanceRecord, ScheduleRow, VehicleSystem } from "@/lib/types";
 import {
-  addOdometerReading, deleteDocument, removeUserInterval, saveSpecs, saveUserInterval, setArchived, toggleSchedule, uploadDocument, voidRecord,
+  addOdometerReading, correctOdometer, deleteDocument, removeUserInterval, saveSpecs, saveUserInterval, setArchived, toggleSchedule, uploadDocument, voidRecord,
 } from "../actions";
-import { ConfirmButton, DocumentForm, IntervalForm, OdometerForm, SpecsForm, SpecsView, ToggleSwitch, VoidForm } from "./forms";
+import { ConfirmButton, CorrectKmForm, DocumentForm, IntervalForm, OdometerForm, SpecsForm, SpecsView, ToggleSwitch, VoidForm } from "./forms";
 
 export const metadata: Metadata = { title: "Veículo" };
 
@@ -208,6 +208,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               <Card className="p-5" id="km">
                 <h2 className="mb-3 font-bold">Atualizar quilometragem</h2>
                 <OdometerForm action={addOdometerReading.bind(null, v.id)} currentKm={v.current_km} weekly={v.weekly_km_avg} />
+                {access.manage && !v.archived_at && <CorrectKmForm action={correctOdometer.bind(null, v.id)} currentKm={v.current_km} />}
               </Card>
             )}
             <Card className="p-5">

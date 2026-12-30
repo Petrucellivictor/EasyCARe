@@ -7,6 +7,7 @@ import { changePlanStoppingBilling } from "@/lib/payments/change-plan";
 import { safeRecompute } from "@/lib/vehicles";
 import { dbErrorMessage, VEHICLE_TYPES, FUEL_TYPES, TRANSMISSIONS } from "@/lib/validation";
 import { notifyUsers, workshopStaff } from "@/lib/notifications/inapp";
+import { sendEmail } from "@/lib/notifications/channels";
 import { WORKSHOP_STATUS_LABEL } from "@/lib/labels";
 
 type State = { error?: string; ok?: string } | undefined;
@@ -246,6 +247,18 @@ export async function handleListingReport(form: FormData) {
   revalidatePath("/admin/moderacao");
 }
 
+/** Concluir um pedido de exclusão apaga os dados pessoais e o acesso em uma transação no banco. O banco exige que quem pede seja administrador. */
+async function deleteAccount(actor: string, r: { id: string; user: string; response: string }, confirmed: boolean): Promise<State> {
+  if (!confirmed) return { error: "Marque a confirmação: concluir este pedido exclui a conta e não pode ser desfeito." };
+  const admin = createAdminClient();
+  const { data: person } = await admin.auth.admin.getUserById(r.user); // lido antes: depois da exclusão não há mais e-mail
+  const { error } = await admin.rpc("anonymize_user", { p_user: r.user, p_actor: actor, p_request: r.id, p_response: r.response });
+  if (error) return { error: dbErrorMessage(error.message) };
+  revalidatePath("/admin/moderacao");
+  const sent = person.user?.email ? await sendEmail(person.user.email, "Sua conta no EasyCARe foi excluída", r.response) : null;
+  return { ok: sent?.status === "sent" ? "Conta excluída e resposta enviada por e-mail ao titular." : "Conta excluída. A resposta não foi enviada por e-mail: avise o titular por outro canal." };
+}
+
 export async function answerDataRequest(_: State, form: FormData): Promise<State> {
   const ctx = await requireStaff(["support", "admin"]);
   const p = z.object({ id: z.uuid(), status: z.enum(["in_progress", "completed", "rejected"]), response: z.string().trim().max(4000) })
@@ -253,9 +266,13 @@ export async function answerDataRequest(_: State, form: FormData): Promise<State
   if (!p.success) return { error: "Dados inválidos." };
   if (p.data.status !== "in_progress" && p.data.response.length < 10) return { error: "Escreva a resposta enviada ao titular (mínimo 10 caracteres)." };
   const { data: req } = await ctx.supabase.from("data_subject_requests").select("user_id, kind").eq("id", p.data.id).single();
+  if (!req) return { error: "Pedido não encontrado. Recarregue a página." };
+  if ((req as { kind: string }).kind === "deletion" && p.data.status === "completed") {
+    return deleteAccount(ctx.user.id, { id: p.data.id, user: (req as { user_id: string }).user_id, response: p.data.response }, form.get("confirm") === "on");
+  }
   const { error } = await ctx.supabase.from("data_subject_requests").update({ status: p.data.status, response: p.data.response || null }).eq("id", p.data.id);
   if (error) return { error: dbErrorMessage(error.message) };
-  if (req && p.data.status !== "in_progress") {
+  if (p.data.status !== "in_progress") {
     await notifyUsers([(req as { user_id: string }).user_id], {
       kind: "system", title: p.data.status === "completed" ? "Sua solicitação de dados foi concluída" : "Sua solicitação de dados foi respondida",
       body: p.data.response.slice(0, 300), link: "/app/configuracoes",

@@ -1,7 +1,9 @@
+import { connection } from "next/server";
 import { SearchX } from "lucide-react";
 import { EmptyState, LinkButton } from "@/components/ui/primitives";
 
-export default function NotFound() {
+export default async function NotFound() {
+  await connection();
   return (
     <>
       <h1 className="sr-only">Página não encontrada</h1>

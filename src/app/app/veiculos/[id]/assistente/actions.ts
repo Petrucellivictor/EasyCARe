@@ -54,7 +54,7 @@ export async function askAssistant(vehicleId: string, _: AskState, form: FormDat
   }
   if (!r.ok) {
     // Sem resposta, a consulta não conta no limite do dia.
-    const { error: refundError } = await admin.rpc("ai_refund", { p_org: v.org_id });
+    const { error: refundError } = await admin.rpc("ai_refund", { p_org: v.org_id, p_user: ctx.user.id });
     if (refundError) console.error("[easycare] IA: cota não devolvida", refundError.message);
     return { error: r.error, symptom: p.data.symptom };
   }

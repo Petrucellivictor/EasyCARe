@@ -136,3 +136,14 @@ Registro de decisões técnicas relevantes: contexto, alternativas consideradas,
 - **Mudança de plano pela equipe** cancela a cobrança no Asaas; para voltar a cobrar, o titular contrata de novo.
 - **Política de conteúdo (CSP)** com nonce por visita: todas as páginas são geradas na hora. Página estática nova precisa de `await connection()`. Mudou o script de tema em `layout.tsx`, atualize `THEME_BOOT_HASH`.
 - **Fotos** são regravadas sem metadados (GPS, data, aparelho) antes de ir para o Storage. Push só aceita os serviços oficiais dos navegadores.
+
+## DT-019 — Correções da auditoria no banco (migration 0500)
+- **Vínculos:** ninguém entra em conta ou oficina sem aceitar um convite com token (hash no banco, 7 dias, só para o e-mail convidado). Oficina: `invite_workshop_employee` / `accept_workshop_invitation` e página `/convite/oficina/[token]`.
+- **Orçamento:** `decide_quote` recebe o total que o cliente viu (pendentes + aprovados - desconto). Se mudou, recusa com `QUOTE_CHANGED`. A decisão guarda a foto dos itens, do desconto e do total.
+- **Quilometragem:** teto de 5.000.000 km; salto máximo por leitura de 5.000 km mais 130 km por hora desde a última. São limites contra erro de digitação, não dados técnicos do veículo. Correção (inclusive para baixo) só por `correct_odometer`, com motivo e auditoria, e bloqueada enquanto houver anúncio ativo.
+- **Agendamento:** a oficina confirma só o horário pedido; outro horário vira proposta que o cliente aceita.
+- **Oficina aprovada** que muda nome, razão social ou CNPJ volta para análise. **Anúncio verificado** com título ou foto nova perde o selo e volta para a fila.
+- **Limites por pessoa:** 3 contas gratuitas além da pessoal, 3 oficinas aguardando aprovação e 10 consultas à IA por dia somando as contas.
+- **Arquivos:** excluir a linha põe o arquivo na fila `storage_deletions`; a tarefa diária apaga do Storage depois de uma hora, se nada mais o cita.
+- **Exclusão de conta (LGPD):** concluir o pedido chama `anonymize_user`, em uma transação: apaga dados pessoais e acesso e preserva histórico, OS e financeiro sem identificação.
+- **Plano vigente:** as regras internas usam `org_plan_internal`; `org_current_plan` só responde a quem é da conta. Mudança no cálculo do plano vai em `org_plan_internal`.

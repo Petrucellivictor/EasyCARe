@@ -6,6 +6,7 @@ import { runDeadlinesJob, runMaintenanceJob } from "@/lib/notifications/dispatch
 import { runDriverLicensesJob } from "@/lib/notifications/fleet-jobs";
 import { cancelSuperseded } from "@/lib/payments/billing";
 import { purgeClosedVerifications } from "@/lib/listings-server";
+import { removeOrphanFiles } from "@/lib/storage-cleanup";
 import { runAppointmentRemindersJob, runWarrantiesJob } from "@/lib/notifications/workshop-jobs";
 
 export const maxDuration = 300;
@@ -23,7 +24,8 @@ function authorized(request: NextRequest) {
  * Tarefa diária: recalcula previsões de todos os veículos e envia alertas
  * de manutenção e de prazos (licenciamento, IPVA, seguro...), lembra os
  * agendamentos do dia seguinte, as garantias e as CNHs perto de vencer e apaga
- * RENAVAM, chassi e documento de anúncios encerrados há mais de 90 dias.
+ * RENAVAM, chassi e documento de anúncios encerrados ou recusados há mais de
+ * 90 dias, além dos arquivos cujas linhas foram excluídas.
  * Uma tarefa que falha não impede as outras; nesse caso a resposta é 500.
  * Agendada pelo Vercel Cron (vercel.json) ou pelo pg_cron do Supabase, com
  * o cabeçalho Authorization: Bearer $CRON_SECRET.
@@ -43,6 +45,7 @@ export async function GET(request: NextRequest) {
       return r;
     }],
     ["verification_purge", () => purgeClosedVerifications(admin)],
+    ["storage_cleanup", () => removeOrphanFiles(admin)],
   ];
   const report: Record<string, unknown> = {};
   let failed = false;

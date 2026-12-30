@@ -7,12 +7,15 @@ import { getContext } from "@/lib/auth";
 import { ACTIVE_WS_COOKIE, canManageWorkshop, getWorkshopMemberships, requireWorkshop } from "@/lib/workshop";
 import { dbErrorMessage } from "@/lib/validation";
 import { brasiliaLocalToIso, formatDate, formatDateTime, parseMoneyToCents } from "@/lib/format";
-import { CHECKLIST_TEMPLATE, SO_NEXT, SO_STATUS_LABEL } from "@/lib/labels";
+import { CHECKLIST_TEMPLATE, SO_NEXT, SO_STATUS_LABEL, WORKSHOP_ROLE_LABEL } from "@/lib/labels";
 import { notifyUsers, orgDecisionMakers } from "@/lib/notifications/inapp";
 import { safeRecompute } from "@/lib/vehicles";
 import { pickedFiles, uploadWorkshopFile, validateFiles, WORKSHOP_BUCKET } from "@/lib/workshop-files";
 import { readOpeningHours } from "@/lib/workshop-hours";
 import { VEHICLE_TYPES } from "@/lib/validation";
+import { hashToken, newToken } from "@/lib/tokens";
+import { sendEmail } from "@/lib/notifications/channels";
+import { env, integrations } from "@/lib/env";
 import type { ServiceOrderStatus } from "@/lib/types";
 
 type State = { error?: string; ok?: string } | undefined;
@@ -65,9 +68,13 @@ export async function updateWorkshop(_: State, form: FormData): Promise<State> {
   if (!canManageWorkshop(w.wsRole)) return { error: "Somente responsável ou gerente altera os dados da oficina." };
   const p = readWorkshop(form);
   if (!p.success) return { error: p.error.issues[0]?.message ?? "Revise os dados." };
-  const { error } = await w.supabase.from("workshops").update(p.data).eq("id", w.workshop.id);
+  const { data, error } = await w.supabase.from("workshops").update(p.data).eq("id", w.workshop.id).select("status").maybeSingle<{ status: string }>();
   if (error) return { error: error.message.includes("workshops_cnpj_key") ? "Já existe oficina com este CNPJ." : dbErrorMessage(error.message) };
   revalidatePath("/app", "layout");
+  // Nome, razão social ou CNPJ novos: o banco devolve a oficina para análise.
+  if (w.workshop.status === "approved" && data?.status === "pending") {
+    return { ok: "Dados salvos. Como o nome ou o CNPJ mudou, a oficina voltou para análise e fica fora da busca até a equipe aprovar." };
+  }
   return { ok: "Dados da oficina salvos." };
 }
 
@@ -126,7 +133,7 @@ export async function addWorkshopPhotos(_: State, form: FormData): Promise<State
     if (error) {
       await w.supabase.storage.from(WORKSHOP_BUCKET).remove([path]);
       revalidatePath("/app/oficina/perfil");
-      return { error: `${added ? `${added} foto(s) enviada(s). ` : ""}${dbErrorMessage(error.message)}` };
+      return { error: `${added ? added === 1 ? "1 foto enviada. " : `${added} fotos enviadas. ` : ""}${dbErrorMessage(error.message)}` };
     }
     added++;
   }
@@ -154,15 +161,45 @@ export async function switchWorkshop(form: FormData) {
 }
 
 // ---------- Equipe ----------------------------------------------------------
-export async function addEmployee(_: State, form: FormData): Promise<State> {
+/** Ninguém entra na equipe sem aceitar: o convite vai por e-mail (ou link) e só vale para o e-mail convidado. */
+export async function inviteEmployee(_: State, form: FormData): Promise<State> {
   const w = await requireWorkshop();
   const p = z.object({ email: z.email("E-mail inválido."), role: z.enum(["manager", "mechanic", "attendant"]) })
-    .safeParse({ email: String(form.get("email") ?? "").trim(), role: form.get("role") });
+    .safeParse({ email: String(form.get("email") ?? "").trim().toLowerCase(), role: form.get("role") });
   if (!p.success) return { error: p.error.issues[0]?.message };
-  const { error } = await w.supabase.rpc("add_workshop_employee", { p_ws: w.workshop.id, p_email: p.data.email, p_role: p.data.role });
+  const token = newToken();
+  const { error } = await w.supabase.rpc("invite_workshop_employee", { p_ws: w.workshop.id, p_email: p.data.email, p_role: p.data.role, p_token_hash: hashToken(token) });
   if (error) return { error: dbErrorMessage(error.message) };
   revalidatePath("/app/oficina/equipe");
-  return { ok: "Pessoa adicionada à equipe." };
+  const link = `${env.appUrl}/convite/oficina/${token}`;
+  if (integrations.email) {
+    const r = await sendEmail(p.data.email, `Convite para a equipe da ${w.workshop.name} no EasyCARe`,
+      `${w.profile?.full_name ?? "O responsável"} convidou você para a equipe da oficina "${w.workshop.name}" no EasyCARe como ${WORKSHOP_ROLE_LABEL[p.data.role]}.\n\nO convite vale por 7 dias.`, link);
+    if (r.status === "sent") return { ok: `Convite enviado para ${p.data.email}.` };
+    return { ok: `Convite criado, mas o e-mail não saiu. Envie este link para a pessoa (vale 7 dias e só funciona com o e-mail convidado): ${link}` };
+  }
+  return { ok: `Convite criado. O envio de e-mail não está configurado: envie este link para a pessoa (vale 7 dias e só funciona com o e-mail convidado): ${link}` };
+}
+
+export async function revokeEmployeeInvite(form: FormData) {
+  const w = await requireWorkshop();
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success || w.wsRole !== "owner") return;
+  await w.supabase.from("workshop_invitations").delete().eq("id", id.data).eq("workshop_id", w.workshop.id).is("accepted_at", null);
+  revalidatePath("/app/oficina/equipe");
+}
+
+/** O erro volta como código, nunca como texto na URL. */
+export async function acceptWorkshopInvite(token: string) {
+  const ctx = await getContext();
+  const { data, error } = await ctx.supabase.rpc("accept_workshop_invitation", { p_token_hash: hashToken(token) });
+  if (error || typeof data !== "string") {
+    const code = error?.message.match(/^INVITE_(NOT_FOUND|USED|EXPIRED|EMAIL_MISMATCH)/)?.[1].toLowerCase() ?? "falha";
+    redirect(`/convite/oficina/${encodeURIComponent(token)}?erro=${code}`);
+  }
+  (await cookies()).set(ACTIVE_WS_COOKIE, data, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
+  revalidatePath("/app", "layout");
+  redirect("/app/oficina");
 }
 
 export async function setEmployee(form: FormData) {
@@ -397,7 +434,7 @@ export async function saveChecklist(_: State, form: FormData): Promise<State> {
   }
   if (so.vehicles) await notifyUsers(await orgDecisionMakers(so.vehicles.org_id), { kind: "service_order", title: `Checklist da OS ${so.number}`, body: "A oficina registrou um checklist do seu veículo. Confira e confirme no app.", link: `/app/agendamentos/os/${so.id}`, orgId: so.vehicles.org_id, vehicleId: so.vehicle_id });
   revalidatePath(`/app/oficina/os/${so.id}`);
-  if (photoErr || lost) return { error: `Checklist salvo, mas ${photoErr ? `faltaram fotos: ${photoErr}` : `${lost} foto(s) não foram enviadas. Edite e tente de novo.`}` };
+  if (photoErr || lost) return { error: `Checklist salvo, mas ${photoErr ? `faltaram fotos: ${photoErr}` : `${lost === 1 ? "1 foto não foi enviada" : `${lost} fotos não foram enviadas`}. Edite e tente de novo.`}` };
   return { ok: "Checklist salvo. O cliente pode conferir e confirmar." };
 }
 
