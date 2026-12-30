@@ -58,6 +58,6 @@ export async function readJson<T>(request: Request, schema: z.ZodType<T>): Promi
   let json: unknown;
   try { json = JSON.parse(text); } catch { return { response: apiError("invalid_request", { body: "JSON inválido." }) }; }
   const p = schema.safeParse(json);
-  if (!p.success) return { response: apiError("invalid_request", Object.fromEntries(p.error.issues.map((i) => [i.path.join(".") || "body", i.message]))) };
+  if (!p.success) return { response: apiError("invalid_request", Object.fromEntries(p.error.issues.map((i) => [i.path.join(".") || "body", i.code === "unrecognized_keys" ? `Campo não reconhecido: ${i.keys.join(", ")}.` : i.message]))) };
   return { data: p.data };
 }

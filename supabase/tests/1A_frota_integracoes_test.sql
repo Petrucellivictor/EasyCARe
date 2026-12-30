@@ -97,6 +97,7 @@ select pg_temp.assert((public.api_add_odometer(:'k2', :'vo', 5000) ->> 'code') =
 select pg_temp.assert((public.api_add_odometer(:'k1', :'v2', 50100) ->> 'code') = 'invalid_key', 'sem escopo não grava');
 select pg_temp.assert((public.api_add_odometer(:'k2', :'v2', 10) ->> 'code') = 'km_decrease', 'km não diminui');
 select pg_temp.assert((public.api_add_odometer(:'k2', :'v2', 50100) ->> 'ok')::boolean, 'grava leitura');
+select pg_temp.assert((public.api_add_odometer(:'k2', :'v2', 90000) ->> 'code') = 'implausible', 'salto impossível é recusado');
 select pg_temp.assert((select current_km from public.vehicles where id = :'v2') = 50100, 'km atualizada');
 update public.org_api_keys set rate_limit = 1 where id = :'k1';
 select pg_temp.assert((public.api_authenticate(repeat('a', 64), 'read') ->> 'code') = 'rate_limited', 'limite por minuto');

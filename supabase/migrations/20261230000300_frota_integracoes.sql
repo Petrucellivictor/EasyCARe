@@ -444,6 +444,10 @@ begin
   if v.archived_at is not null then return jsonb_build_object('ok', false, 'code', 'vehicle_archived'); end if;
   if v_at > now() + interval '5 minutes' then return jsonb_build_object('ok', false, 'code', 'future_date'); end if;
   if p_km < v.current_km then return jsonb_build_object('ok', false, 'code', 'km_decrease', 'current_km', v.current_km); end if;
+  -- mesmo limite plausível da telemetria: a km não volta atrás, então um erro de digitação seria permanente
+  if p_km - v.current_km > 200 + greatest(extract(epoch from (now() - v.current_km_updated_at)) / 3600.0, 0) * 130 then
+    return jsonb_build_object('ok', false, 'code', 'implausible', 'current_km', v.current_km);
+  end if;
   insert into public.vehicle_odometer_readings(vehicle_id, km, read_at, source, note)
   values (v.id, p_km, least(v_at, now()), 'import', left('API: ' || k.name, 500)) returning id into v_id;
   return jsonb_build_object('ok', true, 'reading_id', v_id, 'km', p_km, 'previous_km', v.current_km, 'read_at', least(v_at, now()));
