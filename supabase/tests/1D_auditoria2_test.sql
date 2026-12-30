@@ -304,6 +304,8 @@ update public.listing_reports set status = 'dismissed' where id = :'rep';
 select pg_temp.login('');
 insert into public.payments(org_id, amount_cents, status, gateway, gateway_payment_id) values (:'org', 1000, 'received', 'asaas', 'pay_aud2');
 insert into public.data_subject_requests(user_id, kind, details) values (pg_temp.uid('001'), 'access', :'T');
+insert into public.upload_tickets(user_id, mime_type, size_bytes) values (pg_temp.uid('001'), 'application/pdf', 10) returning id as up \gset
+insert into storage.objects(bucket_id, name) values ('upload-inbox', pg_temp.uid('001') || '/' || :'up');
 insert into public.data_subject_requests(user_id, kind, details) values (pg_temp.uid('001'), 'deletion', :'T') returning id as dsr \gset
 
 -- nenhuma tabela ficou de fora do ensaio
@@ -344,6 +346,7 @@ select pg_temp.assert((select count(*) from public.payments where org_id = :'org
 select pg_temp.assert((select array_agg(title) from public.notifications where user_id = pg_temp.uid('002') and kind = 'system') = array['Aviso da plataforma'], 'só saem os avisos sobre o titular');
 select pg_temp.assert((select status = 'suspended' and name = 'Oficina encerrada' and cnpj is null and street is null and latitude is null from public.workshops where id = :'wz'), 'oficina de uma pessoa só sem identificação');
 select pg_temp.assert((select count(*) from public.storage_deletions where path in (:'dir' || 'cnh.pdf', :'dir' || 'nota.pdf', :'dir' || 'orfao.jpg', 'chat/' || :'conv' || '/cnh.pdf', 'signature/' || :'soz' || '/s.png', 'appointment/' || :'ap' || '/a.jpg', :'lz' || '/1.jpg')) = 7, 'todos os arquivos na fila');
+select pg_temp.assert((select count(*) from public.storage_deletions where bucket = 'upload-inbox' and path = pg_temp.uid('001') || '/' || :'up') = 1 and not public.storage_path_in_use('upload-inbox', 'x') and not exists (select 1 from public.upload_tickets where user_id = pg_temp.uid('001')), 'envio em passagem também sai');
 
 -- ===== M3: token emitido antes da exclusão ====================================
 set role authenticated;
