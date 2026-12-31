@@ -195,8 +195,8 @@ Faça na ordem, em horário de pouco movimento.
    npx supabase db dump --remote -f ../easycare-copia-dados.sql --use-copy --data-only
    ```
    As cópias saem fora da pasta do projeto, de propósito. Esses arquivos têm dados de clientes. Guarde em lugar seguro e nunca no GitHub.
-3. Atualize **o banco primeiro**: `npx supabase db push --remote --dry-run`, leia, e então `npx supabase db push --remote`.
-4. **Logo em seguida**, publique o app. Normalmente isso acontece ao juntar a mudança na branch `main` no GitHub, porque a Vercel publica sozinha. Por isso, rode o passo 3 antes de juntar.
+3. Se o Supabase estiver ligado ao GitHub (**Settings, Integrations**, com *Deploy to production* na `main`), como no BD-EasyCARe, pule este passo: juntar a mudança na `main` já atualiza o banco. Banco e site sobem ao mesmo tempo, então confira os dois depois. Sem essa ligação, atualize **o banco primeiro**: `npx supabase db push --remote --dry-run`, leia, e então `npx supabase db push --remote`.
+4. **Logo em seguida**, publique o app. Normalmente isso acontece ao juntar a mudança na branch `main` no GitHub, porque a Vercel publica sozinha. Por isso, quando o passo 3 for manual, faça-o antes de juntar.
 5. Abra `/admin/configuracao` e refaça os testes principais.
 
 ## Como voltar atrás
