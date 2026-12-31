@@ -33,7 +33,7 @@ export function CorrectKmForm({ action, currentKm }: { action: Act; currentKm: n
       <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-brand-700">Corrigir quilometragem</summary>
       <ActionForm action={action} submitLabel="Salvar correção" variant="secondary" pendingText="Recalculando…" className="pt-2">
         <p className="text-sm text-slate-600">Use quando um número foi digitado errado. A leitura antiga fica guardada, e a correção aparece no histórico com o motivo.</p>
-        <Field label="Quilometragem certa" htmlFor="correct_km" hint={`Hoje: ${currentKm.toLocaleString("pt-BR")} km`} required><Input id="correct_km" name="km" inputMode="numeric" required className="num" /></Field>
+        <Field name="km" label="Quilometragem certa" htmlFor="correct_km" hint={`Hoje: ${currentKm.toLocaleString("pt-BR")} km`} required><Input id="correct_km" name="km" inputMode="numeric" required className="num" /></Field>
         <Field label="Motivo" htmlFor="correct_reason" required><Input id="correct_reason" name="reason" required minLength={5} maxLength={300} placeholder="Ex.: digitei um zero a mais" /></Field>
       </ActionForm>
     </details>
@@ -241,7 +241,7 @@ export function FuelForm({ action, currentKm, today }: { action: Act; currentKm:
     <ActionForm action={action} submitLabel="Registrar abastecimento">
       <div className="grid grid-cols-2 gap-3">
         <Field label="Data" htmlFor="f_date" required><Input id="f_date" name="filled_at" type="date" required defaultValue={today} max={today} /></Field>
-        <Field label="Km no painel" htmlFor="f_km" required><Input id="f_km" name="km" inputMode="numeric" required placeholder={String(currentKm)} className="num" /></Field>
+        <Field name="km" label="Km no painel" htmlFor="f_km" required><Input id="f_km" name="km" inputMode="numeric" required placeholder={String(currentKm)} className="num" /></Field>
       </div>
       <Field label="Combustível" htmlFor="f_fuel" required>
         <Select id="f_fuel" name="fuel" value={fuel} onChange={(e) => { const v = e.target.value; if (isFillFuel(v)) setFuel(v); }}>
@@ -249,8 +249,8 @@ export function FuelForm({ action, currentKm, today }: { action: Act; currentKm:
         </Select>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label={`Quantidade (${unit})`} htmlFor="f_qty" required><Input id="f_qty" name="quantity" inputMode="decimal" required placeholder="40,00" className="num" /></Field>
-        <Field label="Valor pago (R$)" htmlFor="f_total" required><Input id="f_total" name="total" inputMode="decimal" required placeholder="240,00" className="num" /></Field>
+        <Field name="quantity" label={`Quantidade (${unit})`} htmlFor="f_qty" required><Input id="f_qty" name="quantity" inputMode="decimal" required placeholder="40,00" className="num" /></Field>
+        <Field name="total" label="Valor pago (R$)" htmlFor="f_total" required><Input id="f_total" name="total" inputMode="decimal" required placeholder="240,00" className="num" /></Field>
       </div>
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
         <input type="checkbox" name="full_tank" defaultChecked className="size-5 accent-[var(--color-accent-500)]" /> Completei o tanque

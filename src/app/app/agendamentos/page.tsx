@@ -42,7 +42,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
     <>
       <PageHeader title="Agendamentos e ordens de serviço" actions={<LinkButton href="/app/oficinas">Agendar em uma oficina</LinkButton>} />
       {pedido && <div className="mb-4"><Notice tone="success">Pedido enviado. Você será avisado quando a oficina responder.{fotos && ` ${fotos} ${plural(Number(fotos), "foto não foi enviada", "fotos não foram enviadas")}; mande pela conversa.`}</Notice></div>}
-      {erro && <div className="mb-4"><Notice tone="error">Não foi possível atualizar o agendamento. Se era um horário proposto, ele pode ter sido ocupado: fale com a oficina.</Notice></div>}
+      {erro && <div className="mb-4"><Notice tone="error">{erro === "horario" ? "A oficina mudou o horário proposto depois que você abriu a página. Nada foi confirmado. Confira o novo horário e responda de novo." : "Não foi possível atualizar o agendamento. Se era um horário proposto, ele pode ter sido ocupado: fale com a oficina."}</Notice></div>}
       {awaiting.length > 0 && <div className="mb-4"><Notice tone="warn">{awaiting.length} {plural(awaiting.length, "orçamento", "orçamentos")} aguardando sua aprovação: {awaiting.map((s) => <Link key={s.id} href={`/app/agendamentos/os/${s.id}`} className="num ml-1 font-semibold underline">OS #{s.number}</Link>)}</Notice></div>}
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -66,6 +66,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
                     <form action={startConversation}><input type="hidden" name="appointment" value={a.id} /><input type="hidden" name="side" value="customer" /><button className={buttonClass("secondary")}><MessageSquare className="size-4" aria-hidden /> Conversar</button></form>
                     {canLog(ctx.role) && <form action={updateMyAppointment} className="flex flex-wrap gap-2">
                       <input type="hidden" name="id" value={a.id} />
+                      {a.status === "reschedule_proposed" && <input type="hidden" name="seen_start" value={a.confirmed_start ?? ""} />}
                       {a.status === "reschedule_proposed" && <button name="action" value="accept" className={buttonClass("primary")}>Aceitar {formatDateTime(a.confirmed_start)}</button>}
                       <button name="action" value="cancel" className={buttonClass("danger")}>Cancelar</button>
                     </form>}

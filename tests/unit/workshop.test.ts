@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chatDayLabel, inboxWhen, mergeMessages, messagePreview, parseQuoteMeta, type ChatMessage } from "@/lib/chat";
-import { groupSlotsByDay, hasOpeningHours, minutesLabel, openStatus, readOpeningHours } from "@/lib/workshop-hours";
+import { groupSlotsByDay, hasOpeningHours, minutesLabel, openStatus, proposalHoursWarning, readOpeningHours } from "@/lib/workshop-hours";
 import { formatDistance, routeLinks } from "@/lib/workshop-map";
 import { warrantyMessage, warrantyState, warrantyTrigger } from "@/lib/workshop-warranty";
 import { workshopFilePath } from "@/lib/workshop-files";
@@ -41,6 +41,18 @@ describe("conversa", () => {
 describe("horário de funcionamento", () => {
   const h = { mon: [["08:00", "12:00"], ["13:00", "18:00"]] as [string, string][], sat: [["08:00", "24:00"]] as [string, string][] };
   // 28/12/2026 é segunda-feira
+  it("horário proposto fora do expediente só avisa", () => {
+    expect(proposalHoursWarning(h, "2026-12-28T09:00", 60)).toBeNull();
+    expect(proposalHoursWarning(h, "2026-12-28T17:00", 60)).toBeNull();
+    expect(proposalHoursWarning(h, "2026-12-28T12:30", 60)).toMatch(/fora do expediente \(segunda: 08:00 às 12:00 e 13:00 às 18:00\)/);
+    expect(proposalHoursWarning(h, "2026-12-28T03:00", 60)).toMatch(/fora do expediente/);
+    expect(proposalHoursWarning(h, "2026-12-28T17:30", 60)).toMatch(/passa do fim do expediente, às 18:00/);
+    expect(proposalHoursWarning(h, "2026-12-27T10:00", 60)).toMatch(/não abre neste dia \(domingo\)/);
+    expect(proposalHoursWarning(h, "2027-01-02T23:00", 60)).toBeNull(); // fecha à meia-noite
+    expect(proposalHoursWarning(h, "2026-12-28T13:00", 600)).toBeNull(); // serviço maior que o período começa na abertura
+    expect(proposalHoursWarning({}, "2026-12-27T10:00", 60)).toBeNull();
+    expect(proposalHoursWarning(h, "", 60)).toBeNull();
+  });
   it("aberta, no almoço, depois de fechar", () => {
     expect(openStatus(h, new Date("2026-12-28T10:00:00-03:00"))).toEqual({ open: true, label: "Aberta até 12:00" });
     expect(openStatus(h, new Date("2026-12-28T12:30:00-03:00"))).toEqual({ open: false, label: "Fechada, abre às 13:00" });

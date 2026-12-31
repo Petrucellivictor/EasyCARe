@@ -6,13 +6,14 @@ import { z } from "zod";
 import { getContext } from "@/lib/auth";
 import { ACTIVE_WS_COOKIE, canManageWorkshop, getWorkshopMemberships, requireWorkshop } from "@/lib/workshop";
 import { dbErrorMessage } from "@/lib/validation";
-import { brasiliaLocalToIso, formatDate, formatDateTime, parseMoneyToCents } from "@/lib/format";
+import { brasiliaLocalToIso, formatDate, formatDateTime, isoToBrasiliaLocal } from "@/lib/format";
+import { numberErrors, parseKm, parseMoney, parseQuantity, parseWhole } from "@/lib/form-numbers";
 import { CHECKLIST_TEMPLATE, SO_NEXT, SO_STATUS_LABEL, WORKSHOP_ROLE_LABEL } from "@/lib/labels";
 import { notifyUsers, orgDecisionMakers } from "@/lib/notifications/inapp";
 import { safeRecompute } from "@/lib/vehicles";
 import { receiveUploads } from "@/lib/uploads";
 import { pickedFiles, uploadWorkshopFile, validateFiles, WORKSHOP_BUCKET } from "@/lib/workshop-files";
-import { readOpeningHours } from "@/lib/workshop-hours";
+import { proposalHoursWarning, readOpeningHours } from "@/lib/workshop-hours";
 import { VEHICLE_TYPES } from "@/lib/validation";
 import { hashToken, newToken } from "@/lib/tokens";
 import { sendEmail } from "@/lib/notifications/channels";
@@ -22,7 +23,7 @@ import { confirmationKey, requestStatus, type LinkItem, type RequestedOption } f
 import { loadRequested } from "@/lib/workshop-requested-server";
 import type { ServiceOrderStatus } from "@/lib/types";
 
-type State = { error?: string; ok?: string } | undefined;
+type State = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
 const uuid = z.uuid();
 const optText = (max: number) => z.string().trim().max(max).optional().transform((v) => (v ? v : null));
 
@@ -230,16 +231,18 @@ export async function saveService(_: State, form: FormData): Promise<State> {
     name: z.string().trim().min(2, "Informe o nome do serviço.").max(120),
     description: optText(500),
     catalog_id: z.union([z.literal(""), z.uuid()]).transform((v) => v || null),
-    duration_minutes: z.coerce.number().int().min(0).max(10000),
   }).safeParse({
     id: form.get("id") ?? "", name: form.get("name"), description: form.get("description") ?? "",
-    catalog_id: form.get("catalog_id") ?? "", duration_minutes: form.get("duration_minutes") || 0,
+    catalog_id: form.get("catalog_id") ?? "",
   });
   if (!p.success) return { error: p.error.issues[0]?.message };
-  const priceRaw = String(form.get("price_from") ?? "").trim();
+  const price = parseMoney(form.get("price_from"));
+  const duration = parseWhole(form.get("duration_minutes"), { max: 10_000, invalid: "Duração inválida. Informe os minutos, como 90." });
+  const bad = numberErrors({ price_from: price, duration_minutes: duration });
+  if (bad) return bad;
   const row = {
     workshop_id: w.workshop.id, name: p.data.name, description: p.data.description, catalog_id: p.data.catalog_id,
-    duration_minutes: p.data.duration_minutes || null, price_from_cents: priceRaw ? parseMoneyToCents(priceRaw) : null,
+    duration_minutes: duration.value || null, price_from_cents: price.value,
   };
   const { error } = p.data.id
     ? await w.supabase.from("workshop_services").update(row).eq("id", p.data.id).eq("workshop_id", w.workshop.id)
@@ -258,11 +261,24 @@ export async function toggleService(form: FormData) {
 }
 
 // ---------- Agenda -----------------------------------------------------------
+/**
+ * `propose` e `cancel` valem também enquanto o cliente não respondeu à proposta (`reschedule_proposed`): propor de novo
+ * libera a vaga antiga. Cancelar exige `note` (motivo). Horário fora do expediente é aceito, e o `ok` avisa.
+ */
 export async function respondAppointment(_: State, form: FormData): Promise<State> {
   const w = await requireWorkshop();
   const p = z.object({ id: z.uuid(), action: z.enum(["confirm", "decline", "propose", "no_show", "cancel"]), note: optText(1000) })
     .safeParse({ id: form.get("id"), action: form.get("action"), note: form.get("note") ?? "" });
   if (!p.success) return { error: "Ação inválida." };
+  if (p.data.action === "cancel" && (p.data.note ?? "").length < 5) {
+    return { error: "Escreva o motivo do cancelamento (mínimo 5 letras).", fieldErrors: { note: "O cliente recebe este motivo." } };
+  }
+  const { data: before, error: readError } = await w.supabase.from("appointments").select("status, confirmed_start, duration_minutes")
+    .eq("id", p.data.id).eq("workshop_id", w.workshop.id).maybeSingle<{ status: string; confirmed_start: string | null; duration_minutes: number }>();
+  if (readError) return { error: "Não foi possível abrir o agendamento. Nada foi alterado. Tente de novo." };
+  if (!before) return { error: "Agendamento não encontrado." };
+  const again = p.data.action === "propose" && before.status === "reschedule_proposed";
+  let warning: string | null = null;
   const patch: Record<string, string | null> = { response_note: p.data.note };
   if (p.data.action === "confirm") patch.status = "confirmed";
   if (p.data.action === "decline") patch.status = "declined";
@@ -270,7 +286,9 @@ export async function respondAppointment(_: State, form: FormData): Promise<Stat
   if (p.data.action === "cancel") patch.status = "canceled";
   if (p.data.action === "propose") {
     const iso = brasiliaLocalToIso(String(form.get("proposed_start") ?? ""));
-    if (!iso) return { error: "Informe a data e hora da proposta." };
+    if (!iso) return { error: "Informe a data e hora da proposta.", fieldErrors: { proposed_start: "Informe a data e a hora." } };
+    if (again && Date.parse(iso) === Date.parse(before.confirmed_start ?? "")) return { error: "Este já é o horário proposto. Escolha outro." };
+    warning = proposalHoursWarning(w.workshop.opening_hours, isoToBrasiliaLocal(iso), before.duration_minutes);
     patch.status = "reschedule_proposed";
     patch.confirmed_start = iso;
   }
@@ -280,14 +298,15 @@ export async function respondAppointment(_: State, form: FormData): Promise<Stat
   const msg: Record<string, string> = {
     confirmed: `${w.workshop.name} confirmou seu agendamento para ${formatDateTime(data.confirmed_start)}.`,
     declined: `${w.workshop.name} não pôde aceitar seu agendamento.${p.data.note ? ` Motivo: ${p.data.note}` : ""}`,
-    reschedule_proposed: `${w.workshop.name} propôs um novo horário: ${formatDateTime(data.confirmed_start)}. Aceite ou cancele no app.`,
+    reschedule_proposed: `${w.workshop.name} ${again ? `mudou a proposta de ${formatDateTime(before.confirmed_start)} para` : "propôs um novo horário:"} ${formatDateTime(data.confirmed_start)}. Aceite ou cancele no app.${p.data.note ? ` Observação: ${p.data.note}` : ""}`,
     canceled: `${w.workshop.name} cancelou o agendamento.${p.data.note ? ` Motivo: ${p.data.note}` : ""}`,
     no_show: `${w.workshop.name} registrou que o veículo não compareceu ao agendamento.`,
   };
   await notifyUsers([data.requested_by], { kind: "appointment", title: "Agendamento atualizado", body: msg[data.status] ?? "Seu agendamento foi atualizado.", link: "/app/agendamentos", orgId: data.org_id, vehicleId: data.vehicle_id });
   revalidatePath("/app/oficina/agenda");
   revalidatePath("/app/oficina/solicitacoes");
-  return { ok: "Agendamento atualizado." };
+  const done = again ? "Novo horário proposto. O horário anterior foi liberado e o cliente foi avisado." : "Agendamento atualizado.";
+  return { ok: warning ? `${done} Atenção: ${warning}` : done };
 }
 
 // ---------- Ordens de serviço -------------------------------------------------
@@ -296,12 +315,14 @@ export async function openServiceOrder(_: State, form: FormData): Promise<State>
   const p = z.object({
     vehicle_id: z.uuid("Escolha o veículo."),
     appointment_id: z.union([z.literal(""), z.uuid()]).transform((v) => v || null),
-    entry_km: z.union([z.literal(""), z.coerce.number().int().min(0).max(5_000_000)]).transform((v) => (v === "" ? null : v)),
     requested: optText(2000),
-  }).safeParse({ vehicle_id: form.get("vehicle_id"), appointment_id: form.get("appointment_id") ?? "", entry_km: String(form.get("entry_km") ?? "").replace(/\D/g, ""), requested: form.get("requested") ?? "" });
+  }).safeParse({ vehicle_id: form.get("vehicle_id"), appointment_id: form.get("appointment_id") ?? "", requested: form.get("requested") ?? "" });
   if (!p.success) return { error: p.error.issues[0]?.message };
+  const entryKm = parseKm(form.get("entry_km"));
+  const bad = numberErrors({ entry_km: entryKm });
+  if (bad) return bad;
   const { data, error } = await w.supabase.rpc("open_service_order", {
-    p_ws: w.workshop.id, p_vehicle: p.data.vehicle_id, p_appointment: p.data.appointment_id, p_entry_km: p.data.entry_km, p_requested: p.data.requested,
+    p_ws: w.workshop.id, p_vehicle: p.data.vehicle_id, p_appointment: p.data.appointment_id, p_entry_km: entryKm.value, p_requested: p.data.requested,
   });
   if (error || typeof data !== "string") return { error: dbErrorMessage(error?.message) };
   const { data: v } = await w.supabase.from("vehicles").select("org_id").eq("id", p.data.vehicle_id).single();
@@ -321,12 +342,15 @@ export async function updateSoDetails(_: State, form: FormData): Promise<State> 
   if (!so) return { error: "OS não encontrada." };
   const est = String(form.get("estimated_completion") ?? "");
   const tech = String(form.get("technician_id") ?? "");
+  const discount = parseMoney(form.get("discount"));
+  const bad = numberErrors({ discount });
+  if (bad) return bad;
   const patch = {
     diagnosis: String(form.get("diagnosis") ?? "").trim() || null,
     recommended_services: String(form.get("recommended_services") ?? "").trim() || null,
     estimated_completion: est ? brasiliaLocalToIso(est) : null,
     technician_id: uuid.safeParse(tech).success ? tech : null,
-    discount_cents: parseMoneyToCents(String(form.get("discount") ?? "")),
+    discount_cents: discount.value ?? 0,
   };
   const { error } = await w.supabase.from("service_orders").update(patch).eq("id", so.id);
   if (error) return { error: dbErrorMessage(error.message) };
@@ -359,16 +383,18 @@ export async function addSoItem(_: State, form: FormData): Promise<State> {
     catalog_id: z.union([z.literal(""), z.uuid()]).transform((v) => v || null),
     requested_service_id: z.union([z.literal(""), z.uuid()]).transform((v) => v || null),
     part_brand: optText(80), part_reference: optText(80),
-    quantity: z.coerce.number().positive("Quantidade deve ser maior que zero.").max(100000),
   }).safeParse({
     kind: form.get("kind"), description: form.get("description"), catalog_id: form.get("catalog_id") ?? "",
     requested_service_id: /^s:(.+)$/.exec(String(form.get("requested_key") ?? ""))?.[1] ?? "",
     part_brand: form.get("part_brand") ?? "", part_reference: form.get("part_reference") ?? "",
-    quantity: String(form.get("quantity") || "1").replace(",", "."),
   });
   if (!p.success) return { error: p.error.issues[0]?.message };
+  const quantity = parseQuantity(form.get("quantity"), { max: 100_000 });
+  const price = parseMoney(form.get("unit_price"), { required: "Informe o valor. Use 0 se não houver cobrança." });
+  const bad = numberErrors({ quantity, unit_price: price });
+  if (bad) return bad;
   const { error } = await w.supabase.from("service_order_items").insert({
-    service_order_id: so.id, ...p.data, unit_price_cents: parseMoneyToCents(String(form.get("unit_price") ?? "")),
+    service_order_id: so.id, ...p.data, quantity: quantity.value ?? 1, unit_price_cents: price.value,
   });
   if (error) return { error: dbErrorMessage(error.message) };
   revalidatePath(`/app/oficina/os/${so.id}`);
@@ -388,6 +414,10 @@ export async function saveChecklist(_: State, form: FormData): Promise<State> {
   if (!so) return { error: "OS não encontrada." };
   const kind = z.enum(["check_in", "check_out"]).safeParse(form.get("kind"));
   if (!kind.success) return { error: "Tipo de checklist inválido." };
+  const km = parseKm(form.get("km"));
+  const fuel = parseWhole(form.get("fuel_level"), { max: 100, invalid: "Informe o combustível de 0 a 100." });
+  const bad = numberErrors({ km, fuel_level: fuel });
+  if (bad) return bad;
   const slots = CHECKLIST_TEMPLATE.flatMap(({ section, items }) => items.map((label, idx) => ({ section, label, key: `${section}::${idx}` })));
   const up = await receiveUploads(form);
   if (up.error) return { error: up.error };
@@ -395,11 +425,9 @@ export async function saveChecklist(_: State, form: FormData): Promise<State> {
   const general = pickedFiles(form, "photos");
   const invalid = await validateFiles([...itemPhotos.values(), ...general], { max: slots.length + 8, imagesOnly: true });
   if (invalid) return { error: invalid };
-  const kmRaw = String(form.get("km") ?? "").replace(/\D/g, "");
-  const fuelRaw = String(form.get("fuel_level") ?? "");
   const header = {
     service_order_id: so.id, kind: kind.data, performed_by: w.user.id, performed_at: new Date().toISOString(),
-    km: kmRaw ? Number(kmRaw) : null, fuel_level: fuelRaw === "" ? null : Math.min(100, Math.max(0, Number(fuelRaw))),
+    km: km.value, fuel_level: fuel.value,
     notes: String(form.get("notes") ?? "").trim() || null,
   };
   const { data: existing } = await w.supabase.from("checklists").select("id").eq("service_order_id", so.id).eq("kind", kind.data).maybeSingle();
@@ -456,17 +484,19 @@ export async function addWarranty(_: State, form: FormData): Promise<State> {
     manufacturer: optText(80), reference: optText(80), lot_number: optText(80),
     installed_at: z.iso.date("Data de instalação inválida."),
     warranty_until: z.union([z.literal(""), z.iso.date()]).transform((v) => v || null),
-    km_limit: z.union([z.literal(""), z.coerce.number().int().positive()]).transform((v) => (v === "" ? null : v)),
     conditions: optText(1000),
     service_order_item_id: z.union([z.literal(""), z.uuid()]).transform((v) => v || null),
   }).safeParse({
     part_name: form.get("part_name"), manufacturer: form.get("manufacturer") ?? "", reference: form.get("reference") ?? "",
     lot_number: form.get("lot_number") ?? "", installed_at: form.get("installed_at"), warranty_until: form.get("warranty_until") ?? "",
-    km_limit: String(form.get("km_limit") ?? "").replace(/\D/g, ""), conditions: form.get("conditions") ?? "",
+    conditions: form.get("conditions") ?? "",
     service_order_item_id: form.get("service_order_item_id") ?? "",
   });
   if (!p.success) return { error: p.error.issues[0]?.message };
-  if (!p.data.warranty_until && !p.data.km_limit) return { error: "Informe a validade (data) ou o limite de km da garantia." };
+  const kmLimit = parseKm(form.get("km_limit"), { min: 1 });
+  const bad = numberErrors({ km_limit: kmLimit });
+  if (bad) return bad;
+  if (!p.data.warranty_until && !kmLimit.value) return { error: "Informe a validade (data) ou o limite de km da garantia." };
   const up = await receiveUploads(form);
   if (up.error) return { error: up.error };
   const invoice = pickedFiles(form, "invoice");
@@ -474,7 +504,7 @@ export async function addWarranty(_: State, form: FormData): Promise<State> {
   const invalid = await validateFiles(invoice, { max: 1 }) ?? await validateFiles(photo, { max: 1, imagesOnly: true });
   if (invalid) return { error: invalid };
   const { data: created, error } = await w.supabase.from("warranties")
-    .insert({ ...p.data, service_order_id: so.id, vehicle_id: so.vehicle_id, workshop_id: w.workshop.id, created_by: w.user.id }).select("id").single();
+    .insert({ ...p.data, km_limit: kmLimit.value, service_order_id: so.id, vehicle_id: so.vehicle_id, workshop_id: w.workshop.id, created_by: w.user.id }).select("id").single();
   if (error) await up.keep();
   if (error) return { error: error.message.includes("warranty_until") ? "A validade não pode ser anterior à instalação." : dbErrorMessage(error.message) };
   const problem = await storeWarrantyFiles(created.id as string, [...invoice.map((f) => ["invoice", f] as const), ...photo.map((f) => ["photo", f] as const)]);
@@ -515,16 +545,17 @@ export async function attachWarrantyFile(_: State, form: FormData): Promise<Stat
 export async function deliverServiceOrder(_: State, form: FormData): Promise<State> {
   const { w, so } = await loadSo(String(form.get("id")));
   if (!so) return { error: "OS não encontrada." };
-  const km = Number(String(form.get("exit_km") ?? "").replace(/\D/g, ""));
-  if (!Number.isFinite(km) || km <= 0) return { error: "Informe a quilometragem de saída." };
+  const km = parseKm(form.get("exit_km"), { min: 1, required: "Informe a quilometragem de saída." });
+  const bad = numberErrors({ exit_km: km });
+  if (bad) return bad;
   const catalogIds = form.getAll("catalog_ids").map(String).filter((v) => uuid.safeParse(v).success);
   // O que o cliente pediu e não vai reiniciar no plano precisa ser confirmado. O banco exige o mesmo; aqui a mensagem diz quais são.
   let missing: RequestedOption[];
   try {
     const [requested, itemsRes] = await Promise.all([loadRequested(w.supabase, w.workshop.id, so.appointment_id),
-      w.supabase.from("service_order_items").select("catalog_id, approval_status, requested_service_id").eq("service_order_id", so.id)]);
+      w.supabase.from("service_order_items").select("catalog_id, approval_status, requested_service_id, requested_catalog_id").eq("service_order_id", so.id)]);
     const items = mustData(itemsRes, "itens da OS") as LinkItem[];
-    missing = requested.filter((o) => requestStatus(o, items, catalogIds, requested) === "missing");
+    missing = requested.filter((o) => requestStatus(o, items, catalogIds) === "missing");
   } catch {
     return { error: "Não foi possível conferir os pedidos do cliente. O veículo não foi entregue. Tente de novo." };
   }
@@ -532,7 +563,7 @@ export async function deliverServiceOrder(_: State, form: FormData): Promise<Sta
     revalidatePath(`/app/oficina/os/${so.id}`);
     return { error: `Pedido do cliente sem vínculo com o plano: ${missing.map((o) => o.label).join(", ")}. Marque o que foi feito ou confirme a entrega assim.` };
   }
-  const { error } = await w.supabase.rpc("deliver_service_order", { p_so: so.id, p_exit_km: km, p_catalog_ids: catalogIds, p_confirm_unlinked: missing.map((o) => o.key) });
+  const { error } = await w.supabase.rpc("deliver_service_order", { p_so: so.id, p_exit_km: km.value, p_catalog_ids: catalogIds, p_confirm_unlinked: missing.map((o) => o.key) });
   if (error?.message.includes("UNLINKED_REQUESTS")) revalidatePath(`/app/oficina/os/${so.id}`);
   if (error) return { error: dbErrorMessage(error.message) };
   await safeRecompute(so.vehicle_id);

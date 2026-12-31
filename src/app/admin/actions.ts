@@ -1,21 +1,21 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { numberErrors, parseKm } from "@/lib/form-numbers";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { integrations } from "@/lib/env";
 import { checkRefund, sendRefund, type RefundState } from "@/lib/payments/refunds";
 import { changePlanStoppingBilling } from "@/lib/payments/change-plan";
 import { safeRecompute } from "@/lib/vehicles";
-import { dbErrorMessage, VEHICLE_TYPES, FUEL_TYPES, TRANSMISSIONS } from "@/lib/validation";
+import { dbErrorMessage, optionalInt, VEHICLE_TYPES, FUEL_TYPES, TRANSMISSIONS } from "@/lib/validation";
 import { notifyUsers, workshopStaff } from "@/lib/notifications/inapp";
 import { sendEmail } from "@/lib/notifications/channels";
 import { WORKSHOP_STATUS_LABEL } from "@/lib/labels";
 
-type State = { error?: string; ok?: string } | undefined;
+type State = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
 const SYSTEMS = ["engine", "transmission", "brakes", "cooling", "suspension_steering", "electrical", "tires", "other"] as const;
 const SOURCES = ["manufacturer_manual", "technical_bulletin", "trusted_technical", "complementary"] as const;
-const optInt = (min: number, max: number) => z.union([z.literal(""), z.coerce.number().int().min(min).max(max)]).transform((v) => (v === "" ? null : v));
 const optText = (max: number) => z.string().trim().max(max).transform((v) => v || null);
 
 /** Recalcula previsões dos veículos afetados por mudança no catálogo técnico (após checagem de papel). */
@@ -63,12 +63,12 @@ export async function saveCatalogItem(_: State, form: FormData): Promise<State> 
     applies_to: z.array(z.enum(VEHICLE_TYPES)),
     is_inspection: z.boolean(),
     is_active: z.boolean(),
-    sort_order: z.coerce.number().int().min(0).max(100000),
+    sort_order: optionalInt(0, 100_000, "Ordem inválida. Use só números, como 10.").transform((v) => v ?? 0),
   }).safeParse({
     id: form.get("id") ?? "", code: form.get("code"), system: form.get("system"), name: form.get("name"),
     description: String(form.get("description") ?? ""), conditional_note: String(form.get("conditional_note") ?? ""),
     applies_to: form.getAll("applies_to").map(String), is_inspection: form.get("is_inspection") === "on",
-    is_active: form.get("is_active") === "on", sort_order: form.get("sort_order") || 0,
+    is_active: form.get("is_active") === "on", sort_order: form.get("sort_order"),
   });
   if (!p.success) return { error: p.error.issues[0]?.message ?? "Dados inválidos." };
   const { id, ...row } = p.data;
@@ -109,7 +109,7 @@ export async function saveVersion(_: State, form: FormData): Promise<State> {
   const ctx = await requireStaff(["admin"]);
   const p = z.object({
     model_id: z.uuid("Escolha o modelo."), name: z.string().trim().min(1).max(120),
-    year_from: optInt(1900, 2100), year_to: optInt(1900, 2100), engine: optText(60),
+    year_from: optionalInt(1900, 2100, "Ano inválido."), year_to: optionalInt(1900, 2100, "Ano inválido."), engine: optText(60),
     fuel: z.union([z.literal(""), z.enum(FUEL_TYPES)]).transform((v) => v || null),
     transmission: z.union([z.literal(""), z.enum(TRANSMISSIONS)]).transform((v) => v || null),
   }).safeParse({
@@ -140,23 +140,27 @@ export async function saveInterval(_: State, form: FormData): Promise<State> {
     catalog_id: z.uuid("Escolha o item de manutenção."),
     scope: z.enum(["model", "version"]),
     target: z.uuid("Escolha o modelo ou a versão."),
-    km_interval: optInt(1, 2_000_000), months_interval: optInt(1, 240),
-    severe_km_interval: optInt(1, 2_000_000), severe_months_interval: optInt(1, 240),
-    year_from: optInt(1900, 2100), year_to: optInt(1900, 2100),
+    months_interval: optionalInt(1, 240, "Intervalo em meses inválido."),
+    severe_months_interval: optionalInt(1, 240, "Intervalo em meses inválido."),
+    year_from: optionalInt(1900, 2100, "Ano inválido."), year_to: optionalInt(1900, 2100, "Ano inválido."),
     usage_conditions: optText(500), technical_notes: optText(2000),
     source_type: z.enum(SOURCES),
     source_reference: z.string().trim().min(5, "Informe a referência da fonte (documento, edição, página).").max(500),
     confidence: z.enum(["high", "medium", "low"]),
   }).safeParse({
     catalog_id: form.get("catalog_id"), scope: form.get("scope"), target: form.get(form.get("scope") === "version" ? "version_id" : "model_id"),
-    km_interval: String(form.get("km_interval") ?? "").replace(/\D/g, ""), months_interval: form.get("months_interval") ?? "",
-    severe_km_interval: String(form.get("severe_km_interval") ?? "").replace(/\D/g, ""), severe_months_interval: form.get("severe_months_interval") ?? "",
+    months_interval: form.get("months_interval") ?? "",
+    severe_months_interval: form.get("severe_months_interval") ?? "",
     year_from: form.get("year_from") ?? "", year_to: form.get("year_to") ?? "",
     usage_conditions: String(form.get("usage_conditions") ?? ""), technical_notes: String(form.get("technical_notes") ?? ""),
     source_type: form.get("source_type"), source_reference: String(form.get("source_reference") ?? ""), confidence: form.get("confidence"),
   });
   if (!p.success) return { error: p.error.issues[0]?.message ?? "Dados inválidos." };
-  const d = p.data;
+  const km = parseKm(form.get("km_interval"), { min: 1 });
+  const severeKm = parseKm(form.get("severe_km_interval"), { min: 1 });
+  const bad = numberErrors({ km_interval: km, severe_km_interval: severeKm });
+  if (bad) return bad;
+  const d = { ...p.data, km_interval: km.value, severe_km_interval: severeKm.value };
   if (d.km_interval == null && d.months_interval == null) return { error: "Informe o intervalo em km, em meses ou ambos." };
   const { scope, target, ...rest } = d;
   const { error } = await ctx.supabase.from("maintenance_intervals").insert({

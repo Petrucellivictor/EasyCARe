@@ -2,6 +2,9 @@
 
 Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 
+## Rodada 3 (31/12/2026)
+✅ 5 acordos prontos: [abertura](../reunioes/2026-12-31-rodada-3-abertura.md) e [encerramento](../reunioes/2026-12-31-rodada-3-encerramento.md).
+
 ## Rodada 2 (31/12/2026)
 ✅ 6 acordos prontos: [abertura](../reunioes/2026-12-31-rodada-2-abertura.md) e [encerramento](../reunioes/2026-12-31-rodada-2-encerramento.md).
 
@@ -9,7 +12,6 @@ Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 ✅ 8 acordos prontos: [abertura](../reunioes/2026-12-31-abertura.md) e [encerramento](../reunioes/2026-12-31-encerramento.md).
 
 Para a próxima abertura:
-- ⬜ Gravar no item do orçamento o vínculo do serviço pedido com o plano
 - ⬜ Reenvio do e-mail de confirmação (depende do e-mail próprio)
 - ⬜ Medir a página do veículo com uso real antes de dividir as consultas
 - ⬜ Preços na página inicial (quando for possível contratar)

@@ -127,7 +127,9 @@ select pg_temp.login('001');
 select public.decide_quote(:'sb', array[:'ok']::uuid[], 'approved_partial', public.quote_fingerprint(:'sb'));
 select pg_temp.finish(:'sb');
 select pg_temp.expect_error(format('select public.deliver_service_order(%L, 30030)', :'sb'), 'UNLINKED_REQUESTS');
-select public.deliver_service_order(:'sb', 30030, array[:'pads']::uuid[]) as rb \gset
+-- a linha aprovada não diz ao cliente que conta como pastilhas: não libera o item recusado na outra
+select pg_temp.expect_error(format('select public.deliver_service_order(%L, 30030, array[%L]::uuid[])', :'sb', :'pads'), 'PLAN_ITEM_NOT_APPROVED');
+select public.deliver_service_order(:'sb', 30030, '{}', array['s:' || :'svc']) as rb \gset
 
 select pg_temp.new_so(:'v', :'org', :'ws', :'svc', :'oil') as sc \gset
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'sc', 'labor', 'Lavagem', 5000) returning id as ok \gset
@@ -141,8 +143,8 @@ select pg_temp.expect_error(format('select public.so_unlinked_requests(%L, null)
 select public.deliver_service_order(:'sc', 30040, '{}', array['s:' || :'svc', 'c:' || :'oil']) as rc \gset
 reset role;
 select pg_temp.assert((select array_agg(catalog_id) from public.maintenance_record_items where record_id = :'ra') = array[:'tires']::uuid[], 'recusado fora do histórico');
-select pg_temp.assert((select array_agg(catalog_id) from public.maintenance_record_items where record_id = :'rb') = array[:'pads']::uuid[], 'aprovado cobre a linha recusada');
+select pg_temp.assert((select count(*) from public.maintenance_record_items where record_id = :'rb') = 0, 'linha aprovada sem item do plano não cobre a recusada');
 select pg_temp.assert((select count(*) = 1 and bool_and(entity_id = :'sc' and org_id = :'org' and actor_id = pg_temp.uid('002') and metadata -> 'requests' = to_jsonb(array['c:' || :'oil', 's:' || :'svc']))
-                        from public.audit_logs where action = 'service_order.unlinked_confirmed' and org_id = :'org'), 'confirmação auditada só quando houve pedido sem vínculo');
+                        from public.audit_logs where action = 'service_order.unlinked_confirmed' and org_id = :'org' and entity_id <> :'sb'), 'confirmação auditada só quando houve pedido sem vínculo');
 select pg_temp.login('');
 \echo '  ✓ entrega da OS: aprovado marca o plano, recusado nunca, e só serviço pedido vira vínculo'

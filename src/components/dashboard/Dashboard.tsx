@@ -1,8 +1,8 @@
-/** Tela inicial do proprietário. Recebe os dados já carregados (a página busca no Supabase). */
+/** Tela inicial do proprietário e do motorista. Recebe os dados já carregados (a página busca no Supabase). */
 import Link from "next/link";
-import { CalendarClock, ClipboardCheck, Plus, Wrench, Gauge, Wallet, ScrollText, FileText, MapPin, ChevronRight } from "lucide-react";
+import { CalendarClock, ClipboardCheck, KeyRound, Plus, Wrench, Gauge, Wallet, ScrollText, FileText, MapPin, ChevronRight } from "lucide-react";
 import { nextDue, type VehicleWithStatus } from "@/lib/queries";
-import { Card, LinkButton, Notice } from "@/components/ui/primitives";
+import { Card, EmptyState, LinkButton, Notice } from "@/components/ui/primitives";
 import { StatusBadge, StatusLegend } from "@/components/maintenance/status";
 import { StatusLight } from "@/components/maintenance/StatusLight";
 import { MaintenanceRoad } from "@/components/maintenance/MaintenanceRoad";
@@ -18,8 +18,10 @@ import { formatBRL, formatDate, formatKm, relativeDays, todayIso, vehicleLabel }
 
 export interface DashboardDeadline { id: string; title: string; due_on: string; vehicle_id: string; vehicleName: string }
 
-export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, canAddVehicle, deadlines = [], steps = null }: {
+export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, canAddVehicle, deadlines = [], steps = null, driver = null }: {
   senha: boolean; firstName?: string; vehicles: VehicleWithStatus[]; awaiting: number; monthSpend: number; canAddVehicle: boolean; deadlines?: DashboardDeadline[]; steps?: FirstStepsState | null;
+  /** Só para o papel motorista. `vehicles` já traz os dele; `shared`: sem atribuição, usa os da conta. `others`: quantos ficaram de fora. */
+  driver?: { shared: boolean; others: number } | null;
 }) {
   const todayStr = todayIso();
   const all = vehicles.flatMap((v) => v.schedules.filter((s) => s.is_enabled).map((s) => ({ ...s, vehicle: v })));
@@ -89,17 +91,22 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
         )}
       </header>
 
-      {vehicles.length === 0 ? (
+      {vehicles.length === 0 && driver?.others ? (
+        <EmptyState icon={<KeyRound className="size-6" />} title="Nenhum veículo está atribuído a você"
+          description="Peça ao gestor da conta para colocar você como motorista. O veículo aparece aqui assim que ele fizer isso."
+          action={<LinkButton href="/app/garagem" variant="secondary">Ver os veículos da conta</LinkButton>} />
+      ) : vehicles.length === 0 ? (
         <div className="space-y-5"><Welcome canAddVehicle={canAddVehicle} />{stepsCard}</div>
       ) : (
         <div className="stagger space-y-5">
           {stepsCard}
+          {driver?.shared && <Notice>Nenhum veículo está atribuído a você. Estes são os veículos da conta.</Notice>}
           {hero && (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
               <Link href={`/app/veiculos/${hero.id}`} className="group relative flex flex-col overflow-hidden rounded-[22px] bg-brand-950 p-5 pb-0 text-white ring-1 ring-white/[0.06] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-28px_rgba(14,26,43,.8)] sm:p-6 sm:pb-0">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#9fb0c8]">{hero === nextVehicle ? "Próxima manutenção" : "Seu veículo"}</p>
+                    <p className="text-xs font-semibold text-[#9fb0c8]">{hero === nextVehicle ? "Próxima manutenção" : driver?.shared ? "Veículo da conta" : "Seu veículo"}</p>
                     <h2 className="truncate text-xl font-extrabold">{hero.make_name} {hero.model_name}{hero.model_year ? ` ${hero.model_year}` : ""}</h2>
                     <p className="num mt-0.5 text-xs text-[#c8d3e3]">{[hero.plate, hero.current_km != null ? formatKm(hero.current_km) : null].filter(Boolean).join(" · ")}</p>
                   </div>
@@ -221,8 +228,9 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
           </div>
 
           <div>
-            <h2 className="mt-5 mb-4 text-lg font-extrabold">Seus veículos</h2>
-            <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{vehicles.map((v) => <VehicleCard key={v.id} v={v} canLog={canAddVehicle} />)}</div>
+            <h2 className="mt-5 mb-4 text-lg font-extrabold">{driver?.shared ? "Veículos da conta" : driver ? "Veículos com você" : "Seus veículos"}</h2>
+            <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{vehicles.map((v) => <VehicleCard key={v.id} v={v} canLog={canAddVehicle || (driver !== null && !driver.shared)} />)}</div>
+            {driver && driver.others > 0 && <LinkButton href="/app/garagem" variant="secondary" className="mt-5">Ver todos os veículos da conta</LinkButton>}
           </div>
         </div>
       )}

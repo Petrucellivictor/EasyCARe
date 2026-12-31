@@ -156,6 +156,7 @@ export interface Workshop {
 export interface ServiceOrderItem {
   id: string; service_order_id: string; kind: "part" | "labor"; catalog_id: string | null; description: string;
   /** Serviço pedido no agendamento que este item atende. */ requested_service_id: string | null;
+  /** Item do plano desse serviço quando o vínculo foi feito (definido pelo banco). */ requested_catalog_id: string | null;
   part_brand: string | null; part_reference: string | null; quantity: number; unit_price_cents: number;
   is_additional: boolean; approval_status: ItemApprovalStatus; approved_at: string | null; created_at: string;
 }

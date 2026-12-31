@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizePlate, vehicleSchema, validateUpload, safeFileName, dbErrorMessage } from "@/lib/validation";
-import { parseMoneyToCents } from "@/lib/format";
+import { normalizePlate, vehicleSchema, validateUpload, safeFileName, dbErrorMessage, intervalSchema, specsSchema } from "@/lib/validation";
 
 const base = { vehicle_type: "truck", make_name: "Volvo", model_name: "FH", version_name: "", manufacture_year: "2020", model_year: "2021",
   engine: "", fuel: "diesel", transmission: "automated", category: "", plate: "abc-1d23", color: "", current_km: "350.000",
@@ -22,6 +21,25 @@ describe("validação de veículos (qualquer tipo)", () => {
   });
 });
 
+describe("números dos esquemas", () => {
+  const km = (current_km: string) => vehicleSchema.safeParse({ ...base, current_km });
+  it("km com casa decimal, espaço ou texto é erro, nunca outro número", () => {
+    for (const v of ["10.5", " ", "", "-10", "abc", "45,5"]) expect(km(v).error?.issues[0].path, v).toEqual(["current_km"]);
+    expect(km("0").data?.current_km).toBe(0);
+    expect(vehicleSchema.safeParse({ ...base, weekly_km_avg: "1.5" }).success).toBe(false);
+    expect(vehicleSchema.safeParse({ ...base, weekly_km_avg: " " }).data?.weekly_km_avg).toBeNull();
+  });
+  it("intervalos e capacidade de óleo", () => {
+    const i = (km_interval: string, months_interval: string) => intervalSchema.safeParse({ km_interval, months_interval, severe_km_interval: null, severe_months_interval: null, technical_notes: null });
+    expect(i("10.000", "12").data).toMatchObject({ km_interval: 10000, months_interval: 12 });
+    expect(i("", "1.5").error?.issues[0].message).toBe("Intervalo em meses inválido.");
+    expect(i("10.5", "").success).toBe(false);
+    expect(i("0", "").success).toBe(false);
+    expect(specsSchema.safeParse({ oil_capacity_l: "3,5" }).data?.oil_capacity_l).toBe(3.5);
+    expect(specsSchema.safeParse({ oil_capacity_l: "muito" }).success).toBe(false);
+  });
+});
+
 describe("uploads e mensagens", () => {
   it("valida tipo e tamanho", () => {
     expect(validateUpload(new File(["x"], "a.pdf", { type: "application/pdf" }))).toBeNull();
@@ -30,7 +48,12 @@ describe("uploads e mensagens", () => {
   });
   it("traduz erros do banco", () => {
     expect(dbErrorMessage("PLAN_VEHICLE_LIMIT: ...")).toMatch(/limite de veículos/);
-    expect(parseMoneyToCents("R$ 1.234,56")).toBe(123456);
-    expect(parseMoneyToCents("90")).toBe(9000);
+  });
+  it("km menor que a última: quem não corrige chama o gestor", () => {
+    expect(dbErrorMessage("KM_DECREASE: x")).toBe("A quilometragem informada é menor que a última registrada.");
+    expect(dbErrorMessage("KM_DECREASE: x", { canCorrectKm: false })).toMatch(/peça ao gestor da conta/);
+    expect(dbErrorMessage("KM_DECREASE: x", { canCorrectKm: true })).toMatch(/use Corrigir quilometragem/);
+    expect(dbErrorMessage("KM_IMPLAUSIBLE: x", { canCorrectKm: false })).toMatch(/peça ao gestor da conta/);
+    expect(dbErrorMessage("KM_IMPLAUSIBLE_WORKSHOP", { canCorrectKm: false })).toMatch(/peça ao cliente/);
   });
 });

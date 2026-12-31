@@ -1,12 +1,13 @@
 "use client";
 import type { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
-import { FormError } from "@/components/ui/form";
+import { FieldErrors, FormError } from "@/components/ui/form";
 import { UploadStatus } from "@/components/ui/UploadStatus";
 import { useKeepAction } from "@/components/ui/useKeepAction";
 import { Notice, buttonClass } from "@/components/ui/primitives";
 
-type State = { error?: string; ok?: string } | undefined;
+const NO_ERRORS = {};
+type State = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
 type Variant = "primary" | "secondary" | "accent" | "danger";
 
 /**
@@ -23,7 +24,7 @@ export function StableForm({ action, children, submitLabel, pendingText = "Envia
   if (hideOnOk && state?.ok) return <Notice tone="success">{state.ok}</Notice>;
   return (
     <form {...props} className={`space-y-4 ${className}`}>
-      {children}
+      <FieldErrors value={(!pending && state?.fieldErrors) || NO_ERRORS}>{children}</FieldErrors>
       <UploadStatus upload={upload} />
       <FormError message={state?.error} />
       {state?.ok && !pending && <Notice tone="success">{state.ok}</Notice>}

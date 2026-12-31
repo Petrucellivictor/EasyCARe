@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { createUser, createVehicle, login, setPlan, admin, must } from "./support/db";
+import { addMember, admin, clientFor, createUser, createVehicle, day, login, must, setPlan } from "./support/db";
+import { required } from "./support/env";
+import { expectNoOverflow } from "./support/page";
 
 test("recursos da frota seguem o plano: gratuito, Frota e Frota Pro", async ({ browser }) => {
   const u = await createUser("frota");
@@ -73,4 +75,44 @@ test("chave com permissão de escrita atualiza a quilometragem e recusa valor me
   expect((await send(-5)).status()).toBe(400);
   expect(await must(admin().from("vehicles").select("current_km").eq("id", id).single())).toEqual({ current_km: 1100 });
   await context.close();
+});
+
+test("início e checklist do motorista abrem o veículo atribuído e dizem o motivo real", async ({ browser }) => {
+  const [boss, driver, viewer] = await Promise.all([createUser("chefe", { plan: "fleet_pro" }), createUser("motorista"), createUser("leitura")]);
+  await addMember(boss.orgId, driver, "driver");
+  await addMember(boss.orgId, viewer, "viewer");
+  const [other, mine] = [await createVehicle(boss, { model_name: "Alheio" }), await createVehicle(boss, { model_name: "Atribuído" })];
+  const api = await clientFor(boss);
+  expect((await api.rpc("set_drivers_only_assigned", { p_org: boss.orgId, p_on: true })).error).toBeNull();
+  const org = { name: "ec_org", value: boss.orgId, url: required("NEXT_PUBLIC_APP_URL") };
+  const { page, context } = await login(browser, driver, { viewport: { width: 390, height: 844 } });
+  await context.addCookies([org]);
+
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Nenhum veículo está atribuído a você" })).toBeVisible();
+  await expect(page.getByText(/Alheio|Atribuído/)).toHaveCount(0);
+  await page.goto(`/app/veiculos/${other}/checklist`);
+  await expect(page.getByText(/Nenhum veículo está com você hoje/)).toBeVisible();
+
+  await must(api.rpc("assign_vehicle_driver", { p_vehicle: mine, p_user: driver.id, p_primary: true, p_starts_on: day() }));
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Volkswagen Atribuído 2021" }).first()).toBeVisible();
+  await expect(page.getByText("Alheio")).toHaveCount(0);
+  await expectNoOverflow(page);
+  await page.getByRole("link", { name: /^Checklist/ }).click();
+  await expect(page).toHaveURL(new RegExp(`${mine}/checklist$`));
+  await expect(page.getByText("Este veículo não está atribuído a você")).toHaveCount(0);
+
+  await page.goto(`/app/veiculos/${other}/checklist`);
+  await expect(page.getByRole("heading", { name: "Este veículo não está atribuído a você" })).toBeVisible();
+  await expectNoOverflow(page);
+  await page.getByRole("link", { name: /Checklist do Volkswagen Atribuído/ }).click();
+  await expect(page).toHaveURL(new RegExp(`${mine}/checklist$`));
+  await context.close();
+
+  const v = await login(browser, viewer);
+  await v.context.addCookies([org]);
+  await v.page.goto(`/app/veiculos/${other}/checklist`);
+  await expect(v.page.getByText(/Seu papel nesta conta \(Leitura\)/)).toBeVisible();
+  await v.context.close();
 });

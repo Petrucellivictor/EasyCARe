@@ -1,12 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { getContext } from "@/lib/auth";
-import { accessError } from "@/lib/telemetry/access";
-import { dbErrorMessage } from "@/lib/validation";
+import { accessError, canCorrectKm, vehicleErrorMessage } from "@/lib/telemetry/access";
+import { kmLowerMessage } from "@/lib/validation";
+import { numberErrors, parseKm } from "@/lib/form-numbers";
 import { getVehicleOr404, safeRecompute } from "@/lib/vehicles";
 import { CHECK_RESULT_LABEL, checklistFor, checklistResult, isCheckStatus } from "@/lib/checklist";
 
-export type ChecklistState = { error?: string; ok?: string; savedAt?: number } | undefined;
+export type ChecklistState = { error?: string; ok?: string; savedAt?: number; fieldErrors?: Record<string, string> } | undefined;
 
 export async function createChecklist(vehicleId: string, _: ChecklistState, form: FormData): Promise<ChecklistState> {
   const ctx = await getContext();
@@ -27,15 +28,19 @@ export async function createChecklist(vehicleId: string, _: ChecklistState, form
   const result = checklistResult(items.map((i) => i.status));
   if (!result) return { error: "Marque pelo menos um item como verificado." };
 
-  const kmRaw = String(form.get("km") ?? "").replace(/\D/g, "");
-  const km = kmRaw ? Number(kmRaw) : null;
-  if (km != null && km < vehicle.current_km) return { error: `A quilometragem não pode ser menor que a atual (${vehicle.current_km.toLocaleString("pt-BR")} km).` };
+  const typed = parseKm(form.get("km"));
+  const bad = numberErrors({ km: typed });
+  if (bad) return bad;
+  const km = typed.value;
+  if (km != null && km < vehicle.current_km) {
+    return { error: `${kmLowerMessage(await canCorrectKm(ctx.supabase, vehicle.id))} Última: ${vehicle.current_km.toLocaleString("pt-BR")} km.` };
+  }
   const notes = String(form.get("notes") ?? "").trim().slice(0, 1000);
 
   const { error } = await ctx.supabase.from("vehicle_checklists").insert({
     vehicle_id: vehicle.id, org_id: vehicle.org_id, km, items, notes: notes || null,
   });
-  if (error) return { error: dbErrorMessage(error.message) };
+  if (error) return { error: await vehicleErrorMessage(ctx.supabase, vehicle.id, error.message) };
   if (km != null && km > vehicle.current_km) await safeRecompute(vehicle.id);
   revalidatePath(`/app/veiculos/${vehicle.id}/checklist`);
   revalidatePath(`/app/veiculos/${vehicle.id}`);

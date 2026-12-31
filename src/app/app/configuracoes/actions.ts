@@ -3,9 +3,10 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getContext } from "@/lib/auth";
 import { dbErrorMessage } from "@/lib/validation";
+import { numberErrors, parseWhole } from "@/lib/form-numbers";
 import { signOut } from "@/app/(auth)/actions";
 
-type State = { error?: string; ok?: string } | undefined;
+type State = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
 
 export async function saveProfile(_: State, form: FormData): Promise<State> {
   const ctx = await getContext();
@@ -18,18 +19,24 @@ export async function saveProfile(_: State, form: FormData): Promise<State> {
   return { ok: "Perfil atualizado." };
 }
 
-const intList = (v: FormDataEntryValue | null, max: number) =>
-  [...new Set(String(v ?? "").split(/[,;\s]+/).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= max))].sort((a, b) => b - a).slice(0, 10);
+/** "10.000, 500": número inválido é erro, nunca descartado nem lido como outro valor. */
+function intList(v: FormDataEntryValue | null, max: number, invalid: string): { list: number[]; error?: string } {
+  const read = String(v ?? "").split(/[,;\s]+/).filter(Boolean).map((x) => parseWhole(x, { max, invalid }));
+  const list = [...new Set(read.flatMap((n) => (n.value === null ? [] : [n.value])))].sort((a, b) => b - a).slice(0, 10);
+  return { list, error: read.find((n) => n.error)?.error };
+}
 
 export async function saveNotificationPrefs(_: State, form: FormData): Promise<State> {
   const ctx = await getContext();
-  const days = intList(form.get("days_before"), 365);
-  const km = intList(form.get("km_before"), 100_000);
-  const repeat = Number(form.get("overdue_repeat_days") ?? 7);
-  if (!days.length) return { error: "Informe ao menos uma antecedência em dias." };
-  if (!Number.isInteger(repeat) || repeat < 1 || repeat > 90) return { error: "Repetição após vencimento deve ser entre 1 e 90 dias." };
+  const days = intList(form.get("days_before"), 365, "Use dias inteiros de 0 a 365, separados por vírgula.");
+  const km = intList(form.get("km_before"), 100_000, "Use km inteiros até 100.000, separados por vírgula.");
+  const repeat = parseWhole(form.get("overdue_repeat_days"), { max: 90, invalid: "Informe de 1 a 90 dias." });
+  const bad = numberErrors({ days_before: { value: null, error: days.error }, km_before: { value: null, error: km.error }, overdue_repeat_days: repeat });
+  if (bad) return bad;
+  if (!days.list.length) return { error: "Informe ao menos uma antecedência em dias." };
+  if (!repeat.value) return { error: "Repetição após vencimento deve ser entre 1 e 90 dias." };
   const { error } = await ctx.supabase.from("notification_preferences").update({
-    email: form.get("email") === "on", push: form.get("push") === "on", days_before: days, km_before: km, overdue_repeat_days: repeat,
+    email: form.get("email") === "on", push: form.get("push") === "on", days_before: days.list, km_before: km.list, overdue_repeat_days: repeat.value,
   }).eq("user_id", ctx.user.id);
   if (error) return { error: "Não foi possível salvar." };
   revalidatePath("/app/configuracoes");

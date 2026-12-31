@@ -67,8 +67,8 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
           </Select>
         </Field>
         {performer !== "self" && <Field label="Oficina ou profissional" htmlFor="provider_name"><Input id="provider_name" name="provider_name" maxLength={160} /></Field>}
-        <Field label="Mão de obra (R$)" htmlFor="labor_cost"><Input id="labor_cost" name="labor_cost" inputMode="decimal" className="num" placeholder="0,00" /></Field>
-        <Field label="Peças (R$)" htmlFor="parts_cost"><Input id="parts_cost" name="parts_cost" inputMode="decimal" className="num" placeholder="0,00" /></Field>
+        <Field label="Mão de obra (R$)" htmlFor="labor_cost" error={fe.labor_cost}><Input id="labor_cost" name="labor_cost" inputMode="decimal" className="num" placeholder="0,00" /></Field>
+        <Field label="Peças (R$)" htmlFor="parts_cost" error={fe.parts_cost}><Input id="parts_cost" name="parts_cost" inputMode="decimal" className="num" placeholder="0,00" /></Field>
         <div className="sm:col-span-2 lg:col-span-3"><Field label="Descrição do serviço" htmlFor="description"><Textarea id="description" name="description" maxLength={4000} /></Field></div>
       </section>
 
@@ -90,6 +90,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
             </div>
           ))}
         </div>
+        {!pending && fe.parts && <p role="alert" className="mt-2 text-xs text-status-overdue-ink">{fe.parts}</p>}
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">

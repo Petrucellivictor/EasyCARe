@@ -8,9 +8,9 @@ export function DeliveryPlan({ requested, items, catalog }: {
   requested: RequestedOption[]; items: LinkItem[]; catalog: CatalogName[];
 }) {
   const [marked, setMarked] = useState<string[]>([]);
-  const { approved, blocked } = planLinks(items, requested);
-  const missing = requested.filter((o) => requestStatus(o, items, marked, requested) === "missing");
-  const refused = requested.filter((o) => requestStatus(o, items, marked, requested) === "refused");
+  const { approved, blocked } = planLinks(items);
+  const missing = requested.filter((o) => requestStatus(o, items, marked) === "missing");
+  const refused = requested.filter((o) => requestStatus(o, items, marked) === "refused");
   const key = confirmationKey(missing);
   const names = (ids: string[]) => catalog.filter((c) => ids.includes(c.id)).map((c) => c.name).join(", ");
   const free = catalog.filter((c) => !approved.includes(c.id) && !blocked.includes(c.id));
@@ -32,7 +32,7 @@ export function DeliveryPlan({ requested, items, catalog }: {
       {missing.length > 0 && (
         <Notice tone="warn">
           <p>O cliente pediu, mas nenhum item aprovado está ligado a estes pedidos no plano:</p>
-          <ul className="my-1 list-disc pl-5">{missing.map((o) => <li key={o.key}>{o.label}{!o.catalogId && " (serviço sem item do plano no cadastro)"}</li>)}</ul>
+          <ul className="my-1 list-disc pl-5">{missing.map((o) => <li key={o.key}>{o.label}{!o.catalogId ? " (serviço sem item do plano no cadastro)" : blocked.includes(o.catalogId) && " (o cliente recusou uma linha deste item: ele não pode ser marcado)"}</li>)}</ul>
           <p>Se foi feito, marque o item acima. Sem isso, ele continua como está no plano do cliente.</p>
           {/* A chave remonta a caixa: a confirmação vale só para a lista que está na tela. */}
           <label key={key} className="mt-1 flex min-h-11 items-center gap-2 font-semibold">

@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { mustData } from "@/lib/db-result";
+import { dbErrorMessage } from "@/lib/validation";
 
 /**
  * Quem pode registrar e quem pode gerenciar este veículo, segundo o banco (vale também a regra "só nos próprios veículos").
@@ -22,4 +23,18 @@ export async function accessError(supabase: SupabaseClient, vehicleId: string, n
   } catch {
     return ACCESS_CHECK_FAILED; // o motivo já foi registrado por mustData
   }
+}
+
+/** Pode corrigir a km deste veículo? `undefined` quando não deu para conferir: a mensagem fica neutra. */
+export async function canCorrectKm(supabase: SupabaseClient, vehicleId: string): Promise<boolean | undefined> {
+  try {
+    return (await vehicleAccess(supabase, vehicleId)).manage;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Como `dbErrorMessage`, e nas recusas de quilometragem diz a quem não pode corrigir que chame o gestor da conta. */
+export async function vehicleErrorMessage(supabase: SupabaseClient, vehicleId: string, message: string | undefined): Promise<string> {
+  return dbErrorMessage(message, /KM_(DECREASE|IMPLAUSIBLE)/.test(message ?? "") ? { canCorrectKm: await canCorrectKm(supabase, vehicleId) } : {});
 }

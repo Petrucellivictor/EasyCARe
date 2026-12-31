@@ -6,6 +6,7 @@ import { requireWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input } from "@/components/ui/form";
+import { ProposeTimeForm } from "@/components/workshop/ProposeTimeForm";
 import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
 import { QUOTE_DECISION_LABEL } from "@/lib/labels";
 import { formatDateTime, formatPlate, plural, vehicleLabel } from "@/lib/format";
@@ -30,7 +31,7 @@ const WAIT_CLS: Record<WaitLevel, string> = {
   late: "bg-status-overdue/12 text-status-overdue-ink",
 };
 
-interface Req { id: string; created_at: string; requested_start: string; description: string | null; contact_name: string | null; contact_phone: string | null; catalog_ids: string[]; service_ids: string[]; vehicles: V }
+interface Req { id: string; created_at: string; requested_start: string; description: string | null; contact_name: string | null; contact_phone: string | null; catalog_ids: string[]; service_ids: string[]; duration_minutes: number; vehicles: V }
 interface Quote { id: string; decision: QuoteDecision; note: string | null; decided_at: string; service_orders: { id: string; number: number; status: ServiceOrderStatus; vehicles: V } }
 interface Msg { id: string; body: string | null; created_at: string; sender_side: string; conversation_id: string; kind: ChatKind; chat_conversations: { vehicles: V } }
 interface Ev { created_at: string; appointments: { created_at: string } }
@@ -48,7 +49,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
   const [reqRes, quoteRes, msgRes, evRes, reqCountRes, catRes, svcRes] = await Promise.all([
     w.supabase.from("appointments")
-      .select("id, created_at, requested_start, description, contact_name, contact_phone, catalog_ids, service_ids, vehicles(make_name, model_name, model_year, plate, vehicle_type)")
+      .select("id, created_at, requested_start, description, contact_name, contact_phone, catalog_ids, service_ids, duration_minutes, vehicles(make_name, model_name, model_year, plate, vehicle_type)")
       .eq("workshop_id", w.workshop.id).eq("status", "requested").order("created_at").limit(50),
     w.supabase.from("quote_approvals")
       .select("id, decision, note, decided_at, service_orders!inner(id, number, status, workshop_id, vehicles(make_name, model_name, model_year, plate, vehicle_type))")
@@ -133,10 +134,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                       <details className="md:col-span-2">
                         <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-[14px] px-3 text-sm font-semibold text-brand-700 hover:bg-slate-100">Propor outro horário ou recusar</summary>
                         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                          <ActionForm action={respondAppointment} submitLabel="Propor horário" variant="secondary">
-                            <input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="propose" />
-                            <Field label="Novo horário" htmlFor={`p-${r.id}`}><Input id={`p-${r.id}`} type="datetime-local" name="proposed_start" required /></Field>
-                          </ActionForm>
+                          <ProposeTimeForm id={r.id} hours={w.workshop.opening_hours} minutes={r.duration_minutes} />
                           <ActionForm action={respondAppointment} submitLabel="Recusar" variant="danger">
                             <input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="decline" />
                             <Field label="Motivo" htmlFor={`d-${r.id}`}><Input id={`d-${r.id}`} name="note" required /></Field>
