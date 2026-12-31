@@ -37,7 +37,7 @@ export function ListingCompare({ items, base }: { items: Item[]; base: string })
   const ids = items.map((i) => i.detail.id);
   return (
     <>
-      <Card className="overflow-x-auto">
+      <Card className="overflow-x-auto" role="region" aria-label="Comparação de anúncios" tabIndex={0}>
         <table className="w-full table-fixed border-separate border-spacing-0 text-left text-sm" style={{ minWidth: 112 + items.length * 172 }}>
           <caption className="sr-only">Comparação de {items.length} anúncios</caption>
           <thead>

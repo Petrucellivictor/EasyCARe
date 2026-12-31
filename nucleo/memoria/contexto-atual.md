@@ -13,7 +13,7 @@ As cinco etapas do roadmap estão implementadas. A equipe revisou e juntou os PR
 - Integrações prontas e desligadas até haver credenciais: Resend, Web Push, Asaas, Anthropic.
 
 ## Testes
-`npm run check`, `npm run test:db`, `npm run test:e2e` (precisa de `npm run db:start`). O CI roda os três.
+`npm run check`, `npm run test:db`, `npm run test:e2e` (precisa de `npm run db:start`). O CI roda os três. `acessibilidade.spec.ts` confere a WCAG 2.1 AA (parte automática) em cerca de 60 telas, claro e escuro. Leitor de tela real ainda não foi testado.
 
 ## Pendências de configuração
 Supabase na nuvem, modelos de e-mail, primeiro super_admin, credenciais, revisão jurídica. Passo a passo em `docs/PUBLICAR.md`; `npm run verificar` diz o que falta.

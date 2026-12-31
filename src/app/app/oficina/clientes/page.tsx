@@ -28,7 +28,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           className="block min-h-11 w-full rounded-xl bg-panel px-3.5 text-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none" />
       </form>
       {list.length === 0 ? <EmptyState icon={<Contact className="size-6" />} title={term ? "Nenhum cliente encontrado" : "Nenhum cliente ainda"} /> : (
-        <Card className="overflow-x-auto">
+        <Card className="overflow-x-auto" role="region" aria-label="Clientes" tabIndex={0}>
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr><th className="px-4 py-3">Nome</th><th className="px-4 py-3">Contato</th><th className="px-4 py-3">Cliente desde</th><th className="px-4 py-3">Ordens de serviço</th></tr>

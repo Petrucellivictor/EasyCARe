@@ -95,7 +95,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Link href="/app/oficina/solicitacoes?aba=pedidos" className="block rounded-[20px] transition duration-200 hover:-translate-y-0.5" aria-label={`${requested} ${plural(requested, "pedido", "pedidos")} de agendamento: abrir solicitações`}>
+        <Link href="/app/oficina/solicitacoes?aba=pedidos" className="block rounded-[20px] transition duration-200 hover:-translate-y-0.5">
           <Stat label="Pedidos de agendamento" value={requested} hint={requested ? "Responder agora" : undefined} icon={<CalendarClock className="size-4" />} tone="bg-brand-50 text-brand-700" />
         </Link>
         <Stat label="OS em aberto" value={soList.length} icon={<ClipboardList className="size-4" />} />

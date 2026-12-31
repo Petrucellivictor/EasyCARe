@@ -25,7 +25,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <LinkButton href="/app/oficina/os/nova"><Plus className="size-4" /> Nova OS</LinkButton></>} />
       {list.length === 0 ? <EmptyState icon={<ClipboardList className="size-6" />} title={closed ? "Nenhuma OS encerrada" : "Nenhuma OS em aberto"}
         description="A OS é aberta para veículos cujo proprietário autorizou sua oficina (ao agendar pelo EasyCARe)." /> : (
-        <Card className="overflow-x-auto">
+        <Card className="overflow-x-auto" role="region" aria-label="Ordens de serviço" tabIndex={0}>
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr><th className="px-4 py-3">OS</th><th className="px-4 py-3">Veículo</th><th className="px-4 py-3">Cliente</th><th className="px-4 py-3">Abertura</th><th className="px-4 py-3">Status</th></tr>

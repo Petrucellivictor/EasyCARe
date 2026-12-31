@@ -57,7 +57,7 @@ async function Reviews({ ctx }: { ctx: Ctx }) {
         <Card key={r.id} className={`flex flex-wrap items-start justify-between gap-4 p-5 ${r.is_hidden ? "opacity-70" : ""}`}>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{r.workshops?.name ?? "Oficina"}</span>
-              <span className="inline-flex items-center gap-0.5 text-status-soon-ink" aria-label={`${r.rating} de 5`}>{Array.from({ length: 5 }, (_, i) => <Star key={i} className={`size-4 ${i < r.rating ? "fill-current" : "opacity-30"}`} aria-hidden />)}</span>
+              <span className="inline-flex items-center gap-0.5 text-status-soon-ink" role="img" aria-label={`Nota ${r.rating} de 5`}>{Array.from({ length: 5 }, (_, i) => <Star key={i} className={`size-4 ${i < r.rating ? "fill-current" : "opacity-30"}`} aria-hidden />)}</span>
               {r.is_hidden && <span className="rounded-md bg-slate-100 px-1.5 text-xs text-slate-600">Oculta</span>}</div>
             <p className="mt-1.5 text-sm whitespace-pre-line text-slate-700">{r.comment || <span className="text-slate-500">Sem comentário.</span>}</p>
             <p className="mt-1 text-xs text-slate-500">{formatDateTime(r.created_at)}</p>

@@ -69,7 +69,7 @@ export function MonthColumns({ series, points, unit, caption, height = 220 }: { 
       </div>
       <details className="mt-4 text-sm">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4" aria-controls={tableId}>Ver em tabela</summary>
-        <div id={tableId} className="overflow-x-auto">
+        <div id={tableId} className="overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
           <table className="w-full text-sm">
             <caption className="sr-only">{caption}</caption>
             <thead><tr className="border-b border-slate-200 text-left text-xs text-slate-500"><th className="py-2 pr-3 font-medium">Mês</th>{series.map((s) => <th key={s.key} className="px-3 py-2 text-right font-medium">{s.label}</th>)}{series.length > 1 && <th className="py-2 pl-3 text-right font-medium">Total</th>}</tr></thead>

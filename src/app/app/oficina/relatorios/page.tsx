@@ -120,7 +120,7 @@ export default async function WorkshopReports({ searchParams }: { searchParams: 
           <div className="flex items-end gap-8"><div><div className="num text-4xl leading-none font-semibold">{x.warranties.active}</div><p className="mt-1.5 text-sm text-slate-500">vigentes hoje</p></div><div><div className="num text-4xl leading-none font-semibold">{x.warranties.expiring}</div><p className="mt-1.5 text-sm text-slate-500">vencem em 30 dias</p></div></div>
           <Link href="/app/oficina/garantias" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">Ver garantias</Link>
         </Card>
-        <Card className="overflow-x-auto p-5 sm:p-6">
+        <Card className="overflow-x-auto p-5 sm:p-6" role="region" aria-label="Peças mais usadas" tabIndex={0}>
           <h3 className="mb-3 text-lg font-bold">Peças mais usadas</h3>
           {x.parts.length === 0 ? <p className="text-sm text-slate-500">Nenhuma peça aprovada em OS entregue no período.</p> : (
             <table className="w-full text-sm"><thead className="text-left text-xs text-slate-500"><tr><th className="py-2 pr-2 font-semibold">Peça</th><th className="py-2 pr-2 text-right font-semibold">Qtd.</th><th className="py-2 pr-2 text-right font-semibold">OS</th><th className="py-2 text-right font-semibold">Total</th></tr></thead>

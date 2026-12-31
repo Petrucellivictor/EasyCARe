@@ -33,6 +33,7 @@ export async function ConversationsView({ supabase, side, scope, userId, activeI
   return (
     <>
       <InboxLive />
+      {active && <h1 className="sr-only lg:hidden">Conversa com {other(active)}</h1>}
       <div className={active ? "hidden lg:block" : ""}>
         <PageHeader title="Conversas" description={total > 0 ? `${total} ${total === 1 ? "mensagem não lida" : "mensagens não lidas"}.` : side === "workshop" ? "Fale com os clientes sobre pedidos de horário e ordens de serviço." : "Fale com as oficinas sobre seus agendamentos e serviços."} />
       </div>

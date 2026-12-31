@@ -58,7 +58,7 @@ export default async function ApiDocsPage() {
         <Card className="p-5 sm:p-6">
           <h2 className="text-lg font-bold">Erros e limites</h2>
           <p className="mt-2 text-[15px] text-slate-600">Todo erro tem um código fixo em <code className="num text-sm">error.code</code>. São até 60 chamadas por minuto por chave e 30 envios por minuto por aparelho. Ao passar do limite, espere o tempo do cabeçalho Retry-After.</p>
-          <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[520px] text-sm">
+          <div className="mt-4 overflow-x-auto" role="region" aria-label="Tabela de erros" tabIndex={0}><table className="w-full min-w-[520px] text-sm">
             <thead><tr className="border-b border-slate-200 text-left text-xs text-slate-500"><th className="py-2 pr-4 font-medium">HTTP</th><th className="py-2 pr-4 font-medium">Código</th><th className="py-2 font-medium">Significado</th></tr></thead>
             <tbody className="divide-y divide-slate-200">{Object.entries(API_ERRORS).sort((a, b) => a[1][0] - b[1][0]).map(([c, [st, msg]]) => <tr key={c}><td className="num py-2.5 pr-4">{st}</td><td className="num py-2.5 pr-4 text-[13px]">{c}</td><td className="py-2.5 text-slate-600">{msg}</td></tr>)}</tbody>
           </table></div>

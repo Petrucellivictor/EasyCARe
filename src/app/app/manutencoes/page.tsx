@@ -56,7 +56,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                 <tr key={`${r.vehicle.id}-${r.catalog_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 md:table-row md:p-0">
                   <td className="w-full md:w-auto md:px-5 md:py-3"><Link href={`/app/veiculos/${r.vehicle.id}?aba=manutencoes`} className="flex items-center gap-2 font-medium hover:underline"><span className={`size-2 rounded-full ${STATUS_STYLE[r.status].dot}`} aria-hidden />{r.maintenance_catalog.name}</Link></td>
                   <td className="text-slate-600 md:px-3 md:py-3">{vehicleLabel(r.vehicle)}</td>
-                  <td className="num text-slate-600 md:px-3 md:py-3">{r.estimated_due_date ? `${formatDate(r.estimated_due_date)} · ${relativeDays(r.remaining_days)}` : "—"}{r.due_by ? <span className="ml-1 text-xs text-slate-400">({r.due_by === "km" ? "km" : "tempo"})</span> : null}</td>
+                  <td className="num text-slate-600 md:px-3 md:py-3">{r.estimated_due_date ? `${formatDate(r.estimated_due_date)} · ${relativeDays(r.remaining_days)}` : "—"}{r.due_by ? <span className="ml-1 text-xs text-slate-500">({r.due_by === "km" ? "km" : "tempo"})</span> : null}</td>
                   <td className="num text-slate-600 md:px-3 md:py-3">{r.remaining_km != null ? formatKm(r.remaining_km) : "—"}</td>
                   <td className="ml-auto md:px-5 md:py-3 md:text-right"><StatusBadge status={r.status} /></td>
                 </tr>
