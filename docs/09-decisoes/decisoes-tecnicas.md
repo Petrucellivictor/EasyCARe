@@ -244,3 +244,10 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Entrega:** a regra fica no banco. `deliver_service_order` recusa marcar item recusado ou sem resposta, inclusive pelo serviço pedido (`PLAN_ITEM_NOT_APPROVED`), e exige em `p_confirm_unlinked` os pedidos sem vínculo (`UNLINKED_REQUESTS`). A confirmação vai para a auditoria da conta do cliente.
 - **Custo total por km:** combustível, manutenção e distância saem dos mesmos trechos de tanque cheio a tanque cheio.
 - **Permissão no veículo:** `vehicleAccess` lança quando a consulta falha; server action usa `accessError`, que devolve mensagem e preserva o formulário.
+
+## DT-029 — Km de registro anulado, proposta de horário e vínculo gravado (migration 20261231000600)
+- **Anular não muda a km sozinho.** `voided_km` diz se a km atual ainda é a do registro anulado (km e horário de criação iguais aos da leitura) e sugere a anterior. Quem corrige é `correct_odometer`, com motivo; nenhuma leitura é apagada. O aviso termina com a correção, com outro registro válido na mesma km ou com a confirmação de quem pode corrigir.
+- **Horário proposto:** a oficina troca ou cancela (com motivo) enquanto o cliente não responde. `appointment_events` guarda cada horário e texto. O cliente aceita só o horário que estava na tela.
+- **Fora do expediente** é aviso, não bloqueio: a oficina pode combinar uma exceção.
+- **`requested_catalog_id`** guarda o item do plano do serviço pedido no momento do vínculo. Só o banco define, e ele só bloqueia. Um item recusado só é liberado pelo `catalog_id` de uma linha aprovada, que o cliente viu.
+- **Números de formulário** passam por `src/lib/form-numbers.ts`: vazio é nulo, inválido ou negativo é erro do campo e nada é gravado.

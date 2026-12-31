@@ -13,9 +13,13 @@ import {
 import { receiveUploads } from "@/lib/uploads";
 import { listingFilePath, notifyListingTeam, PHOTO_BUCKET, VERIFICATION_BUCKET, verificationAvailable } from "@/lib/listings-server";
 
-export type ListingState = { error?: string; ok?: string } | undefined;
+export type ListingState = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
 const LOST = "Anúncio não encontrado ou sem permissão.";
 const manageUrl = (id: string) => `/app/classificados/meus/${id}`;
+/** Mensagem no topo e em cada campo, pelo `name` do formulário. */
+const listingErrors = (e: z.ZodError) => ({
+  error: firstIssue(e), fieldErrors: Object.fromEntries([...e.issues].reverse().map((i) => [i.path[0] === "price_cents" ? "price" : String(i.path[0] ?? "form"), i.message])),
+});
 const firstIssue = (e: z.ZodError) => e.issues[0]?.message ?? "Dados inválidos.";
 
 function listingInput(form: FormData) {
@@ -33,7 +37,7 @@ export async function createListing(_: ListingState, form: FormData): Promise<Li
   const vehicle = form.get("vehicle_id");
   if (!isUuid(vehicle)) return { error: "Escolha o veículo da garagem." };
   const p = listingInput(form);
-  if (!p.success) return { error: firstIssue(p.error) };
+  if (!p.success) return listingErrors(p.error);
   // O banco define a conta, o vendedor e o estado inicial (rascunho), e registra o consentimento do histórico.
   const { data, error } = await ctx.supabase.from("vehicle_listings")
     .insert({ ...p.data, vehicle_id: vehicle, org_id: ctx.org.id, seller_id: ctx.user.id }).select("id").single<{ id: string }>();
@@ -45,7 +49,7 @@ export async function createListing(_: ListingState, form: FormData): Promise<Li
 export async function updateListing(id: string, _: ListingState, form: FormData): Promise<ListingState> {
   const ctx = await getContext();
   const p = listingInput(form);
-  if (!p.success) return { error: firstIssue(p.error) };
+  if (!p.success) return listingErrors(p.error);
   const { data, error } = await ctx.supabase.from("vehicle_listings").update(p.data).eq("id", id).select("id, title, status, is_verified");
   if (error) return { error: dbErrorMessage(error.message) };
   if (!data?.length) return { error: LOST };

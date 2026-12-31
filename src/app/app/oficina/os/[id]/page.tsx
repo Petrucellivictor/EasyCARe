@@ -202,7 +202,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
               <ActionForm action={deliverServiceOrder} submitLabel="Confirmar entrega" pendingText="Registrando…">
                 <input type="hidden" name="id" value={so.id} />
                 <Field label="Km de saída" htmlFor="exit_km" required><Input id="exit_km" name="exit_km" inputMode="numeric" className="num" defaultValue={Math.max(so.entry_km ?? 0, so.vehicles?.current_km ?? 0) || ""} required /></Field>
-                <DeliveryPlan requested={requested} items={itemList.map(({ catalog_id, approval_status, requested_service_id }) => ({ catalog_id, approval_status, requested_service_id }))} catalog={catalogList} />
+                <DeliveryPlan requested={requested} items={itemList.map(({ catalog_id, approval_status, requested_service_id, requested_catalog_id }) => ({ catalog_id, approval_status, requested_service_id, requested_catalog_id }))} catalog={catalogList} />
               </ActionForm>
             </Card>
           )}

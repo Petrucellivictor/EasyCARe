@@ -102,9 +102,16 @@ export async function updateMyAppointment(form: FormData) {
   const id = z.uuid().safeParse(form.get("id"));
   const action = form.get("action");
   if (!id.success || (action !== "cancel" && action !== "accept") || !canLog(ctx.role)) return;
-  const { data, error } = await ctx.supabase.from("appointments").update({ status: action === "cancel" ? "canceled" : "confirmed" })
-    .eq("id", id.data).eq("org_id", ctx.org.id).select("workshop_id, contact_name, confirmed_start").maybeSingle();
+  let change = ctx.supabase.from("appointments").update({ status: action === "cancel" ? "canceled" : "confirmed" }).eq("id", id.data).eq("org_id", ctx.org.id);
+  // A oficina pode ter trocado a proposta com esta página aberta: só vale o aceite do horário que estava na tela.
+  if (action === "accept") {
+    const seen = z.iso.datetime({ offset: true }).safeParse(form.get("seen_start"));
+    if (!seen.success) redirect("/app/agendamentos?erro=1");
+    change = change.eq("confirmed_start", seen.data);
+  }
+  const { data, error } = await change.select("workshop_id, contact_name, confirmed_start").maybeSingle();
   if (error) redirect("/app/agendamentos?erro=1");
+  if (!data && action === "accept") redirect("/app/agendamentos?erro=horario");
   if (data) {
     await notifyUsers(await workshopStaff(data.workshop_id), {
       kind: "appointment", title: action === "cancel" ? "Agendamento cancelado pelo cliente" : "Cliente aceitou o novo horário",

@@ -1,12 +1,13 @@
 "use client";
 import type { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
-import { FormError } from "@/components/ui/form";
+import { FieldErrors, FormError } from "@/components/ui/form";
 import { UploadStatus } from "@/components/ui/UploadStatus";
 import { useKeepAction } from "@/components/ui/useKeepAction";
 import { Notice, buttonClass } from "@/components/ui/primitives";
 
-type State = { error?: string; ok?: string } | undefined;
+const NO_ERRORS = {};
+type State = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
 
 /**
  * Como o ActionForm, com botão que pode ficar desligado e sem limpar os campos
@@ -19,7 +20,7 @@ export function KeepForm({ action, children, submitLabel, pendingText = "Salvand
   const { state, pending, upload, props } = useKeepAction<State>(action, undefined, (s) => resetOnOk && Boolean(s?.ok));
   return (
     <form {...props} className={`space-y-4 ${className}`}>
-      {children}
+      <FieldErrors value={(!pending && state?.fieldErrors) || NO_ERRORS}>{children}</FieldErrors>
       <UploadStatus upload={upload} />
       {!pending && <FormError message={state?.error} />}
       {!pending && state?.ok && <Notice tone="success">{state.ok}</Notice>}

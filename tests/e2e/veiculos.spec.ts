@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { addMember, admin, br, catalogId, clientFor, createUser, createVehicle, day, login, must, uniquePlate, type TestUser } from "./support/db";
 import { required } from "./support/env";
-import { PDF } from "./support/page";
+import { expectNoOverflow, PDF } from "./support/page";
 
 interface NewVehicle { type: string; make: string; model: string; plate: string; km: string }
 /** Preenche e envia o cadastro na página já aberta. */
@@ -236,6 +236,70 @@ test("registro anulado continua visível, com o motivo", async ({ browser }) => 
   await page.locator("#reason").fill("Lançado no veículo errado");
   await page.getByRole("button", { name: "Confirmar anulação" }).click();
   await expect(page.getByText(/Anulado em .*Lançado no veículo errado/)).toBeVisible();
+  await context.close();
+});
+
+test("km de manutenção anulada: avisa no topo, sugere a anterior e só corrige com motivo", async ({ browser }) => {
+  const [u, viewer] = await Promise.all([createUser("km-anulada", { plan: "family" }), createUser("km-motorista")]);
+  await addMember(u.orgId, viewer, "driver");
+  const id = await createVehicle(u, { current_km: 40000 });
+  const api = await clientFor(u);
+  await must(api.from("vehicle_odometer_readings").insert({ vehicle_id: id, km: 40100, source: "manual", recorded_by: u.id }).select("id"));
+  await must(api.rpc("record_maintenance", { p_vehicle: id, p_title: "Troca de óleo", p_performed_at: day(), p_km: 44500, p_performer: "self", p_catalog_ids: [await catalogId("engine_oil")] }));
+  const { page, context } = await login(browser, u, { viewport: { width: 390, height: 844 } });
+  await page.goto(`/app/veiculos/${id}?aba=historico`);
+  const notice = page.getByRole("region", { name: "A quilometragem atual (44.500 km) veio deste registro" });
+  await expect(notice).toHaveCount(0);
+  await page.getByRole("button", { name: "Anular registro" }).click();
+  await page.locator("#reason").fill("Km digitada errada");
+  await page.getByRole("button", { name: "Confirmar anulação" }).click();
+  await expect(notice).toBeFocused();
+  await expect(notice).toBeInViewport();
+  await expect(notice.getByLabel(/Quilometragem certa/)).toHaveValue("40.100");
+  // Só sugere: nada mudou, e o aviso continua depois de recarregar.
+  expect(await must(admin().from("vehicles").select("current_km").eq("id", id).single())).toEqual({ current_km: 44500 });
+  await page.reload();
+  await expect(notice).toBeVisible();
+  await expectNoOverflow(page);
+  for (const b of await notice.getByRole("button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  // Motorista vê o motivo, sem formulário.
+  const d = await login(browser, viewer);
+  await d.page.goto(`/app/veiculos/${id}`);
+  await expect(d.page.getByText(/chame o gestor da conta/)).toBeVisible();
+  await expect(d.page.getByRole("button", { name: "Corrigir quilometragem" })).toHaveCount(0);
+  await d.context.close();
+
+  // Motivo curto é recusado pelo servidor e o que foi digitado fica.
+  await notice.getByLabel(/Motivo/).evaluate((el) => el.removeAttribute("minlength"));
+  await notice.getByLabel(/Motivo/).fill("abc");
+  await notice.getByRole("button", { name: "Corrigir quilometragem" }).click();
+  await expect(notice.getByText("Escreva o motivo (mínimo 5 letras).")).toBeVisible();
+  await expect(notice.getByLabel(/Quilometragem certa/)).toHaveValue("40.100");
+  await notice.getByLabel(/Motivo/).fill("Número digitado errado");
+  await notice.getByRole("button", { name: "Corrigir quilometragem" }).click();
+  await expect(page.getByText("Quilometragem corrigida.")).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  expect(await must(admin().from("vehicle_odometer_readings").select("km, previous_km, note").eq("vehicle_id", id).eq("is_correction", true).single()))
+    .toEqual({ km: 40100, previous_km: 44500, note: "Correção: Número digitado errado" });
+  await context.close();
+});
+
+test("km de abastecimento anulado: quem gerencia confirma que o número está certo", async ({ browser }) => {
+  const u = await createUser("km-tanque");
+  const id = await createVehicle(u, { current_km: 40000 });
+  await must((await clientFor(u)).from("fuel_logs").insert({ vehicle_id: id, org_id: u.orgId, filled_at: day(), km: 40500, fuel: "gasoline", quantity: 40, total_cents: 24000, full_tank: true, created_by: u.id }).select("id"));
+  const { page, context } = await login(browser, u);
+  await page.goto(`/app/veiculos/${id}?aba=abastecimentos`);
+  await page.getByRole("button", { name: "Anular registro" }).click();
+  await page.locator("#reason").fill("Valor pago errado");
+  await page.getByRole("button", { name: "Confirmar anulação" }).click();
+  await expect(page.getByRole("heading", { name: "A quilometragem atual (40.500 km) veio deste registro" })).toBeVisible();
+  await page.getByRole("button", { name: "A quilometragem atual está certa" }).click();
+  await expect(page.getByText("Quilometragem atualizada e previsões recalculadas.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/veio deste registro/)).toHaveCount(0);
+  expect(await must(admin().from("vehicles").select("current_km").eq("id", id).single())).toEqual({ current_km: 40500 });
   await context.close();
 });
 

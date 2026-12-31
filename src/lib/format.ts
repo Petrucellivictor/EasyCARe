@@ -39,14 +39,6 @@ export function relativeDays(days: number | null | undefined): string {
   return days > 0 ? `em ${nf.format(days)} dias` : `há ${nf.format(-days)} dias`;
 }
 
-/** "R$ 1.234,56" ou "1234,56" → centavos. */
-export function parseMoneyToCents(input: string | null | undefined): number {
-  if (!input) return 0;
-  const clean = input.replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
-  const v = Number.parseFloat(clean);
-  return Number.isFinite(v) && v >= 0 ? Math.round(v * 100) : 0;
-}
-
 export function vehicleLabel(v: { make_name: string; model_name: string; model_year?: number | null }) {
   return `${v.make_name} ${v.model_name}${v.model_year ? ` ${v.model_year}` : ""}`;
 }

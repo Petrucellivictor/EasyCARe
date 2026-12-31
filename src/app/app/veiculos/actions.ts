@@ -4,15 +4,18 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { canManage, getContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { accessError } from "@/lib/telemetry/access";
+import { accessError, vehicleErrorMessage } from "@/lib/telemetry/access";
 import { dbErrorMessage, intervalSchema, specsSchema, validateUpload, vehicleSchema } from "@/lib/validation";
 import { PHOTO_UNREADABLE, withoutPhotoMetadata } from "@/lib/photo-privacy";
 import { receiveUploads } from "@/lib/uploads";
 import { getVehicleOr404, safeRecompute, storagePath, uploadToStorage, BUCKET } from "@/lib/vehicles";
-import { parseMoneyToCents, todayIso } from "@/lib/format";
+import { todayIso } from "@/lib/format";
+import { numberErrors, parseKm, parseMoney, parseQuantity, parseWhole, type FieldNumber } from "@/lib/form-numbers";
+import { voidedKm, type KmFromVoided } from "@/lib/voided-km";
 import type { DocumentType, PerformerType } from "@/lib/types";
 
-export type ActionState = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
+/** `kmFromVoided`: a km atual do veículo veio do registro que acabou de ser anulado. Ofereça "Corrigir quilometragem". */
+export type ActionState = { error?: string; ok?: string; fieldErrors?: Record<string, string>; kmFromVoided?: KmFromVoided } | undefined;
 
 function vehicleInput(form: FormData) {
   return vehicleSchema.safeParse({
@@ -135,17 +138,17 @@ export async function addOdometerReading(vehicleId: string, _: ActionState, form
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
   const no = await accessError(ctx.supabase, vehicle.id, "log", "Sem permissão para atualizar a quilometragem.");
   if (no) return { error: no };
-  const km = Number(String(form.get("km") ?? "").replace(/\./g, ""));
-  if (!Number.isInteger(km) || km < 0) return { error: "Informe uma quilometragem válida." };
+  const km = parseKm(form.get("km"), { required: "Informe a quilometragem." });
+  const weekly = parseWhole(form.get("weekly_km_avg"), { max: 50_000, invalid: "Média semanal inválida. Use só números, como 300." });
+  const bad = numberErrors({ km, weekly_km_avg: weekly });
+  if (bad) return bad;
   const note = String(form.get("note") ?? "").slice(0, 500) || null;
-  const { error } = await ctx.supabase.from("vehicle_odometer_readings").insert({ vehicle_id: vehicle.id, km, recorded_by: ctx.user.id, source: "manual", note });
-  if (error) return { error: dbErrorMessage(error.message) };
-  const weekly = form.get("weekly_km_avg");
+  const { error } = await ctx.supabase.from("vehicle_odometer_readings").insert({ vehicle_id: vehicle.id, km: km.value, recorded_by: ctx.user.id, source: "manual", note });
+  if (error) return { error: await vehicleErrorMessage(ctx.supabase, vehicle.id, error.message) };
   let weeklySaved = true;
-  if (weekly != null && String(weekly).trim() !== "") {
-    const w = Number(String(weekly).replace(/\./g, ""));
-    weeklySaved = Number.isInteger(w) && w >= 0 && w <= 50_000 && !(await accessError(ctx.supabase, vehicle.id, "manage", "Sem permissão."))
-      && !(await ctx.supabase.from("vehicles").update({ weekly_km_avg: w }).eq("id", vehicle.id)).error;
+  if (weekly.value !== null) {
+    weeklySaved = !(await accessError(ctx.supabase, vehicle.id, "manage", "Sem permissão."))
+      && !(await ctx.supabase.from("vehicles").update({ weekly_km_avg: weekly.value }).eq("id", vehicle.id)).error;
   }
   await safeRecompute(vehicle.id);
   revalidatePath("/app", "layout");
@@ -156,12 +159,12 @@ export async function addOdometerReading(vehicleId: string, _: ActionState, form
 export async function correctOdometer(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  const raw = String(form.get("km") ?? "").replace(/\./g, "").trim();
-  const km = raw ? Number(raw) : NaN;
-  if (!Number.isInteger(km) || km < 0) return { error: "Informe uma quilometragem válida." };
+  const km = parseKm(form.get("km"), { required: "Informe a quilometragem certa." });
+  const bad = numberErrors({ km });
+  if (bad) return bad;
   const reason = String(form.get("reason") ?? "").trim();
   if (reason.length < 5) return { error: "Escreva o motivo (mínimo 5 letras)." };
-  const { error } = await ctx.supabase.rpc("correct_odometer", { p_vehicle: vehicle.id, p_km: km, p_reason: reason.slice(0, 300) });
+  const { error } = await ctx.supabase.rpc("correct_odometer", { p_vehicle: vehicle.id, p_km: km.value, p_reason: reason.slice(0, 300) });
   if (error) return { error: dbErrorMessage(error.message) };
   await safeRecompute(vehicle.id);
   revalidatePath("/app", "layout");
@@ -171,13 +174,30 @@ export async function correctOdometer(vehicleId: string, _: ActionState, form: F
 const recordSchema = z.object({
   title: z.string().trim().min(2, "Descreva o serviço.").max(160),
   performed_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
-  km: z.preprocess((v) => Number(String(v ?? "").replace(/\./g, "")), z.number().int().min(0, "Quilometragem inválida.")),
   performer_type: z.enum(["self", "workshop", "third_party"]),
   provider_name: z.string().trim().max(160).optional(),
   description: z.string().trim().max(4000).optional(),
   notes: z.string().trim().max(2000).optional(),
   catalog_ids: z.array(z.uuid()).max(30),
 });
+
+/** Peças (linhas dinâmicas do formulário). Linha sem nome é ignorada; número inválido diz em qual peça está. */
+function readParts(form: FormData) {
+  const col = (name: string) => form.getAll(name).map(String);
+  const [brands, references, quantities, warranties] = ["part_brand", "part_reference", "part_quantity", "part_warranty"].map(col);
+  const errors: string[] = [];
+  const rows = col("part_name").flatMap((raw, i) => {
+    const name = raw.trim();
+    if (!name) return [];
+    const read = (n: FieldNumber) => { if (n.error) errors.push(`${name}: ${n.error}`); return n.value; };
+    return [{
+      name, brand: brands[i]?.trim() || null, reference: references[i]?.trim() || null,
+      quantity: read(parseQuantity(quantities[i], { max: 100_000 })) ?? 1,
+      warranty_months: read(parseWhole(warranties[i], { max: 240, invalid: "Garantia inválida. Informe de 0 a 240 meses." })),
+    }];
+  });
+  return { rows, error: errors.length ? errors.join(" ") : undefined };
+}
 
 export async function recordMaintenance(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
@@ -187,14 +207,18 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
   const parsed = recordSchema.safeParse({
     title: form.get("title"),
     performed_at: form.get("performed_at"),
-    km: form.get("km"),
     performer_type: form.get("performer_type"),
     provider_name: form.get("provider_name") ?? undefined,
     description: form.get("description") ?? undefined,
     notes: form.get("notes") ?? undefined,
     catalog_ids: form.getAll("catalog_ids").map(String),
   });
-  if (!parsed.success) return { error: "Revise os campos destacados.", fieldErrors: fieldErrors(parsed.error) };
+  const km = parseKm(form.get("km"), { required: "Informe a quilometragem do serviço." });
+  const labor = parseMoney(form.get("labor_cost"));
+  const partsCost = parseMoney(form.get("parts_cost"));
+  const parts = readParts(form);
+  const bad = numberErrors({ km, labor_cost: labor, parts_cost: partsCost, parts: { value: null, error: parts.error } });
+  if (!parsed.success || bad) return { error: "Nada foi salvo. Revise os campos destacados.", fieldErrors: { ...bad?.fieldErrors, ...(parsed.success ? {} : fieldErrors(parsed.error)) } };
   if (parsed.data.performed_at > todayIso()) return { error: "A data do serviço não pode estar no futuro." };
 
   const up = await receiveUploads(form);
@@ -209,33 +233,21 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
     files.push(clean);
   }
 
-  // Peças (linhas dinâmicas do formulário)
-  const names = form.getAll("part_name").map(String);
-  const parts = names
-    .map((name, i) => ({
-      name: name.trim(),
-      brand: String(form.getAll("part_brand")[i] ?? "").trim() || null,
-      reference: String(form.getAll("part_reference")[i] ?? "").trim() || null,
-      quantity: Number(String(form.getAll("part_quantity")[i] ?? "1").replace(",", ".")) || 1,
-      warranty_months: String(form.getAll("part_warranty")[i] ?? "").trim() ? Number(form.getAll("part_warranty")[i]) : null,
-    }))
-    .filter((p) => p.name !== "");
-
   const { data: recordId, error } = await ctx.supabase.rpc("record_maintenance", {
     p_vehicle: vehicle.id,
     p_title: parsed.data.title,
     p_performed_at: parsed.data.performed_at,
-    p_km: parsed.data.km,
+    p_km: km.value,
     p_performer: parsed.data.performer_type as PerformerType,
     p_catalog_ids: parsed.data.catalog_ids,
     p_provider_name: parsed.data.provider_name || null,
-    p_labor_cents: parseMoneyToCents(String(form.get("labor_cost") ?? "")),
-    p_parts_cents: parseMoneyToCents(String(form.get("parts_cost") ?? "")),
+    p_labor_cents: labor.value ?? 0,
+    p_parts_cents: partsCost.value ?? 0,
     p_description: parsed.data.description || null,
     p_notes: parsed.data.notes || null,
-    p_parts: parts,
+    p_parts: parts.rows,
   });
-  if (error) { await up.keep(); return { error: dbErrorMessage(error.message) }; }
+  if (error) { await up.keep(); return { error: await vehicleErrorMessage(ctx.supabase, vehicle.id, error.message) }; }
 
   const docType = (String(form.get("doc_type") ?? "invoice") as DocumentType);
   const failed: string[] = [];
@@ -268,7 +280,7 @@ export async function voidRecord(vehicleId: string, recordId: string, _: ActionS
   if (error) return { error: dbErrorMessage(error.message) };
   await safeRecompute(vehicleId);
   revalidatePath(`/app/veiculos/${vehicleId}`);
-  return { ok: "Registro anulado. Ele continua visível no histórico, marcado como anulado." };
+  return { ok: "Registro anulado. Ele continua visível no histórico, marcado como anulado.", ...(await voidedKm(ctx.supabase, recordId)) };
 }
 
 export async function saveUserInterval(vehicleId: string, catalogId: string, _: ActionState, form: FormData): Promise<ActionState> {

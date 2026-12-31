@@ -67,6 +67,27 @@ export function todayWeekday(now = new Date()): Weekday {
   return WEEKDAYS[brasilia(now).idx].id;
 }
 
+const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+/**
+ * Aviso (nunca bloqueio) quando o horário proposto cai fora do expediente. `local` é o valor do <input type="datetime-local">
+ * (horário de Brasília). Null: dentro do expediente, sem horário configurado ou valor incompleto.
+ * Serviço mais longo que o período aberto pode começar na abertura, como nas vagas mostradas ao cliente.
+ */
+export function proposalHoursWarning(h: OpeningHours | null | undefined, local: string, durationMinutes: number): string | null {
+  if (!h || !hasOpeningHours(h) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(local)) return null;
+  const date = new Date(`${local.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  const day = WEEKDAYS[(date.getUTCDay() + 6) % 7];
+  const periods = h[day.id] ?? [];
+  if (periods.length === 0) return `a oficina não abre neste dia (${day.label.toLowerCase()}).`;
+  const start = minutesOf(local.slice(11, 16));
+  const period = periods.find(([a, b]) => start >= minutesOf(a) && start < minutesOf(b));
+  if (!period) return `o horário está fora do expediente (${day.label.toLowerCase()}: ${periodsLabel(periods)}).`;
+  const [open, close] = [minutesOf(period[0]), minutesOf(period[1])];
+  if (start + durationMinutes <= close || (start === open && durationMinutes > close - open)) return null;
+  return `o serviço dura ${minutesLabel(durationMinutes)} e passa do fim do expediente, às ${period[1]}.`;
+}
+
 export interface Slot { starts_at: string; free: number }
 /** Agrupa vagas pelo dia civil de Brasília. */
 export function groupSlotsByDay(slots: Slot[]): Map<string, { time: string; starts_at: string; free: number }[]> {

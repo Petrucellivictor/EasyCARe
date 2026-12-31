@@ -14,8 +14,8 @@ export function ChecklistForm({ soId, kind, checklist: ck, entryKm }: { soId: st
     <KeepForm key={ck?.performed_at ?? "novo"} action={saveChecklist} submitLabel="Salvar checklist" pendingText="Enviando fotos e salvando…" variant="secondary">
       <input type="hidden" name="id" value={soId} /><input type="hidden" name="kind" value={kind} />
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Km" htmlFor={`km-${kind}`}><Input id={`km-${kind}`} name="km" inputMode="numeric" className="num" defaultValue={ck?.km ?? (kind === "check_in" ? entryKm ?? "" : "")} /></Field>
-        <Field label="Combustível (%)" htmlFor={`fuel-${kind}`}><Input id={`fuel-${kind}`} name="fuel_level" type="number" min={0} max={100} step={5} className="num" defaultValue={ck?.fuel_level ?? ""} /></Field>
+        <Field name="km" label="Km" htmlFor={`km-${kind}`}><Input id={`km-${kind}`} name="km" inputMode="numeric" className="num" defaultValue={ck?.km ?? (kind === "check_in" ? entryKm ?? "" : "")} /></Field>
+        <Field name="fuel_level" label="Combustível (%)" htmlFor={`fuel-${kind}`}><Input id={`fuel-${kind}`} name="fuel_level" type="number" min={0} max={100} step={5} className="num" defaultValue={ck?.fuel_level ?? ""} /></Field>
       </div>
       {CHECKLIST_TEMPLATE.map(({ section, items }) => (
         <fieldset key={section} className="min-w-0">

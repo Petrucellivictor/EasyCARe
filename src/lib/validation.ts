@@ -1,10 +1,18 @@
 import { z } from "zod";
+import { parseKm, parseQuantity, parseWhole, type FieldNumber } from "@/lib/form-numbers";
 
-const optionalInt = (min: number, max: number, msg: string) =>
-  z.preprocess(
-    (v) => (v === "" || v == null ? null : Number(String(v).replace(/\./g, "").replace(",", "."))),
-    z.number().int(msg).min(min, msg).max(max, msg).nullable(),
-  );
+/** Campo numérico de formulário num esquema: usa as regras de form-numbers (vazio é nulo, inválido é erro). */
+const formNumber = (parse: (raw: string) => FieldNumber) =>
+  z.unknown().transform((v, ctx) => {
+    const n = parse(v == null ? "" : String(v));
+    if (n.error) { ctx.addIssue({ code: "custom", message: n.error }); return z.NEVER; }
+    return n.value;
+  });
+/** Inteiro opcional. "1.5" é erro, nunca 15; "10.000" é dez mil. */
+export const optionalInt = (min: number, max: number, msg: string) => formNumber((v) => {
+  const n = parseWhole(v, { max, invalid: msg });
+  return n.value !== null && n.value < min ? { value: null, error: msg } : n;
+});
 const optionalText = (max: number) =>
   z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null), z.string().max(max).nullable());
 
@@ -33,7 +41,7 @@ export const vehicleSchema = z
     category: optionalText(60),
     plate: z.preprocess(normalizePlate, z.string().regex(/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/, "Placa inválida (use ABC1234 ou ABC1D23).").nullable()),
     color: optionalText(40),
-    current_km: z.preprocess((v) => Number(String(v ?? "").replace(/\./g, "")), z.number({ error: "Informe a quilometragem." }).int().min(0, "Quilometragem inválida.").max(5_000_000)),
+    current_km: formNumber((v) => parseKm(v, { required: "Informe a quilometragem." })).pipe(z.number()),
     weekly_km_avg: optionalInt(0, 50_000, "Média semanal inválida."),
     usage_type: z.enum(["urban", "highway", "mixed"]),
     severe_usage: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
@@ -46,7 +54,7 @@ export const vehicleSchema = z
   });
 
 export const specsSchema = z.object({
-  oil_capacity_l: z.preprocess((v) => (v === "" || v == null ? null : Number(String(v).replace(",", "."))), z.number().positive().max(99).nullable()),
+  oil_capacity_l: formNumber((v) => parseQuantity(v, { max: 99, decimals: 3 })),
   oil_spec: optionalText(120),
   oil_filter: optionalText(120),
   spark_plug_spec: optionalText(120),
@@ -86,13 +94,24 @@ export function safeFileName(name: string): string {
   return base.slice(-80) || "arquivo";
 }
 
-/** Traduz erros de regra de negócio vindos do banco. */
-export function dbErrorMessage(message: string | undefined): string {
+const KM_LOWER = "A quilometragem informada é menor que a última registrada.";
+const ASK_MANAGER = "peça ao gestor da conta para corrigir a quilometragem.";
+/** Recusa por km menor que a última. `canCorrect` indefinido: não se sabe se a pessoa pode corrigir. */
+export function kmLowerMessage(canCorrect?: boolean): string {
+  if (canCorrect === undefined) return KM_LOWER;
+  return `${KM_LOWER} Se a última é que está errada, ${canCorrect ? "use Corrigir quilometragem na página do veículo." : ASK_MANAGER}`;
+}
+
+/** Traduz erros de regra de negócio vindos do banco. `canCorrectKm` muda a orientação das recusas de quilometragem. */
+export function dbErrorMessage(message: string | undefined, opts: { canCorrectKm?: boolean } = {}): string {
   const m = message ?? "";
   if (m.includes("PLAN_VEHICLE_LIMIT")) return "Seu plano atingiu o limite de veículos ativos. Mude de plano em Assinatura ou arquive um veículo.";
   if (m.includes("PLAN_STORAGE_LIMIT")) return "A cota de armazenamento do seu plano foi atingida.";
   if (m.includes("PLAN_DOWNGRADE_BLOCKED")) return "Não é possível mudar para um plano com menos veículos do que os ativos. Arquive veículos antes.";
-  if (m.includes("KM_DECREASE")) return "A quilometragem informada é menor que a última registrada.";
+  if (m.includes("KM_DECREASE")) return kmLowerMessage(opts.canCorrectKm);
+  if (opts.canCorrectKm === false && /KM_IMPLAUSIBLE(?!_WORKSHOP)/.test(m)) {
+    return `Esta quilometragem está muito acima da última registrada. Confira o número no painel. Se a última é que estava errada, ${ASK_MANAGER}`;
+  }
   if (m.includes("FUTURE_DATE")) return "A data do serviço não pode estar no futuro.";
   if (m.includes("uq_vehicles_org_plate") || m.includes("duplicate key") && m.includes("plate")) return "Já existe um veículo ativo com esta placa.";
   const known: [string, string][] = [
@@ -116,6 +135,7 @@ export function dbErrorMessage(message: string | undefined): string {
     ["REQUESTED_SERVICE_INVALID", "Este serviço não faz parte do pedido do cliente. Recarregue a página."],
     ["SO_IMMUTABLE", "Os dados de entrada da OS não podem ser alterados."],
     ["APPOINTMENT_TIME_CHANGED", "Para mudar o horário, proponha um novo e espere o cliente aceitar."],
+    ["APPOINTMENT_PROPOSAL_CHANGED", "A oficina mudou o horário proposto. Nada foi confirmado. Confira o novo horário e responda de novo."],
     ["ALREADY_MEMBER", "Esta pessoa já faz parte da equipe."],
     ["INVITE_LIMIT", "A oficina já tem 20 convites pendentes. Cancele um antes de convidar outra pessoa."],
     ["uq_ws_invite_pending", "Já existe um convite pendente para este e-mail."],

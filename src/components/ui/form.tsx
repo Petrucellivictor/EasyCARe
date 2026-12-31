@@ -14,8 +14,14 @@ function useFieldAria() {
   return { "aria-describedby": note, "aria-invalid": invalid };
 }
 
-export function Field({ label, hint, error, children, htmlFor, required }: { label: string; hint?: ReactNode; error?: string; children: ReactNode; htmlFor?: string; required?: boolean }) {
+/** Erros da action por `name` do campo. ActionForm, KeepForm e StableForm preenchem. */
+export const FieldErrors = createContext<Record<string, string>>({});
+
+/** O erro vem de `error` ou de FieldErrors, pelo `name` do campo (sem ele, pelo `htmlFor`). */
+export function Field({ label, hint, error: ownError, children, htmlFor, name, required }: { label: string; hint?: ReactNode; error?: string; name?: string; children: ReactNode; htmlFor?: string; required?: boolean }) {
   const id = useId();
+  const fromAction = useContext(FieldErrors)[name ?? htmlFor ?? ""];
+  const error = ownError ?? fromAction;
   const note = hint || error ? id : undefined;
   return (
     <div>

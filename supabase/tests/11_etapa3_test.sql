@@ -126,7 +126,8 @@ select pg_temp.expect_error(format($q$update public.appointments set status = 'r
 update public.appointments set status = 'reschedule_proposed', confirmed_start = now() + interval '3 days' where id = :'ap';
 select pg_temp.expect_error(format($q$update public.appointments set status = 'confirmed' where id = %L$q$, :'ap'), 'APPOINTMENT_INVALID_TRANSITION');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false);
-update public.appointments set status = 'confirmed', confirmed_start = now() + interval '9 days' where id = :'ap';
+select pg_temp.expect_error(format($q$update public.appointments set status = 'confirmed', confirmed_start = now() + interval '9 days' where id = %L$q$, :'ap'), 'APPOINTMENT_PROPOSAL_CHANGED');
+update public.appointments set status = 'confirmed' where id = :'ap';
 select pg_temp.assert((select confirmed_start::date from public.appointments where id = :'ap') = (now() + interval '3 days')::date, 'cliente aceita exatamente o horário proposto');
 select pg_temp.assert((select count(*) from public.appointment_events where appointment_id = :'ap') = 3, 'eventos do agendamento');
 

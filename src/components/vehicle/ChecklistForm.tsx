@@ -1,8 +1,9 @@
 "use client";
-import { useActionState, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { CheckCircle2, CircleAlert, OctagonX } from "lucide-react";
 import { Field, FormError, Input, SubmitButton, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/primitives";
+import { useKeepAction } from "@/components/ui/useKeepAction";
 import { CHECK_RESULT_LABEL, CHECK_STATUS_LABEL, checklistResult, type CheckItemDef, type CheckStatus } from "@/lib/checklist";
 import type { ChecklistState } from "@/app/app/veiculos/checklist-actions";
 
@@ -21,19 +22,19 @@ const RESULT_UI = {
 type Props = { action: (s: ChecklistState, f: FormData) => Promise<ChecklistState>; items: CheckItemDef[]; currentKm: number };
 
 export function ChecklistForm({ action, items, currentKm }: Props) {
-  const [state, formAction] = useActionState(action, undefined);
+  const { state, pending, props } = useKeepAction<ChecklistState>(action, undefined);
   // Depois de salvar, recomeça o formulário (a chave muda a cada envio bem-sucedido).
-  return <ChecklistFields key={state?.savedAt ?? "new"} state={state} formAction={formAction} items={items} currentKm={currentKm} />;
+  return <ChecklistFields key={state?.savedAt ?? "new"} state={state} pending={pending} formProps={props} items={items} currentKm={currentKm} />;
 }
 
-function ChecklistFields({ state, formAction, items, currentKm }: { state: ChecklistState; formAction: (f: FormData) => void; items: CheckItemDef[]; currentKm: number }) {
+function ChecklistFields({ state, pending, formProps, items, currentKm }: { state: ChecklistState; pending: boolean; formProps: ReturnType<typeof useKeepAction<ChecklistState>>["props"]; items: CheckItemDef[]; currentKm: number }) {
   const [answers, setAnswers] = useState<Record<string, CheckStatus>>({});
   const groups = useMemo(() => [...new Set(items.map((i) => i.group))], [items]);
   const answered = Object.keys(answers).length;
   const result = answered === items.length ? checklistResult(Object.values(answers)) : null;
 
   return (
-    <form action={formAction} className="space-y-6">
+    <form {...formProps} className="space-y-6">
       {state?.ok && <Notice tone="success">{state.ok}</Notice>}
       {groups.map((g) => (
         <fieldset key={g} className="space-y-3">
@@ -70,7 +71,7 @@ function ChecklistFields({ state, formAction, items, currentKm }: { state: Check
       ))}
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Quilometragem agora (opcional)" htmlFor="ck_km" hint={`Atual: ${currentKm.toLocaleString("pt-BR")} km`}>
+        <Field label="Quilometragem agora (opcional)" htmlFor="ck_km" error={state?.fieldErrors?.km} hint={`Atual: ${currentKm.toLocaleString("pt-BR")} km`}>
           <Input id="ck_km" name="km" inputMode="numeric" className="num" placeholder={String(currentKm)} />
         </Field>
         <Field label="Observações (opcional)" htmlFor="ck_notes"><Textarea id="ck_notes" name="notes" rows={2} maxLength={1000} /></Field>
@@ -82,7 +83,7 @@ function ChecklistFields({ state, formAction, items, currentKm }: { state: Check
             {result ? (() => { const R = RESULT_UI[result]; return <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-bold bg-white ${R.ink}`}><R.icon className="size-4" /> {CHECK_RESULT_LABEL[result]}</span>; })()
               : <span className="text-white/75"><span className="num">{answered}</span> de <span className="num">{items.length}</span> itens respondidos</span>}
           </div>
-          <SubmitButton variant="accent" pendingText="Salvando…">Salvar checklist</SubmitButton>
+          <SubmitButton pending={pending} variant="accent" pendingText="Salvando…">Salvar checklist</SubmitButton>
         </div>
         {state?.error && <div className="mt-2"><FormError message={state.error} /></div>}
       </div>

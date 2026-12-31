@@ -19,21 +19,20 @@ export function requestedOptions(asked: Requested, services: RequestedService[],
   ];
 }
 
-export type LinkItem = Pick<ServiceOrderItem, "catalog_id" | "approval_status" | "requested_service_id">;
+export type LinkItem = Pick<ServiceOrderItem, "catalog_id" | "approval_status" | "requested_service_id" | "requested_catalog_id">;
 
 /**
  * `approved` entra sozinho no histórico. `blocked` foi recusado (ou espera resposta) e não pode ser marcado: vale o item
- * do plano escolhido na linha e o do serviço pedido que ela atende, salvo outra linha aprovada que o cubra. O banco confere de novo.
+ * do plano escolhido na linha e o do serviço pedido que ela atende, guardado quando o vínculo foi feito (mudar o cadastro
+ * depois não muda a trava). Só o item do plano de uma linha aprovada libera, porque é o que o cliente vê. O banco confere de novo.
  */
-export function planLinks(items: LinkItem[], requested: RequestedOption[]): { approved: string[]; blocked: string[] } {
-  const viaService = new Map(requested.map((o) => [o.serviceId, o.catalogId]));
-  const approved = new Set<string>(), covered = new Set<string>(), refused = new Set<string>();
+export function planLinks(items: LinkItem[]): { approved: string[]; blocked: string[] } {
+  const approved = new Set<string>(), refused = new Set<string>();
   for (const i of items) {
-    const ok = i.approval_status === "approved";
-    if (ok && i.catalog_id) approved.add(i.catalog_id);
-    for (const id of [i.catalog_id, i.requested_service_id ? viaService.get(i.requested_service_id) : null]) if (id) (ok ? covered : refused).add(id);
+    if (i.approval_status !== "approved") for (const id of [i.catalog_id, i.requested_catalog_id]) { if (id) refused.add(id); }
+    else if (i.catalog_id) approved.add(i.catalog_id);
   }
-  return { approved: [...approved], blocked: [...refused].filter((id) => !covered.has(id)) };
+  return { approved: [...approved], blocked: [...refused].filter((id) => !approved.has(id)) };
 }
 
 /**
@@ -41,8 +40,8 @@ export function planLinks(items: LinkItem[], requested: RequestedOption[]): { ap
  * `missing` ficou sem vínculo. Vale o que o mecânico escolheu no item, nunca a semelhança de nome.
  * Mesma regra de `so_unlinked_requests`, no banco.
  */
-export function requestStatus(o: RequestedOption, items: LinkItem[], marked: string[], requested: RequestedOption[]): "linked" | "refused" | "missing" {
-  const { approved, blocked } = planLinks(items, requested);
+export function requestStatus(o: RequestedOption, items: LinkItem[], marked: string[]): "linked" | "refused" | "missing" {
+  const { approved, blocked } = planLinks(items);
   const own = o.serviceId ? items.filter((i) => i.requested_service_id === o.serviceId) : [];
   if (own.some((i) => i.approval_status === "approved" && i.catalog_id)) return "linked";
   if (o.catalogId && (approved.includes(o.catalogId) || marked.includes(o.catalogId))) return "linked";

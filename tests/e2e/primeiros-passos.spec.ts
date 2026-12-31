@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { addMember, catalogId, createUser, createVehicle, day, login, uniquePlate } from "./support/db";
+import { addMember, catalogId, clientFor, createUser, createVehicle, day, login, must, uniquePlate } from "./support/db";
 import { expectNoOverflow, hydrated } from "./support/page";
 
 const PHONE = { viewport: { width: 390, height: 844 }, reducedMotion: "reduce" as const };
@@ -131,6 +131,7 @@ test("motorista não vê os primeiros passos nem o link de configurar", async ({
   await addMember(owner.orgId, driver, "driver");
   const { page, context } = await login(browser, driver);
   await context.addCookies([{ name: "ec_org", value: owner.orgId, url: process.env.NEXT_PUBLIC_APP_URL! }]);
+  await must((await clientFor(owner)).rpc("assign_vehicle_driver", { p_vehicle: id, p_user: driver.id, p_primary: true, p_starts_on: day() }));
   await page.goto("/app");
   await expect(page.getByText("Gol").first()).toBeVisible();
   await expect(steps(page)).toHaveCount(0);

@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ClipboardCheck } from "lucide-react";
 import { getContext } from "@/lib/auth";
+import { mustData } from "@/lib/db-result";
 import { vehicleAccess } from "@/lib/telemetry/access";
 import { getVehicleOr404 } from "@/lib/vehicles";
-import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
 import { ChecklistForm } from "@/components/vehicle/ChecklistForm";
+import { ROLE_LABEL } from "@/lib/labels";
+import { currentDriverVehicleIds } from "@/lib/fleet/drivers";
 import { createChecklist } from "../../checklist-actions";
 import { CHECK_RESULT_LABEL, CHECK_STATUS_LABEL, checklistFor, isCheckStatus, type CheckResult } from "@/lib/checklist";
 import { formatDateTime, formatKm, vehicleLabel } from "@/lib/format";
@@ -26,15 +29,26 @@ const RESULT_CLS: Record<CheckResult, string> = {
   blocked: "bg-status-overdue/12 text-status-overdue-ink",
 };
 
+type Mine = { id: string; make_name: string; model_name: string; model_year: number | null };
+async function myVehicles(supabase: Awaited<ReturnType<typeof getContext>>["supabase"], orgId: string, userId: string): Promise<Mine[]> {
+  const ids = [...await currentDriverVehicleIds(supabase, orgId, userId)];
+  if (!ids.length) return [];
+  return mustData(await supabase.from("vehicles").select("id, make_name, model_name, model_year").in("id", ids).is("archived_at", null).order("created_at").limit(4), "veículos do motorista") as Mine[];
+}
+
 export default async function ChecklistPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getContext();
   const v = await getVehicleOr404(ctx.supabase, id);
   const log = !v.archived_at && (await vehicleAccess(ctx.supabase, v.id)).log;
-  const { data } = await ctx.supabase.from("vehicle_checklists")
+  // Papel na conta dona do veículo: a conta em uso pode ser outra.
+  const role = ctx.memberships.find((m) => m.org_id === v.org_id)?.role;
+  const unassigned = !log && !v.archived_at && role === "driver";
+  const mine = unassigned ? await myVehicles(ctx.supabase, v.org_id, ctx.user.id) : [];
+  const checklists = await ctx.supabase.from("vehicle_checklists")
     .select("id, performed_at, km, result, notes, items, profiles:created_by(full_name)")
     .eq("vehicle_id", v.id).order("performed_at", { ascending: false }).limit(20);
-  const rows = (data ?? []) as unknown as Row[];
+  const rows = mustData(checklists, "checklists") as unknown as Row[];
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -45,7 +59,15 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
       {log ? (
         <ChecklistForm action={createChecklist.bind(null, v.id)} items={checklistFor(v.vehicle_type)} currentKm={v.current_km} />
       ) : (
-        <Card className="p-5 text-sm text-slate-600">Seu papel nesta conta permite ver os checklists, mas não registrar.</Card>
+        <Card className="p-5 text-sm text-slate-600">
+          {v.archived_at ? <p>Este veículo está arquivado. O histórico continua aqui, mas não dá para registrar um novo checklist.</p> : unassigned ? (
+            <>
+              <h2 className="text-base font-bold text-ink">Este veículo não está atribuído a você</h2>
+              <p className="mt-1">Nesta conta, o motorista registra só nos veículos que estão com ele. {mine.length ? "Abra o checklist do seu veículo ou peça ao gestor para mudar a atribuição." : "Nenhum veículo está com você hoje: peça ao gestor da conta para fazer a atribuição."}</p>
+              {mine.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{mine.map((m) => <LinkButton key={m.id} href={`/app/veiculos/${m.id}/checklist`} variant="secondary"><ClipboardCheck className="size-4" aria-hidden /> Checklist do {vehicleLabel(m)}</LinkButton>)}</div>}
+            </>
+          ) : <p>Seu papel nesta conta{role ? ` (${ROLE_LABEL[role]})` : ""} permite ver os checklists, mas não registrar. Se precisar registrar, peça ao titular ou a um administrador para mudar seu papel.</p>}
+        </Card>
       )}
 
       <h2 className="mt-10 mb-3 text-lg font-extrabold">Últimos checklists</h2>

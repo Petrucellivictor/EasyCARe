@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarClock } from "lucide-react";
+import { mustData } from "@/lib/db-result";
 import { requireWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input } from "@/components/ui/form";
 import { APPOINTMENT_STATUS_LABEL } from "@/lib/labels";
-import { formatDateTime, formatKm, formatPlate, vehicleLabel } from "@/lib/format";
+import { formatDateTime, formatKm, formatPlate, isoToBrasiliaLocal, vehicleLabel } from "@/lib/format";
 import type { AppointmentStatus, VehicleType } from "@/lib/types";
 import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
 import { MessageSquare } from "lucide-react";
 import { startConversation } from "@/app/app/chat/actions";
 import { PhotoStrip } from "@/components/workshop/PhotoStrip";
+import { ProposeTimeForm } from "@/components/workshop/ProposeTimeForm";
 import { workshopFileLinks } from "@/lib/workshop-files";
 import { hasOpeningHours, minutesLabel } from "@/lib/workshop-hours";
 import { respondAppointment } from "../actions";
@@ -33,9 +35,9 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
     .eq("workshop_id", w.workshop.id);
   q = past ? q.in("status", ["declined", "canceled", "completed", "no_show"]).order("requested_start", { ascending: false }).limit(100)
     : q.in("status", ["requested", "reschedule_proposed", "confirmed"]).order("requested_start");
-  const [{ data }, { data: catalog }, { data: services }] = await Promise.all([q, w.supabase.from("maintenance_catalog").select("id, name"),
+  const [apptRes, { data: catalog }, { data: services }] = await Promise.all([q, w.supabase.from("maintenance_catalog").select("id, name"),
     w.supabase.from("workshop_services").select("id, name").eq("workshop_id", w.workshop.id)]);
-  const list = (data ?? []) as unknown as Appt[];
+  const list = mustData(apptRes, "agendamentos") as unknown as Appt[];
   const names = new Map(((catalog ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
 
   const svc = new Map(((services ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
@@ -77,11 +79,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                   <ActionForm action={respondAppointment} submitLabel="Confirmar horário" pendingText="Confirmando…">
                     <input type="hidden" name="id" value={a.id} /><input type="hidden" name="action" value="confirm" />
                   </ActionForm>
-                  <ActionForm action={respondAppointment} submitLabel="Propor outro horário" variant="secondary">
-                    <input type="hidden" name="id" value={a.id} /><input type="hidden" name="action" value="propose" />
-                    <Field label="Novo horário" htmlFor={`p-${a.id}`}><Input id={`p-${a.id}`} type="datetime-local" name="proposed_start" required /></Field>
-                    <Field label="Observação" htmlFor={`pn-${a.id}`}><Input id={`pn-${a.id}`} name="note" /></Field>
-                  </ActionForm>
+                  <ProposeTimeForm id={a.id} hours={w.workshop.opening_hours} minutes={a.duration_minutes} />
                   <ActionForm action={respondAppointment} submitLabel="Recusar" variant="danger">
                     <input type="hidden" name="id" value={a.id} /><input type="hidden" name="action" value="decline" />
                     <Field label="Motivo" htmlFor={`d-${a.id}`}><Input id={`d-${a.id}`} name="note" required /></Field>
@@ -94,20 +92,36 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                   <ActionForm action={respondAppointment} submitLabel="Não compareceu" variant="secondary">
                     <input type="hidden" name="id" value={a.id} /><input type="hidden" name="action" value="no_show" />
                   </ActionForm>
-                  <details className="basis-full">
-                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-status-overdue-ink">Cancelar agendamento</summary>
-                    <ActionForm action={respondAppointment} submitLabel="Cancelar agendamento" variant="danger" className="mt-2 max-w-md">
-                      <input type="hidden" name="id" value={a.id} /><input type="hidden" name="action" value="cancel" />
-                      <Field label="Motivo" htmlFor={`c-${a.id}`}><Input id={`c-${a.id}`} name="note" required /></Field>
-                    </ActionForm>
-                  </details>
+                  <CancelBox id={a.id} />
                 </div>
               )}
-              {a.status === "reschedule_proposed" && <p className="mt-3 text-sm text-slate-600">Aguardando o cliente aceitar o novo horário.</p>}
+              {a.status === "reschedule_proposed" && (
+                <div className="mt-4 border-t border-slate-200 pt-3">
+                  <p className="text-sm text-slate-600">Aguardando o cliente aceitar o novo horário.</p>
+                  <details>
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-brand-700">Propor outro horário</summary>
+                    <div className="mt-2 max-w-md"><p className="mb-3 text-sm text-slate-600">O horário anterior é liberado e o cliente recebe um aviso.</p>
+                      <ProposeTimeForm id={a.id} hours={w.workshop.opening_hours} minutes={a.duration_minutes} current={a.confirmed_start ? isoToBrasiliaLocal(a.confirmed_start) : ""} /></div>
+                  </details>
+                  <CancelBox id={a.id} />
+                </div>
+              )}
             </Card>
           ))}
         </div>
       )}
     </>
+  );
+}
+
+function CancelBox({ id }: { id: string }) {
+  return (
+    <details className="basis-full">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-status-overdue-ink">Cancelar agendamento</summary>
+      <ActionForm action={respondAppointment} submitLabel="Cancelar agendamento" pendingText="Cancelando…" variant="danger" className="mt-2 max-w-md">
+        <input type="hidden" name="id" value={id} /><input type="hidden" name="action" value="cancel" />
+        <Field name="note" label="Motivo" htmlFor={`c-${id}`} hint="O cliente recebe este motivo." required><Input id={`c-${id}`} name="note" required minLength={5} maxLength={1000} /></Field>
+      </ActionForm>
+    </details>
   );
 }

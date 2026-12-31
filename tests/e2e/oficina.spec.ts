@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { addMember, admin, catalogId, clientFor, createUser, createVehicle, day, login, must } from "./support/db";
-import { PNG } from "./support/page";
+import { expectNoOverflow, PNG } from "./support/page";
 import { createWorkshop } from "./support/workshop";
 
 async function pickSlot(page: Page) {
@@ -412,4 +412,62 @@ test("conversa chega ao vivo nos dois lados e marca como lida", async ({ browser
   const intruder = await login(browser, await createUser("chat-intruso"));
   expect((await intruder.page.goto(new URL(c.page.url()).pathname))?.status()).toBe(404);
   for (const x of [c, w, intruder]) await x.context.close();
+});
+
+test("oficina troca e cancela o horário proposto, com aviso fora do expediente, e o cliente acompanha", async ({ browser }) => {
+  const [{ owner, id }, customer] = await Promise.all([createWorkshop("proposta"), createUser("proposta-cliente", { name: "Rui Cliente" })]);
+  const vehicle = await createVehicle(customer);
+  const service = await must(admin().from("workshop_services").select("id").eq("workshop_id", id).single<{ id: string }>());
+  const appt = (await must((await clientFor(customer)).from("appointments").insert({
+    org_id: customer.orgId, vehicle_id: vehicle, workshop_id: id, requested_by: customer.id, requested_start: `${day(3)}T10:00:00-03:00`, service_ids: [service.id],
+  }).select("id").single<{ id: string }>())).id;
+  const hours = Object.fromEntries(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => [d, [["08:00", "18:00"]]]));
+  await must(admin().from("workshops").update({ opening_hours: hours }).eq("id", id).select("id"));
+  const state = async () => must(admin().from("appointments").select("status, confirmed_start, response_note").eq("id", appt).single<{ status: string; confirmed_start: string | null; response_note: string | null }>());
+  const at = async () => Date.parse((await state()).confirmed_start ?? "");
+  const w = await login(browser, owner, { viewport: { width: 390, height: 844 } });
+  const c = await login(browser, customer, { viewport: { width: 390, height: 844 } });
+
+  // Primeira proposta: o aviso aparece antes do envio e não impede.
+  await w.page.goto("/app/oficina/agenda");
+  const start = w.page.getByLabel("Novo horário");
+  await start.fill(`${day(4)}T21:00`);
+  await expect(w.page.getByText(/Atenção: o horário está fora do expediente/)).toBeVisible();
+  expect((await state()).status).toBe("requested");
+  await w.page.getByRole("button", { name: "Propor outro horário" }).click();
+  await expect(w.page.getByText("Aguardando o cliente aceitar o novo horário.")).toBeVisible();
+  expect(await at()).toBe(Date.parse(`${day(4)}T21:00:00-03:00`));
+  await c.page.goto("/app/agendamentos");
+  const stale = c.page.getByRole("button", { name: /^Aceitar .*21:00/ });
+  await expect(stale).toBeVisible();
+
+  // Corrige a proposta enquanto o cliente está com a página antiga aberta.
+  await w.page.locator("summary", { hasText: "Propor outro horário" }).click();
+  await expect(start).toHaveValue(`${day(4)}T21:00`);
+  await start.fill(`${day(4)}T09:00`);
+  await expect(w.page.getByText(/fora do expediente/)).toHaveCount(0);
+  await expectNoOverflow(w.page);
+  await w.page.getByRole("button", { name: "Enviar novo horário" }).click();
+  await expect(w.page.getByText(/O horário anterior foi liberado e o cliente foi avisado/)).toBeVisible();
+  await stale.click();
+  await expect(c.page.getByText(/A oficina mudou o horário proposto depois que você abriu a página/)).toBeVisible();
+  await expect(c.page.getByRole("button", { name: /^Aceitar .*09:00/ })).toBeVisible();
+  await expectNoOverflow(c.page);
+  expect((await state()).status).toBe("reschedule_proposed");
+
+  // Cancela com motivo; motivo curto é recusado.
+  await w.page.locator("summary", { hasText: "Cancelar agendamento" }).click();
+  const reason = w.page.getByLabel(/Motivo/);
+  await reason.evaluate((el) => el.removeAttribute("minlength"));
+  await reason.fill("abc");
+  await w.page.getByRole("button", { name: "Cancelar agendamento" }).click();
+  await expect(w.page.getByText(/Escreva o motivo do cancelamento/)).toBeVisible();
+  await reason.fill("Elevador quebrado");
+  await w.page.getByRole("button", { name: "Cancelar agendamento" }).click();
+  await expect(w.page.getByText("Nenhum agendamento pendente")).toBeVisible();
+  expect(await state()).toMatchObject({ status: "canceled", response_note: "Elevador quebrado" });
+  await c.page.goto("/app/agendamentos");
+  await expect(c.page.getByText("Oficina: Elevador quebrado")).toBeVisible();
+  await expect(c.page.getByRole("button", { name: /^Aceitar/ })).toHaveCount(0);
+  for (const x of [w, c]) await x.context.close();
 });

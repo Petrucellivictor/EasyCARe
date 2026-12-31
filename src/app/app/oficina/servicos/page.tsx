@@ -20,8 +20,8 @@ function ServiceForm({ s, catalog }: { s?: Svc; catalog: { id: string; name: str
         <Field label="Item do plano de manutenção" htmlFor={`cat-${s?.id ?? "new"}`}>
           <Select id={`cat-${s?.id ?? "new"}`} name="catalog_id" defaultValue={s?.catalog_id ?? ""}><option value="">Nenhum</option>{catalog.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
         </Field>
-        <Field label="A partir de (R$)" htmlFor={`price-${s?.id ?? "new"}`} hint="Deixe vazio para “sob orçamento”."><Input id={`price-${s?.id ?? "new"}`} name="price_from" inputMode="decimal" className="num" defaultValue={s?.price_from_cents != null ? (s.price_from_cents / 100).toFixed(2).replace(".", ",") : ""} /></Field>
-        <Field label="Duração estimada (min)" htmlFor={`dur-${s?.id ?? "new"}`}><Input id={`dur-${s?.id ?? "new"}`} name="duration_minutes" type="number" min={0} className="num" defaultValue={s?.duration_minutes ?? ""} /></Field>
+        <Field name="price_from" label="A partir de (R$)" htmlFor={`price-${s?.id ?? "new"}`} hint="Deixe vazio para “sob orçamento”."><Input id={`price-${s?.id ?? "new"}`} name="price_from" inputMode="decimal" className="num" defaultValue={s?.price_from_cents != null ? (s.price_from_cents / 100).toFixed(2).replace(".", ",") : ""} /></Field>
+        <Field name="duration_minutes" label="Duração estimada (min)" htmlFor={`dur-${s?.id ?? "new"}`}><Input id={`dur-${s?.id ?? "new"}`} name="duration_minutes" type="number" min={0} className="num" defaultValue={s?.duration_minutes ?? ""} /></Field>
         <div className="sm:col-span-2"><Field label="Descrição" htmlFor={`desc-${s?.id ?? "new"}`}><Input id={`desc-${s?.id ?? "new"}`} name="description" defaultValue={s?.description ?? ""} /></Field></div>
       </div>
     </ActionForm>

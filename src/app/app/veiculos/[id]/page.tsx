@@ -31,6 +31,9 @@ import type { CatalogItem, DocumentType, IntervalRow, MaintenanceRecord, Schedul
 import {
   addOdometerReading, correctOdometer, deleteDocument, removeUserInterval, saveSpecs, saveUserInterval, setArchived, toggleSchedule, uploadDocument, voidRecord,
 } from "../actions";
+import { VoidedKmNotice, type VoidedKmSignal } from "@/components/vehicle/VoidedKmNotice";
+import { voidedKm } from "@/lib/voided-km";
+import { FILL_FUEL_LABEL } from "@/lib/fuel";
 import { RecordedNotice } from "./RecordedNotice";
 import { ConfirmButton, CorrectKmForm, DocumentForm, IntervalForm, OdometerForm, SpecsForm, SpecsView, ToggleSwitch, VoidForm } from "./forms";
 
@@ -90,6 +93,15 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const docs = mustData(docsRes, "documentos") as { id: string; title: string; doc_type: DocumentType; storage_path: string; mime_type: string; expires_at: string | null; created_at: string }[];
   const specs = (mustData(specsRes, "especificações") ?? {}) as Record<string, string | number | null>;
   const readings = mustData(readingsRes, "leituras de quilometragem") as { km: number; read_at: string; source: string; note: string | null }[];
+  // Anular não muda a km. Enquanto a atual for a de um registro anulado, a página avisa, em qualquer aba e para todos os papéis.
+  const suspects = v.archived_at ? [] : [
+    ...records.map((r) => ({ id: r.id, km: r.km, voided: r.voided_at, record: `${r.title}, ${formatDate(r.performed_at)}` })),
+    ...fuelLogs.map((l) => ({ id: l.id, km: l.km, voided: l.voided_at, record: `Abastecimento de ${FILL_FUEL_LABEL[l.fuel].toLowerCase()}, ${formatDate(l.filled_at)}` })),
+  ].filter((r) => r.voided && r.km === v.current_km);
+  const checks = await Promise.all(suspects.map(async (r) => ({ record: r.record, ...(await voidedKm(ctx.supabase, r.id)) })));
+  const fromVoided = checks.find((c) => c.kmFromVoided);
+  const kmSignal: VoidedKmSignal | null = fromVoided?.kmFromVoided ? { ...fromVoided.kmFromVoided, record: fromVoided.record } : null;
+  const kmUnchecked = !kmSignal && checks.some((c) => c.ok);
   const registered = records.find((r) => r.id === sp.servico);
   const enabled = schedules.filter((s) => s.is_enabled);
   const health = computeHealthIndex(enabled.map((s) => s.status));
@@ -113,6 +125,8 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
       {sp.foto === "0" && <div className="mb-4"><Notice tone="warn">A foto não foi guardada. Tente de novo em Editar.</Notice></div>}
       {sp.registrado && registered && /^\d{1,2}$/.test(sp.anexos ?? "") && <div className="mb-4"><Notice tone="warn">O serviço foi registrado, mas {sp.anexos === "1" ? "1 anexo não foi salvo" : `${sp.anexos} anexos não foram salvos`}. Não registre de novo: envie o que faltou na aba Documentos.</Notice></div>}
       {sp.registrado && registered && !registered.voided_at && <RecordedNotice vehicleId={v.id} record={registered} schedules={schedules} failed={sp.previsao === "0"} manage={manage} />}
+      <VoidedKmNotice key={tab} signal={kmSignal} canCorrect={manage} correct={correctOdometer.bind(null, v.id)} confirm={addOdometerReading.bind(null, v.id)} />
+      {kmUnchecked && <div className="mb-4"><Notice tone="warn">Há um registro anulado com a quilometragem atual e não foi possível conferir se ela veio dele. Veja se o número está certo ou recarregue a página.</Notice></div>}
       {v.archived_at && <div className="mb-4"><Notice tone="warn">Veículo arquivado em {formatDate(v.archived_at)}. O histórico está preservado; reative para voltar a receber alertas.</Notice></div>}
 
       {/* Cabeçalho do veículo: palco escuro nos dois temas, como a cabine. O carro tem coluna própria e nunca cobre os botões. */}

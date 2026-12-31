@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { FUEL_TYPES, TRANSMISSIONS, VEHICLE_TYPES } from "@/lib/validation";
-import { parseMoneyToCents } from "@/lib/format";
+import { parseMoney } from "@/lib/form-numbers";
 import type { FuelType, VehicleType } from "@/lib/types";
 
 /** Regras puras dos classificados: identificação do veículo, filtros, contato e indicador do histórico. */
@@ -79,7 +79,12 @@ export function normalizePhone(v: unknown): string | null {
 
 export const listingSchema = z.object({
   title: z.string().trim().min(5, "O título precisa de pelo menos 5 letras.").max(120, "Título muito longo (até 120)."),
-  price_cents: z.preprocess((v) => parseMoneyToCents(typeof v === "string" ? v : ""), z.number().int().min(10_000, "Informe o preço (mínimo R$ 100,00).").max(10_000_000_000, "Preço acima do limite.")),
+  price_cents: z.unknown().transform((v, ctx) => {
+    const p = parseMoney(typeof v === "string" ? v : null, { required: "Informe o preço (mínimo R$ 100,00).", maxCents: Number.MAX_SAFE_INTEGER });
+    if (p.value !== null) return p.value;
+    ctx.addIssue({ code: "custom", message: p.error });
+    return z.NEVER;
+  }).pipe(z.number().int().min(10_000, "Informe o preço (mínimo R$ 100,00).").max(10_000_000_000, "Preço acima do limite.")),
   description: z.preprocess(emptyToNull, z.string().max(5000, "Descrição muito longa (até 5.000 letras).").nullable()),
   condition: z.enum(CONDITIONS, { error: "Escolha o estado de conservação." }),
   city: z.string().trim().min(2, "Informe a cidade.").max(80),
