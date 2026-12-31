@@ -128,7 +128,7 @@ O aviso automático de pagamento (webhook) é criado no passo 9, quando o site j
 
 1. Crie a conta em vercel.com, no plano **Pro**, e importe o repositório do GitHub. Ela reconhece o Next.js sozinha.
 2. Antes de publicar, abra **Environment Variables** e cadastre as variáveis do `.env.producao`, no ambiente **Production**. Aqui o `$` da chave do Asaas vai sem barra.
-3. Publique. O arquivo `vercel.json` já escolhe a região de São Paulo (`gru1`), a mesma do banco, e agenda a tarefa diária para 7h de Brasília.
+3. Publique. O arquivo `vercel.json` fixa a região das funções em `cle1` (Ohio), porque o banco atual, BD-EasyCARe, está em `us-east-2` (DT-026). Se o seu banco estiver em São Paulo, troque para `gru1`. O arquivo também agenda a tarefa diária para 7h de Brasília.
 4. Em **Settings, Domains**, adicione `app.seudominio.com.br`. A Vercel mostra o registro de DNS a criar no seu domínio. O https é automático.
 
 Mudou uma variável? Ela só vale depois de publicar de novo (**Deployments**, menu da última publicação, **Redeploy**).

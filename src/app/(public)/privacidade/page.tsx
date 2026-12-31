@@ -15,7 +15,7 @@ export default async function PrivacyPage() {
       <h2 className="pt-4 text-lg font-bold text-ink">Finalidades e bases legais</h2>
       <p>Execução do contrato (planejamento e histórico de manutenção), cumprimento de obrigação legal (registros de acesso, fiscal), legítimo interesse (segurança e prevenção a fraudes) e consentimento (marketing, localização para quilometragem automática, compartilhamento de histórico em anúncios).</p>
       <h2 className="pt-4 text-lg font-bold text-ink">Compartilhamento</h2>
-      <p>Com oficinas apenas mediante sua autorização; com operadores necessários ao serviço (hospedagem, e-mail, pagamentos). Não vendemos dados. Documentos dos usuários não são usados para treinamento de inteligência artificial.</p>
+      <p>Com oficinas apenas mediante sua autorização; com operadores necessários ao serviço (hospedagem, e-mail, pagamentos). O banco de dados e os arquivos ficam hospedados nos Estados Unidos. Não vendemos dados. Documentos dos usuários não são usados para treinamento de inteligência artificial.</p>
       <h2 className="pt-4 text-lg font-bold text-ink">Seus direitos</h2>
       <p>Confirmação e acesso, correção, portabilidade, anonimização ou eliminação, informação sobre compartilhamentos e revogação de consentimento. Em Configurações › Privacidade você baixa seus dados e registra solicitações.</p>
       <h2 className="pt-4 text-lg font-bold text-ink">Segurança e retenção</h2>

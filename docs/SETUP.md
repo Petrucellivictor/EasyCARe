@@ -25,7 +25,7 @@ O Next.js expande `$` nos arquivos `.env`: a chave do Asaas precisa ser escrita 
 | Assistente de IA | `ANTHROPIC_API_KEY` | Assistente aparece como ainda não disponível |
 
 ## 4. Job diário
-`vercel.json` agenda `GET /api/cron/maintenance` às 10:00 UTC (07:00 em Brasília) e fixa a região `gru1`. A Vercel envia `Authorization: Bearer $CRON_SECRET` quando a variável existe. Em outro host, agende uma chamada equivalente (ou use `pg_cron` + `pg_net` no Supabase).
+`vercel.json` agenda `GET /api/cron/maintenance` às 10:00 UTC (07:00 em Brasília) e fixa a região `cle1`, a mesma do banco (DT-026). A Vercel envia `Authorization: Bearer $CRON_SECRET` quando a variável existe. Em outro host, agende uma chamada equivalente (ou use `pg_cron` + `pg_net` no Supabase).
 
 ## 5. Asaas
 Webhook em `/api/webhooks/asaas`, com `ASAAS_WEBHOOK_TOKEN` e os eventos `PAYMENT_*`. A devolução pelo Admin usa a permissão `PAYMENT_REFUND:WRITE` da chave de API. Conta, sandbox e produção: PUBLICAR, passos 7, 9 e 11.

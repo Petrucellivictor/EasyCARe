@@ -221,3 +221,10 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Situação:** quem cancela e contrata de novo tem os dias já pagos somados ao plano novo. Se o pagamento antigo é contestado, esses dias ficam sem pagamento.
 - **Decisão:** o plano novo está pago e não é cortado. O caso aparece em "Pagamentos para conferir", no Admin, uma vez por cobrança. Some sozinho se a contestação for vencida.
 - **Por que não encurtar sozinho:** a próxima cobrança já está marcada no Asaas para o fim do período somado. Mudar a data só no EasyCARe deixaria os dois sistemas diferentes e tiraria acesso de quem está pagando.
+
+## DT-026 — Banco BD-EasyCARe em us-east-2 e funções em cle1
+- **Decisão do Victor (31/12/2026):** usar o projeto Supabase que já existia, BD-EasyCARe. Ele estava vazio e fica em `us-east-2` (Ohio). A região não muda depois de criado.
+- **Funções da Vercel em `cle1`,** a região vizinha do banco. Substitui o `gru1` da DT-023. Cada página faz várias consultas: longe do banco, cada uma pagaria a viagem entre São Paulo e Ohio.
+- **Dados fora do Brasil:** a Política de Privacidade informa a hospedagem nos Estados Unidos. A transferência internacional (LGPD, art. 33) entra na revisão jurídica.
+- **Antes de abrir a clientes,** reavaliar a mudança para `sa-east-1`. Quanto menos dados, mais simples.
+- **Migrations:** aplicadas pela integração do Supabase com o GitHub, a cada junção na `main`. Todas passam em transação única. O seed não roda na nuvem.
