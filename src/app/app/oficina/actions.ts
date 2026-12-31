@@ -209,17 +209,18 @@ export async function acceptWorkshopInvite(token: string) {
   redirect("/app/oficina");
 }
 
-export async function setEmployee(form: FormData) {
+export async function setEmployee(_: State, form: FormData): Promise<State> {
   const w = await requireWorkshop();
-  const userId = uuid.safeParse(form.get("user_id"));
-  if (!userId.success || w.wsRole !== "owner") return;
-  const role = z.enum(["manager", "mechanic", "attendant"]).safeParse(form.get("role"));
-  const patch: { role?: string; is_active?: boolean } = {};
-  if (role.success) patch.role = role.data;
-  if (form.get("active") === "0") patch.is_active = false;
-  if (form.get("active") === "1") patch.is_active = true;
-  await w.supabase.from("workshop_employees").update(patch).eq("workshop_id", w.workshop.id).eq("user_id", userId.data);
+  if (w.wsRole !== "owner") return { error: "Só o responsável pela oficina altera a equipe." };
+  const p = z.object({ user_id: z.uuid(), role: z.enum(["manager", "mechanic", "attendant"]).optional(), active: z.enum(["0", "1"]).optional() })
+    .safeParse({ user_id: form.get("user_id"), role: form.get("role") ?? undefined, active: form.get("active") ?? undefined });
+  if (!p.success || (!p.data.role && !p.data.active)) return { error: "Dados inválidos. Atualize a página e tente de novo." };
+  const { data, error } = await w.supabase.from("workshop_employees")
+    .update({ ...(p.data.role && { role: p.data.role }), ...(p.data.active && { is_active: p.data.active === "1" }) })
+    .eq("workshop_id", w.workshop.id).eq("user_id", p.data.user_id).neq("role", "owner").select("user_id");
+  if (error || !data.length) return { error: "Não foi possível salvar. Atualize a página e tente de novo." };
   revalidatePath("/app/oficina/equipe");
+  return { ok: p.data.role ? "Função atualizada." : p.data.active === "1" ? "Pessoa reativada." : "Pessoa desativada." };
 }
 
 // ---------- Serviços e preços ------------------------------------------------
