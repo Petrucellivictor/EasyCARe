@@ -4,7 +4,7 @@ Reunião só acontece quando há o que decidir. Cada uma termina em acordos, e a
 
 | Reunião | Quando | Quem | O que sai |
 |---|---|---|---|
-| Abertura de rodada | no início de cada rodada de melhorias | CEO e quem trouxe propostas | acordos com dono e critério de pronto |
+| Abertura de rodada | toda segunda-feira, 9h de Brasília, com até 3 melhorias por rodada | CEO e quem trouxe propostas | acordos com dono e critério de pronto |
 | Encerramento | quando os donos entregam | testador e auditor | aprovado ou devolvido; memória atualizada |
 | Incidente | algo quebrou no ar | arquiteto e dono do arquivo | correção, teste e nota em `logs/erros` |
 | Mensal | uma vez por mês | CEO e CMO, com o CFO se houver custo novo | prioridades e custos revistos |
