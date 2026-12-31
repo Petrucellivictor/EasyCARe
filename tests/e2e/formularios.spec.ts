@@ -1,15 +1,19 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { addMember, admin, clientFor, createUser, createVehicle, login, must, PASSWORD, type TestUser } from "./support/db";
 import { expectNoOverflow, hydrated } from "./support/page";
 import { totp } from "./support/totp";
 import { createWorkshop } from "./support/workshop";
 
 // ---------- Salvar duas vezes sem recarregar: o segundo envio não desfaz o primeiro ----------
-/** Um envio de cada vez: espera a resposta da action antes de conferir. */
-async function save(page: Page, click: () => Promise<void>) {
+/**
+ * Um envio de cada vez: espera a resposta da action e o botão voltar de "Salvando…". Não usa `response.finished()`:
+ * no CI ele às vezes nunca resolve, mesmo com a resposta entregue. O botão também acusa um envio que ficasse preso.
+ */
+async function save(page: Page, button: Locator) {
   const done = page.waitForResponse((r) => r.request().method() === "POST" && r.request().headers()["next-action"] !== undefined);
-  await click();
-  await (await done).finished();
+  await button.click();
+  await done;
+  await expect(button).toBeEnabled();
 }
 
 test("papel do membro continua o novo depois de salvar duas vezes", async ({ browser }) => {
@@ -23,11 +27,11 @@ test("papel do membro continua o novo depois de salvar duas vezes", async ({ bro
   const button = page.locator("form").filter({ has: list }).getByRole("button", { name: "Salvar" });
   for (const next of ["driver", "manager"]) {
     await list.selectOption(next);
-    await save(page, () => button.click());
+    await save(page, button);
     expect(await role()).toEqual({ role: next });
     await expect(list.locator("option[selected]")).toHaveAttribute("value", next); // a tela já recebeu o dado novo
     await expect(list).toHaveValue(next);
-    await save(page, () => button.click());
+    await save(page, button);
     expect(await role()).toEqual({ role: next });
     await expect(button).toBeEnabled();
     await expect(list).toHaveValue(next);
@@ -52,11 +56,11 @@ test("técnico da OS não some ao salvar o diagnóstico", async ({ browser }) =>
   await hydrated(page);
   const list = page.locator("#technician_id"), button = details(page).getByRole("button", { name: "Salvar" });
   await list.selectOption(owner.id);
-  await save(page, () => button.click());
+  await save(page, button);
   await expect(page.getByText("OS atualizada.")).toBeVisible();
   await expect(list).toHaveValue(owner.id);
   await page.locator("#diagnosis").fill("Pastilhas gastas");
-  await save(page, () => button.click());
+  await save(page, button);
   await expect(page.locator("#diagnosis")).toHaveValue("Pastilhas gastas");
   await expect(list).toHaveValue(owner.id);
   expect(await order(so)).toEqual({ technician_id: owner.id, diagnosis: "Pastilhas gastas" });
@@ -64,7 +68,7 @@ test("técnico da OS não some ao salvar o diagnóstico", async ({ browser }) =>
   // Erro do servidor não apaga o que ainda não foi salvo.
   await list.selectOption("");
   await page.locator("#discount").fill("abc");
-  await save(page, () => button.click());
+  await save(page, button);
   await expect(details(page).getByRole("alert").first()).toBeVisible();
   await expect(list).toHaveValue("");
   await expect(page.locator("#discount")).toHaveValue("abc");
@@ -81,7 +85,7 @@ test("nível de usuário continua o novo depois de salvar duas vezes", async ({ 
   const button = page.locator("form").filter({ has: list }).getByRole("button", { name: "Salvar" });
   await list.selectOption("support");
   for (let i = 0; i < 2; i++) {
-    await save(page, () => button.click());
+    await save(page, button);
     await expect(page.getByText("Nível de acesso atualizado.")).toBeVisible();
     await expect(list).toHaveValue("support");
     expect(await must(admin().from("profiles").select("platform_role").eq("id", person.id).single())).toEqual({ platform_role: "support" });
@@ -104,7 +108,7 @@ test("catálogo: sistema, caixas de marcar e textos ficam depois de salvar duas 
     await item.locator('input[name="applies_to"][value="truck"]').check();
     await item.locator('input[name="is_inspection"]').check();
     for (let i = 0; i < 2; i++) {
-      await save(page, () => item.getByRole("button", { name: "Salvar" }).click());
+      await save(page, item.getByRole("button", { name: "Salvar" }));
       await expect(page.locator(`#s-${id}`)).toHaveValue("brakes");
       await expect(page.locator(`#d-${id}`)).toHaveValue("Descrição nova");
       await expect(item.locator('input[name="applies_to"][value="truck"]')).toBeChecked();
