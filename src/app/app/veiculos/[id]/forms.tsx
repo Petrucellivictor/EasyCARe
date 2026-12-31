@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form";
 import { buttonClass } from "@/components/ui/primitives";
@@ -40,16 +40,17 @@ export function CorrectKmForm({ action, currentKm }: { action: Act; currentKm: n
 }
 
 export function IntervalForm({ action, defaults }: { action: Act; defaults?: { km: number | null; months: number | null; skm: number | null; smonths: number | null; notes: string | null } }) {
+  const id = useId(); // o plano tem um formulário por item: id repetido ligaria o rótulo ao campo errado
   return (
     <ActionForm action={action} submitLabel="Salvar intervalo" variant="secondary">
       <p className="text-xs text-slate-600">Use os valores do manual do seu veículo. O EasyCARe considera o que ocorrer primeiro: km ou tempo.</p>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="A cada (km)" htmlFor="km_interval"><Input id="km_interval" name="km_interval" inputMode="numeric" defaultValue={defaults?.km ?? ""} className="num" /></Field>
-        <Field label="Ou a cada (meses)" htmlFor="months_interval"><Input id="months_interval" name="months_interval" inputMode="numeric" defaultValue={defaults?.months ?? ""} className="num" /></Field>
-        <Field label="Uso severo (km)" htmlFor="severe_km_interval"><Input id="severe_km_interval" name="severe_km_interval" inputMode="numeric" defaultValue={defaults?.skm ?? ""} className="num" /></Field>
-        <Field label="Uso severo (meses)" htmlFor="severe_months_interval"><Input id="severe_months_interval" name="severe_months_interval" inputMode="numeric" defaultValue={defaults?.smonths ?? ""} className="num" /></Field>
+        <Field label="A cada (km)" htmlFor={`${id}-km_interval`}><Input id={`${id}-km_interval`} name="km_interval" inputMode="numeric" defaultValue={defaults?.km ?? ""} className="num" /></Field>
+        <Field label="Ou a cada (meses)" htmlFor={`${id}-months_interval`}><Input id={`${id}-months_interval`} name="months_interval" inputMode="numeric" defaultValue={defaults?.months ?? ""} className="num" /></Field>
+        <Field label="Uso severo (km)" htmlFor={`${id}-severe_km_interval`}><Input id={`${id}-severe_km_interval`} name="severe_km_interval" inputMode="numeric" defaultValue={defaults?.skm ?? ""} className="num" /></Field>
+        <Field label="Uso severo (meses)" htmlFor={`${id}-severe_months_interval`}><Input id={`${id}-severe_months_interval`} name="severe_months_interval" inputMode="numeric" defaultValue={defaults?.smonths ?? ""} className="num" /></Field>
       </div>
-      <Field label="Fonte / observação" htmlFor="technical_notes" hint="Ex.: Manual do proprietário, página 120."><Input id="technical_notes" name="technical_notes" defaultValue={defaults?.notes ?? ""} /></Field>
+      <Field label="Fonte / observação" htmlFor={`${id}-technical_notes`} hint="Ex.: Manual do proprietário, página 120."><Input id={`${id}-technical_notes`} name="technical_notes" defaultValue={defaults?.notes ?? ""} /></Field>
     </ActionForm>
   );
 }

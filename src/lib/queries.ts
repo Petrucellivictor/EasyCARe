@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MaintenanceStatus } from "@/lib/maintenance/engine";
+import { mustData } from "@/lib/db-result";
 import { computeHealthIndex, STATUS_SEVERITY, worstStatus } from "@/lib/maintenance/engine";
 import type { Vehicle } from "@/lib/types";
 import { BUCKET } from "@/lib/vehicles";
@@ -37,7 +38,9 @@ export function nextDue(schedules: ScheduleSummary[]): ScheduleSummary | null {
 export async function fileLinks(supabase: SupabaseClient, paths: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(paths.filter(Boolean))];
   if (!unique.length) return new Map();
-  const { data } = await supabase.storage.from(BUCKET).createSignedUrls(unique, 60);
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(unique, 60);
+  // Foto é complemento: sem o Storage, a manutenção continua aparecendo.
+  if (error) console.error("[storage] endereços das fotos", error.name);
   const out = new Map<string, string>();
   for (const d of data ?? []) if (d.path && d.signedUrl) out.set(d.path, `/api/arquivos?path=${encodeURIComponent(d.path)}`);
   return out;
@@ -50,9 +53,7 @@ export async function listVehiclesWithStatus(supabase: SupabaseClient, orgId: st
     .eq("org_id", orgId)
     .order("created_at", { ascending: true });
   q = opts.archived ? q.not("archived_at", "is", null) : q.is("archived_at", null);
-  const { data, error } = await q;
-  if (error) throw error;
-  const rows = (data ?? []) as unknown as (Vehicle & { schedules: ScheduleSummary[] })[];
+  const rows = mustData(await q, "veículos da conta") as unknown as (Vehicle & { schedules: ScheduleSummary[] })[];
   const urls = await fileLinks(supabase, rows.map((r) => r.photo_path ?? ""));
   return rows.map((v) => {
     const enabled = v.schedules.filter((s) => s.is_enabled);

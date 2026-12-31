@@ -2,6 +2,18 @@
 
 Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 
+## Rodada 1 (31/12/2026)
+✅ 8 acordos prontos: [abertura](../reunioes/2026-12-31-abertura.md) e [encerramento](../reunioes/2026-12-31-encerramento.md).
+
+Para a próxima abertura:
+- ⬜ Reenvio do e-mail de confirmação (depende do e-mail próprio)
+- ⬜ Medir a página do veículo com uso real antes de dividir as consultas
+- ⬜ Preços na página inicial (quando for possível contratar)
+- ⬜ Aviso cujo e-mail falhou não é reenviado no dia seguinte (fica só no app)
+- ⬜ `/historico/[token]` e `telemetry/access` ainda escondem falha do banco
+- ⬜ Início diz "Plano não configurado" quando só falta a última realização
+- ⬜ Alvos pequenos: "Acompanhar" e "Anular registro"
+
 ## A. Classificados
 - ✅ Criar anúncio a partir de um veículo da garagem, com fotos e rascunho
 - ✅ Verificação com RENAVAM e chassi cifrados e documento privado; análise no admin
@@ -30,7 +42,8 @@ Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 - ✅ Três voltas de auditoria e correções
 
 ## Depende do Victor
-- ⬜ Supabase na nuvem e modelos de e-mail
+- ✅ Supabase e Vercel na nuvem, conta de administrador e duas etapas
+- ⬜ E-mail próprio (Resend e domínio) e modelos de e-mail
 - ✅ Preços dos planos (definidos pela equipe, DT-024)
 - ⬜ Credenciais Resend, VAPID, Asaas e Anthropic
 - ⬜ Revisão jurídica dos textos LGPD e prazos de guarda

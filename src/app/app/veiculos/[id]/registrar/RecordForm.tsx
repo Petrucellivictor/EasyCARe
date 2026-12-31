@@ -23,21 +23,26 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
   const fe = state?.fieldErrors ?? {};
   const systems = [...new Set(catalog.map((c) => c.system))] as VehicleSystem[];
 
-  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const suggestedTitle = catalog.filter((c) => selected.has(c.id)).map((c) => c.name).join(" + ");
+  const toggle = (id: string) => {
+    setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+    setOwnTitle((t) => (t?.trim() ? t : null)); // campo vazio volta a receber a sugestão
+  };
+  const suggestedTitle = catalog.filter((c) => selected.has(c.id)).map((c) => c.name).join(" + ").slice(0, 160);
+  // Título digitado pela pessoa (null = ainda é o sugerido). Marcar itens nunca apaga o que ela escreveu.
+  const [ownTitle, setOwnTitle] = useState<string | null>(null);
 
   return (
     <form {...formProps} className="space-y-8">
       <section>
         <h2 className="mb-1 text-sm font-bold">Quais itens foram feitos?</h2>
-        <p className="mb-3 text-xs text-slate-500">Cada item selecionado reinicia o seu ciclo de manutenção a partir desta data e quilometragem.</p>
+        <p className="mb-3 text-xs text-slate-500">Nos itens com intervalo configurado, a contagem recomeça a partir desta data e quilometragem.</p>
         <div className="space-y-4">
           {systems.map((sys) => (
             <div key={sys}>
               <div className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-500">{SYSTEM_LABEL[sys]}</div>
               <div className="flex flex-wrap gap-2">
                 {catalog.filter((c) => c.system === sys).map((c) => (
-                  <label key={c.id} className={`cursor-pointer rounded-full px-3 py-1.5 text-sm ring-1 ring-inset transition ${selected.has(c.id) ? "bg-brand-600 text-white ring-brand-600" : "bg-panel text-slate-700 ring-slate-200 hover:ring-slate-300"}`}>
+                  <label key={c.id} className={`relative inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-sm ring-1 ring-inset transition has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-500 ${selected.has(c.id) ? "bg-brand-600 text-white ring-brand-600" : "bg-panel text-slate-700 ring-slate-200 hover:ring-slate-300"}`}>
                     <input type="checkbox" name="catalog_ids" value={c.id} checked={selected.has(c.id)} onChange={() => toggle(c.id)} className="sr-only" />
                     {c.name}
                   </label>
@@ -51,7 +56,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="sm:col-span-2 lg:col-span-3">
           <Field label="Título do serviço" htmlFor="title" required error={fe.title}>
-            <Input id="title" name="title" key={suggestedTitle} defaultValue={suggestedTitle} required maxLength={160} placeholder="Ex.: Revisão dos 40.000 km" />
+            <Input id="title" name="title" value={ownTitle ?? suggestedTitle} onChange={(e) => setOwnTitle(e.target.value)} required maxLength={160} placeholder="Ex.: Revisão dos 40.000 km" />
           </Field>
         </div>
         <Field label="Data" htmlFor="performed_at" required error={fe.performed_at}><Input id="performed_at" name="performed_at" type="date" max={today} defaultValue={today} required /></Field>

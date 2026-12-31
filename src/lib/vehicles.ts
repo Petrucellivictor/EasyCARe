@@ -2,6 +2,8 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { mustData } from "@/lib/db-result";
+import { isUuid } from "@/lib/listings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recomputeVehicleSchedules } from "@/lib/maintenance/service";
 import { safeFileName } from "@/lib/validation";
@@ -9,10 +11,10 @@ import type { Vehicle } from "@/lib/types";
 
 export const BUCKET = "vehicle-files";
 
-/** Carrega o veículo pelo cliente do usuário (RLS): sem acesso → 404. */
+/** Carrega o veículo pelo cliente do usuário (RLS): sem acesso → 404. Falha na consulta → tela de erro. */
 export async function getVehicleOr404(supabase: SupabaseClient, id: string): Promise<Vehicle> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { data } = await supabase.from("vehicles").select("*").eq("id", id).maybeSingle<Vehicle>();
+  if (!isUuid(id)) notFound();
+  const data = mustData(await supabase.from("vehicles").select("*").eq("id", id).maybeSingle<Vehicle>(), "veículo");
   if (!data) notFound();
   return data;
 }

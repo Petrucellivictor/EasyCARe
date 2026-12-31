@@ -1,8 +1,9 @@
 import { ScrollNav } from "@/components/ui/ScrollNav";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronDown, Star } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
+import { mustData } from "@/lib/db-result";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
@@ -16,8 +17,9 @@ import { answerDataRequest, handleListingReport, setReviewHidden } from "../acti
 
 export const metadata: Metadata = { title: "Moderação" };
 type Tab = "avaliacoes" | "denuncias" | "lgpd";
+const PAGE = 25;
 
-export default async function AdminModeration({ searchParams }: { searchParams: Promise<{ aba?: string; todas?: string }> }) {
+export default async function AdminModeration({ searchParams }: { searchParams: Promise<{ aba?: string; todas?: string; pagina?: string }> }) {
   const sp = await searchParams;
   const ctx = await requireStaff(["moderator", "support", "admin"]);
   const role = ctx.profile?.platform_role;
@@ -40,7 +42,7 @@ export default async function AdminModeration({ searchParams }: { searchParams: 
       </ScrollNav>
       {tab === "avaliacoes" && <Reviews ctx={ctx} />}
       {tab === "denuncias" && <Reports ctx={ctx} all={all} />}
-      {tab === "lgpd" && <DataRequests ctx={ctx} all={all} />}
+      {tab === "lgpd" && <DataRequests ctx={ctx} all={all} wanted={Math.max(1, Math.trunc(Number(sp.pagina)) || 1)} />}
     </>
   );
 }
@@ -48,8 +50,8 @@ export default async function AdminModeration({ searchParams }: { searchParams: 
 type Ctx = Awaited<ReturnType<typeof requireStaff>>;
 
 async function Reviews({ ctx }: { ctx: Ctx }) {
-  const { data } = await ctx.supabase.from("reviews").select("id, rating, comment, is_hidden, created_at, workshops(name)").order("created_at", { ascending: false }).limit(100);
-  const list = (data ?? []) as unknown as { id: string; rating: number; comment: string | null; is_hidden: boolean; created_at: string; workshops: { name: string } | null }[];
+  const data = mustData(await ctx.supabase.from("reviews").select("id, rating, comment, is_hidden, created_at, workshops(name)").order("created_at", { ascending: false }).limit(100), "avaliações");
+  const list = data as unknown as { id: string; rating: number; comment: string | null; is_hidden: boolean; created_at: string; workshops: { name: string } | null }[];
   if (list.length === 0) return <EmptyState title="Nenhuma avaliação ainda" description="Avaliações aparecem aqui depois que clientes avaliam OS entregues." />;
   return (
     <div className="stagger space-y-3">
@@ -73,8 +75,8 @@ async function Reviews({ ctx }: { ctx: Ctx }) {
 async function Reports({ ctx, all }: { ctx: Ctx; all: boolean }) {
   let q = ctx.supabase.from("listing_reports").select("id, kind, reason, status, created_at, handled_at, vehicle_listings(id, title, status)").order("created_at", { ascending: false }).limit(100);
   if (!all) q = q.eq("status", "open");
-  const { data } = await q;
-  const list = (data ?? []) as unknown as { id: string; kind: ReportKind; reason: string; status: keyof typeof REPORT_STATUS_LABEL; created_at: string; handled_at: string | null; vehicle_listings: { id: string; title: string; status: ListingStatus } | null }[];
+  const data = mustData(await q, "denúncias");
+  const list = data as unknown as { id: string; kind: ReportKind; reason: string; status: keyof typeof REPORT_STATUS_LABEL; created_at: string; handled_at: string | null; vehicle_listings: { id: string; title: string; status: ListingStatus } | null }[];
   return (
     <>
       <Filter href="/admin/moderacao?aba=denuncias" all={all} />
@@ -110,11 +112,17 @@ async function Reports({ ctx, all }: { ctx: Ctx; all: boolean }) {
   );
 }
 
-async function DataRequests({ ctx, all }: { ctx: Ctx; all: boolean }) {
-  let q = ctx.supabase.from("data_subject_requests").select("id, user_id, kind, status, details, response, created_at, resolved_at").order("created_at", { ascending: true }).limit(100);
-  if (!all) q = q.in("status", ["open", "in_progress"]);
-  const { data } = await q;
-  const list = (data ?? []) as { id: string; user_id: string; kind: keyof typeof DSR_KIND_LABEL; status: keyof typeof DSR_STATUS_LABEL; details: string | null; response: string | null; created_at: string; resolved_at: string | null }[];
+async function DataRequests({ ctx, all, wanted }: { ctx: Ctx; all: boolean; wanted: number }) {
+  const statuses = all ? Object.keys(DSR_STATUS_LABEL) : ["open", "in_progress"];
+  const counted = await ctx.supabase.from("data_subject_requests").select("id", { count: "exact", head: true }).in("status", statuses);
+  mustData(counted, "total de pedidos LGPD");
+  const total = counted.count ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+  const page = Math.min(wanted, pages); // responder o último pedido da última página não leva a uma página vazia
+  const href = (n: number) => `/admin/moderacao?${new URLSearchParams({ aba: "lgpd", ...(all ? { todas: "1" } : {}), pagina: String(n) })}`;
+  const data = mustData(await ctx.supabase.from("data_subject_requests").select("id, user_id, kind, status, details, response, created_at, resolved_at")
+    .in("status", statuses).order("created_at", { ascending: true }).order("id").range((page - 1) * PAGE, page * PAGE - 1), "pedidos LGPD");
+  const list = data as { id: string; user_id: string; kind: keyof typeof DSR_KIND_LABEL; status: keyof typeof DSR_STATUS_LABEL; details: string | null; response: string | null; created_at: string; resolved_at: string | null }[];
   // Nome e e-mail do titular: lidos com a chave de serviço só depois da checagem de papel (suporte/admin).
   const people = new Map<string, string>();
   if (list.length) {
@@ -152,6 +160,13 @@ async function DataRequests({ ctx, all }: { ctx: Ctx; all: boolean }) {
             </Card>
           );
         })}</div>
+      )}
+      {pages > 1 && (
+        <nav aria-label="Páginas" className="mt-6 flex items-center justify-center gap-3 text-sm">
+          {page > 1 && <Link href={href(page - 1)} className={buttonClass("secondary")}><ChevronLeft className="size-4" aria-hidden /> Anterior</Link>}
+          <span className="num text-slate-600">{page} de {pages}</span>
+          {page < pages && <Link href={href(page + 1)} className={buttonClass("secondary")}>Próxima <ChevronRight className="size-4" aria-hidden /></Link>}
+        </nav>
       )}
     </>
   );

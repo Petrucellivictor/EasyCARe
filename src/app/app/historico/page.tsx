@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ScrollText, Download } from "lucide-react";
 import { getContext } from "@/lib/auth";
+import { mustData } from "@/lib/db-result";
 import { Card, EmptyState, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { Input, Select } from "@/components/ui/form";
 import { formatBRL, formatDate, formatKm, plural } from "@/lib/format";
@@ -17,7 +18,7 @@ type Row = MaintenanceRecord & { vehicles: { make_name: string; model_name: stri
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ veiculo?: string; de?: string; ate?: string; sistema?: string; q?: string; erro?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
-  const { data: vehicles } = await ctx.supabase.from("vehicles").select("id, make_name, model_name").eq("org_id", ctx.org.id).order("created_at");
+  const vehicles = mustData(await ctx.supabase.from("vehicles").select("id, make_name, model_name").eq("org_id", ctx.org.id).order("created_at"), "veículos do histórico");
   let q = ctx.supabase.from("maintenance_records")
     .select("*, vehicles(make_name, model_name, plate), maintenance_record_items(maintenance_catalog(name, system))")
     .eq("org_id", ctx.org.id).order("performed_at", { ascending: false }).limit(300);
@@ -25,8 +26,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const filterError = "error" in parsed ? parsed.error : null;
   const filters = "error" in parsed ? {} : parsed.filters;
   q = applyHistoryFilters(q, filters);
-  const { data } = filterError ? { data: [] } : await q;
-  let rows = (data ?? []) as Row[];
+  let rows = (filterError ? [] : mustData(await q, "histórico")) as Row[];
   if (filters.sistema) rows = rows.filter((r) => r.maintenance_record_items.some((i) => i.maintenance_catalog.system === filters.sistema));
   const total = rows.filter((r) => !r.voided_at).reduce((a, r) => a + r.total_cost_cents, 0);
   const csvHref = `/api/relatorios/historico.csv?${new URLSearchParams(filters as Record<string, string>).toString()}`;
@@ -41,7 +41,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         <form role="search" className="grid grid-cols-2 items-end gap-3 lg:grid-cols-12">
           <Select name="veiculo" defaultValue={sp.veiculo ?? ""} aria-label="Veículo" className="max-sm:col-span-2 lg:col-span-6">
             <option value="">Todos os veículos</option>
-            {(vehicles ?? []).map((v: { id: string; make_name: string; model_name: string }) => <option key={v.id} value={v.id}>{v.make_name} {v.model_name}</option>)}
+            {vehicles.map((v: { id: string; make_name: string; model_name: string }) => <option key={v.id} value={v.id}>{v.make_name} {v.model_name}</option>)}
           </Select>
           <Select name="sistema" defaultValue={sp.sistema ?? ""} aria-label="Sistema" className="max-sm:col-span-2 lg:col-span-6">
             <option value="">Todos os sistemas</option>

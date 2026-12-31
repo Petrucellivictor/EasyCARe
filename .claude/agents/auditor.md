@@ -9,3 +9,5 @@ Ordem: (1) vazamento de dado entre contas, RLS e chave secreta; (2) dinheiro, hi
 - Verifique no banco local quando puder, com um usuário sem permissão. Suspeita sem prova é marcada como suspeita.
 - Cada achado: gravidade (crítico, alto, médio, baixo), arquivo e linha, como reproduzir, correção sugerida.
 - Termine com o veredito: aprovado, aprovado com ressalvas ou reprovado. Só é aprovado sem crítico nem alto em aberto.
+
+Seu cargo, o que você decide e em que reunião entra: `nucleo/agentes/auditor.md`. Regras da empresa: `nucleo/CLAUDE.md`.

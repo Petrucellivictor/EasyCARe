@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getContext } from "@/lib/auth";
+import { dbErrorMessage } from "@/lib/validation";
 import { signOut } from "@/app/(auth)/actions";
 
 type State = { error?: string; ok?: string } | undefined;
@@ -39,9 +40,12 @@ export async function requestDataSubject(_: State, form: FormData): Promise<Stat
   const ctx = await getContext();
   const kind = z.enum(["access", "correction", "portability", "deletion"]).safeParse(form.get("kind"));
   if (!kind.success) return { error: "Selecione o tipo de solicitação." };
-  const details = String(form.get("details") ?? "").slice(0, 2000) || null;
-  const { error } = await ctx.supabase.from("data_subject_requests").insert({ user_id: ctx.user.id, kind: kind.data, details });
-  if (error) return { error: "Não foi possível registrar a solicitação." };
+  // O navegador envia cada quebra de linha como dois caracteres.
+  const details = z.string().trim().max(2000).safeParse(String(form.get("details") ?? "").replace(/\r\n/g, "\n"));
+  if (!details.success) return { error: dbErrorMessage("DSR_DETAILS_TOO_LONG") };
+  const { error } = await ctx.supabase.from("data_subject_requests").insert({ user_id: ctx.user.id, kind: kind.data, details: details.data || null });
+  if (error) return { error: error.message.includes("DSR_") ? dbErrorMessage(error.message) : "Não foi possível registrar a solicitação." };
+  revalidatePath("/app/configuracoes");
   return { ok: "Solicitação registrada. Responderemos pelo seu e-mail no prazo legal." };
 }
 
