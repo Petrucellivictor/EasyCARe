@@ -2,8 +2,12 @@
 
 > Atualize ao final de cada etapa.
 
-## Fase atual (30/12/2026)
-As cinco etapas do roadmap estão implementadas. A equipe revisou e juntou os PRs 1 e 2 na `main` a pedido do Victor. Nada em produção.
+## Fase atual (31/12/2026)
+As cinco etapas do roadmap estão implementadas. No ar em modo de teste, sem clientes: https://easy-ca-re.vercel.app.
+
+- **Banco:** projeto BD-EasyCARe no Supabase (`us-east-2`), ligado a este repositório. Cada push na `main` aplica sozinho as migrations novas. Ele não aplica `[auth]` nem o `seed.sql`.
+- **Site:** Vercel, funções em `cle1`, publica a `main` sozinho.
+- **Conferido no ar:** cadastro, e-mail de confirmação, login, duas etapas, primeiro veículo com foto e busca pública de anúncios.
 
 ## O que existe
 - **Proprietário:** garagem, manutenção, histórico, prazos, abastecimento, checklist pré-viagem, histórico para venda, viagem por GPS, assistente de IA.
@@ -16,7 +20,7 @@ As cinco etapas do roadmap estão implementadas. A equipe revisou e juntou os PR
 `npm run check`, `npm run test:db`, `npm run test:e2e` (precisa de `npm run db:start`). O CI roda os três. `acessibilidade.spec.ts` confere a WCAG 2.1 AA (parte automática) em cerca de 60 telas, claro e escuro. Leitor de tela real ainda não foi testado.
 
 ## Pendências de configuração
-Supabase na nuvem, modelos de e-mail, primeiro super_admin, credenciais, revisão jurídica. Passo a passo em `docs/PUBLICAR.md`; `npm run verificar` diz o que falta.
+SMTP próprio e modelos de e-mail (sem isso, só a equipe do projeto no Supabase recebe e-mail), senha mínima de 10 caracteres no Supabase, Resend, Web Push, Asaas, IA e revisão jurídica. Antes de clientes: Vercel Pro (o plano grátis proíbe uso comercial) e plano pago do Supabase (o grátis pausa sem uso e não tem backup). Passo a passo em `docs/PUBLICAR.md`; `npm run verificar` diz o que falta.
 
 ## Ressalvas conhecidas
 - Asaas e IA só testados com servidor falso; rastreador real e aparelho real não testados.
