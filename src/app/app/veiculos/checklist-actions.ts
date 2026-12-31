@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { getContext } from "@/lib/auth";
-import { vehicleAccess } from "@/lib/telemetry/access";
+import { accessError } from "@/lib/telemetry/access";
 import { dbErrorMessage } from "@/lib/validation";
 import { getVehicleOr404, safeRecompute } from "@/lib/vehicles";
 import { CHECK_RESULT_LABEL, checklistFor, checklistResult, isCheckStatus } from "@/lib/checklist";
@@ -11,7 +11,8 @@ export type ChecklistState = { error?: string; ok?: string; savedAt?: number } |
 export async function createChecklist(vehicleId: string, _: ChecklistState, form: FormData): Promise<ChecklistState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).log) return { error: "Seu papel nesta conta não permite registrar checklists." };
+  const no = await accessError(ctx.supabase, vehicle.id, "log", "Seu papel nesta conta não permite registrar checklists.");
+  if (no) return { error: no };
   if (vehicle.archived_at) return { error: "Veículo arquivado." };
 
   const defs = checklistFor(vehicle.vehicle_type);

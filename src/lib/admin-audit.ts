@@ -13,6 +13,7 @@ export const ADMIN_AUDIT_ENTITIES: Record<string, string> = {
 export const ADMIN_AUDIT_ACTIONS: Record<string, string> = {
   insert: "Cadastro", update: "Alteração", delete: "Exclusão", revoke: "Revogação", enable: "Ativação", disable: "Desativação",
   "user.access_blocked": "Bloqueio de acesso", "user.access_restored": "Liberação de acesso", "announcement.sent": "Envio de comunicado",
+  "service_order.unlinked_confirmed": "Entrega de OS com pedido do cliente sem vínculo com o plano",
   "billing.alert_resolved": "Pagamento sem conta marcado como conferido",
   "billing.refund_requested": "Pedido de devolução de pagamento", "billing.refund_processing": "Devolução aceita pelo Asaas", "billing.refund_awaiting_payer": "Devolução de boleto à espera de quem pagou",
   "billing.refund_done": "Devolução confirmada pelo Asaas", "billing.refund_failed": "Devolução não realizada",

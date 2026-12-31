@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addMember, admin, createUser, createVehicle, login, must } from "./support/db";
+import { addMember, admin, catalogId, createUser, createVehicle, login, must } from "./support/db";
 import { createWorkshop } from "./support/workshop";
 
 const PHONE = { viewport: { width: 390, height: 844 } };
@@ -105,6 +105,27 @@ test("veículo sem plano aparece como não configurado, nunca em dia", async ({ 
   await page.goto("/app");
   await expect(page.getByText("Plano não configurado")).toHaveCount(2);
   await expect(page.getByText(/Plano em dia|Nada pede atenção|Nada pendente/)).toHaveCount(0);
+  await context.close();
+});
+
+test("início separa falta da última realização e leva ao registro do item", async ({ browser }) => {
+  const u = await createUser("sem-ultima");
+  const id = await createVehicle(u);
+  const item = await catalogId("engine_oil");
+  await must(admin().from("maintenance_schedules").upsert({ vehicle_id: id, catalog_id: item, is_enabled: true, status: "needs_baseline" }, { onConflict: "vehicle_id,catalog_id" }).select("id"));
+  const { page, context } = await login(browser, u, PHONE);
+  await page.goto("/app");
+  await expect(page.getByText(/Falta informar a última realização/).first()).toBeVisible();
+  await expect(page.getByText(/Plano não configurado|Plano em dia|Nada pede atenção|Nada pendente|[Cc]onfigure o plano/)).toHaveCount(0);
+  await page.getByRole("link", { name: "Informar a última realização", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/veiculos/${id}/registrar\\?item=${item}$`));
+  // O cartão da garagem tem o mesmo atalho, sem deixar de abrir o veículo.
+  await page.goto("/app/garagem");
+  await page.getByRole("link", { name: /Falta informar a última realização/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/registrar\\?item=${item}$`));
+  await page.goto("/app/garagem");
+  await page.getByRole("main").getByRole("link", { name: /Volkswagen Gol/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/veiculos/${id}$`));
   await context.close();
 });
 

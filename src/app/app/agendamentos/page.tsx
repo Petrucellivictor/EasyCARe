@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarClock, MessageSquare } from "lucide-react";
 import { canLog, canManage, getContext } from "@/lib/auth";
+import { mustData } from "@/lib/db-result";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { APPOINTMENT_STATUS_LABEL, GRANT_SCOPE_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
 import { formatDate, formatDateTime, formatPlate, plural, vehicleLabel } from "@/lib/format";
@@ -18,20 +19,20 @@ type V = { make_name: string; model_name: string; model_year: number | null; pla
 export default async function MyAppointmentsPage({ searchParams }: { searchParams: Promise<{ pedido?: string; fotos?: string; erro?: string }> }) {
   const { pedido, fotos, erro } = await searchParams;
   const ctx = await getContext();
-  const { data: vehicles } = await ctx.supabase.from("vehicles").select("id").eq("org_id", ctx.org.id);
-  const vehicleIds = ((vehicles ?? []) as { id: string }[]).map((v) => v.id);
+  const vehicles = mustData(await ctx.supabase.from("vehicles").select("id").eq("org_id", ctx.org.id), "veículos da conta") as { id: string }[];
+  const vehicleIds = vehicles.map((v) => v.id);
   const now = new Date().toISOString();
-  const [{ data: appts }, { data: orders }, { data: grants }] = await Promise.all([
+  const [apptRes, orderRes, grantRes] = await Promise.all([
     ctx.supabase.from("appointments").select("id, status, requested_start, confirmed_start, response_note, appointment_photos(path), workshops(id, name), vehicles(make_name, model_name, model_year, plate)")
       .eq("org_id", ctx.org.id).order("requested_start", { ascending: false }).limit(50),
     vehicleIds.length ? ctx.supabase.from("service_orders").select("id, number, status, created_at, workshops(name), vehicles(make_name, model_name, model_year, plate)")
-      .in("vehicle_id", vehicleIds).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
+      .in("vehicle_id", vehicleIds).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [], error: null }),
     vehicleIds.length ? ctx.supabase.from("vehicle_access_grants").select("id, scope, expires_at, created_at, workshops(name), vehicles(make_name, model_name, model_year, plate)")
-      .in("vehicle_id", vehicleIds).is("revoked_at", null).or(`expires_at.is.null,expires_at.gt.${now}`).order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+      .in("vehicle_id", vehicleIds).is("revoked_at", null).or(`expires_at.is.null,expires_at.gt.${now}`).order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
   ]);
-  const apList = (appts ?? []) as unknown as { id: string; status: AppointmentStatus; requested_start: string; confirmed_start: string | null; response_note: string | null; appointment_photos: { path: string }[]; workshops: { id: string; name: string } | null; vehicles: V }[];
-  const soList = (orders ?? []) as unknown as { id: string; number: number; status: ServiceOrderStatus; created_at: string; workshops: { name: string } | null; vehicles: V }[];
-  const grantList = (grants ?? []) as unknown as { id: string; scope: GrantScope; expires_at: string | null; workshops: { name: string } | null; vehicles: V }[];
+  const apList = mustData(apptRes, "agendamentos") as unknown as { id: string; status: AppointmentStatus; requested_start: string; confirmed_start: string | null; response_note: string | null; appointment_photos: { path: string }[]; workshops: { id: string; name: string } | null; vehicles: V }[];
+  const soList = mustData(orderRes, "ordens de serviço") as unknown as { id: string; number: number; status: ServiceOrderStatus; created_at: string; workshops: { name: string } | null; vehicles: V }[];
+  const grantList = mustData(grantRes, "acessos das oficinas") as unknown as { id: string; scope: GrantScope; expires_at: string | null; workshops: { name: string } | null; vehicles: V }[];
   const active = apList.filter((a) => ["requested", "reschedule_proposed", "confirmed"].includes(a.status));
   const urls = await workshopFileLinks(ctx.supabase, active.flatMap((a) => a.appointment_photos.map((x) => x.path)));
   const past = apList.filter((a) => !active.includes(a));

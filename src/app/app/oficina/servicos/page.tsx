@@ -1,3 +1,4 @@
+import { mustData } from "@/lib/db-result";
 import type { Metadata } from "next";
 import { requireWorkshop, canManageWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
@@ -29,12 +30,12 @@ function ServiceForm({ s, catalog }: { s?: Svc; catalog: { id: string; name: str
 
 export default async function ServicesPage() {
   const w = await requireWorkshop();
-  const [{ data }, { data: catalog }] = await Promise.all([
+  const [services, catalog] = await Promise.all([
     w.supabase.from("workshop_services").select("*").eq("workshop_id", w.workshop.id).order("is_active", { ascending: false }).order("name"),
     w.supabase.from("maintenance_catalog").select("id, name").eq("is_active", true).order("sort_order"),
   ]);
-  const list = (data ?? []) as Svc[];
-  const cat = (catalog ?? []) as { id: string; name: string }[];
+  const list = mustData(services, "serviços da oficina") as Svc[];
+  const cat = mustData(catalog, "itens de manutenção") as { id: string; name: string }[];
   const manage = canManageWorkshop(w.wsRole);
   return (
     <>
@@ -47,7 +48,7 @@ export default async function ServicesPage() {
                 <div><h3 className="font-bold">{s.name}</h3><p className="num text-sm text-slate-600">{s.price_from_cents != null ? `a partir de ${formatBRL(s.price_from_cents)}` : "sob orçamento"}{s.duration_minutes ? ` · ${s.duration_minutes} min` : ""}</p></div>
                 {manage && <form action={toggleService}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="active" value={s.is_active ? "0" : "1"} /><button className={buttonClass("ghost")}>{s.is_active ? "Desativar" : "Reativar"}</button></form>}
               </div>
-              {manage && <details><summary className="cursor-pointer text-sm text-brand-700">Editar</summary><div className="mt-3"><ServiceForm s={s} catalog={cat} /></div></details>}
+              {manage && <details><summary className="inline-flex min-h-11 cursor-pointer items-center pr-3 text-sm text-brand-700">Editar<span className="sr-only"> {s.name}</span></summary><div className="mt-3"><ServiceForm s={s} catalog={cat} /></div></details>}
             </Card>
           ))}
         </div>

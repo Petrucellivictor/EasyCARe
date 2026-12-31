@@ -237,3 +237,10 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Tarefa diária:** falha parcial responde 500 sem parar as outras. `job_runs` guarda 90 dias de execuções, só com contagens. `/admin/configuracao` alerta sem sucesso há mais de 26 horas.
 - **Buscadores:** `X-Robots-Tag: noindex, nofollow` em todo o site até `ALLOW_INDEXING=true` (PUBLICAR, passo 12). O valor é lido na publicação.
 - **Planos:** "Suporte prioritário" saiu da tela por não existir. Relatórios de gastos aparecem em todos, porque nunca foram restritos.
+
+## DT-028 — Serviço entregue reinicia o plano (migration 20261231000500)
+- **Vínculo é escolha da oficina.** Escolher um pedido do cliente no item do orçamento preenche a descrição e o item do plano; nada é ligado por semelhança de nome. `service_order_items.requested_service_id` guarda o serviço pedido que o item atende e só aceita serviço do agendamento da OS.
+- **O cliente aprova o vínculo:** a tela mostra "Conta como: X no plano" e `quote_fingerprint` inclui o item do plano.
+- **Entrega:** a regra fica no banco. `deliver_service_order` recusa marcar item recusado ou sem resposta, inclusive pelo serviço pedido (`PLAN_ITEM_NOT_APPROVED`), e exige em `p_confirm_unlinked` os pedidos sem vínculo (`UNLINKED_REQUESTS`). A confirmação vai para a auditoria da conta do cliente.
+- **Custo total por km:** combustível, manutenção e distância saem dos mesmos trechos de tanque cheio a tanque cheio.
+- **Permissão no veículo:** `vehicleAccess` lança quando a consulta falha; server action usa `accessError`, que devolve mensagem e preserva o formulário.

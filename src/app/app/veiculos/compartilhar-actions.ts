@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { getContext } from "@/lib/auth";
-import { vehicleAccess } from "@/lib/telemetry/access";
+import { accessError } from "@/lib/telemetry/access";
 import { env } from "@/lib/env";
 import { dbErrorMessage } from "@/lib/validation";
 import { getVehicleOr404 } from "@/lib/vehicles";
@@ -15,7 +15,8 @@ export type ShareState = { error?: string; ok?: string; url?: string } | undefin
 export async function createShareLink(vehicleId: string, _: ShareState, form: FormData): Promise<ShareState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return { error: "Seu papel nesta conta não permite compartilhar o histórico." };
+  const no = await accessError(ctx.supabase, vehicle.id, "manage", "Seu papel nesta conta não permite compartilhar o histórico.");
+  if (no) return { error: no };
   const days = Number(form.get("days"));
   if (!SHARE_DURATIONS.some((d) => d === days)) return { error: "Escolha a validade do link." };
   const label = String(form.get("label") ?? "").trim().slice(0, 80);

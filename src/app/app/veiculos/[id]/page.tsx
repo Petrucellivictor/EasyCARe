@@ -256,8 +256,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
       )}
 
       {tab === "abastecimentos" && (
-        <FuelPanel vehicleId={v.id} logs={fuelLogs} currentKm={v.current_km} canLogFuel={log} manage={manage}
-          maintenanceCents={validRecords.filter((r) => fuelLogs.length > 0 && r.km != null && r.km >= Math.min(...fuelLogs.map((l) => l.km))).reduce((a, r) => a + r.total_cost_cents, 0)} />
+        <FuelPanel vehicleId={v.id} logs={fuelLogs} currentKm={v.current_km} canLogFuel={log} manage={manage} />
       )}
 
       {tab === "prazos" && (
@@ -306,10 +305,12 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                       </ul>
                     )}
                     {r.maintenance_attachments.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-2">
+                      <div className="mt-1 flex flex-wrap gap-x-2">
                         {r.maintenance_attachments.map((a) => (
-                          <a key={a.id} href={`/api/arquivos?path=${encodeURIComponent(a.storage_path)}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs hover:bg-slate-200">
-                            <Paperclip className="size-3.5" /> {DOC_TYPE_LABEL[a.doc_type]}: {a.file_name}
+                          <a key={a.id} href={`/api/arquivos?path=${encodeURIComponent(a.storage_path)}`} target="_blank" rel="noopener" className="group inline-flex min-h-11 max-w-full items-center rounded-lg text-xs">
+                            <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 group-hover:bg-slate-200">
+                              <Paperclip className="size-3.5 shrink-0" aria-hidden /> <span className="min-w-0 break-words">{DOC_TYPE_LABEL[a.doc_type]}: {a.file_name}</span>
+                            </span>
                           </a>
                         ))}
                       </div>

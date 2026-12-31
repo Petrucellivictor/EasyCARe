@@ -40,6 +40,7 @@ export function consumptionSegments(logs: FuelLog[]): Segment[] {
   const list = valid(logs);
   const out: Segment[] = [];
   let start: FuelLog | null = null;
+  let open: Segment | null = null; // trecho que termina no tanque cheio atual
   let qty = 0, cost = 0;
   const units = new Set<string>();
   for (const l of list) {
@@ -52,11 +53,17 @@ export function consumptionSegments(logs: FuelLog[]): Segment[] {
     units.add(FILL_FUEL_UNIT[l.fuel]);
     if (l.full_tank) {
       const km = l.km - start.km;
-      if (km > 0 && qty > 0 && units.size === 1) {
+      if (km === 0) {
+        // Tanque completado de novo na mesma km: faz parte do trecho que acabou ali. Outra unidade (GNV) desfaz a média.
+        if (open && units.size === 1 && units.has(open.unit)) {
+          open.quantity += qty; open.costCents += cost; open.kmPerUnit = open.km / open.quantity; open.toId = l.id;
+        } else if (open) { out.pop(); open = null; }
+      } else if (qty > 0 && units.size === 1) {
         const unit = [...units][0] as Segment["unit"];
         const fuels = new Set(list.filter((x) => x.km >= start!.km && x.km <= l.km).map((x) => x.fuel));
-        out.push({ fromId: start.id, toId: l.id, km, quantity: qty, costCents: cost, kmPerUnit: km / qty, unit, mixed: fuels.size > 1 });
-      }
+        open = { fromId: start.id, toId: l.id, km, quantity: qty, costCents: cost, kmPerUnit: km / qty, unit, mixed: fuels.size > 1 };
+        out.push(open);
+      } else open = null;
       start = l; qty = 0; cost = 0; units.clear();
     }
   }
@@ -98,7 +105,23 @@ export function summarizeFuel(logs: FuelLog[]): FuelSummary {
   };
 }
 
-/** Custo total por km (combustível + manutenção) no intervalo de km acompanhado. */
-export function totalCostPerKmCents(fuelCents: number, maintenanceCents: number, km: number): number | null {
-  return km > 0 ? (fuelCents + maintenanceCents) / km : null;
+export interface ServiceCost { km: number | null; total_cost_cents: number }
+
+/**
+ * Custo total por km (combustível + manutenção). Os três números saem dos mesmos trechos de
+ * tanque cheio a tanque cheio usados no custo do combustível: serviço feito fora deles não entra.
+ * Como no combustível, o que aconteceu na km do primeiro tanque cheio pertence ao trecho anterior.
+ */
+export function totalCostPerKm(logs: FuelLog[], services: ServiceCost[]): { centsPerKm: number | null; km: number } {
+  const list = valid(logs);
+  const segs = consumptionSegments(list);
+  const unit = segs.at(-1)?.unit;
+  const kmOf = new Map(list.map((l) => [l.id, l.km]));
+  let km = 0, cents = 0;
+  for (const s of segs.filter((x) => x.unit === unit)) {
+    const from = kmOf.get(s.fromId)!, to = kmOf.get(s.toId)!;
+    km += s.km;
+    cents += s.costCents + services.reduce((a, r) => a + (r.km != null && r.km > from && r.km <= to ? r.total_cost_cents : 0), 0);
+  }
+  return { centsPerKm: km > 0 ? cents / km : null, km };
 }

@@ -331,7 +331,8 @@ test("papel vale na conta dona do veículo, não na conta em uso", async ({ brow
   // Rebaixada para leitura com a página ainda aberta: o envio não pode valer.
   await must(admin().from("organization_members").update({ role: "viewer" }).eq("org_id", owner.orgId).eq("user_id", guest.id).select("user_id"));
   await toggle.click();
-  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Sem permissão para mudar o plano deste veículo.")).toBeVisible();
+  await expect(toggle).toBeChecked();
   const rows = await must(admin().from("maintenance_schedules").select("is_enabled").eq("vehicle_id", id));
   expect((rows as { is_enabled: boolean }[]).every((r) => r.is_enabled)).toBe(true);
   await page.goto(`/app/veiculos/${id}`);

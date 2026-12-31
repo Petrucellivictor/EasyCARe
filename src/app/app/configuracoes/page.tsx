@@ -70,7 +70,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <ActionForm action={signOutOthers} submitLabel="Encerrar outras sessões" variant="secondary" />
             <ActionForm action={signOutEverywhere} submitLabel="Sair de todos os dispositivos" variant="danger" />
           </div>
-          <p className="mt-4 text-sm"><a href="/redefinir-senha" className="text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Alterar senha</a></p>
+          <p className="mt-1 text-sm"><a href="/redefinir-senha" className="inline-flex min-h-11 items-center text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Alterar senha</a></p>
         </Card>
 
         <Card className="p-5">

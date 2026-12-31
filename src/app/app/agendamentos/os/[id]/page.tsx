@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canManage, getContext } from "@/lib/auth";
+import { mustData } from "@/lib/db-result";
 import { vehicleAccess } from "@/lib/telemetry/access";
 import { Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
@@ -54,6 +55,9 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
     so.appointment_id ? ctx.supabase.from("appointment_photos").select("path").eq("appointment_id", so.appointment_id).order("created_at") : Promise.resolve({ data: [] }),
   ]);
   const itemList = view.items;
+  const planIds = [...new Set(itemList.flatMap((i) => (i.catalog_id ? [i.catalog_id] : [])))];
+  const planItems = planIds.length ? mustData(await ctx.supabase.from("maintenance_catalog").select("id, name").in("id", planIds), "itens do plano") as { id: string; name: string }[] : [];
+  const planNames = Object.fromEntries(planItems.map((c) => [c.id, c.name]));
   const pending = itemList.filter((i) => i.approval_status === "pending");
   // Itens ainda não recusados menos o desconto.
   const quoteTotal = Math.max(0, itemList.filter((i) => i.approval_status !== "rejected").reduce((t, i) => t + itemTotalCents(i), 0) - view.discount_cents);
@@ -83,7 +87,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
                 <input type="hidden" name="so" value={so.id} />
                 <input type="hidden" name="seen" value={view.quote} />
                 <Notice tone="warn">Nenhum serviço é executado sem a sua aprovação. Desmarque o que não quiser fazer agora.</Notice>
-                <SoItemsTable items={itemList} discountCents={view.discount_cents} soId={so.id} selectable />
+                <SoItemsTable items={itemList} discountCents={view.discount_cents} soId={so.id} planNames={planNames} selectable />
                 <p className="flex justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm font-semibold"><span>Total se você aprovar tudo</span><span className="num">{formatBRL(quoteTotal)}</span></p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Decisão" htmlFor="decision">
@@ -98,7 +102,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
               </ActionForm>
             ) : (
               <>
-                <SoItemsTable items={itemList} discountCents={view.discount_cents} soId={so.id} />
+                <SoItemsTable items={itemList} discountCents={view.discount_cents} soId={so.id} planNames={planNames} />
                 {pending.length > 0 && !decider && <p className="mt-3 text-sm text-slate-600">Itens aguardando aprovação de um titular, administrador ou gestor da conta.</p>}
               </>
             )}

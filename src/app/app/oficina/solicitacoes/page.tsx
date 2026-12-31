@@ -12,6 +12,8 @@ import { formatDateTime, formatPlate, plural, vehicleLabel } from "@/lib/format"
 import { daysAgoIso, formatHours, medianResponseHours, waitLabel, waitLevel, type WaitLevel } from "@/lib/inbox";
 import type { QuoteDecision, ServiceOrderStatus, VehicleType } from "@/lib/types";
 import { messagePreview, type ChatKind } from "@/lib/chat";
+import { mustData } from "@/lib/db-result";
+import { latestByOrder, requestedOptions, type RequestedService } from "@/lib/workshop-requested";
 import { respondAppointment } from "../actions";
 
 export const metadata: Metadata = { title: "Solicitações" };
@@ -28,7 +30,7 @@ const WAIT_CLS: Record<WaitLevel, string> = {
   late: "bg-status-overdue/12 text-status-overdue-ink",
 };
 
-interface Req { id: string; created_at: string; requested_start: string; description: string | null; contact_name: string | null; contact_phone: string | null; catalog_ids: string[]; vehicles: V }
+interface Req { id: string; created_at: string; requested_start: string; description: string | null; contact_name: string | null; contact_phone: string | null; catalog_ids: string[]; service_ids: string[]; vehicles: V }
 interface Quote { id: string; decision: QuoteDecision; note: string | null; decided_at: string; service_orders: { id: string; number: number; status: ServiceOrderStatus; vehicles: V } }
 interface Msg { id: string; body: string | null; created_at: string; sender_side: string; conversation_id: string; kind: ChatKind; chat_conversations: { vehicles: V } }
 interface Ev { created_at: string; appointments: { created_at: string } }
@@ -44,9 +46,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const w = await requireWorkshop();
   const since = daysAgoIso(30);
 
-  const [reqRes, quoteRes, msgRes, evRes, reqCountRes, catRes] = await Promise.all([
+  const [reqRes, quoteRes, msgRes, evRes, reqCountRes, catRes, svcRes] = await Promise.all([
     w.supabase.from("appointments")
-      .select("id, created_at, requested_start, description, contact_name, contact_phone, catalog_ids, vehicles(make_name, model_name, model_year, plate, vehicle_type)")
+      .select("id, created_at, requested_start, description, contact_name, contact_phone, catalog_ids, service_ids, vehicles(make_name, model_name, model_year, plate, vehicle_type)")
       .eq("workshop_id", w.workshop.id).eq("status", "requested").order("created_at").limit(50),
     w.supabase.from("quote_approvals")
       .select("id, decision, note, decided_at, service_orders!inner(id, number, status, workshop_id, vehicles(make_name, model_name, model_year, plate, vehicle_type))")
@@ -59,20 +61,22 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       .eq("appointments.workshop_id", w.workshop.id).eq("from_status", "requested").gte("created_at", since).limit(500),
     w.supabase.from("appointments").select("id", { count: "exact", head: true }).eq("workshop_id", w.workshop.id).gte("created_at", since),
     w.supabase.from("maintenance_catalog").select("id, name"),
+    w.supabase.from("workshop_services").select("id, name, catalog_id").eq("workshop_id", w.workshop.id),
   ]);
 
-  const requests = (reqRes.data ?? []) as unknown as Req[];
-  // Só a decisão mais recente de cada OS.
-  const quotes = [...new Map(((quoteRes.data ?? []) as unknown as Quote[]).map((q) => [q.service_orders.id, q] as const)).values()];
-  const msgs = ((msgRes.data ?? []) as unknown as Msg[]);
+  const requests = mustData(reqRes, "pedidos de horário") as unknown as Req[];
+  const quotes = latestByOrder(mustData(quoteRes, "respostas de orçamento") as unknown as Quote[]);
+  const msgs = mustData(msgRes, "mensagens novas") as unknown as Msg[];
   const chats = new Map<string, { id: string; count: number; last: Msg }>();
   for (const m of msgs) {
     const id = m.conversation_id;
     const c = chats.get(id);
     if (c) c.count++; else chats.set(id, { id, count: 1, last: m });
   }
-  const names = new Map(((catRes.data ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
-  const median = medianResponseHours(((evRes.data ?? []) as unknown as Ev[]).map((e) => ({ requestedAt: e.appointments.created_at, respondedAt: e.created_at })));
+  if (reqCountRes.error) throw new Error("Falha ao consultar: total de pedidos");
+  const catalog = mustData(catRes, "itens de manutenção") as { id: string; name: string }[];
+  const services = mustData(svcRes, "serviços da oficina") as RequestedService[];
+  const median = medianResponseHours((mustData(evRes, "tempo de resposta") as unknown as Ev[]).map((e) => ({ requestedAt: e.appointments.created_at, respondedAt: e.created_at })));
 
   const entries: Entry[] = [
     ...(tab === "todas" || tab === "pedidos" ? requests.map((r) => ({ kind: "request" as const, at: r.created_at, data: r })) : []),
@@ -114,12 +118,13 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             const wait = <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${WAIT_CLS[lvl]}`}>{waitLabel(e.at)}</span>;
             if (e.kind === "request") {
               const r = e.data;
+              const asked = requestedOptions(r, services, catalog);
               return (
                 <li key={`r-${r.id}`}>
                   <Card className="p-4 sm:p-5">
                     <Head icon={<CalendarClock className="size-4" />} tag="Pedido de horário" v={r.vehicles} wait={wait} />
                     <p className="mt-2 text-sm"><span className="text-slate-500">Quer:</span> <span className="num font-semibold">{formatDateTime(r.requested_start)}</span> · {r.contact_name ?? "Cliente"}{r.contact_phone && <> · <a className="num text-brand-700 underline" href={`tel:${r.contact_phone}`}>{r.contact_phone}</a></>}</p>
-                    {r.catalog_ids.length > 0 && <p className="mt-1 text-sm"><span className="text-slate-500">Serviços:</span> {r.catalog_ids.map((c) => names.get(c) ?? "—").join(", ")}</p>}
+                    {asked.length > 0 && <p className="mt-1 text-sm"><span className="text-slate-500">Serviços:</span> {asked.map((o) => o.label).join(", ")}</p>}
                     {r.description && <p className="mt-1 text-sm"><span className="text-slate-500">Relato:</span> {r.description}</p>}
                     <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 md:grid-cols-3">
                       <ActionForm action={respondAppointment} submitLabel="Confirmar horário" pendingText="Confirmando…">

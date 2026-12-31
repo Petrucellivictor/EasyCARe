@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { mustData } from "@/lib/db-result";
 import { hashToken } from "@/lib/tokens";
 import { parseSharedReport } from "@/lib/share";
 import { Card, buttonClass } from "@/components/ui/primitives";
@@ -18,10 +19,11 @@ const CLOSED = {
 export default async function SharedHistoryPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const supabase = await createClient();
-  const { data, error } = /^[A-Za-z0-9_-]{20,100}$/.test(token)
-    ? await supabase.rpc("shared_vehicle_report", { p_token_hash: hashToken(token) })
-    : { data: null, error: null };
-  const report = parseSharedReport(error ? null : data);
+  // Falha na consulta não é link inválido: a pessoa precisa saber que vale tentar de novo.
+  const data: unknown = /^[A-Za-z0-9_-]{20,100}$/.test(token)
+    ? mustData(await supabase.rpc("shared_vehicle_report", { p_token_hash: hashToken(token) }), "histórico compartilhado")
+    : null;
+  const report = parseSharedReport(data);
 
   if (report.status !== "ok") {
     const c = CLOSED[report.status];

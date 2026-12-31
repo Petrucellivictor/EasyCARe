@@ -13,6 +13,10 @@ import { PhotoInput } from "@/components/workshop/PhotoInput";
 import { PhotoStrip } from "@/components/workshop/PhotoStrip";
 import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "@/components/workshop/WarrantyList";
 import { workshopFileLinks } from "@/lib/workshop-files";
+import { DeliveryPlan } from "@/components/workshop/DeliveryPlan";
+import { RequestedLink } from "@/components/workshop/RequestedLink";
+import { mustData } from "@/lib/db-result";
+import { loadRequested } from "@/lib/workshop-requested-server";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_NEXT, SO_STATUS_LABEL, WORKSHOP_ROLE_LABEL } from "@/lib/labels";
 import { formatBRL, formatDate, formatDateTime, formatKm, formatPlate, isoToBrasiliaLocal, todayIso, vehicleLabel } from "@/lib/format";
@@ -39,21 +43,25 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   const so = data as unknown as So | null;
   if (!so) notFound();
 
-  const [{ data: items }, { data: quotes }, { data: history }, { data: checklists }, { data: warranties }, { data: team }, { data: catalog }, { data: records }, { data: photos }] = await Promise.all([
+  const [itemsRes, { data: quotes }, { data: history }, { data: checklists }, { data: warranties }, { data: team }, catalogRes, { data: records }, { data: photos }, requested] = await Promise.all([
     w.supabase.from("service_order_items").select("*").eq("service_order_id", id).order("created_at"),
     w.supabase.from("quote_approvals").select("id, decision, note, decided_at").eq("service_order_id", id).order("decided_at", { ascending: false }),
     w.supabase.from("service_order_status_history").select("id, to_status, created_at").eq("service_order_id", id).order("created_at", { ascending: false }),
     w.supabase.from("checklists").select(CHECKLIST_COLUMNS).eq("service_order_id", id),
     w.supabase.from("warranties").select(WARRANTY_COLUMNS).eq("service_order_id", id).order("created_at", { ascending: false }),
     w.supabase.rpc("workshop_team", { p_ws: w.workshop.id }),
-    w.supabase.from("maintenance_catalog").select("id, name, applies_to").eq("is_active", true).order("sort_order"),
+    w.supabase.from("maintenance_catalog").select("id, name, applies_to, is_active").order("sort_order"),
     w.supabase.from("maintenance_records").select("id, title, performed_at, km, provider_name").eq("vehicle_id", so.vehicle_id).is("voided_at", null).order("performed_at", { ascending: false }).limit(5),
     so.appointment_id ? w.supabase.from("appointment_photos").select("path").eq("appointment_id", so.appointment_id).order("created_at") : Promise.resolve({ data: [] }),
+    loadRequested(w.supabase, w.workshop.id, so.appointment_id),
   ]);
-  const itemList = (items ?? []) as ServiceOrderItem[];
+  const itemList = mustData(itemsRes, "itens da OS") as ServiceOrderItem[];
   const closed = so.status === "delivered" || so.status === "canceled";
   const vType = so.vehicles?.vehicle_type;
-  const catalogList = ((catalog ?? []) as { id: string; name: string; applies_to: VehicleType[] | null }[]).filter((c) => !c.applies_to || (vType && c.applies_to.includes(vType)));
+  const linked = new Set([...requested.map((o) => o.catalogId), ...itemList.map((i) => i.catalog_id)]);
+  // O que já foi pedido ou vinculado aparece mesmo que o item tenha saído do catálogo.
+  const catalogList = (mustData(catalogRes, "itens de manutenção") as { id: string; name: string; applies_to: VehicleType[] | null; is_active: boolean }[])
+    .filter((c) => linked.has(c.id) || (c.is_active && (!c.applies_to || (vType && c.applies_to.includes(vType))))).map(({ id, name }) => ({ id, name }));
   const teamList = ((team ?? []) as { user_id: string; full_name: string | null; role: WorkshopRole; is_active: boolean }[]).filter((t) => t.is_active);
   const ckList = (checklists ?? []) as unknown as Checklist[];
   const approvedItems = itemList.filter((i) => i.approval_status === "approved");
@@ -70,7 +78,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
         <div className="space-y-6 lg:col-span-2">
           <Card className="p-5">
             <h2 className="mb-3 font-bold">Orçamento</h2>
-            <SoItemsTable items={itemList} discountCents={so.discount_cents} soId={so.id} editable={!closed} />
+            <SoItemsTable items={itemList} discountCents={so.discount_cents} soId={so.id} editable={!closed} planNames={Object.fromEntries(catalogList.map((c) => [c.id, c.name]))} />
             {!closed && (
               <details className="mt-4 rounded-xl ring-1 ring-slate-200">
                 <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium text-brand-700">Adicionar item</summary>
@@ -79,10 +87,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
                     <input type="hidden" name="id" value={so.id} />
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Field label="Tipo" htmlFor="kind"><Select id="kind" name="kind"><option value="labor">Serviço / mão de obra</option><option value="part">Peça</option></Select></Field>
-                      <Field label="Item do plano de manutenção" htmlFor="catalog_id" hint="Opcional: vincula ao plano preventivo do veículo.">
-                        <Select id="catalog_id" name="catalog_id" defaultValue=""><option value="">Nenhum</option>{catalogList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
-                      </Field>
-                      <div className="sm:col-span-2"><Field label="Descrição" htmlFor="description" required><Input id="description" name="description" required maxLength={200} /></Field></div>
+                      <RequestedLink requested={requested} catalog={catalogList} />
                       <Field label="Marca (peça)" htmlFor="part_brand"><Input id="part_brand" name="part_brand" /></Field>
                       <Field label="Referência / código (peça)" htmlFor="part_reference"><Input id="part_reference" name="part_reference" /></Field>
                       <Field label="Quantidade" htmlFor="quantity"><Input id="quantity" name="quantity" defaultValue="1" inputMode="decimal" className="num" /></Field>
@@ -106,7 +111,8 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
 
           <Card className="p-5">
             <h2 className="mb-3 font-bold">Diagnóstico e prazo</h2>
-            {so.requested_services && <p className="mb-3 text-sm"><span className="text-slate-500">Solicitado pelo cliente:</span> {so.requested_services}</p>}
+            {requested.length > 0 && <p className="mb-2 text-sm"><span className="text-slate-500">Pedido no agendamento:</span> {requested.map((o) => o.label).join(", ")}</p>}
+            {so.requested_services && <p className="mb-3 text-sm"><span className="text-slate-500">{requested.length > 0 ? "Relato do cliente:" : "Solicitado pelo cliente:"}</span> {so.requested_services}</p>}
             {problemPhotos.length > 0 && <div className="mb-4"><PhotoStrip photos={problemPhotos} urls={urls} label="Foto enviada pelo cliente" /></div>}
             {closed ? (
               <dl className="space-y-2 text-sm">
@@ -157,7 +163,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
           <Card className="p-5 text-sm">
             <h2 className="mb-3 font-bold">Cliente e veículo</h2>
             <p className="font-medium">{so.workshop_customers?.name ?? "—"}</p>
-            {so.workshop_customers?.phone && <p><a className="num text-brand-700 underline" href={`tel:${so.workshop_customers.phone}`}>{so.workshop_customers.phone}</a></p>}
+            {so.workshop_customers?.phone && <p><a className="num inline-flex min-h-11 items-center text-brand-700 underline" href={`tel:${so.workshop_customers.phone}`}>{so.workshop_customers.phone}</a></p>}
             {so.workshop_customers?.email && <p className="truncate text-slate-600">{so.workshop_customers.email}</p>}
             <dl className="mt-3 grid grid-cols-2 gap-y-1.5">
               <dt className="text-slate-500">Km de entrada</dt><dd className="num">{formatKm(so.entry_km)}</dd>
@@ -196,12 +202,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
               <ActionForm action={deliverServiceOrder} submitLabel="Confirmar entrega" pendingText="Registrando…">
                 <input type="hidden" name="id" value={so.id} />
                 <Field label="Km de saída" htmlFor="exit_km" required><Input id="exit_km" name="exit_km" inputMode="numeric" className="num" defaultValue={Math.max(so.entry_km ?? 0, so.vehicles?.current_km ?? 0) || ""} required /></Field>
-                <details className="text-sm">
-                  <summary className="cursor-pointer text-brand-700">Marcar outros itens do plano realizados</summary>
-                  <div className="mt-2 max-h-56 space-y-1 overflow-y-auto">
-                    {catalogList.map((c) => <label key={c.id} className="flex items-center gap-2"><input type="checkbox" name="catalog_ids" value={c.id} className="size-4" defaultChecked={approvedItems.some((i) => i.catalog_id === c.id)} /> {c.name}</label>)}
-                  </div>
-                </details>
+                <DeliveryPlan requested={requested} items={itemList.map(({ catalog_id, approval_status, requested_service_id }) => ({ catalog_id, approval_status, requested_service_id }))} catalog={catalogList} />
               </ActionForm>
             </Card>
           )}

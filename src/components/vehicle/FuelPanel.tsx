@@ -1,6 +1,8 @@
 import { Droplets, Fuel, Gauge, Wallet } from "lucide-react";
 import { Card } from "@/components/ui/primitives";
-import { FILL_FUEL_LABEL, FILL_FUEL_UNIT, consumptionSegments, summarizeFuel, totalCostPerKmCents, type FuelLog } from "@/lib/fuel";
+import { FILL_FUEL_LABEL, FILL_FUEL_UNIT, consumptionSegments, summarizeFuel, totalCostPerKm, type FuelLog, type ServiceCost } from "@/lib/fuel";
+import { mustData } from "@/lib/db-result";
+import { createClient } from "@/lib/supabase/server";
 import { formatBRL, formatDate, formatKm, todayIso } from "@/lib/format";
 import { createFuelLog, voidFuelLog } from "@/app/app/veiculos/abastecimento-actions";
 import { FuelForm, VoidForm } from "@/app/app/veiculos/[id]/forms";
@@ -10,19 +12,21 @@ export interface FuelRow extends FuelLog { station: string | null; void_reason: 
 const dec = (n: number, d = 1) => n.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /** Aba "Abastecimentos": consumo real (tanque cheio a tanque cheio), custo por km e lançamentos. */
-export function FuelPanel({ vehicleId, logs, currentKm, maintenanceCents, canLogFuel, manage }: {
-  vehicleId: string; logs: FuelRow[]; currentKm: number; maintenanceCents: number; canLogFuel: boolean; manage: boolean;
+export async function FuelPanel({ vehicleId, logs, currentKm, canLogFuel, manage }: {
+  vehicleId: string; logs: FuelRow[]; currentKm: number; canLogFuel: boolean; manage: boolean;
 }) {
   const sum = summarizeFuel(logs);
   const segs = consumptionSegments(logs);
   const segByEnd = new Map(segs.map((s) => [s.toId, s]));
   const unit = sum.unit ?? "L";
-  const totalPerKm = totalCostPerKmCents(sum.totalCents, maintenanceCents, sum.trackedKm);
+  const services = segs.length === 0 ? [] : mustData(await (await createClient()).from("maintenance_records").select("km, total_cost_cents")
+    .eq("vehicle_id", vehicleId).is("voided_at", null), "custos de manutenção") as ServiceCost[];
+  const total = totalCostPerKm(logs, services);
   const sorted = [...logs].sort((a, b) => b.filled_at.localeCompare(a.filled_at) || b.km - a.km);
   const stats = [
     { icon: Gauge, label: "Consumo médio", value: sum.avgKmPerUnit != null ? `${dec(sum.avgKmPerUnit)} km/${unit}` : "—", hint: sum.lastKmPerUnit != null ? `Último trecho: ${dec(sum.lastKmPerUnit)} km/${unit}` : "Precisa de dois tanques completos" },
     { icon: Droplets, label: "Combustível por km", value: sum.fuelCostPerKmCents != null ? formatBRL(Math.round(sum.fuelCostPerKmCents)) : "—", hint: sum.avgPricePerUnitCents != null ? `Preço médio ${formatBRL(Math.round(sum.avgPricePerUnitCents))}/${unit}` : "Sem abastecimentos" },
-    { icon: Wallet, label: "Custo total por km", value: totalPerKm != null ? formatBRL(Math.round(totalPerKm)) : "—", hint: sum.trackedKm > 0 ? `Combustível + manutenção em ${formatKm(sum.trackedKm)}` : "Lance ao menos dois abastecimentos" },
+    { icon: Wallet, label: "Custo total por km", value: total.centsPerKm != null ? formatBRL(Math.round(total.centsPerKm)) : "—", hint: total.km > 0 ? `Combustível + manutenção em ${formatKm(total.km)}` : "Precisa de dois tanques completos" },
     { icon: Fuel, label: "Gasto com combustível", value: formatBRL(sum.totalCents), hint: `${sum.fills} ${sum.fills === 1 ? "abastecimento" : "abastecimentos"}` },
   ];
   return (

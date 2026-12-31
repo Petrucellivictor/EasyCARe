@@ -11,7 +11,7 @@ export interface AuditRow {
 export const AUDIT_ENTITIES: Record<string, string> = {
   vehicles: "Veículos", maintenance_records: "Manutenções", fuel_logs: "Abastecimentos", vehicle_deadlines: "Prazos", vehicle_checklists: "Checklists",
   vehicle_drivers: "Motoristas", driver_licenses: "CNH", organization_members: "Pessoas da conta", vehicle_share_links: "Links de histórico",
-  telemetry_sources: "Quilometragem automática", org_api_keys: "Chaves da API", org_fleet_settings: "Regras da frota", subscriptions: "Assinatura", payments: "Pagamentos",
+  telemetry_sources: "Quilometragem automática", org_api_keys: "Chaves da API", org_fleet_settings: "Regras da frota", subscriptions: "Assinatura", payments: "Pagamentos", service_orders: "Ordens de serviço",
 };
 export const isAuditEntity = (v: unknown): v is string => typeof v === "string" && Object.hasOwn(AUDIT_ENTITIES, v);
 
@@ -83,6 +83,7 @@ export function describeAudit(r: AuditRow): string {
     case "org_api_keys": return r.action === "revoke" ? `Revogou a chave da API ${subject}` : `Criou a chave da API ${subject}`;
     case "org_fleet_settings": return r.metadata.drivers_only_assigned === true ? "Limitou os motoristas aos veículos atribuídos" : "Liberou os motoristas para todos os veículos";
     case "subscriptions": return ins ? "Iniciou a assinatura" : "plan_id" in c ? "Mudou o plano da conta" : "Atualizou a assinatura";
+    case "service_orders": return `A oficina entregou a OS ${typeof r.metadata.number === "number" ? `#${r.metadata.number} ` : ""}e confirmou que parte do pedido não atualiza o plano`;
     case "payments": return ins ? "Gerou uma cobrança" : "Atualizou uma cobrança";
     default: return ins ? "Criou um registro" : r.action === "delete" ? "Removeu um registro" : "Atualizou um registro";
   }

@@ -17,6 +17,9 @@ import { VEHICLE_TYPES } from "@/lib/validation";
 import { hashToken, newToken } from "@/lib/tokens";
 import { sendEmail } from "@/lib/notifications/channels";
 import { env, integrations } from "@/lib/env";
+import { mustData } from "@/lib/db-result";
+import { confirmationKey, requestStatus, type LinkItem, type RequestedOption } from "@/lib/workshop-requested";
+import { loadRequested } from "@/lib/workshop-requested-server";
 import type { ServiceOrderStatus } from "@/lib/types";
 
 type State = { error?: string; ok?: string } | undefined;
@@ -308,8 +311,8 @@ export async function openServiceOrder(_: State, form: FormData): Promise<State>
 
 async function loadSo(id: string) {
   const w = await requireWorkshop();
-  const { data } = await w.supabase.from("service_orders").select("id, number, status, vehicle_id, workshop_id, vehicles(org_id)").eq("id", id).eq("workshop_id", w.workshop.id).maybeSingle();
-  const so = data as unknown as { id: string; number: number; status: ServiceOrderStatus; vehicle_id: string; vehicles: { org_id: string } | null } | null;
+  const { data } = await w.supabase.from("service_orders").select("id, number, status, vehicle_id, workshop_id, appointment_id, vehicles(org_id)").eq("id", id).eq("workshop_id", w.workshop.id).maybeSingle();
+  const so = data as unknown as { id: string; number: number; status: ServiceOrderStatus; vehicle_id: string; appointment_id: string | null; vehicles: { org_id: string } | null } | null;
   return { w, so };
 }
 
@@ -354,10 +357,12 @@ export async function addSoItem(_: State, form: FormData): Promise<State> {
     kind: z.enum(["part", "labor"]),
     description: z.string().trim().min(2, "Descreva o item.").max(200),
     catalog_id: z.union([z.literal(""), z.uuid()]).transform((v) => v || null),
+    requested_service_id: z.union([z.literal(""), z.uuid()]).transform((v) => v || null),
     part_brand: optText(80), part_reference: optText(80),
     quantity: z.coerce.number().positive("Quantidade deve ser maior que zero.").max(100000),
   }).safeParse({
     kind: form.get("kind"), description: form.get("description"), catalog_id: form.get("catalog_id") ?? "",
+    requested_service_id: /^s:(.+)$/.exec(String(form.get("requested_key") ?? ""))?.[1] ?? "",
     part_brand: form.get("part_brand") ?? "", part_reference: form.get("part_reference") ?? "",
     quantity: String(form.get("quantity") || "1").replace(",", "."),
   });
@@ -513,7 +518,22 @@ export async function deliverServiceOrder(_: State, form: FormData): Promise<Sta
   const km = Number(String(form.get("exit_km") ?? "").replace(/\D/g, ""));
   if (!Number.isFinite(km) || km <= 0) return { error: "Informe a quilometragem de saída." };
   const catalogIds = form.getAll("catalog_ids").map(String).filter((v) => uuid.safeParse(v).success);
-  const { error } = await w.supabase.rpc("deliver_service_order", { p_so: so.id, p_exit_km: km, p_catalog_ids: catalogIds });
+  // O que o cliente pediu e não vai reiniciar no plano precisa ser confirmado. O banco exige o mesmo; aqui a mensagem diz quais são.
+  let missing: RequestedOption[];
+  try {
+    const [requested, itemsRes] = await Promise.all([loadRequested(w.supabase, w.workshop.id, so.appointment_id),
+      w.supabase.from("service_order_items").select("catalog_id, approval_status, requested_service_id").eq("service_order_id", so.id)]);
+    const items = mustData(itemsRes, "itens da OS") as LinkItem[];
+    missing = requested.filter((o) => requestStatus(o, items, catalogIds, requested) === "missing");
+  } catch {
+    return { error: "Não foi possível conferir os pedidos do cliente. O veículo não foi entregue. Tente de novo." };
+  }
+  if (missing.length > 0 && form.get("confirm_unlinked") !== confirmationKey(missing)) {
+    revalidatePath(`/app/oficina/os/${so.id}`);
+    return { error: `Pedido do cliente sem vínculo com o plano: ${missing.map((o) => o.label).join(", ")}. Marque o que foi feito ou confirme a entrega assim.` };
+  }
+  const { error } = await w.supabase.rpc("deliver_service_order", { p_so: so.id, p_exit_km: km, p_catalog_ids: catalogIds, p_confirm_unlinked: missing.map((o) => o.key) });
+  if (error?.message.includes("UNLINKED_REQUESTS")) revalidatePath(`/app/oficina/os/${so.id}`);
   if (error) return { error: dbErrorMessage(error.message) };
   await safeRecompute(so.vehicle_id);
   if (so.vehicles) await notifyUsers(await orgDecisionMakers(so.vehicles.org_id), { kind: "service_order", title: `OS ${so.number} entregue`, body: `O serviço foi registrado no histórico do seu veículo. Conte como foi o atendimento de ${w.workshop.name}.`, link: `/app/agendamentos/os/${so.id}`, orgId: so.vehicles.org_id, vehicleId: so.vehicle_id });

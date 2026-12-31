@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { canManage, getContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { vehicleAccess } from "@/lib/telemetry/access";
+import { accessError } from "@/lib/telemetry/access";
 import { dbErrorMessage, intervalSchema, specsSchema, validateUpload, vehicleSchema } from "@/lib/validation";
 import { PHOTO_UNREADABLE, withoutPhotoMetadata } from "@/lib/photo-privacy";
 import { receiveUploads } from "@/lib/uploads";
@@ -99,7 +99,8 @@ async function savePhoto(vehicleId: string, orgId: string, file: File): Promise<
 export async function updateVehicle(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return { error: "Sem permissão para editar este veículo." };
+  const no = await accessError(ctx.supabase, vehicle.id, "manage", "Sem permissão para editar este veículo.");
+  if (no) return { error: no };
   const parsed = vehicleInput(form);
   if (!parsed.success) return { error: "Revise os campos destacados.", fieldErrors: fieldErrors(parsed.error) };
   // A quilometragem não é editada aqui: ela muda apenas por leituras registradas.
@@ -121,7 +122,8 @@ export async function updateVehicle(vehicleId: string, _: ActionState, form: For
 export async function setArchived(vehicleId: string, archived: boolean): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return { error: "Sem permissão para arquivar ou reativar este veículo." };
+  const no = await accessError(ctx.supabase, vehicle.id, "manage", "Sem permissão para arquivar ou reativar este veículo.");
+  if (no) return { error: no };
   const { error } = await ctx.supabase.from("vehicles").update({ archived_at: archived ? new Date().toISOString() : null }).eq("id", vehicle.id);
   if (error) return { error: dbErrorMessage(error.message) };
   revalidatePath("/app", "layout");
@@ -131,22 +133,23 @@ export async function setArchived(vehicleId: string, archived: boolean): Promise
 export async function addOdometerReading(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).log) return { error: "Sem permissão para atualizar a quilometragem." };
+  const no = await accessError(ctx.supabase, vehicle.id, "log", "Sem permissão para atualizar a quilometragem.");
+  if (no) return { error: no };
   const km = Number(String(form.get("km") ?? "").replace(/\./g, ""));
   if (!Number.isInteger(km) || km < 0) return { error: "Informe uma quilometragem válida." };
   const note = String(form.get("note") ?? "").slice(0, 500) || null;
   const { error } = await ctx.supabase.from("vehicle_odometer_readings").insert({ vehicle_id: vehicle.id, km, recorded_by: ctx.user.id, source: "manual", note });
   if (error) return { error: dbErrorMessage(error.message) };
   const weekly = form.get("weekly_km_avg");
+  let weeklySaved = true;
   if (weekly != null && String(weekly).trim() !== "") {
     const w = Number(String(weekly).replace(/\./g, ""));
-    if (Number.isInteger(w) && w >= 0 && w <= 50_000 && (await vehicleAccess(ctx.supabase, vehicle.id)).manage) {
-      await ctx.supabase.from("vehicles").update({ weekly_km_avg: w }).eq("id", vehicle.id);
-    }
+    weeklySaved = Number.isInteger(w) && w >= 0 && w <= 50_000 && !(await accessError(ctx.supabase, vehicle.id, "manage", "Sem permissão."))
+      && !(await ctx.supabase.from("vehicles").update({ weekly_km_avg: w }).eq("id", vehicle.id)).error;
   }
   await safeRecompute(vehicle.id);
   revalidatePath("/app", "layout");
-  return { ok: "Quilometragem atualizada e previsões recalculadas." };
+  return { ok: weeklySaved ? "Quilometragem atualizada e previsões recalculadas." : "Quilometragem atualizada, mas a média semanal não foi salva." };
 }
 
 /** Correção (para mais ou para menos). O banco confere o papel, exige o motivo e registra na auditoria. */
@@ -179,7 +182,8 @@ const recordSchema = z.object({
 export async function recordMaintenance(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).log) return { error: "Sem permissão para registrar manutenções." };
+  const no = await accessError(ctx.supabase, vehicle.id, "log", "Sem permissão para registrar manutenções.");
+  if (no) return { error: no };
   const parsed = recordSchema.safeParse({
     title: form.get("title"),
     performed_at: form.get("performed_at"),
@@ -270,7 +274,8 @@ export async function voidRecord(vehicleId: string, recordId: string, _: ActionS
 export async function saveUserInterval(vehicleId: string, catalogId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return { error: "Sem permissão para configurar intervalos." };
+  const no = await accessError(ctx.supabase, vehicle.id, "manage", "Sem permissão para configurar intervalos.");
+  if (no) return { error: no };
   const parsed = intervalSchema.safeParse({
     km_interval: form.get("km_interval"),
     months_interval: form.get("months_interval"),
@@ -299,19 +304,24 @@ export async function removeUserInterval(vehicleId: string, intervalId: string):
   revalidatePath(`/app/veiculos/${vehicle.id}`);
 }
 
-export async function toggleSchedule(vehicleId: string, catalogId: string, enabled: boolean): Promise<void> {
+export async function toggleSchedule(vehicleId: string, catalogId: string, enabled: boolean): Promise<{ error?: string }> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return;
+  const no = await accessError(ctx.supabase, vehicle.id, "manage", "Sem permissão para mudar o plano deste veículo.");
+  if (no) return { error: no };
   // Chave secreta (o plano é gravado pelo servidor): só depois de o banco confirmar que a pessoa administra ESTE veículo.
-  await createAdminClient().from("maintenance_schedules").update({ is_enabled: enabled }).eq("vehicle_id", vehicle.id).eq("catalog_id", catalogId);
+  const { data, error } = await createAdminClient().from("maintenance_schedules").update({ is_enabled: enabled }).eq("vehicle_id", vehicle.id).eq("catalog_id", catalogId).select("id");
+  if (error) return { error: dbErrorMessage(error.message) };
+  if (data.length === 0) return { error: "Este item não está mais no plano. Atualize a página." };
   revalidatePath(`/app/veiculos/${vehicle.id}`);
+  return {};
 }
 
 export async function saveSpecs(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).manage) return { error: "Sem permissão." };
+  const no = await accessError(ctx.supabase, vehicle.id, "manage", "Sem permissão.");
+  if (no) return { error: no };
   const parsed = specsSchema.safeParse(Object.fromEntries(form.entries()));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { error } = await ctx.supabase.from("vehicle_specifications").upsert(
@@ -326,7 +336,8 @@ export async function saveSpecs(vehicleId: string, _: ActionState, form: FormDat
 export async function uploadDocument(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  if (!(await vehicleAccess(ctx.supabase, vehicle.id)).log) return { error: "Sem permissão." };
+  const no = await accessError(ctx.supabase, vehicle.id, "log", "Sem permissão.");
+  if (no) return { error: no };
   const up = await receiveUploads(form);
   if (up.error) return { error: up.error };
   const original = form.get("file");
