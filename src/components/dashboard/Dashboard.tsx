@@ -14,7 +14,9 @@ import { FirstSteps } from "./FirstSteps";
 import { MISSING_LAST, planGap, planGapHref, type FirstStepsState } from "./first-steps";
 import { STATUS_STYLE } from "@/lib/labels";
 import { deadlineStatus } from "@/lib/deadlines";
-import { formatBRL, formatDate, formatKm, relativeDays, todayIso, vehicleLabel } from "@/lib/format";
+import { formatBRL, formatDate, formatKm, relativeDays, relativeKm, todayIso, vehicleLabel } from "@/lib/format";
+import { vehicleNames } from "@/lib/vehicle-name";
+import { VehicleName } from "@/components/vehicle/VehicleName";
 
 export interface DashboardDeadline { id: string; title: string; due_on: string; vehicle_id: string; vehicleName: string }
 
@@ -24,6 +26,8 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
   driver?: { shared: boolean; others: number } | null;
 }) {
   const todayStr = todayIso();
+  const names = vehicleNames(vehicles);
+  const nameOf = (v: { id: string }) => names.get(v.id) ?? "";
   const all = vehicles.flatMap((v) => v.schedules.filter((s) => s.is_enabled).map((s) => ({ ...s, vehicle: v })));
   const count = (st: string[]) => all.filter((s) => st.includes(s.status)).length;
   const next = nextDue(all);
@@ -56,7 +60,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
     hero
       ? { href: `/app/veiculos/${hero.id}/checklist`, label: "Checklist", hint: "Antes de pegar a estrada", icon: ClipboardCheck }
       : { href: "/app/historico", label: "Histórico", hint: "Serviços registrados", icon: ScrollText },
-    { href: !attnCount && noLast ? "/app/manutencoes?filtro=configurar" : "/app/manutencoes", label: "Manutenções", hint: attnCount ? `${attnCount} pedem atenção` : noPlan ? noPlanText : "Plano em dia", icon: Wrench, warn: attnCount > 0 },
+    { href: !attnCount && noLast ? "/app/manutencoes?filtro=configurar" : "/app/manutencoes", label: "Manutenções", hint: attnCount ? `${attnCount} ${attnCount === 1 ? "pede" : "pedem"} atenção` : noPlan ? noPlanText : "Plano em dia", icon: Wrench, warn: attnCount > 0 },
     { href: "/app/agendamentos", label: "Orçamentos e OS", hint: awaiting ? `${awaiting} aguardando você` : "Nada aguardando", icon: FileText, warn: awaiting > 0 },
     { href: "/app/oficinas", label: "Oficinas", hint: "Encontrar e agendar", icon: MapPin },
   ];
@@ -115,7 +119,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
                 {heroNext ? (
                   <div className="mt-4 rounded-[14px] border border-white/10 bg-white/[0.06] p-3">
                     <div className="flex items-center justify-between gap-3 text-sm"><b className="truncate">{heroNext.maintenance_catalog.name}</b>
-                      <span className="num shrink-0 text-[#2ec4b6]">{heroNext.remaining_km != null && heroNext.due_by === "km" ? `em ${formatKm(heroNext.remaining_km)}` : relativeDays(heroNext.remaining_days)}</span></div>
+                      <span className="num shrink-0 text-[#2ec4b6]">{heroNext.remaining_km != null && heroNext.due_by === "km" ? relativeKm(heroNext.remaining_km) : relativeDays(heroNext.remaining_days)}</span></div>
                     {windowPct != null && (
                       <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.12]" role="img" aria-label={`Prevista para ${formatDate(heroNext.estimated_due_date)}`}>
                         <div className="h-full origin-left animate-[bar-grow_1s_var(--ease-out-soft)_both] rounded-full bg-gradient-to-r from-[#2ec4b6] to-[#7cc4f5]" style={{ width: `${windowPct}%` }} />
@@ -153,7 +157,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
           {focus && (
             <Card className="p-5 sm:p-6">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                <h2 className="text-lg font-extrabold">Próximas paradas do {focus.make_name} {focus.model_name}</h2>
+                <h2 className="text-lg font-extrabold">Próximas paradas do <VehicleName name={nameOf(focus)} /></h2>
                 {focus.weekly_km_avg ? (
                   <span className="text-sm text-slate-500">Faixa clara: próximos 30 dias, cerca de <span className="num">{Math.round((focus.weekly_km_avg / 7) * 30).toLocaleString("pt-BR")}</span> km no seu ritmo</span>
                 ) : <span className="text-sm text-slate-500">Informe a km com frequência para estimarmos seu ritmo.</span>}
@@ -174,7 +178,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
               {attention.length === 0 ? (
                 <div className="py-8 text-center text-sm text-slate-500">
                   <p>{noPlan < vehicles.length ? "Nada pendente nos próximos 30 dias." : noLast ? "Os avisos aparecem aqui depois que você informar quando o serviço foi feito pela última vez." : "Os avisos aparecem aqui depois que você configurar o plano de manutenção."}</p>
-                  {firstGap && <p className="mt-1">{firstGap.gap.missing === "last" ? `${MISSING_LAST} de “${firstGap.gap.itemName}”` : "Falta configurar o plano"} ({vehicleLabel(firstGap.vehicle)}).</p>}
+                  {firstGap && <p className="mt-1">{firstGap.gap.missing === "last" ? `${MISSING_LAST} de “${firstGap.gap.itemName}”` : "Falta configurar o plano"} (<VehicleName name={nameOf(firstGap.vehicle)} />).</p>}
                   {firstGap && canAddVehicle && <LinkButton href={planGapHref(firstGap.vehicle.id, firstGap.gap)} variant="secondary" className="mt-4">{firstGap.gap.missing === "last" ? "Informar a última realização" : "Configurar o plano"}</LinkButton>}
                 </div>
               ) : (
@@ -185,7 +189,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
                         <StatusLight status={s.status} system={s.maintenance_catalog.system} />
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[15px] font-semibold">{s.maintenance_catalog.name}</div>
-                          <div className="truncate text-sm text-slate-500">{vehicleLabel(s.vehicle)} · <span className="num">{formatDate(s.estimated_due_date)} ({relativeDays(s.remaining_days)})</span></div>
+                          <div className="truncate text-sm text-slate-500"><VehicleName name={nameOf(s.vehicle)} /> · <span className="num">{formatDate(s.estimated_due_date)} ({relativeDays(s.remaining_days)})</span></div>
                         </div>
                         <StatusBadge status={s.status} />
                       </Link>
@@ -207,7 +211,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
                         <li key={d.id}>
                           <Link href={`/app/veiculos/${d.vehicle_id}?aba=prazos`} className="flex min-h-11 items-center gap-3 rounded-[12px] px-2 py-2 hover:bg-slate-50">
                             <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${STATUS_STYLE[status].dot}`} />
-                            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{d.title}</span><span className="block truncate text-xs text-slate-500">{d.vehicleName}</span></span>
+                            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{d.title}</span><span className="block truncate text-xs text-slate-500"><VehicleName name={d.vehicleName} /></span></span>
                             <span className={`num shrink-0 text-xs font-semibold ${STATUS_STYLE[status].text}`} title={formatDate(d.due_on)}>{relativeDays(days)}</span>
                           </Link>
                         </li>

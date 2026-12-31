@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarClock } from "lucide-react";
-import { mustData } from "@/lib/db-result";
+import { fetchPage } from "@/lib/paginate";
+import { Pager, pageHref } from "@/components/ui/Pager";
 import { requireWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
@@ -26,18 +27,23 @@ interface Appt {
   vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; vehicle_type: VehicleType; current_km: number } | null;
 }
 
-export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
-  const { ver } = await searchParams;
+const PAGE = 100;
+
+export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ ver?: string; p?: string }> }) {
+  const { ver, p } = await searchParams;
   const w = await requireWorkshop();
   const past = ver === "historico";
-  let q = w.supabase.from("appointments")
-    .select("id, status, requested_start, confirmed_start, description, contact_name, contact_phone, response_note, catalog_ids, service_ids, duration_minutes, appointment_photos(path), vehicles(make_name, model_name, model_year, plate, vehicle_type, current_km)")
-    .eq("workshop_id", w.workshop.id);
-  q = past ? q.in("status", ["declined", "canceled", "completed", "no_show"]).order("requested_start", { ascending: false }).limit(100)
-    : q.in("status", ["requested", "reschedule_proposed", "confirmed"]).order("requested_start");
-  const [apptRes, { data: catalog }, { data: services }] = await Promise.all([q, w.supabase.from("maintenance_catalog").select("id, name"),
+  const [found, { data: catalog }, { data: services }] = await Promise.all([
+    fetchPage<Appt>(p, PAGE, (from, to) => {
+      const q = w.supabase.from("appointments")
+        .select("id, status, requested_start, confirmed_start, description, contact_name, contact_phone, response_note, catalog_ids, service_ids, duration_minutes, appointment_photos(path), vehicles(make_name, model_name, model_year, plate, vehicle_type, current_km)", { count: "exact" })
+        .eq("workshop_id", w.workshop.id);
+      return q.in("status", past ? ["declined", "canceled", "completed", "no_show"] : ["requested", "reschedule_proposed", "confirmed"])
+        .order("requested_start", { ascending: !past }).order("id").range(from, to).returns<Appt[]>();
+    }),
+    w.supabase.from("maintenance_catalog").select("id, name"),
     w.supabase.from("workshop_services").select("id, name").eq("workshop_id", w.workshop.id)]);
-  const list = mustData(apptRes, "agendamentos") as unknown as Appt[];
+  const list = found.rows;
   const names = new Map(((catalog ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
 
   const svc = new Map(((services ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
@@ -110,6 +116,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
           ))}
         </div>
       )}
+      <Pager {...found} size={PAGE} href={(n) => pageHref("/app/oficina/agenda", { ver: past ? "historico" : undefined }, n)} />
     </>
   );
 }

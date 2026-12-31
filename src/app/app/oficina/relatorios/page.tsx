@@ -42,7 +42,7 @@ export default async function WorkshopReports({ searchParams }: { searchParams: 
   const x = ins.data as Insights;
   const open = Object.entries(x.pipeline).filter(([k]) => k !== "delivered" && k !== "canceled").reduce((a, [, n]) => a + n, 0);
   const decided = x.items.approved + x.items.rejected;
-  const topServices = x.services.map((i) => ({ label: i.name, value: i.cents / 100 }));
+  const topServices = x.services.map((i) => ({ key: i.name, label: i.name, value: i.cents / 100 }));
   const rating = ((ratings.data ?? []) as { workshop_id: string; avg_rating: number; review_count: number }[]).find((r) => r.workshop_id === w.workshop.id);
   const chart = months.map((m) => { const d = new Date(`${m.month}T12:00:00`); return { label: `${MONTHS[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`, labor: Number(m.labor_cents) / 100, parts: Number(m.parts_cents) / 100 }; });
   const pipeline = (["received", "diagnosing", "awaiting_approval", "awaiting_parts", "in_service", "testing", "ready_for_pickup"] as ServiceOrderStatus[]).map((s) => ({ s, n: x.pipeline[s] ?? 0 }));

@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChartColumn } from "lucide-react";
 import { getContext } from "@/lib/auth";
-import { mustData } from "@/lib/db-result";
+import { fetchAll } from "@/lib/paginate";
 import { Card, EmptyState, PageHeader, Stat } from "@/components/ui/primitives";
 import { HorizontalBars, MonthlyBars } from "@/components/charts/Charts";
-import { formatBRL, todayIso } from "@/lib/format";
+import { formatBRL, formatNumber, todayIso } from "@/lib/format";
+import { VehicleName } from "@/components/vehicle/VehicleName";
+import { topGroups } from "@/lib/top-groups";
+import { vehicleName, vehicleNames, type NamedVehicle } from "@/lib/vehicle-name";
 import { SYSTEM_LABEL } from "@/lib/labels";
 import type { VehicleSystem } from "@/lib/types";
 
@@ -13,7 +16,7 @@ export const metadata: Metadata = { title: "Relatórios" };
 
 type Row = {
   performed_at: string; labor_cost_cents: number; parts_cost_cents: number; total_cost_cents: number; provider_name: string | null; performer_type: string;
-  vehicle_id: string; vehicles: { make_name: string; model_name: string }; maintenance_record_items: { maintenance_catalog: { system: VehicleSystem } }[];
+  vehicle_id: string; vehicles: NamedVehicle; maintenance_record_items: { maintenance_catalog: { system: VehicleSystem } }[];
 };
 
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -22,23 +25,24 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const ctx = await getContext();
   const year = /^(19|20)\d{2}$/.test(sp.ano ?? "") ? Number(sp.ano) : Number(todayIso().slice(0, 4));
-  const data = mustData(await ctx.supabase.from("maintenance_records")
-    .select("performed_at, labor_cost_cents, parts_cost_cents, total_cost_cents, provider_name, performer_type, vehicle_id, vehicles(make_name, model_name), maintenance_record_items(maintenance_catalog(system))")
-    .eq("org_id", ctx.org.id).is("voided_at", null).gte("performed_at", `${year}-01-01`).lte("performed_at", `${year}-12-31`), "gastos do ano");
-  const rows = data as unknown as Row[];
+  const [rows, vehicles] = await Promise.all([fetchAll<Row>((from, to) => ctx.supabase.from("maintenance_records")
+    .select("performed_at, labor_cost_cents, parts_cost_cents, total_cost_cents, provider_name, performer_type, vehicle_id, vehicles(make_name, model_name, model_year, plate), maintenance_record_items(maintenance_catalog(system))", { count: "exact" })
+    .eq("org_id", ctx.org.id).is("voided_at", null).gte("performed_at", `${year}-01-01`).lte("performed_at", `${year}-12-31`)
+    .order("performed_at").order("id").range(from, to).returns<Row[]>()),
+    fetchAll<NamedVehicle & { id: string }>((from, to) => ctx.supabase.from("vehicles").select("id, make_name, model_name, model_year, plate", { count: "exact" })
+      .eq("org_id", ctx.org.id).order("id").range(from, to))]);
+  const names = vehicleNames(vehicles);
   const sum = (f: (r: Row) => number) => rows.reduce((a, r) => a + f(r), 0);
   const monthly = MONTHS.map((label, i) => {
     const m = rows.filter((r) => Number(r.performed_at.slice(5, 7)) === i + 1);
     return { label, labor: m.reduce((a, r) => a + r.labor_cost_cents, 0) / 100, parts: m.reduce((a, r) => a + r.parts_cost_cents, 0) / 100 };
   });
-  const group = (key: (r: Row) => string) => {
-    const map = new Map<string, number>();
-    for (const r of rows) map.set(key(r), (map.get(key(r)) ?? 0) + r.total_cost_cents / 100);
-    return [...map.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 10);
-  };
-  const byVehicle = group((r) => `${r.vehicles.make_name} ${r.vehicles.model_name}`);
-  const byCategory = group((r) => (r.maintenance_record_items[0] ? SYSTEM_LABEL[r.maintenance_record_items[0].maintenance_catalog.system] : "Sem categoria"));
-  const byProvider = group((r) => (r.performer_type === "self" ? "Por conta própria" : r.provider_name ?? "Não informado"));
+  const group = (pick: (r: Row) => { key: string; label: string }, rest?: (n: number) => string) =>
+    topGroups(rows.map((r) => ({ ...pick(r), cents: r.total_cost_cents })), 8, rest).map((g) => ({ key: g.key, label: g.label, value: g.cents / 100, rest: g.rest }));
+  const same = (label: string) => ({ key: label, label });
+  const byVehicle = group((r) => ({ key: r.vehicle_id, label: names.get(r.vehicle_id) ?? vehicleName(r.vehicles) }), (n) => `Outros ${n} veículos`);
+  const byCategory = group((r) => same(r.maintenance_record_items[0] ? SYSTEM_LABEL[r.maintenance_record_items[0].maintenance_catalog.system] : "Sem categoria"));
+  const byProvider = group((r) => same(r.performer_type === "self" ? "Por conta própria" : r.provider_name ?? "Não informado"));
 
   return (
     <>
@@ -54,11 +58,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <Stat label={`Total ${year}`} value={formatBRL(sum((r) => r.total_cost_cents))} />
             <Stat label="Mão de obra" value={formatBRL(sum((r) => r.labor_cost_cents))} />
             <Stat label="Peças" value={formatBRL(sum((r) => r.parts_cost_cents))} />
-            <Stat label="Serviços" value={rows.length} />
+            <Stat label="Serviços" value={formatNumber(rows.length)} />
           </div>
           <Card className="p-5"><h2 className="mb-3 font-bold">Por mês</h2><MonthlyBars data={monthly} /></Card>
           <div className="grid gap-6 lg:grid-cols-3">
-            <Card className="p-5"><h2 className="mb-3 font-bold">Por veículo</h2><HorizontalBars data={byVehicle} /></Card>
+            <Card className="p-5"><h2 className="mb-3 font-bold">Por veículo</h2><HorizontalBars data={byVehicle.map((d) => (d.rest ? d : { ...d, label: <VehicleName name={d.label} /> }))} /></Card>
             <Card className="p-5"><h2 className="mb-3 font-bold">Por categoria</h2><HorizontalBars data={byCategory} /></Card>
             <Card className="p-5"><h2 className="mb-3 font-bold">Por oficina</h2><HorizontalBars data={byProvider} /></Card>
           </div>

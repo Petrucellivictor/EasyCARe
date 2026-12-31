@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { fetchAll } from "@/lib/paginate";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Card, Notice, PageHeader, Stat } from "@/components/ui/primitives";
@@ -21,9 +22,9 @@ export default async function AdminHome() {
   const [users, vehicles, workshops, records, listings, appts] = await Promise.all([
     count("profiles"), count("vehicles"), count("workshops"), count("maintenance_records"), count("vehicle_listings"), count("appointments"),
   ]);
-  const { data: subs } = await admin.from("subscriptions").select("status, billing_cycle, canceled_at, cancel_at_period_end, subscription_plans(code, price_monthly_cents, price_yearly_cents)");
   type S = { status: string; billing_cycle: string; canceled_at: string | null; cancel_at_period_end: boolean; subscription_plans: { code: string; price_monthly_cents: number; price_yearly_cents: number } };
-  const all = (subs ?? []) as unknown as S[];
+  const all = await fetchAll<S>((from, to) => admin.from("subscriptions")
+    .select("status, billing_cycle, canceled_at, cancel_at_period_end, subscription_plans(code, price_monthly_cents, price_yearly_cents)", { count: "exact" }).order("id").range(from, to).returns<S[]>());
   const paid = all.filter((s) => s.status === "active" && s.subscription_plans.code !== "free");
   // Quem cancelou usa até o fim do período pago, mas não é mais receita recorrente.
   const mrr = paid.filter((s) => !s.cancel_at_period_end).reduce((a, s) => a + (s.billing_cycle === "yearly" ? Math.round(s.subscription_plans.price_yearly_cents / 12) : s.subscription_plans.price_monthly_cents), 0);

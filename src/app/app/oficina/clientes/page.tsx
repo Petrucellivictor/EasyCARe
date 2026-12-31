@@ -1,23 +1,27 @@
-import { mustData } from "@/lib/db-result";
+import { fetchPage } from "@/lib/paginate";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Contact } from "lucide-react";
 import { requireWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
+import { Pager, pageHref } from "@/components/ui/Pager";
 import { formatDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Clientes da oficina" };
 
 interface Customer { id: string; name: string; phone: string | null; email: string | null; created_at: string; service_orders: { id: string; number: number; created_at: string }[] }
 
-export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q } = await searchParams;
+const PAGE = 100;
+
+export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; p?: string }> }) {
+  const { q, p } = await searchParams;
   const w = await requireWorkshop();
-  let query = w.supabase.from("workshop_customers").select("id, name, phone, email, created_at, service_orders(id, number, created_at)")
-    .eq("workshop_id", w.workshop.id).order("name").limit(300);
   const term = (q ?? "").trim().replace(/[,%()]/g, "");
-  if (term) query = query.or(`name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%`);
-  const list = mustData(await query, "clientes da oficina") as Customer[];
+  const found = await fetchPage<Customer>(p, PAGE, (from, to) => {
+    const query = w.supabase.from("workshop_customers").select("id, name, phone, email, created_at, service_orders(id, number, created_at)", { count: "exact" }).eq("workshop_id", w.workshop.id);
+    return (term ? query.or(`name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%`) : query).order("name").order("id").range(from, to).returns<Customer[]>();
+  });
+  const list = found.rows;
   return (
     <>
       <PageHeader eyebrow={w.workshop.name} title="Clientes" description="Clientes são criados automaticamente ao abrir uma OS. Usamos só os dados necessários para o atendimento."
@@ -50,6 +54,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           </table>
         </Card>
       )}
+      <Pager {...found} size={PAGE} href={(n) => pageHref("/app/oficina/clientes", { q }, n)} />
     </>
   );
 }

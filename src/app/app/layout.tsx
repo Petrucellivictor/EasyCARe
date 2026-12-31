@@ -1,5 +1,6 @@
 import { ViewTransition } from "react";
 import { Sidebar } from "@/components/app/Sidebar";
+import { ForgetDrafts } from "@/components/chat/ForgetDrafts";
 import { CommandPalette } from "@/components/app/CommandPalette";
 import { getContext } from "@/lib/auth";
 import { signOut } from "@/app/(auth)/actions";
@@ -21,6 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   return (
     <div className="min-h-dvh">
+      <ForgetDrafts userId={ctx.user.id} />
       <Sidebar orgName={ctx.org.name} planName={ctx.plan?.name ?? "Gratuito"} unread={count ?? 0}
         isStaff={(ctx.profile?.platform_role ?? "user") !== "user"} workshopName={workshopName} signOutAction={doSignOut} vehicles={vehicles} />
       <main className="lg:pl-64">

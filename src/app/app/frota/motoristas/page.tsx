@@ -12,18 +12,19 @@ import { UpgradePanel } from "@/components/fleet/Upgrade";
 import { isCurrentPeriod } from "@/lib/fleet/drivers";
 import { hasFeature } from "@/lib/fleet/features";
 import { LICENSE_CATEGORIES } from "@/lib/fleet/license";
-import { formatDate, formatPlate, todayIso } from "@/lib/format";
+import { formatDate, todayIso } from "@/lib/format";
+import { vehicleName, vehicleNames } from "@/lib/vehicle-name";
+import { VehicleName } from "@/components/vehicle/VehicleName";
 import { ROLE_LABEL } from "@/lib/labels";
 import type { OrgRole } from "@/lib/types";
 import { assignDriver, endDriver, saveLicense, setOnlyAssigned } from "../actions";
 
 export const metadata: Metadata = { title: "Motoristas" };
 interface Member { user_id: string; full_name: string | null; email: string | null; role: OrgRole }
-interface Period { id: string; vehicle_id: string; user_id: string; is_primary: boolean; starts_on: string; ends_on: string | null; vehicles: { make_name: string; model_name: string; plate: string | null } | null }
+interface Period { id: string; vehicle_id: string; user_id: string; is_primary: boolean; starts_on: string; ends_on: string | null; vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null } | null }
 interface License { user_id: string; category: string; expires_on: string }
-interface VehicleOption { id: string; make_name: string; model_name: string; plate: string | null }
+interface VehicleOption { id: string; make_name: string; model_name: string; model_year: number | null; plate: string | null }
 
-const vehicleText = (v: { make_name: string; model_name: string; plate: string | null }) => `${v.make_name} ${v.model_name}${v.plate ? ` · ${formatPlate(v.plate)}` : ""}`;
 
 export default async function DriversPage({ searchParams }: { searchParams: Promise<{ veiculo?: string }> }) {
   const { veiculo } = await searchParams;
@@ -31,15 +32,16 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
   if (!canManage(ctx.role)) redirect("/app/frota");
   const enabled = hasFeature(ctx.plan, "drivers");
   const today = todayIso();
-  const cols = "id, vehicle_id, user_id, is_primary, starts_on, ends_on, vehicles(make_name, model_name, plate)";
+  const cols = "id, vehicle_id, user_id, is_primary, starts_on, ends_on, vehicles(make_name, model_name, model_year, plate)";
   const [members, vehiclesRes, openRes, licensesRes, settingsRes] = await Promise.all([
     ctx.supabase.rpc("org_member_directory", { p_org: ctx.org.id }),
-    ctx.supabase.from("vehicles").select("id, make_name, model_name, plate").eq("org_id", ctx.org.id).is("archived_at", null).order("make_name").order("model_name").limit(1000),
+    ctx.supabase.from("vehicles").select("id, make_name, model_name, model_year, plate").eq("org_id", ctx.org.id).is("archived_at", null).order("make_name").order("model_name").limit(1000),
     ctx.supabase.from("vehicle_drivers").select(cols).eq("org_id", ctx.org.id).or(`ends_on.is.null,ends_on.gt.${today}`).order("starts_on", { ascending: false }).limit(1000),
     ctx.supabase.from("driver_licenses").select("user_id, category, expires_on").eq("org_id", ctx.org.id),
     ctx.supabase.from("org_fleet_settings").select("drivers_only_assigned").eq("org_id", ctx.org.id).maybeSingle(),
   ]);
   const vehicles = (vehiclesRes.data ?? []) as VehicleOption[];
+  const names = vehicleNames(vehicles);
   const selected = vehicles.find((v) => v.id === veiculo)?.id;
   let hq = ctx.supabase.from("vehicle_drivers").select(cols).eq("org_id", ctx.org.id).not("ends_on", "is", null).lte("ends_on", today).order("ends_on", { ascending: false }).limit(50);
   if (selected) hq = hq.eq("vehicle_id", selected);
@@ -57,7 +59,7 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
     <ul className="mt-3 space-y-2">
       {list.map((p) => (
         <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[14px] bg-slate-50 py-1.5 pr-1.5 pl-4">
-          <span className="min-w-0 py-1 text-sm"><Link href={`/app/veiculos/${p.vehicle_id}`} className="font-semibold hover:underline">{p.vehicles ? vehicleText(p.vehicles) : "Veículo"}</Link>
+          <span className="min-w-0 py-1 text-sm"><Link href={`/app/veiculos/${p.vehicle_id}`} className="font-semibold hover:underline">{p.vehicles ? <VehicleName name={names.get(p.vehicle_id) ?? vehicleName(p.vehicles)} /> : "Veículo"}</Link>
             <span className="block text-xs text-slate-500">{p.is_primary ? "Principal" : "Também dirige"} · {isCurrentPeriod(p, today) ? "desde" : "a partir de"} {formatDate(p.starts_on)}{p.ends_on ? `, até ${formatDate(p.ends_on)}` : ""}</span></span>
           <ConfirmForm action={endDriver} fields={{ id: p.id }} label="Encerrar" question="Encerrar hoje? O período fica no histórico." confirm="Encerrar" />
         </li>
@@ -110,13 +112,13 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
             <Card className="p-5 sm:p-6">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <h2 className="text-lg font-bold">Histórico</h2>
-                <form className="flex w-full gap-2 sm:w-auto"><Select name="veiculo" defaultValue={selected ?? ""} aria-label="Veículo" className="sm:w-60"><option value="">Todos os veículos</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleText(v)}</option>)}</Select><button className="min-h-12 rounded-[13px] px-4 text-sm font-bold ring-1 ring-slate-200 ring-inset hover:bg-slate-50">Ver</button></form>
+                <form className="flex w-full gap-2 sm:w-auto"><Select name="veiculo" defaultValue={selected ?? ""} aria-label="Veículo" className="sm:w-60"><option value="">Todos os veículos</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{names.get(v.id)}</option>)}</Select><button className="min-h-12 rounded-[13px] px-4 text-sm font-bold ring-1 ring-slate-200 ring-inset hover:bg-slate-50">Ver</button></form>
               </div>
               {history.length === 0 ? <p className="mt-4 text-sm text-slate-500">Nenhum período encerrado{selected ? " para este veículo" : ""}.</p> : (
                 <ol className="mt-3 divide-y divide-slate-200">
                   {history.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-3 text-sm">
-                      <span className="min-w-0"><b className="font-semibold">{name(p.user_id)}</b>{p.is_primary ? "" : " (também dirigia)"}<span className="block text-slate-500">{p.vehicles ? vehicleText(p.vehicles) : "Veículo"}</span></span>
+                      <span className="min-w-0"><b className="font-semibold">{name(p.user_id)}</b>{p.is_primary ? "" : " (também dirigia)"}<span className="block text-slate-500">{p.vehicles ? <VehicleName name={names.get(p.vehicle_id) ?? vehicleName(p.vehicles)} /> : "Veículo"}</span></span>
                       <span className="num text-xs text-slate-500">{formatDate(p.starts_on)} a {formatDate(p.ends_on)}</span>
                     </li>
                   ))}
@@ -131,7 +133,7 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
               <h2 className="mb-4 text-lg font-bold">Colocar motorista</h2>
               {vehicles.length === 0 ? <EmptyState title="Nenhum veículo ativo" /> : (
                 <ActionForm action={assignDriver} submitLabel="Salvar motorista" submitClassName="w-full">
-                  <Field label="Veículo" htmlFor="d-vehicle"><Select id="d-vehicle" name="vehicle" defaultValue={selected ?? ""} required><option value="" disabled>Escolha</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleText(v)}</option>)}</Select></Field>
+                  <Field label="Veículo" htmlFor="d-vehicle"><Select id="d-vehicle" name="vehicle" defaultValue={selected ?? ""} required><option value="" disabled>Escolha</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{names.get(v.id)}</option>)}</Select></Field>
                   <Field label="Pessoa" htmlFor="d-user"><Select id="d-user" name="user" defaultValue="" required><option value="" disabled>Escolha</option>{people.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name ?? m.email}</option>)}</Select></Field>
                   <Field label="A partir de" htmlFor="d-start"><Input id="d-start" type="date" name="starts_on" defaultValue={today} required /></Field>
                   <Field label="Como" htmlFor="d-kind" hint="Cada veículo tem um motorista principal por vez."><Select id="d-kind" name="kind" defaultValue="main"><option value="main">Motorista principal</option><option value="extra">Também dirige</option></Select></Field>

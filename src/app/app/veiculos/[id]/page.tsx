@@ -7,6 +7,7 @@ import {
 import { getContext } from "@/lib/auth";
 import { vehicleAccess } from "@/lib/telemetry/access";
 import { mustData } from "@/lib/db-result";
+import { fetchAll } from "@/lib/paginate";
 import { getVehicleOr404 } from "@/lib/vehicles";
 import { fileLinks } from "@/lib/queries";
 import { computeHealthIndex, STATUS_SEVERITY, worstStatus } from "@/lib/maintenance/engine";
@@ -70,26 +71,26 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   // Motorista: a conta pode limitar os registros aos veículos dele (regra no banco).
   const log = access.log && !v.archived_at;
 
-  const [schedRes, recRes, docsRes, specsRes, readingsRes, deadlinesRes, fuelRes, sharesRes] = await Promise.all([
+  const [schedRes, records, docsRes, specsRes, readingsRes, deadlinesRes, fuelRows, sharesRes] = await Promise.all([
     ctx.supabase.from("maintenance_schedules").select("*, maintenance_catalog(*), maintenance_intervals(*)").eq("vehicle_id", v.id),
-    ctx.supabase.from("maintenance_records")
-      .select("*, maintenance_record_items(catalog_id, maintenance_catalog(name)), maintenance_record_parts(id, name, brand, reference, quantity, warranty_until), maintenance_attachments(id, file_name, storage_path, doc_type, mime_type)")
-      .eq("vehicle_id", v.id).order("performed_at", { ascending: false }).order("created_at", { ascending: false }),
+    fetchAll<RecordFull>((from, to) => ctx.supabase.from("maintenance_records")
+      .select("*, maintenance_record_items(catalog_id, maintenance_catalog(name)), maintenance_record_parts(id, name, brand, reference, quantity, warranty_until), maintenance_attachments(id, file_name, storage_path, doc_type, mime_type)", { count: "exact" })
+      .eq("vehicle_id", v.id).order("performed_at", { ascending: false }).order("created_at", { ascending: false }).order("id").range(from, to).returns<RecordFull[]>()),
     ctx.supabase.from("vehicle_documents").select("*").eq("vehicle_id", v.id).order("created_at", { ascending: false }),
     ctx.supabase.from("vehicle_specifications").select("*").eq("vehicle_id", v.id).maybeSingle(),
     ctx.supabase.from("vehicle_odometer_readings").select("km, read_at, source, note").eq("vehicle_id", v.id).order("read_at", { ascending: false }).limit(8),
     ctx.supabase.from("vehicle_deadlines").select("id, kind, title, due_on, notes, document_id, completed_at, canceled_at, cancel_reason, renews_id").eq("vehicle_id", v.id).order("due_on"),
-    ctx.supabase.from("fuel_logs").select("id, filled_at, km, fuel, quantity, total_cents, full_tank, station, voided_at, void_reason").eq("vehicle_id", v.id).order("km").limit(1000),
+    fetchAll<FuelRow>((from, to) => ctx.supabase.from("fuel_logs").select("id, filled_at, km, fuel, quantity, total_cents, full_tank, station, voided_at, void_reason", { count: "exact" })
+      .eq("vehicle_id", v.id).order("km").order("id").range(from, to).returns<FuelRow[]>()),
     tab === "historico"
       ? ctx.supabase.from("vehicle_share_links").select("id, label, include_costs, show_plate, expires_at, revoked_at, created_at, view_count, last_viewed_at").eq("vehicle_id", v.id).order("created_at", { ascending: false }).limit(20)
       : Promise.resolve({ data: [], error: null }),
   ]);
   const shareLinks = mustData(sharesRes, "links de compartilhamento") as ShareLinkRow[];
-  const fuelLogs = (mustData(fuelRes, "abastecimentos") as FuelRow[]).map((l) => ({ ...l, quantity: Number(l.quantity), total_cents: Number(l.total_cents) }));
+  const fuelLogs = fuelRows.map((l) => ({ ...l, quantity: Number(l.quantity), total_cents: Number(l.total_cents) }));
   const deadlines = mustData(deadlinesRes, "prazos") as DeadlineRow[];
   const schedules = (mustData(schedRes, "plano de manutenção") as ScheduleFull[]).sort((a, b) =>
     STATUS_SEVERITY[b.status] - STATUS_SEVERITY[a.status] || (a.estimated_due_date ?? "9999").localeCompare(b.estimated_due_date ?? "9999") || a.maintenance_catalog.sort_order - b.maintenance_catalog.sort_order);
-  const records = mustData(recRes, "serviços") as RecordFull[];
   const docs = mustData(docsRes, "documentos") as { id: string; title: string; doc_type: DocumentType; storage_path: string; mime_type: string; expires_at: string | null; created_at: string }[];
   const specs = (mustData(specsRes, "especificações") ?? {}) as Record<string, string | number | null>;
   const readings = mustData(readingsRes, "leituras de quilometragem") as { km: number; read_at: string; source: string; note: string | null }[];

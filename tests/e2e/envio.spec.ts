@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
 import sharp from "sharp";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { admin, catalogId, clientFor, createUser, createVehicle, login, must, type TestUser } from "./support/db";
+import { sql } from "./support/local-db";
 import { required } from "./support/env";
 import { hydrated, watchErrors } from "./support/page";
 import { createWorkshop } from "./support/workshop";
@@ -35,7 +35,6 @@ function watchBodies(page: Page) {
   return { largest, direct };
 }
 const inbox = async (u: TestUser) => (await must(admin().storage.from("upload-inbox").list(u.id))).map((o) => o.name);
-const sql = (q: string) => execFileSync("psql", [process.env.E2E_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres", "-v", "ON_ERROR_STOP=1", "-qAtc", q], { encoding: "utf8" });
 
 test("registro com foto e PDF que somam mais de 20 MB: nada passa de 4,5 MB no app e o erro não perde os arquivos", async ({ browser }) => {
   test.setTimeout(150_000);
