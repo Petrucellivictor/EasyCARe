@@ -5,7 +5,8 @@ import { ChevronDown, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { mustData } from "@/lib/db-result";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { integrations } from "@/lib/env";
+import { Card, EmptyState, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Select, Textarea } from "@/components/ui/form";
 import { DSR_KIND_LABEL, DSR_STATUS_LABEL, REPORT_STATUS_LABEL } from "@/lib/labels";
@@ -13,7 +14,7 @@ import { REPORT_KIND_LABEL, type ListingStatus, type ReportKind } from "@/lib/li
 import { ListingStatusChip } from "@/components/listing/ListingStatusChip";
 import { RemoveListingForm } from "@/components/listing/RemoveListingForm";
 import { formatDateTime, nowMs, plural } from "@/lib/format";
-import { answerDataRequest, handleListingReport, setReviewHidden } from "../actions";
+import { answerDataRequest, handleListingReport, markRequesterContacted, setReviewHidden } from "../actions";
 
 export const metadata: Metadata = { title: "Moderação" };
 type Tab = "avaliacoes" | "denuncias" | "lgpd";
@@ -120,15 +121,22 @@ async function DataRequests({ ctx, all, wanted }: { ctx: Ctx; all: boolean; want
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const page = Math.min(wanted, pages); // responder o último pedido da última página não leva a uma página vazia
   const href = (n: number) => `/admin/moderacao?${new URLSearchParams({ aba: "lgpd", ...(all ? { todas: "1" } : {}), pagina: String(n) })}`;
-  const data = mustData(await ctx.supabase.from("data_subject_requests").select("id, user_id, kind, status, details, response, created_at, resolved_at")
+  const data = mustData(await ctx.supabase.from("data_subject_requests").select("id, user_id, kind, status, details, response, created_at, resolved_at, contacted_at, contacted_by")
     .in("status", statuses).order("created_at", { ascending: true }).order("id").range((page - 1) * PAGE, page * PAGE - 1), "pedidos LGPD");
-  const list = data as { id: string; user_id: string; kind: keyof typeof DSR_KIND_LABEL; status: keyof typeof DSR_STATUS_LABEL; details: string | null; response: string | null; created_at: string; resolved_at: string | null }[];
+  const list = data as { id: string; user_id: string; kind: keyof typeof DSR_KIND_LABEL; status: keyof typeof DSR_STATUS_LABEL; details: string | null; response: string | null; created_at: string; resolved_at: string | null; contacted_at: string | null; contacted_by: string | null }[];
   // Nome e e-mail do titular: lidos com a chave de serviço só depois da checagem de papel (suporte/admin).
   const people = new Map<string, string>();
+  const emails = new Map<string, string>();
+  const deleting = (d: (typeof list)[number]) => d.kind === "deletion" && (d.status === "open" || d.status === "in_progress");
   if (list.length) {
     const admin = createAdminClient();
-    const { data: profs } = await admin.from("profiles").select("id, full_name").in("id", [...new Set(list.map((d) => d.user_id))]);
+    const { data: profs } = await admin.from("profiles").select("id, full_name").in("id", [...new Set(list.flatMap((d) => (d.contacted_by ? [d.user_id, d.contacted_by] : [d.user_id])))]);
     for (const p of (profs ?? []) as { id: string; full_name: string | null }[]) people.set(p.id, p.full_name ?? "Sem nome");
+    // O e-mail só é lido onde é preciso falar com a pessoa antes de excluir.
+    await Promise.all(list.filter(deleting).map(async (d) => {
+      const { data: found } = await admin.auth.admin.getUserById(d.user_id);
+      if (found.user?.email) emails.set(d.id, found.user.email);
+    }));
   }
   const age = (iso: string) => Math.floor((nowMs() - new Date(iso).getTime()) / 86400000);
   return (
@@ -146,6 +154,7 @@ async function DataRequests({ ctx, all, wanted }: { ctx: Ctx; all: boolean; want
                   <span className={`rounded-md px-1.5 text-xs font-semibold ${late ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}>{DSR_STATUS_LABEL[d.status]} · <span className="num">{days}</span> {plural(days, "dia", "dias")}</span></div>
                 <p className="mt-1.5 text-sm whitespace-pre-line text-slate-700">{d.details || <span className="text-slate-500">Sem detalhes.</span>}</p>
                 {d.response && <p className="mt-2 rounded-[12px] bg-slate-50 p-3 text-sm whitespace-pre-line"><span className="font-semibold">Resposta: </span>{d.response}</p>}
+                {deleting(d) && <Contact id={d.id} email={emails.get(d.id)} at={d.contacted_at} by={d.contacted_by ? people.get(d.contacted_by) ?? "equipe" : null} />}
                 <p className="mt-1 text-xs text-slate-500">Aberto em {formatDateTime(d.created_at)}{d.resolved_at ? ` · encerrado em ${formatDateTime(d.resolved_at)}` : ""}</p>
               </div>
               {d.status !== "completed" && d.status !== "rejected" && (
@@ -153,8 +162,9 @@ async function DataRequests({ ctx, all, wanted }: { ctx: Ctx; all: boolean; want
                   <input type="hidden" name="id" value={d.id} />
                   <div><label htmlFor={`s-${d.id}`} className="mb-1.5 block text-sm font-semibold">Nova situação</label>
                     <Select id={`s-${d.id}`} name="status" defaultValue="in_progress"><option value="in_progress">Em andamento</option><option value="completed">Concluído</option><option value="rejected">Recusado</option></Select></div>
-                  <div><label htmlFor={`a-${d.id}`} className="mb-1.5 block text-sm font-semibold">Resposta ao titular</label><Textarea id={`a-${d.id}`} name="response" maxLength={4000} defaultValue={d.response ?? ""} /></div>
-                  {d.kind === "deletion" && <label className="flex min-h-11 items-start gap-3 text-sm text-slate-700"><input type="checkbox" name="confirm" className="mt-0.5 size-5 shrink-0" /><span>Confirmo: escolher Concluído exclui os dados pessoais e o acesso desta pessoa. Não pode ser desfeito e só administradores podem fazer.</span></label>}
+                  <div><label htmlFor={`a-${d.id}`} className="mb-1.5 block text-sm font-semibold">Resposta ao titular</label><Textarea id={`a-${d.id}`} name="response" maxLength={4000} defaultValue={d.response ?? ""} aria-describedby={`h-${d.id}`} />
+                    <p id={`h-${d.id}`} className="mt-1 text-xs text-slate-500">{d.kind === "deletion" ? "Esta resposta fica guardada como prova depois da exclusão: não escreva dados pessoais nela." : `Ao concluir ou recusar, o titular é avisado e lê o texto inteiro em Configurações${integrations.email ? " e por e-mail" : ""}. Em andamento, ele não é avisado.`}</p></div>
+                  {d.kind === "deletion" && <label className="flex min-h-11 items-start gap-3 text-sm text-slate-700"><input type="checkbox" name="confirm" className="mt-0.5 size-5 shrink-0" /><span>Confirmo: escolher Concluído exclui os dados pessoais e o acesso de <strong className="break-all">{emails.get(d.id) ?? "esta pessoa"}</strong>. Não pode ser desfeito e só administradores podem fazer.</span></label>}
                 </ActionForm>
               )}
             </Card>
@@ -169,6 +179,19 @@ async function DataRequests({ ctx, all, wanted }: { ctx: Ctx; all: boolean; want
         </nav>
       )}
     </>
+  );
+}
+
+/** Depois da exclusão não há mais como achar a pessoa: o aviso fica até alguém marcar o contato. */
+function Contact({ id, email, at, by }: { id: string; email?: string; at: string | null; by: string | null }) {
+  const address = email ? <a href={`mailto:${email}`} className="inline-flex min-h-11 items-center font-semibold break-all underline underline-offset-4">{email}</a> : null;
+  if (at) return <p className="mt-2 text-sm text-slate-700">Contato com {address ?? "o titular"} feito em {formatDateTime(at)} por {by}.</p>;
+  if (!address) return <div className="mt-3"><Notice tone="error">Não foi possível carregar o e-mail do titular. Recarregue a página antes de continuar.</Notice></div>;
+  return (
+    <div className="mt-3 space-y-3">
+      <Notice tone="warn">Falta falar com o titular: {address}. Envie a resposta para este e-mail antes de excluir. Com a exclusão, o endereço sai do banco e a pessoa não entra mais.</Notice>
+      <ActionForm action={markRequesterContacted} submitLabel="Marcar contato como feito" variant="secondary"><input type="hidden" name="id" value={id} /></ActionForm>
+    </div>
   );
 }
 

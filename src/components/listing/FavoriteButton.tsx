@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { Heart } from "lucide-react";
+import { ErrorText } from "@/components/ui/form";
 import { buttonClass } from "@/components/ui/primitives";
+import { orSessionError } from "@/lib/session-ended";
 import { setFavorite } from "@/app/app/classificados/actions";
 
 export function FavoriteButton({ id, title, initial, loggedIn, variant = "card" }: { id: string; title: string; initial: boolean; loggedIn: boolean; variant?: "card" | "button" }) {
@@ -22,10 +24,10 @@ export function FavoriteButton({ id, title, initial, loggedIn, variant = "card" 
         onClick={() => start(async () => {
           const next = !on;
           setOn(next); setError(null);
-          const r = await setFavorite(id, next);
+          const r = await orSessionError(setFavorite(id, next));
           if (r?.error) setError(r.error); else setSaved(next);
         })}>{icon}{variant === "button" && (on ? " Salvo" : " Salvar")}</button>
-      {error && <span role="alert" className="relative z-10 text-xs text-status-overdue-ink">{error}</span>}
+      {error && <span role="alert" className="relative z-10 text-xs text-status-overdue-ink"><ErrorText message={error} /></span>}
     </>
   );
 }

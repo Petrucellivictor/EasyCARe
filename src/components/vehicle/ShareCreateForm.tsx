@@ -1,13 +1,14 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Check, Copy, Share2 } from "lucide-react";
 import { Field, FormError, Input, Select, SubmitButton } from "@/components/ui/form";
+import { useKeepAction } from "@/components/ui/useKeepAction";
 import { Notice, buttonClass } from "@/components/ui/primitives";
 import { SHARE_DURATIONS } from "@/lib/share";
 import type { ShareState } from "@/app/app/veiculos/compartilhar-actions";
 
 export function ShareCreateForm({ action }: { action: (s: ShareState, f: FormData) => Promise<ShareState> }) {
-  const [state, formAction] = useActionState(action, undefined);
+  const { state, pending, props } = useKeepAction(action, undefined, (s) => Boolean(s?.url));
   const [copied, setCopied] = useState(false);
   const url = state?.url;
 
@@ -25,7 +26,7 @@ export function ShareCreateForm({ action }: { action: (s: ShareState, f: FormDat
 
   return (
     <div className="space-y-4">
-      <form action={formAction} className="space-y-4">
+      <form {...props} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Validade" htmlFor="share_days" required>
             <Select id="share_days" name="days" defaultValue="30">
@@ -42,7 +43,7 @@ export function ShareCreateForm({ action }: { action: (s: ShareState, f: FormDat
           <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="show_plate" className="size-5 accent-[#0e1a2b]" /> Mostrar a placa completa <span className="text-xs text-slate-500">(sem marcar, aparece parcial)</span></label>
         </fieldset>
         <FormError message={state?.error} />
-        <SubmitButton pendingText="Gerando link…"><Share2 className="size-4" /> Gerar link</SubmitButton>
+        <SubmitButton pending={pending} pendingText="Gerando link…"><Share2 className="size-4" /> Gerar link</SubmitButton>
       </form>
       {url && (
         <div className="space-y-3 rounded-[16px] bg-accent-50 p-4 dark:bg-accent-500/10">

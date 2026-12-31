@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { CircleCheck, Loader2, Navigation, Satellite, Square } from "lucide-react";
 import type { TripResponse } from "@/app/app/veiculos/[id]/viagem/actions";
 import { addFix, formatDuration, newTrip, parseSavedTrip, tripKm, type SavedTrip, type TripState } from "@/lib/telemetry/gps";
+import { sessionMessage } from "@/lib/session-ended";
 import { formatKm, nowMs } from "@/lib/format";
+import { ErrorText } from "@/components/ui/form";
 import { Button, Notice } from "@/components/ui/primitives";
 
 const EVENT = "ec-viagem";
@@ -107,7 +109,7 @@ export function TripRecorder({ save, storageKey }: { save: (trip: { key: string;
       const r = await save({ key: saved.key, km, startedAt: saved.startedAt, endedAt: saved.endedAt });
       if (r.ok) { setSent({ addedKm: r.addedKm, km: r.km, tripKm: km }); store(null); }
       else setFailure(r);
-    } catch { setFailure({ error: "Sem conexão. A viagem está guardada neste aparelho: tente de novo quando a internet voltar.", final: false }); }
+    } catch (e) { setFailure({ error: sessionMessage(e) ?? "Sem conexão. A viagem está guardada neste aparelho: tente de novo quando a internet voltar.", final: false }); }
     setSending(false);
   };
 
@@ -137,7 +139,7 @@ export function TripRecorder({ save, storageKey }: { save: (trip: { key: string;
           <div><div className="num text-2xl font-semibold">{formatDuration(saved.endedAt - saved.startedAt)}</div><div className="mt-2 text-sm text-white/60">de viagem</div></div>
         </div>
         <p className="mt-5 max-w-lg text-sm text-white/70">Ao registrar, enviamos só a distância e os horários. Seu trajeto não sai do aparelho.</p>
-        {failure && <p role="alert" className="mt-4 rounded-[14px] bg-white/10 px-4 py-3 text-sm">{failure.error}</p>}
+        {failure && <p role="alert" className="mt-4 rounded-[14px] bg-white/10 px-4 py-3 text-sm"><ErrorText message={failure.error} /></p>}
         <div className="mt-6 flex flex-wrap gap-2">
           {!failure?.final && <Button type="button" variant="accent" disabled={sending} onClick={send}>{sending ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Registrando…</> : "Registrar no veículo"}</Button>}
           <button type="button" disabled={sending} onClick={() => { store(null); setFailure(null); }} className="inline-flex min-h-11 items-center rounded-[14px] px-4 text-sm font-semibold text-white/75 ring-1 ring-white/15 transition hover:bg-white/10 hover:text-white">Descartar</button>

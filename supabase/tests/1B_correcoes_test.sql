@@ -359,6 +359,8 @@ update public.subscriptions set gateway_subscription_id = 'sub_corr' where org_i
 select pg_temp.expect_error(format('select public.anonymize_user(%L, %L)', '00000000-0000-4000-8000-0000000b0001', '00000000-0000-4000-8000-0000000b0005'), 'SUBSCRIPTION_ACTIVE');
 update public.subscriptions set gateway_subscription_id = null where org_id = :'org';
 select count(*) as records from public.maintenance_records where org_id = :'org' \gset
+select pg_temp.expect_error(format('select public.anonymize_user(%L, %L, %L)', '00000000-0000-4000-8000-0000000b0001', '00000000-0000-4000-8000-0000000b0005', :'dsr'), 'DSR_CONTACT_REQUIRED');
+update public.data_subject_requests set contacted_at = now(), contacted_by = '00000000-0000-4000-8000-0000000b0005' where id = :'dsr';
 select public.anonymize_user('00000000-0000-4000-8000-0000000b0001', '00000000-0000-4000-8000-0000000b0005', :'dsr', 'Seus dados foram excluídos.');
 select pg_temp.assert((select full_name = 'Conta excluída' and phone is null and deleted_at is not null from public.profiles where id = '00000000-0000-4000-8000-0000000b0001'), 'perfil sem identificação');
 select pg_temp.assert((select email like '%.invalid' and raw_user_meta_data = '{}' and banned_until > now() and encrypted_password = '' from auth.users where id = '00000000-0000-4000-8000-0000000b0001'), 'login sem e-mail e bloqueado');

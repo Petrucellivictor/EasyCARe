@@ -6,6 +6,7 @@ import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form"
 import { buttonClass } from "@/components/ui/primitives";
 import { DOC_TYPE_LABEL } from "@/lib/labels";
 import { DEADLINE_KINDS, DEADLINE_KIND_LABEL } from "@/lib/deadlines";
+import { orSessionError } from "@/lib/session-ended";
 import { FILL_FUELS, FILL_FUEL_LABEL, FILL_FUEL_UNIT, isFillFuel, type FillFuel } from "@/lib/fuel";
 
 type State = { error?: string; ok?: string } | undefined;
@@ -134,7 +135,7 @@ export function ConfirmButton({ action, label, confirmLabel, variant = "secondar
   const [armed, setArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const run = () => start(async () => { const r = await action(); setError(errorOf(r)); setArmed(false); });
+  const run = () => start(async () => { const r = await orSessionError(action()); setError(errorOf(r)); setArmed(false); });
   return (
     <span className="inline-flex flex-col items-end gap-1">
       {armed ? (
@@ -159,9 +160,9 @@ export function ToggleSwitch({ action, enabled, label }: { action: (v: boolean) 
     start(async () => {
       let failed: string | null;
       try {
-        failed = errorOf(await action(next));
+        failed = errorOf(await orSessionError(action(next)));
       } catch (e) {
-        unstable_rethrow(e); // sessão encerrada: o Next leva para o login
+        unstable_rethrow(e); // redirecionamento: o Next conduz
         failed = "Não foi possível salvar. Confira a conexão e tente de novo.";
       }
       if (failed) { setOn(!next); setError(failed); }

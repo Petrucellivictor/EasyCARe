@@ -1,4 +1,6 @@
 "use client";
+import { ErrorText } from "@/components/ui/form";
+import { sessionMessage } from "@/lib/session-ended";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { loadSlots } from "@/app/app/agendamentos/actions";
@@ -21,7 +23,7 @@ export function SlotPicker({ workshopId, today, services }: { workshopId: string
 
   useEffect(() => {
     let alive = true;
-    void loadSlots(workshopId, from, services).catch(() => ({ error: "Sem conexão. Tente de novo.", slots: undefined })).then((r) => { if (alive) setResult({ key, ...r }); });
+    void loadSlots(workshopId, from, services).catch((e: unknown) => ({ error: sessionMessage(e) ?? "Sem conexão. Tente de novo.", slots: undefined })).then((r) => { if (alive) setResult({ key, ...r }); });
     return () => { alive = false; };
     // `key` resume a data de início e os serviços escolhidos
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,7 +61,7 @@ export function SlotPicker({ workshopId, today, services }: { workshopId: string
       </div>
       <div aria-live="polite" className="min-h-24">
         {loading ? <p className="flex items-center gap-2 py-3 text-sm text-slate-500"><Loader2 className="size-4 animate-spin" aria-hidden /> Buscando horários…</p>
-          : result?.error ? <div className="text-sm"><p className="mb-2 text-status-overdue-ink">{result.error}</p><button type="button" className={buttonClass("secondary")} onClick={() => setAttempt((a) => a + 1)}>Tentar de novo</button></div>
+          : result?.error ? <div className="text-sm"><p className="mb-2 text-status-overdue-ink"><ErrorText message={result.error} /></p><button type="button" className={buttonClass("secondary")} onClick={() => setAttempt((a) => a + 1)}>Tentar de novo</button></div>
           : !chosenDay ? <p className="py-2 text-sm text-slate-600">Sem horário livre nestas duas semanas para os serviços escolhidos. Veja as próximas datas.</p> : (
             <>
               <p className="mb-2 text-xs text-slate-500 first-letter:uppercase">{FULL.format(new Date(`${chosenDay}T12:00:00Z`))}</p>

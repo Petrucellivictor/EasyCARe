@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { numberErrors, parseKm } from "@/lib/form-numbers";
 import { requireStaff } from "@/lib/auth";
@@ -9,13 +10,14 @@ import { checkRefund, sendRefund, type RefundState } from "@/lib/payments/refund
 import { changePlanStoppingBilling } from "@/lib/payments/change-plan";
 import { safeRecompute } from "@/lib/vehicles";
 import { dbErrorMessage, optionalInt, VEHICLE_TYPES, FUEL_TYPES, TRANSMISSIONS } from "@/lib/validation";
-import { notifyUsers, workshopStaff } from "@/lib/notifications/inapp";
+import { notifyUsers } from "@/lib/notifications/inapp";
 import { sendEmail } from "@/lib/notifications/channels";
-import { WORKSHOP_STATUS_LABEL } from "@/lib/labels";
 
 type State = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
 const SYSTEMS = ["engine", "transmission", "brakes", "cooling", "suspension_steering", "electrical", "tires", "other"] as const;
 const SOURCES = ["manufacturer_manual", "technical_bulletin", "trusted_technical", "complementary"] as const;
+/** O navegador manda a quebra de linha como \r\n, que contaria dois caracteres no limite. */
+const plainText = (v: FormDataEntryValue | null) => String(v ?? "").replace(/\r\n/g, "\n");
 const optText = (max: number) => z.string().trim().max(max).transform((v) => v || null);
 
 /** Recalcula previsões dos veículos afetados por mudança no catálogo técnico (após checagem de papel). */
@@ -35,19 +37,27 @@ async function relinkAndRecompute(supabase: Awaited<ReturnType<typeof requireSta
 }
 
 // ---------- Oficinas ---------------------------------------------------------
-export async function setWorkshopStatus(form: FormData) {
+const WORKSHOP_STATUSES = ["pending", "approved", "suspended"] as const;
+
+/** O banco confere papel e motivo, registra na auditoria e avisa a oficina e os clientes na mesma transação. */
+export async function setWorkshopStatus(_: State, form: FormData): Promise<State> {
   const ctx = await requireStaff(["admin", "support"]);
-  const p = z.object({ id: z.uuid(), status: z.enum(["pending", "approved", "suspended"]) }).safeParse({ id: form.get("id"), status: form.get("status") });
-  if (!p.success) return;
-  const { error } = await ctx.supabase.from("workshops").update({ status: p.data.status }).eq("id", p.data.id);
-  if (!error) {
-    await notifyUsers(await workshopStaff(p.data.id), {
-      kind: "system", title: `Oficina ${WORKSHOP_STATUS_LABEL[p.data.status].toLowerCase()}`,
-      body: p.data.status === "approved" ? "Sua oficina foi aprovada e já aparece na busca do EasyCARe." : `Situação do cadastro: ${WORKSHOP_STATUS_LABEL[p.data.status]}.`,
-      link: "/app/oficina",
-    });
+  const p = z.object({ id: z.uuid(), status: z.enum(WORKSHOP_STATUSES), from: z.enum(WORKSHOP_STATUSES) })
+    .safeParse({ id: form.get("id"), status: form.get("status"), from: form.get("from") });
+  if (!p.success) return { error: "Dados inválidos. Recarregue a página." };
+  const { id, status, from } = p.data;
+  let reason: string | null = null;
+  if (status === "suspended") {
+    const r = z.string().trim().min(5, "Informe o motivo (mínimo 5 caracteres).").max(500, "O motivo pode ter até 500 caracteres.").safeParse(plainText(form.get("reason")));
+    if (!r.success) return { error: "Confira o motivo.", fieldErrors: { reason: r.error.issues[0]?.message ?? "Informe o motivo." } };
+    if (form.get("confirm") !== "on") return { error: "Marque a confirmação para suspender a oficina." };
+    reason = r.data;
   }
+  const { data, error } = await ctx.supabase.rpc("set_workshop_status", { p_ws: id, p_status: status, p_reason: reason });
+  if (error) return { error: dbErrorMessage(error.message) };
   revalidatePath("/admin/oficinas");
+  // A oficina sai da lista aberta: a mensagem vai na página, não no formulário que some.
+  redirect(`/admin/oficinas?${new URLSearchParams({ status: from, feito: typeof data === "number" ? status : "igual", ...(typeof data === "number" && status === "suspended" ? { avisados: String(data) } : {}) })}`);
 }
 
 // ---------- Catálogo de manutenção --------------------------------------------
@@ -309,7 +319,34 @@ export async function resolveBillingAlert(_: State, form: FormData): Promise<Sta
   return { ok: "Marcado como conferido." };
 }
 
-/** Concluir um pedido de exclusão apaga os dados pessoais e o acesso em uma transação no banco. O banco exige que quem pede seja administrador. */
+const LGPD_FOOTER = "Você recebe este e-mail porque fez um pedido de privacidade no EasyCARe.";
+
+/** Envia a resposta inteira quando há provedor de e-mail. Falha não desfaz a resposta, que já está gravada. */
+async function emailAnswer(to: string | undefined, subject: string, response: string, link?: string): Promise<boolean> {
+  if (!integrations.email || !to) return false;
+  try {
+    const r = await sendEmail(to, subject, response, link, LGPD_FOOTER);
+    if (r.status !== "sent") console.error("[easycare] resposta LGPD não enviada por e-mail:", r.error);
+    return r.status === "sent";
+  } catch (e) {
+    console.error("[easycare] resposta LGPD não enviada por e-mail:", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
+/** A exclusão tira o e-mail do banco. Quem atende confirma aqui que já respondeu à pessoa; o banco grava quem e quando. */
+export async function markRequesterContacted(_: State, form: FormData): Promise<State> {
+  const ctx = await requireStaff(["support", "admin"]);
+  const id = z.uuid().safeParse(form.get("id"));
+  if (!id.success) return { error: "Dados inválidos." };
+  const { error } = await ctx.supabase.from("data_subject_requests").update({ contacted_at: new Date().toISOString() })
+    .eq("id", id.data).eq("kind", "deletion").in("status", ["open", "in_progress"]).is("contacted_at", null);
+  if (error) return { error: dbErrorMessage(error.message) };
+  revalidatePath("/admin/moderacao");
+  return { ok: "Contato marcado como feito." };
+}
+
+/** Concluir um pedido de exclusão apaga os dados pessoais e o acesso em uma transação no banco. O banco exige administrador e o contato já feito. */
 async function deleteAccount(actor: string, r: { id: string; user: string; response: string }, confirmed: boolean): Promise<State> {
   if (!confirmed) return { error: "Marque a confirmação: concluir este pedido exclui a conta e não pode ser desfeito." };
   const admin = createAdminClient();
@@ -317,29 +354,32 @@ async function deleteAccount(actor: string, r: { id: string; user: string; respo
   const { error } = await admin.rpc("anonymize_user", { p_user: r.user, p_actor: actor, p_request: r.id, p_response: r.response });
   if (error) return { error: dbErrorMessage(error.message) };
   revalidatePath("/admin/moderacao");
-  const sent = person.user?.email ? await sendEmail(person.user.email, "Sua conta no EasyCARe foi excluída", r.response) : null;
-  return { ok: sent?.status === "sent" ? "Conta excluída e resposta enviada por e-mail ao titular." : "Conta excluída. A resposta não foi enviada por e-mail: avise o titular por outro canal." };
+  const sent = await emailAnswer(person.user?.email, "Sua conta no EasyCARe foi excluída", r.response);
+  return { ok: sent ? "Conta excluída e resposta enviada por e-mail ao titular." : "Conta excluída. O contato com o titular já estava registrado." };
 }
 
 export async function answerDataRequest(_: State, form: FormData): Promise<State> {
   const ctx = await requireStaff(["support", "admin"]);
-  const p = z.object({ id: z.uuid(), status: z.enum(["in_progress", "completed", "rejected"]), response: z.string().trim().max(4000) })
-    .safeParse({ id: form.get("id"), status: form.get("status"), response: form.get("response") ?? "" });
-  if (!p.success) return { error: "Dados inválidos." };
+  const p = z.object({ id: z.uuid(), status: z.enum(["in_progress", "completed", "rejected"]), response: z.string().trim().max(4000, "A resposta pode ter até 4.000 caracteres.") })
+    .safeParse({ id: form.get("id"), status: form.get("status"), response: plainText(form.get("response")) });
+  if (!p.success) return { error: p.error.issues.find((i) => i.path[0] === "response")?.message ?? "Dados inválidos." };
   if (p.data.status !== "in_progress" && p.data.response.length < 10) return { error: "Escreva a resposta enviada ao titular (mínimo 10 caracteres)." };
-  const { data: req } = await ctx.supabase.from("data_subject_requests").select("user_id, kind").eq("id", p.data.id).single();
+  const { data } = await ctx.supabase.from("data_subject_requests").select("user_id, kind").eq("id", p.data.id).single();
+  const req = data as { user_id: string; kind: string } | null;
   if (!req) return { error: "Pedido não encontrado. Recarregue a página." };
-  if ((req as { kind: string }).kind === "deletion" && p.data.status === "completed") {
-    return deleteAccount(ctx.user.id, { id: p.data.id, user: (req as { user_id: string }).user_id, response: p.data.response }, form.get("confirm") === "on");
+  if (req.kind === "deletion" && p.data.status === "completed") {
+    return deleteAccount(ctx.user.id, { id: p.data.id, user: req.user_id, response: p.data.response }, form.get("confirm") === "on");
   }
   const { error } = await ctx.supabase.from("data_subject_requests").update({ status: p.data.status, response: p.data.response || null }).eq("id", p.data.id);
   if (error) return { error: dbErrorMessage(error.message) };
-  if (p.data.status !== "in_progress") {
-    await notifyUsers([(req as { user_id: string }).user_id], {
-      kind: "system", title: p.data.status === "completed" ? "Sua solicitação de dados foi concluída" : "Sua solicitação de dados foi respondida",
-      body: p.data.response.slice(0, 300), link: "/app/configuracoes",
-    });
-  }
   revalidatePath("/admin/moderacao");
-  return { ok: "Solicitação atualizada." };
+  if (p.data.status === "in_progress") return { ok: "Solicitação atualizada." };
+  const link = "/app/configuracoes#solicitacoes";
+  await notifyUsers([req.user_id], {
+    kind: "system", title: p.data.status === "completed" ? "Sua solicitação de dados foi concluída" : "Sua solicitação de dados foi respondida",
+    body: "Leia a resposta completa em Configurações, na parte Privacidade e dados.", link,
+  });
+  const to = integrations.email ? (await createAdminClient().auth.admin.getUserById(req.user_id)).data.user?.email : undefined;
+  const sent = await emailAnswer(to, "Resposta ao seu pedido de privacidade no EasyCARe", p.data.response, link);
+  return { ok: `Solicitação respondida. O titular lê a resposta inteira em Configurações.${sent ? " Ela também foi enviada por e-mail." : integrations.email ? " O e-mail não foi enviado." : ""}` };
 }

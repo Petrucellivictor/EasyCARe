@@ -6,8 +6,10 @@ import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { markChatRead, sendChatMessage, shareQuote } from "@/app/app/chat/actions";
 import { chatDay, chatDayLabel, chatTime, mergeMessages, parseQuoteMeta, type ChatMessage, type ChatSide } from "@/lib/chat";
 import { formatBRL } from "@/lib/format";
+import { needOfMessage, sessionMessage } from "@/lib/session-ended";
 import { sendLargeFiles } from "@/lib/uploads-client";
 import { fileProblem, PHOTO_ACCEPT, workshopFileHref } from "@/lib/workshop-links";
+import { ErrorText } from "@/components/ui/form";
 import { shrinkImage } from "@/components/workshop/image-tools";
 
 type Connection = "connecting" | "live" | "polling";
@@ -101,7 +103,7 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
     const mark = () => {
       if (done || document.visibilityState !== "visible") return;
       done = true;
-      void markChatRead(conversationId, side);
+      void markChatRead(conversationId, side).catch(() => undefined); // sem sessão ou sem rede: marca na próxima vez
     };
     const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) mark(); }, { threshold: 0.2 });
     io.observe(el);
@@ -132,7 +134,7 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
     let res: Awaited<ReturnType<typeof sendChatMessage>>;
     const sent = await sendLargeFiles(fd, ([it]) => { if (it) setProgress((cur) => ({ ...cur, [msg.id]: Math.floor((it.sent / it.size) * 100) })); });
     if (!sent.form) res = { error: sent.items[0]?.error ?? sent.error ?? "Arquivo não enviado." };
-    else try { res = await sendChatMessage(sent.form); } catch { res = { error: "Sem conexão. Toque para tentar de novo." }; }
+    else try { res = await sendChatMessage(sent.form); } catch (e) { res = { error: sessionMessage(e) ?? "Sem conexão. Toque para tentar de novo." }; }
     if (res.message) {
       const sent = res.message;
       files.current.delete(msg.id);
@@ -194,7 +196,7 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
   async function sendQuote() {
     if (!quoteSoId) return;
     setSharing(true); setError(null);
-    const res = await shareQuote(quoteSoId).catch(() => ({ error: "Sem conexão. Tente de novo.", message: undefined }));
+    const res = await shareQuote(quoteSoId).catch((e: unknown) => ({ error: sessionMessage(e) ?? "Sem conexão. Tente de novo.", message: undefined }));
     setSharing(false);
     if (res.message) { const m = res.message; stick.current = true; setMessages((cur) => mergeMessages(cur, [m])); }
     else setError(res.error ?? "Não foi possível enviar o orçamento.");
@@ -243,7 +245,7 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
         <p className="border-t border-slate-200 px-4 py-4 text-center text-sm text-slate-500">Atendimento cancelado. As mensagens ficam guardadas, mas não é possível responder.</p>
       ) : (
         <form onSubmit={(e) => void submit(e)} className="border-t border-slate-200 bg-panel p-3">
-          {error && <p role="alert" className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900">{error}</p>}
+          {error && <p role="alert" className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-900"><ErrorText message={error} /></p>}
           {file && (
             <div className="mb-2 flex items-center gap-2 rounded-xl bg-brand-50 py-1 pr-1 pl-3 text-sm">
               {file.type.startsWith("image/") ? <Paperclip className="size-4 shrink-0" aria-hidden /> : <FileText className="size-4 shrink-0" aria-hidden />}
@@ -315,8 +317,9 @@ function Bubble({ m, progress, side, chained, userId, otherLabel, names, onRetry
         </div>
       </div>
       {m.local === "failed" && (
-        <button type="button" onClick={onRetry} className="mt-1 flex min-h-11 items-center gap-1.5 text-xs font-semibold text-status-overdue-ink"><AlertCircle className="size-4" aria-hidden /> {m.localError ?? "Não enviada."} Tentar de novo</button>
+        <button type="button" onClick={onRetry} className="mt-1 flex min-h-11 items-center gap-1.5 text-xs font-semibold text-status-overdue-ink"><AlertCircle className="size-4" aria-hidden /> {m.localError && !needOfMessage(m.localError) ? m.localError : "Não enviada."} Tentar de novo</button>
       )}
+      {m.local === "failed" && m.localError && needOfMessage(m.localError) && <p className="text-xs text-status-overdue-ink"><ErrorText message={m.localError} /></p>}
     </div>
   );
 }

@@ -2,6 +2,9 @@
 
 Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 
+## Rodada 4 (31/12/2026)
+✅ 4 acordos prontos: [abertura](../reunioes/2026-12-31-rodada-4-abertura.md) e [encerramento](../reunioes/2026-12-31-rodada-4-encerramento.md).
+
 ## Rodada 3 (31/12/2026)
 ✅ 5 acordos prontos: [abertura](../reunioes/2026-12-31-rodada-3-abertura.md) e [encerramento](../reunioes/2026-12-31-rodada-3-encerramento.md).
 
@@ -12,6 +15,8 @@ Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 ✅ 8 acordos prontos: [abertura](../reunioes/2026-12-31-abertura.md) e [encerramento](../reunioes/2026-12-31-encerramento.md).
 
 Para a próxima abertura:
+- ⬜ Formulários fora do `useKeepAction` perdem o texto quando a sessão termina
+- ⬜ Busca na lista de oficinas do administrador
 - ⬜ Reenvio do e-mail de confirmação (depende do e-mail próprio)
 - ⬜ Medir a página do veículo com uso real antes de dividir as consultas
 - ⬜ Preços na página inicial (quando for possível contratar)

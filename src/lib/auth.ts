@@ -1,17 +1,20 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { mustData } from "@/lib/db-result";
+import { safeNext } from "@/lib/redirects";
+import { AuthUnavailableError, isAuthOutage, loginHref, PATH_HEADER, SessionEndedError, type SessionNeed } from "@/lib/session-ended";
 import { createClient } from "@/lib/supabase/server";
 import type { OrgRole, Plan, PlatformRole } from "@/lib/types";
 
 export const ACTIVE_ORG_COOKIE = "ec_org";
 
 export const getSessionUser = cache(async () => {
-  const supabase = await createClient();
+  const supabase = await createClient({ keepCookies: true });
   const { data, error } = await supabase.auth.getUser();
+  if (isAuthOutage(error)) throw new AuthUnavailableError();
   if (error || !data.user) return null;
   return data.user;
 });
@@ -23,17 +26,28 @@ export const getSessionUser = cache(async () => {
 export const getSessionAuth = cache(async () => {
   const user = await getSessionUser();
   if (!user) return null;
-  const { data } = await (await createClient()).auth.getClaims();
+  const { data, error } = await (await createClient()).auth.getClaims();
+  if (isAuthOutage(error)) throw new AuthUnavailableError();
   const verified = data?.claims.aal === "aal2";
   const hasMfa = (user.factors ?? []).some((f) => f.status === "verified");
   return { user, verified, needsMfa: hasMfa && !verified };
 });
 
+/**
+ * Sem sessão completa: na navegação, leva para entrar e voltar à mesma página. Em server action chamada pela tela,
+ * redirecionar apagaria o que a pessoa escreveu: o erro vira mensagem no formulário (useKeepAction).
+ */
+async function denySession(need: SessionNeed): Promise<never> {
+  const h = await headers();
+  if (h.has("next-action")) throw new SessionEndedError(need);
+  redirect(loginHref(need, safeNext(h.get(PATH_HEADER))));
+}
+
 /** Exige sessão completa: sem login vai para /entrar; com autenticador ativo e só a senha, pede o código. */
 export async function requireUser() {
   const auth = await getSessionAuth();
-  if (!auth) redirect("/entrar");
-  if (auth.needsMfa) redirect("/entrar/mfa");
+  if (!auth) return denySession("login");
+  if (auth.needsMfa) return denySession("mfa");
   return auth.user;
 }
 

@@ -21,11 +21,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const [prefsResult, consentsResult, requestsResult] = await Promise.all([
     ctx.supabase.from("notification_preferences").select("*").eq("user_id", ctx.user.id).maybeSingle(),
     ctx.supabase.from("consents").select("kind, version, granted, created_at").eq("user_id", ctx.user.id).order("created_at", { ascending: false }),
-    ctx.supabase.from("data_subject_requests").select("kind, status, created_at").eq("user_id", ctx.user.id).order("created_at", { ascending: false }),
+    ctx.supabase.from("data_subject_requests").select("id, kind, status, response, created_at, resolved_at").eq("user_id", ctx.user.id).order("created_at", { ascending: false }),
   ]);
   const prefs = mustData(prefsResult, "preferências de aviso");
   const consents = mustData(consentsResult, "consentimentos");
-  const requests = mustData(requestsResult, "pedidos de privacidade");
+  const requests = (mustData(requestsResult, "pedidos de privacidade") ?? []) as { id: string; kind: string; status: string; response: string | null; created_at: string; resolved_at: string | null }[];
   const isStaff = (ctx.profile?.platform_role ?? "user") !== "user";
   return (
     <>
@@ -77,13 +77,27 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <h2 className="mb-1 font-bold">Privacidade e dados (LGPD)</h2>
           <p className="mb-4 text-sm text-slate-600">Seus documentos ficam em armazenamento privado e nunca são usados para treinar IA.</p>
           <a href="/api/me/export" className={buttonClass("secondary")}>Baixar meus dados (JSON)</a>
-          <div className="mt-5 border-t border-slate-200 pt-4">
+          <div id="solicitacoes" className="mt-5 scroll-mt-20 border-t border-slate-200 pt-4">
             <h3 className="mb-2 text-sm font-medium">Solicitações ao encarregado de dados</h3>
             <ActionForm action={requestDataSubject} submitLabel="Enviar solicitação" variant="secondary">
               <Field label="Tipo" htmlFor="kind"><Select id="kind" name="kind"><option value="access">Acesso aos dados</option><option value="correction">Correção</option><option value="portability">Portabilidade</option><option value="deletion">Exclusão da conta e dados</option></Select></Field>
               <Field label="Detalhes" htmlFor="details"><Textarea id="details" name="details" maxLength={2000} className="min-h-16" /></Field>
             </ActionForm>
-            {(requests ?? []).length > 0 && <ul className="mt-3 space-y-1 text-xs text-slate-600">{(requests ?? []).map((r: { kind: string; status: string; created_at: string }, i: number) => <li key={i}>{formatDate(r.created_at)} · {isKey(DSR_KIND_LABEL, r.kind) ? DSR_KIND_LABEL[r.kind] : "Solicitação"} · {isKey(DSR_STATUS_LABEL, r.status) ? DSR_STATUS_LABEL[r.status] : "Em análise"}</li>)}</ul>}
+            {requests.length > 0 && (
+              <ul className="mt-4 space-y-3 text-xs text-slate-600">
+                {requests.map((r) => (
+                  <li key={r.id}>
+                    <p>{formatDate(r.created_at)} · {isKey(DSR_KIND_LABEL, r.kind) ? DSR_KIND_LABEL[r.kind] : "Solicitação"} · {isKey(DSR_STATUS_LABEL, r.status) ? DSR_STATUS_LABEL[r.status] : "Em análise"}</p>
+                    {r.response && (r.status === "completed" || r.status === "rejected") && (
+                      <div className="mt-1.5 rounded-[12px] bg-slate-50 p-3 text-sm text-slate-700">
+                        <p className="font-semibold">Resposta{r.resolved_at && <> em <span className="num">{formatDate(r.resolved_at)}</span></>}</p>
+                        <p className="mt-1 break-words whitespace-pre-line">{r.response}</p>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div className="mt-5 border-t border-slate-200 pt-4">
             <h3 className="mb-2 text-sm font-medium">Consentimentos</h3>

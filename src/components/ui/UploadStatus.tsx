@@ -1,5 +1,6 @@
 "use client";
 import { CircleAlert, CircleCheck, RotateCcw, X } from "lucide-react";
+import { ErrorText } from "./form";
 import { buttonClass } from "./primitives";
 import type { UploadState } from "./useKeepAction";
 
@@ -24,7 +25,7 @@ export function UploadStatus({ upload: u }: { upload: UploadState }) {
           </div>
           <p className="mt-1.5 text-xs text-slate-600"><span className="num">{mb(sent)}</span> de <span className="num">{mb(total)} MB</span>. Mantenha esta página aberta.</p>
         </>
-      ) : <p role="alert">{u.error}</p>}
+      ) : <p role="alert"><ErrorText message={u.error ?? ""} /></p>}
       {u.items.length > 0 && (
         <ul className="mt-2 space-y-1">
           {u.items.map((i, k) => (

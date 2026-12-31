@@ -1,6 +1,7 @@
 "use client";
 import { requestUploads, type UploadTicket } from "@/lib/upload-actions";
 import { DIRECT_UPLOAD_FROM_BYTES, MAX_UPLOAD_TOTAL_BYTES, UPLOAD_REF_FIELD } from "@/lib/upload-limits";
+import { sessionMessage } from "@/lib/session-ended";
 import { fileProblem } from "@/lib/workshop-links";
 
 export interface UploadItem { name: string; size: number; sent: number; error?: string }
@@ -61,8 +62,8 @@ export async function sendLargeFiles(form: FormData, onProgress: (items: UploadI
     const r = await requestUploads(files.map(([, f]) => ({ mime: f.type, size: f.size, previous: known.get(f) })));
     if (!r.tickets) return { items: [], error: r.error };
     tickets = r.tickets;
-  } catch {
-    return { items: [], error: "Sem conexão para enviar os arquivos. O que você preencheu continua aqui." };
+  } catch (e) {
+    return { items: [], error: sessionMessage(e) ?? "Sem conexão para enviar os arquivos. O que você preencheu continua aqui." };
   }
   files.forEach(([, f], i) => known.set(f, tickets[i].id));
 

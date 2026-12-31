@@ -1,10 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getContext } from "@/lib/auth";
 import { dbErrorMessage } from "@/lib/validation";
 import { numberErrors, parseWhole } from "@/lib/form-numbers";
-import { signOut } from "@/app/(auth)/actions";
 
 type State = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
 
@@ -53,15 +53,19 @@ export async function requestDataSubject(_: State, form: FormData): Promise<Stat
   const { error } = await ctx.supabase.from("data_subject_requests").insert({ user_id: ctx.user.id, kind: kind.data, details: details.data || null });
   if (error) return { error: error.message.includes("DSR_") ? dbErrorMessage(error.message) : "Não foi possível registrar a solicitação." };
   revalidatePath("/app/configuracoes");
-  return { ok: "Solicitação registrada. Responderemos pelo seu e-mail no prazo legal." };
+  return { ok: "Solicitação registrada. A resposta aparece aqui em Configurações, no prazo legal." };
 }
 
 export async function signOutOthers(): Promise<State> {
-  await signOut("others");
+  const { supabase } = await getContext();
+  const { error } = await supabase.auth.signOut({ scope: "others" });
+  if (error) return { error: "Não foi possível encerrar as demais sessões. Tente de novo." };
   return { ok: "As demais sessões foram encerradas." };
 }
 
 export async function signOutEverywhere(): Promise<State> {
-  await signOut("global");
-  return undefined;
+  const { supabase } = await getContext();
+  const { error } = await supabase.auth.signOut({ scope: "global" });
+  if (error) return { error: "Não foi possível sair de todos os dispositivos. Tente de novo." };
+  redirect("/entrar");
 }

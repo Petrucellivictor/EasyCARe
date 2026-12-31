@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { addMember, admin, clientFor, createUser, createVehicle, day, login, must } from "./support/db";
+import { expectNoOverflow } from "./support/page";
 import { createWorkshop } from "./support/workshop";
 
 async function company(owner: Awaited<ReturnType<typeof createUser>>, name: string, plan: "family" | "fleet" | "fleet_pro" = "family") {
@@ -111,11 +112,23 @@ test("concluir o pedido de exclusão apaga os dados pessoais e o acesso", async 
   const req = await must((await clientFor(person)).from("data_subject_requests").insert({ user_id: person.id, kind: "deletion", details: "Quero sair" }).select("id").single<{ id: string }>());
   const { page, context } = await login(browser, boss);
   await page.goto("/admin/moderacao?aba=lgpd");
-  const form = page.locator("form").filter({ has: page.locator(`input[value="${req.id}"]`) });
+  const form = page.locator("form").filter({ has: page.locator(`input[value="${req.id}"]`) }).filter({ has: page.locator("select") });
   await form.locator("select[name=status]").selectOption("completed");
   await form.locator("textarea").fill("Seus dados pessoais foram excluídos.");
   await form.getByRole("button", { name: "Salvar" }).click();
   await expect(form.getByText(/Marque a confirmação/)).toBeVisible();
+  await form.locator("select[name=status]").selectOption("completed");
+  await form.locator("textarea").fill("Seus dados pessoais foram excluídos.");
+  await form.getByRole("checkbox").check();
+  await form.getByRole("button", { name: "Salvar" }).click();
+  // Sem o contato marcado, o banco recusa; o e-mail está à vista e o aviso continua depois de recarregar.
+  await expect(form.getByText(/marque o contato como feito antes/)).toBeVisible();
+  expect(await must(admin().from("profiles").select("full_name").eq("id", person.id).single())).toEqual({ full_name: "Titular Saindo" });
+  await page.reload();
+  const card = page.locator("div").filter({ has: form }).filter({ hasText: "Falta falar com o titular" }).last();
+  await expect(card.getByRole("link", { name: person.email })).toHaveAttribute("href", `mailto:${person.email}`);
+  await card.getByRole("button", { name: "Marcar contato como feito" }).click();
+  await expect(page.getByText(new RegExp(`Contato com ${person.email} feito em`))).toBeVisible();
   await form.locator("select[name=status]").selectOption("completed");
   await form.locator("textarea").fill("Seus dados pessoais foram excluídos.");
   await form.getByRole("checkbox").check();
@@ -125,6 +138,28 @@ test("concluir o pedido de exclusão apaga os dados pessoais e o acesso", async 
   expect(await must(admin().from("vehicles").select("plate").eq("id", vehicle).single())).toEqual({ plate: null });
   await expect(clientFor(person)).rejects.toThrow();
   await context.close();
+});
+
+test("titular lê a resposta inteira do pedido de dados em Configurações", async ({ browser }) => {
+  const [person, boss, other] = await Promise.all([createUser("lgpd-le"), createUser("lgpd-responde", { staff: "support" }), createUser("lgpd-outro")]);
+  const req = await must((await clientFor(person)).from("data_subject_requests").insert({ user_id: person.id, kind: "access" }).select("id").single<{ id: string }>());
+  const answer = `Início da resposta.\n${"Dados guardados na sua conta. ".repeat(130)}\nFim da resposta.`;
+  const a = await login(browser, boss);
+  await a.page.goto("/admin/moderacao?aba=lgpd");
+  const form = a.page.locator("form").filter({ has: a.page.locator(`input[value="${req.id}"]`) });
+  await form.locator("select[name=status]").selectOption("completed");
+  await form.locator("textarea").fill(answer);
+  await form.getByRole("button", { name: "Salvar" }).click();
+  await expect(form).toHaveCount(0);
+  const { page, context } = await login(browser, person, { viewport: { width: 390, height: 844 } });
+  await page.goto("/app/notificacoes");
+  await expect(page.getByText(/Leia a resposta completa em Configurações/)).toBeVisible();
+  await page.goto("/app/configuracoes#solicitacoes");
+  await expect(page.locator("#solicitacoes")).toContainText("Início da resposta.");
+  await expect(page.locator("#solicitacoes")).toContainText("Fim da resposta.");
+  await expectNoOverflow(page);
+  expect((await (await clientFor(other)).from("data_subject_requests").select("id").eq("id", req.id)).data).toEqual([]);
+  await a.context.close(); await context.close();
 });
 
 test("exclusão funciona para conta com dados completos, e a sessão antiga não escreve mais", async ({ browser }) => {
@@ -166,7 +201,9 @@ test("exclusão funciona para conta com dados completos, e a sessão antiga não
 
   const { page, context } = await login(browser, boss);
   await page.goto("/admin/moderacao?aba=lgpd");
-  const form = page.locator("form").filter({ has: page.locator(`input[value="${req.id}"]`) });
+  const form = page.locator("form").filter({ has: page.locator(`input[value="${req.id}"]`) }).filter({ has: page.locator("select") });
+  await page.locator("form").filter({ has: page.locator(`input[value="${req.id}"]`) }).getByRole("button", { name: "Marcar contato como feito" }).click();
+  await expect(page.getByText(new RegExp(`Contato com ${person.email} feito em`))).toBeVisible();
   await form.locator("select[name=status]").selectOption("completed");
   await form.locator("textarea").fill("Seus dados pessoais foram excluídos.");
   await form.getByRole("checkbox").check();

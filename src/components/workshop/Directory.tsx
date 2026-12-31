@@ -1,4 +1,5 @@
 "use client";
+import { sessionMessage } from "@/lib/session-ended";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent } from "react";
@@ -41,7 +42,7 @@ export function Directory({ filters, initial, now }: { filters: WorkshopFilters;
   useEffect(() => {
     if (!pos) return;
     let alive = true;
-    void searchNearby(filters, pos.lat, pos.lng).catch(() => ({ error: "Sem conexão. Tente de novo.", list: undefined })).then((r) => {
+    void searchNearby(filters, pos.lat, pos.lng).catch((e: unknown) => ({ error: sessionMessage(e) ?? "Sem conexão. Tente de novo.", list: undefined })).then((r) => {
       if (!alive) return;
       setGeo({ error: r.error });
       if (r.list) setNear({ key: active, list: r.list });

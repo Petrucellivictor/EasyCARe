@@ -7,16 +7,16 @@ import { isPushEndpoint } from "./push-hosts";
 export type ChannelResult = { status: "sent" | "failed" | "skipped"; error?: string; providerId?: string; gone?: boolean };
 
 /** E-mail transacional via Resend. Sem RESEND_API_KEY/EMAIL_FROM → "skipped". */
-export async function sendEmail(to: string, subject: string, text: string, link?: string): Promise<ChannelResult> {
+export async function sendEmail(to: string, subject: string, text: string, link?: string, footer = "Você recebe este e-mail porque ativou alertas por e-mail. Ajuste em Configurações › Notificações."): Promise<ChannelResult> {
   if (!integrations.email) return { status: "skipped", error: "E-mail não configurado (RESEND_API_KEY, EMAIL_FROM)" };
   const resend = new Resend(serverEnv.resendApiKey);
   const url = link ? new URL(link, env.appUrl).toString() : env.appUrl;
   const html = `<div style="font-family:Segoe UI,Roboto,Arial,sans-serif;max-width:560px;margin:auto;color:#0f172a">
   <p style="font-size:13px;color:#0e1a2b;font-weight:700;letter-spacing:.04em">EASYCARE · MANUTENÇÃO PREVENTIVA</p>
   <h1 style="font-size:20px">${escapeHtml(subject)}</h1>
-  <p style="font-size:15px;line-height:1.5">${escapeHtml(text)}</p>
+  <p style="font-size:15px;line-height:1.5;white-space:pre-line">${escapeHtml(text)}</p>
   <p><a href="${url}" style="background:#0e1a2b;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none">Abrir no EasyCARe</a></p>
-  <p style="font-size:12px;color:#64748b">Você recebe este e-mail porque ativou alertas por e-mail. Ajuste em Configurações › Notificações.</p></div>`;
+  <p style="font-size:12px;color:#64748b">${escapeHtml(footer)}</p></div>`;
   const { data, error } = await resend.emails.send({ from: serverEnv.emailFrom!, to, subject, text: `${text}\n\n${url}`, html });
   if (error) return { status: "failed", error: error.message };
   return { status: "sent", providerId: data?.id };
