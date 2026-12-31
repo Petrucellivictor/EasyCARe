@@ -188,14 +188,13 @@ test("sessão revogada ao navegar volta à mesma página, sem sair do site", asy
 });
 
 test("formulário simples sem sessão: a tela diz a verdade e leva de volta", async ({ browser }) => {
-  const [owner, member] = await Promise.all([createUser("sessao-conta", { plan: "family" }), createUser("sessao-membro")]);
-  await addMember(owner.orgId, member, "viewer");
+  const owner = await createUser("sessao-conta", { plan: "family" });
+  await must(admin().from("organization_invitations").insert({ org_id: owner.orgId, email: "convidado@example.com", role: "viewer", token_hash: `e2e-${owner.id}`.padEnd(64, "0"), invited_by: owner.id }).select("id"));
   const { page, context } = await login(browser, owner);
   await page.goto("/app/conta");
   await hydrated(page);
   await context.clearCookies();
-  await page.locator(`#role-${member.id}`).selectOption("driver");
-  await page.locator("form").filter({ has: page.locator(`#role-${member.id}`) }).getByRole("button", { name: "Salvar" }).click();
+  await page.getByRole("button", { name: "Cancelar convite" }).click();
   await expect(page.getByText("O que você acabou de enviar não foi gravado.")).toBeVisible();
   await expect(page.getByText("continuam salvos")).toHaveCount(0);
   await page.getByRole("link", { name: "Entrar de novo" }).click();
