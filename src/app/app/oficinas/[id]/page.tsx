@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BadgeCheck, MapPin, Navigation, Phone, Star } from "lucide-react";
 import { canManage, getContext } from "@/lib/auth";
 import { Card, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { fetchAll } from "@/lib/paginate";
 import { AppointmentForm, type FormService } from "@/components/workshop/AppointmentForm";
 import { VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import { formatBRL, formatDate, formatPlate, todayIso, vehicleLabel } from "@/lib/format";
@@ -15,6 +16,8 @@ import { routeLinks } from "@/lib/workshop-map";
 
 export const metadata: Metadata = { title: "Oficina" };
 
+interface Review { id: string; rating: number; comment: string | null; created_at: string }
+
 export default async function WorkshopPublicPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -22,14 +25,14 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
   const { data } = await ctx.supabase.from("workshops").select("*").eq("id", id).eq("status", "approved").maybeSingle();
   const w = data as Workshop | null;
   if (!w) notFound();
-  const [{ data: services }, { data: reviews }, { data: vehicles }, { data: catalog }, { data: gallery }] = await Promise.all([
+  const [{ data: services }, rv, { data: vehicles }, { data: catalog }, { data: gallery }] = await Promise.all([
     ctx.supabase.from("workshop_services").select("id, name, description, price_from_cents, duration_minutes").eq("workshop_id", id).eq("is_active", true).order("name"),
-    ctx.supabase.from("reviews").select("id, rating, comment, created_at").eq("workshop_id", id).eq("is_hidden", false).order("created_at", { ascending: false }).limit(1000),
+    fetchAll<Review>((from, to) => ctx.supabase.from("reviews").select("id, rating, comment, created_at", { count: "exact" })
+      .eq("workshop_id", id).eq("is_hidden", false).order("created_at", { ascending: false }).order("id").range(from, to)),
     ctx.supabase.from("vehicles").select("id, make_name, model_name, model_year, plate, vehicle_type").eq("org_id", ctx.org.id).is("archived_at", null).order("make_name"),
     ctx.supabase.from("maintenance_catalog").select("id, name").eq("is_active", true).order("sort_order"),
     ctx.supabase.from("workshop_photos").select("path").eq("workshop_id", id).order("created_at"),
   ]);
-  const rv = (reviews ?? []) as { id: string; rating: number; comment: string | null; created_at: string }[];
   const avg = rv.length ? rv.reduce((n, x) => n + x.rating, 0) / rv.length : null;
   const vList = (vehicles ?? []) as Pick<Vehicle, "id" | "make_name" | "model_name" | "model_year" | "plate" | "vehicle_type">[];
   const compatible = vList.filter((v) => w.vehicle_types.length === 0 || w.vehicle_types.includes(v.vehicle_type));

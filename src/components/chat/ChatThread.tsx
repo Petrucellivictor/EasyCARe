@@ -4,32 +4,39 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { AlertCircle, ArrowDown, Check, CheckCheck, Clock, FileText, Loader2, Paperclip, ReceiptText, SendHorizontal, X } from "lucide-react";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { markChatRead, sendChatMessage, shareQuote } from "@/app/app/chat/actions";
+import { draftKey, forgetDrafts, readDraft, writeDraft } from "@/lib/chat-draft";
 import { chatDay, chatDayLabel, chatTime, mergeMessages, parseQuoteMeta, type ChatMessage, type ChatSide } from "@/lib/chat";
 import { formatBRL } from "@/lib/format";
-import { needOfMessage, sessionMessage } from "@/lib/session-ended";
+import { needOfMessage, sessionMessage, sessionNeed } from "@/lib/session-ended";
 import { sendLargeFiles } from "@/lib/uploads-client";
 import { fileProblem, PHOTO_ACCEPT, workshopFileHref } from "@/lib/workshop-links";
 import { ErrorText } from "@/components/ui/form";
 import { shrinkImage } from "@/components/workshop/image-tools";
 
-type Connection = "connecting" | "live" | "polling";
+type Connection = "connecting" | "live" | "polling" | "offline";
 const POLL_MS = 6000;
 const CONNECTION: Record<Connection, { label: string; dot: string }> = {
   connecting: { label: "Conectando", dot: "bg-slate-400" },
   live: { label: "Ao vivo", dot: "bg-status-ok" },
   polling: { label: "Sem conexão ao vivo. Atualizando a cada 6 s", dot: "bg-status-soon" },
+  offline: { label: "Sem internet. O que você escreveu continua aqui", dot: "bg-status-overdue" },
 };
 
 /**
  * Conversa em tempo real. O Supabase Realtime entrega as mudanças já filtradas
  * pelo RLS; se o canal cair, a tela passa a consultar em intervalos e avisa.
+ * O canal pode levar segundos para notar a queda, então "Ao vivo" também depende da última consulta ter chegado.
  */
 export function ChatThread({ conversationId, side, userId, otherLabel, initial, names, closed, quoteSoId, className = "" }: {
   conversationId: string; side: ChatSide; userId: string; otherLabel: string; initial: ChatMessage[]; names: Record<string, string>;
   closed?: boolean; quoteSoId?: string | null; className?: string;
 }) {
   const [messages, setMessages] = useState(initial);
-  const [conn, setConn] = useState<Connection>("connecting");
+  const [channelState, setConn] = useState<Exclude<Connection, "offline">>("connecting");
+  const [online, setOnline] = useState(true);
+  const conn: Connection = online ? channelState : "offline";
+  /** Sessão encerrada, ou outra pessoa entrou por outra aba: o texto fica na tela, mas não é guardado no navegador. */
+  const [ended, setEnded] = useState(false);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,14 +50,25 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
   const picker = useRef<HTMLInputElement>(null);
   const stick = useRef(true);
 
+  /** Só a notícia mais nova sobre a rede vale: uma resposta pedida antes da queda não pode dizer que há internet. */
+  const news = useRef(0);
   const pull = useCallback(async () => {
+    const mine = ++news.current;
+    const tell = (on: boolean) => { if (mine === news.current) setOnline(on); };
+    if (!navigator.onLine) { tell(false); return; }
+    let res: Response;
     try {
-      const res = await fetch(`/app/chat/mensagens?c=${conversationId}`, { cache: "no-store" });
-      if (!res.ok) return;
-      const { messages: fresh } = (await res.json()) as { messages: ChatMessage[] };
-      setMessages((cur) => mergeMessages(cur, fresh));
-    } catch { /* sem rede: tenta de novo no próximo ciclo */ }
-  }, [conversationId]);
+      res = await fetch(`/app/chat/mensagens?c=${conversationId}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    } catch { tell(false); return; } // tenta de novo no próximo ciclo
+    tell(true);
+    if (res.redirected || res.status === 401 || res.status === 403) { setEnded(true); return; } // o envio mostra a mensagem
+    if (!res.ok) return;
+    try {
+      const { user, messages: fresh } = (await res.json()) as { user: string; messages: ChatMessage[] };
+      setEnded(user !== userId);
+      if (user === userId) setMessages((cur) => mergeMessages(cur, fresh));
+    } catch { /* resposta cortada: o próximo ciclo busca de novo */ }
+  }, [conversationId, userId]);
 
   // Canal em tempo real
   useEffect(() => {
@@ -73,7 +91,9 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
       if (!alive) return;
       await supabase.realtime.setAuth(data.session?.access_token ?? null);
       channel.subscribe((status) => {
-        if (alive && status !== "SUBSCRIBED") setConn("polling");
+        if (!alive || status === "SUBSCRIBED") return;
+        setConn("polling");
+        void pull(); // foi só o canal ou acabou a internet?
       });
     });
     const slow = setTimeout(() => setConn((c) => (c === "connecting" ? "polling" : c)), 8000);
@@ -89,14 +109,38 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
   useEffect(() => {
     const back = () => { if (document.visibilityState === "visible") void pull(); };
     document.addEventListener("visibilitychange", back);
+    const lost = () => { news.current++; setOnline(false); };
     window.addEventListener("online", back);
-    return () => { document.removeEventListener("visibilitychange", back); window.removeEventListener("online", back); };
+    window.addEventListener("offline", lost);
+    return () => { document.removeEventListener("visibilitychange", back); window.removeEventListener("online", back); window.removeEventListener("offline", lost); };
   }, [pull]);
+
+  // Rascunho: volta depois de recarregar ou de abrir outra tela.
+  const draft = draftKey(userId, conversationId);
+  const restored = useRef(false);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const saved = readDraft(draft);
+      restored.current = true;
+      if (!saved) return;
+      setText((cur) => cur || saved.text);
+      const failed = saved.unsent.map((m): ChatMessage => ({
+        ...m, sender_id: userId, sender_side: side, kind: "text", attachment_path: null, attachment_name: null, attachment_mime: null, meta: {}, read_at: null, local: "failed",
+      }));
+      setMessages((cur) => mergeMessages(cur, failed));
+    });
+    return () => clearTimeout(t);
+  }, [draft, side, userId]);
+  useEffect(() => {
+    if (ended) { forgetDrafts(); return; }
+    if (!restored.current) return;
+    writeDraft(draft, { text, unsent: messages.flatMap((m) => (m.local && m.kind === "text" && m.body ? [{ id: m.id, body: m.body, created_at: m.created_at }] : [])) });
+  }, [draft, text, messages, ended]);
 
   // Leitura: só quando a conversa está de fato na tela.
   const unread = messages.some((m) => !m.read_at && m.sender_side !== side && m.sender_side !== "system");
   useEffect(() => {
-    if (!unread) return;
+    if (!unread || !online) return;
     const el = list.current;
     if (!el) return;
     let done = false;
@@ -110,7 +154,7 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
     const vis = () => { io.unobserve(el); io.observe(el); };
     document.addEventListener("visibilitychange", vis);
     return () => { io.disconnect(); document.removeEventListener("visibilitychange", vis); };
-  }, [unread, conversationId, side, messages.length]);
+  }, [unread, online, conversationId, side, messages.length]);
 
   // Rolagem: acompanha o fim, a não ser que a pessoa esteja lendo mensagens antigas.
   const lastId = messages.at(-1)?.id;
@@ -134,9 +178,10 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
     let res: Awaited<ReturnType<typeof sendChatMessage>>;
     const sent = await sendLargeFiles(fd, ([it]) => { if (it) setProgress((cur) => ({ ...cur, [msg.id]: Math.floor((it.sent / it.size) * 100) })); });
     if (!sent.form) res = { error: sent.items[0]?.error ?? sent.error ?? "Arquivo não enviado." };
-    else try { res = await sendChatMessage(sent.form); } catch (e) { res = { error: sessionMessage(e) ?? "Sem conexão. Toque para tentar de novo." }; }
+    else try { res = await sendChatMessage(sent.form); } catch (e) { if (sessionNeed(e)) setEnded(true); res = { error: sessionMessage(e) ?? "Sem conexão." }; void pull(); }
     if (res.message) {
       const sent = res.message;
+      setEnded(sent.sender_id !== userId);
       files.current.delete(msg.id);
       setMessages((cur) => mergeMessages(cur.filter((m) => m.id !== msg.id || !m.local), [sent]));
     } else {
@@ -253,21 +298,22 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
               <button type="button" aria-label="Remover anexo" onClick={() => { setFile(null); if (picker.current) picker.current.value = ""; }} className="grid size-11 place-items-center rounded-xl hover:bg-slate-100"><X className="size-4" /></button>
             </div>
           )}
-          <div className="flex items-end gap-1.5">
+          {/* Com letra grande, o campo ocupa a linha inteira e os botões vão para baixo dele. */}
+          <div className="@container"><div className="flex items-end gap-1.5 @max-[15rem]:flex-wrap">
             <input ref={picker} id={`anexo-${conversationId}`} type="file" accept={`${PHOTO_ACCEPT},application/pdf`} onChange={onPick} className="peer sr-only" />
-            <label htmlFor={`anexo-${conversationId}`} title="Anexar foto ou PDF" className="grid size-12 shrink-0 cursor-pointer place-items-center rounded-[14px] text-slate-600 hover:bg-slate-100 peer-focus-visible:outline-2 peer-focus-visible:outline-brand-500">
+            <label htmlFor={`anexo-${conversationId}`} title="Anexar foto ou PDF" className="grid size-12 shrink-0 @max-[15rem]:min-w-0 @max-[15rem]:flex-1 cursor-pointer place-items-center rounded-[14px] text-slate-600 hover:bg-slate-100 peer-focus-visible:outline-2 peer-focus-visible:outline-brand-500">
               <Paperclip className="size-5" aria-hidden /><span className="sr-only">Anexar foto ou PDF</span>
             </label>
             {quoteSoId && (
-              <button type="button" onClick={() => void sendQuote()} disabled={sharing} title="Enviar orçamento da OS" aria-label="Enviar orçamento da OS na conversa" className="grid size-12 shrink-0 place-items-center rounded-[14px] text-slate-600 hover:bg-slate-100 disabled:opacity-50">
+              <button type="button" onClick={() => void sendQuote()} disabled={sharing} title="Enviar orçamento da OS" aria-label="Enviar orçamento da OS na conversa" className="grid size-12 shrink-0 @max-[15rem]:min-w-0 @max-[15rem]:flex-1 place-items-center rounded-[14px] text-slate-600 hover:bg-slate-100 disabled:opacity-50">
                 {sharing ? <Loader2 className="size-5 animate-spin" /> : <ReceiptText className="size-5" />}
               </button>
             )}
             <label htmlFor={`texto-${conversationId}`} className="sr-only">Mensagem</label>
             <textarea ref={input} id={`texto-${conversationId}`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} rows={1} maxLength={5000} placeholder="Escreva uma mensagem"
-              className="field-sizing-content max-h-36 min-h-12 flex-1 resize-none rounded-[14px] bg-slate-50 px-3.5 py-3 text-base text-ink ring-1 ring-slate-200 ring-inset placeholder:text-slate-500 focus:ring-2 focus:ring-brand-500 focus:outline-none sm:text-sm" />
-            <button type="submit" disabled={!text.trim() && !file} aria-label="Enviar" className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-accent-500 text-brand-950 transition active:scale-95 disabled:bg-slate-100 disabled:text-slate-400"><SendHorizontal className="size-5" /></button>
-          </div>
+              className="field-sizing-content max-h-36 min-h-12 min-w-0 flex-1 @max-[15rem]:order-first @max-[15rem]:max-h-60 @max-[15rem]:basis-full resize-none rounded-[14px] bg-slate-50 px-3.5 py-3 text-base text-ink ring-1 ring-slate-200 ring-inset placeholder:text-slate-500 focus:ring-2 focus:ring-brand-500 focus:outline-none sm:text-sm" />
+            <button type="submit" disabled={!text.trim() && !file} aria-label="Enviar" className="grid size-12 shrink-0 @max-[15rem]:min-w-0 @max-[15rem]:flex-1 place-items-center rounded-[14px] bg-accent-500 text-brand-950 transition active:scale-95 disabled:bg-slate-100 disabled:text-slate-400"><SendHorizontal className="size-5" /></button>
+          </div></div>
         </form>
       )}
     </div>
@@ -300,12 +346,13 @@ function Bubble({ m, progress, side, chained, userId, otherLabel, names, onRetry
           </a>
         )}
         {quote && (
-          <div className="min-w-60 p-3.5">
-            <div className={`flex items-center gap-1.5 text-xs font-semibold ${soft}`}><ReceiptText className="size-4" aria-hidden /> Orçamento da OS <span className="num">{quote.number}</span></div>
-            <div className="num mt-1.5 text-2xl leading-none font-semibold">{formatBRL(quote.total_cents)}</div>
+          <div className="w-60 max-w-full p-3.5">
+            <div className={`flex items-center gap-1.5 text-xs font-semibold ${soft}`}><ReceiptText className="size-4 shrink-0" aria-hidden /><span className="min-w-0">Orçamento da OS <span className="num">{quote.number}</span></span></div>
+            {/* Espaço comum depois do "R$": com letra grande, o valor desce inteiro para a outra linha. */}
+            <div className="@container mt-1.5"><div className="num text-[length:min(1.5rem,16cqw)] leading-none font-semibold wrap-anywhere">{formatBRL(quote.total_cents).replace(/\s/g, " ")}</div></div>
             <p className={`mt-1.5 text-xs ${soft}`}>{quote.items} {quote.items === 1 ? "item" : "itens"}{quote.pending > 0 && `, ${quote.pending} para aprovar`}, no momento do envio.</p>
             <Link href={side === "workshop" ? `/app/oficina/os/${quote.service_order_id}` : `/app/agendamentos/os/${quote.service_order_id}`}
-              className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-accent-500 px-4 font-bold text-brand-950 hover:brightness-105">{side === "workshop" ? "Abrir a OS" : "Ver orçamento"}</Link>
+              className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-accent-500 px-4 py-2 text-center font-bold text-brand-950 hover:brightness-105">{side === "workshop" ? "Abrir a OS" : "Ver orçamento"}</Link>
           </div>
         )}
         {m.body && m.kind !== "quote" && <p className="px-3.5 pt-2 break-words whitespace-pre-wrap">{m.body}</p>}

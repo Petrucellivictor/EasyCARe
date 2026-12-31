@@ -5,6 +5,8 @@ import { requireWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, Stat, buttonClass } from "@/components/ui/primitives";
 import { APPOINTMENT_STATUS_LABEL, SO_STATUS_LABEL, WORKSHOP_STATUS_LABEL } from "@/lib/labels";
 import { formatBRL, formatDateTime, formatPlate, plural, todayIso, vehicleLabel } from "@/lib/format";
+import { vehicleName } from "@/lib/vehicle-name";
+import { VehicleName } from "@/components/vehicle/VehicleName";
 import type { AppointmentStatus, ServiceOrderStatus } from "@/lib/types";
 import { switchWorkshop } from "./actions";
 
@@ -127,7 +129,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
               {soList.slice(0, 8).map((s) => (
                 <li key={s.id}>
                   <Link href={`/app/oficina/os/${s.id}`} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:bg-slate-50">
-                    <span className="min-w-0 truncate"><span className="num font-semibold">#{s.number}</span> · {s.vehicles ? vehicleLabel(s.vehicles) : "Veículo"}</span>
+                    <span className="min-w-0 truncate"><span className="num font-semibold">#{s.number}</span> · {s.vehicles ? <VehicleName name={vehicleName(s.vehicles)} /> : "Veículo"}</span>
                     <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs">{SO_STATUS_LABEL[s.status]}</span>
                   </Link>
                 </li>

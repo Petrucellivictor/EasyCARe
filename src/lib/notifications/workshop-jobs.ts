@@ -1,9 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { mustData } from "@/lib/db-result";
+import { fetchAll } from "@/lib/paginate";
 import { errorText } from "@/lib/job-runs";
 import type { WorkshopStatus } from "@/lib/types";
 import { isSuspended } from "@/lib/workshop-status";
+import { alreadySent } from "./dedupe";
 import { deliver } from "./dispatch";
 import { addDays, diffDays } from "@/lib/maintenance/dates";
 import { todayIso, vehicleLabel } from "@/lib/format";
@@ -22,22 +24,22 @@ async function send(admin: SupabaseClient, out: Summary, userId: string, n: {
     user_id: userId, kind: n.kind, title: n.title, body: n.body, link: n.link, dedupe_key: n.dedupe, org_id: n.orgId ?? null, vehicle_id: n.vehicleId ?? null, data: n.data ?? {},
   }).select("id").single();
   if (error) {
-    if (error.code === "23505") return; // já avisado
+    if (alreadySent(error)) return; // já avisado
     throw error;
   }
   out.notifications++;
   await deliver(admin, data.id as string, userId, (prefs as Parameters<typeof deliver>[3] | null) ?? undefined, { title: n.title, body: n.body }, n.link, out);
 }
 
+interface Reminder { id: string; org_id: string; vehicle_id: string; workshop_id: string; requested_by: string; confirmed_start: string; workshops: { name: string; status: WorkshopStatus } | null; vehicles: V }
+
 /** Véspera: lembra quem pediu o horário e manda à oficina a lista do dia seguinte (horário de Brasília). */
 export async function runAppointmentRemindersJob(admin: SupabaseClient, today: string = todayIso()): Promise<Summary> {
   const out = empty();
   const day = addDays(today, 1);
-  const { data, error } = await admin.from("appointments")
-    .select("id, org_id, vehicle_id, workshop_id, requested_by, confirmed_start, workshops(name, status), vehicles(make_name, model_name, model_year)")
-    .eq("status", "confirmed").gte("confirmed_start", `${day}T00:00:00-03:00`).lt("confirmed_start", `${addDays(day, 1)}T00:00:00-03:00`).order("confirmed_start").limit(5000);
-  if (error) throw error;
-  const rows = (data ?? []) as unknown as { id: string; org_id: string; vehicle_id: string; workshop_id: string; requested_by: string; confirmed_start: string; workshops: { name: string; status: WorkshopStatus } | null; vehicles: V }[];
+  const rows = await fetchAll<Reminder>((from, to) => admin.from("appointments")
+    .select("id, org_id, vehicle_id, workshop_id, requested_by, confirmed_start, workshops(name, status), vehicles(make_name, model_name, model_year)", { count: "exact" })
+    .eq("status", "confirmed").gte("confirmed_start", `${day}T00:00:00-03:00`).lt("confirmed_start", `${addDays(day, 1)}T00:00:00-03:00`).order("confirmed_start").order("id").range(from, to).returns<Reminder[]>());
   const byShop = new Map<string, typeof rows>();
   for (const a of rows) {
     out.checked++;

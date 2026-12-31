@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from "@playwright/test";
 import { required } from "./env";
+import { sql } from "./local-db";
 import { totp } from "./totp";
 
 export const PASSWORD = "Teste-e2e-2026";
@@ -103,8 +103,7 @@ export async function login(browser: Browser, user: Pick<TestUser, "email">, opt
 /** Faz as sessões da pessoa parecerem abertas há dois dias (não há API para isso). */
 export function ageSessions(userId: string) {
   if (!/^[0-9a-f-]{36}$/.test(userId)) throw new Error("Usuário inválido.");
-  execFileSync("psql", [process.env.E2E_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres", "-v", "ON_ERROR_STOP=1", "-qc",
-    `update auth.sessions set created_at = created_at - interval '2 days' where user_id = '${userId}'`]);
+  sql(`update auth.sessions set created_at = created_at - interval '2 days' where user_id = '${userId}'`);
 }
 
 export interface VehicleSeed { vehicle_type?: string; make_name?: string; model_name?: string; plate?: string | null; current_km?: number; weekly_km_avg?: number | null; manufacture_year?: number; model_year?: number }

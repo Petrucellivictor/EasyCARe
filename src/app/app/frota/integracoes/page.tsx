@@ -10,7 +10,9 @@ import { UpgradePanel } from "@/components/fleet/Upgrade";
 import { API_SCOPES, SCOPE_LABEL, type ApiScope } from "@/lib/api/keys";
 import { hasFeature } from "@/lib/fleet/features";
 import { SOURCE_KIND_LABEL, type DeviceKind } from "@/lib/telemetry/shared";
-import { formatDate, formatDateTime, formatPlate, nowMs } from "@/lib/format";
+import { formatDate, formatDateTime, nowMs } from "@/lib/format";
+import { vehicleName } from "@/lib/vehicle-name";
+import { VehicleName } from "@/components/vehicle/VehicleName";
 import { createKey, revokeKey } from "../actions";
 
 export const metadata: Metadata = { title: "Integrações" };
@@ -75,7 +77,7 @@ export default async function IntegrationsPage() {
             <ul className="mt-3 divide-y divide-slate-200">
               {sources.map((s) => (
                 <li key={s.id}><Link href={`/app/veiculos/${s.vehicle_id}/viagem`} className="-mx-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl px-2 py-3 text-sm transition-colors hover:bg-slate-50">
-                  <span className="min-w-0"><b className="font-semibold">{s.vehicles ? `${s.vehicles.make_name} ${s.vehicles.model_name}${s.vehicles.plate ? ` · ${formatPlate(s.vehicles.plate)}` : ""}` : "Veículo"}</b><span className="block text-slate-500">{SOURCE_KIND_LABEL[s.kind]}{s.name && s.kind !== "phone_gps" ? `: ${s.name}` : ""}</span></span>
+                  <span className="min-w-0"><b className="font-semibold">{s.vehicles ? <VehicleName name={vehicleName(s.vehicles)} /> : "Veículo"}</b><span className="block text-slate-500">{SOURCE_KIND_LABEL[s.kind]}{s.name && s.kind !== "phone_gps" ? `: ${s.name}` : ""}</span></span>
                   <span className="text-xs text-slate-500">{s.enabled ? <span className="font-semibold text-status-ok-ink">Ligada</span> : "Desligada"} · {s.last_event_at ? `último envio ${formatDateTime(s.last_event_at)}` : "sem envios"}</span>
                 </Link></li>
               ))}

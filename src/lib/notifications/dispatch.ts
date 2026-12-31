@@ -1,9 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { mustData } from "@/lib/db-result";
+import { fetchAll } from "@/lib/paginate";
 import { errorText } from "@/lib/job-runs";
 import { recomputeVehicleSchedules } from "@/lib/maintenance/service";
 import { buildMaintenanceMessage, dedupeKey, notificationTrigger, DEFAULT_PREFS, type NotificationPrefs } from "@/lib/maintenance/notifications";
+import { alreadySent } from "./dedupe";
 import { sendEmail, sendPush } from "./channels";
 import { todayIso, vehicleLabel } from "@/lib/format";
 import { deadlineDedupeKey, deadlineMessage, deadlineStatus, deadlineTrigger } from "@/lib/deadlines";
@@ -13,6 +15,7 @@ interface Prefs { user_id: string; in_app: boolean; email: boolean; push: boolea
 /**
  * Job diário: recalcula previsões e cria notificações (sem duplicar) para os
  * membros com papel de gestão/motorista de cada organização dona do veículo.
+ * O banco marca como lido o aviso anterior do mesmo item (trg_notification_replace).
  */
 export async function runMaintenanceJob(admin: SupabaseClient, opts: { batchSize?: number } = {}) {
   const batch = opts.batchSize ?? 200;
@@ -69,11 +72,12 @@ async function processVehicle(admin: SupabaseClient, vehicleId: string, orgId: s
         user_id: userId, org_id: orgId, vehicle_id: vehicle.id, schedule_id: sid, kind: trigger.kind,
         title: msg.title, body: msg.body, link, dedupe_key: key,
         data: { trigger: trigger.code, catalog_code: item.catalog.code, status: item.forecast.status },
-      }).select("id").single();
+      }).select("id").maybeSingle();
       if (error) {
-        if (error.code === "23505") continue; // já notificado neste ciclo/gatilho
+        if (alreadySent(error)) continue; // já notificado neste ciclo/gatilho
         throw error;
       }
+      if (!inserted) continue; // o serviço foi registrado enquanto a tarefa rodava
       out.created++;
       await deliver(admin, inserted.id as string, userId, p, msg, link, out);
     }
@@ -93,12 +97,11 @@ interface OpenDeadline {
 export async function runDeadlinesJob(admin: SupabaseClient, today: string = todayIso()) {
   const summary = { deadlines: 0, notifications: 0, emails: 0, pushes: 0, skipped: 0, errors: [] as string[] };
   const horizon = new Date(Date.parse(`${today}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
-  const { data, error } = await admin.from("vehicle_deadlines")
-    .select("id, org_id, vehicle_id, title, due_on, vehicles(make_name, model_name, model_year, archived_at)")
-    .is("completed_at", null).is("canceled_at", null).lte("due_on", horizon).order("due_on").limit(5000);
-  if (error) throw error;
+  const open = await fetchAll<OpenDeadline>((from, to) => admin.from("vehicle_deadlines")
+    .select("id, org_id, vehicle_id, title, due_on, vehicles(make_name, model_name, model_year, archived_at)", { count: "exact" })
+    .is("completed_at", null).is("canceled_at", null).lte("due_on", horizon).order("due_on").order("id").range(from, to).returns<OpenDeadline[]>());
   const memberCache = new Map<string, string[]>();
-  for (const d of (data ?? []) as unknown as OpenDeadline[]) {
+  for (const d of open) {
     if (!d.vehicles || d.vehicles.archived_at) continue;
     summary.deadlines++;
     const { days } = deadlineStatus(d.due_on, today);
@@ -120,11 +123,12 @@ export async function runDeadlinesJob(admin: SupabaseClient, today: string = tod
           user_id: userId, org_id: d.org_id, vehicle_id: d.vehicle_id, deadline_id: d.id, kind: "document_expiring",
           title: msg.title, body: msg.body, link, dedupe_key: deadlineDedupeKey(userId, d.id, d.due_on, code),
           data: { trigger: code, due_on: d.due_on },
-        }).select("id").single();
+        }).select("id").maybeSingle();
         if (insErr) {
-          if (insErr.code === "23505") continue;
+          if (alreadySent(insErr)) continue;
           throw insErr;
         }
+        if (!inserted) continue; // o prazo mudou enquanto a tarefa rodava
         summary.notifications++;
         await deliver(admin, inserted.id as string, userId, p ?? undefined, msg, link, summary);
       }

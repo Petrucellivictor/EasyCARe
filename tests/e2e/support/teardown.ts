@@ -1,9 +1,34 @@
 import { admin } from "./db";
 import { required } from "./env";
+import { sql } from "./local-db";
+
+/**
+ * O banco protege o dono da oficina (WORKSHOP_OWNER_LOCKED), orçamento respondido e vistoria assinada, então a API
+ * nunca apagava oficina de teste. Direto no Postgres local e só para as contas desta execução: uma transação, com as
+ * travas de volta no fim. Oficina que falhe não segura as outras e aparece no terminal.
+ */
+function deleteWorkshops(prefix: string) {
+  if (!/^e2e-[a-z0-9]+-$/.test(prefix)) throw new Error("Prefixo inválido.");
+  const locks = ["service_order_items", "checklists", "checklist_items", "checklist_photos"];
+  sql(`do $$
+    declare w uuid;
+    begin
+      perform set_config('easycare.anonymize', 'on', true);
+      ${locks.map((t) => `alter table public.${t} disable trigger user;`).join("\n      ")}
+      for w in select e.workshop_id from public.workshop_employees e join auth.users u on u.id = e.user_id where e.role = 'owner' and starts_with(u.email, '${prefix}') loop
+        begin
+          delete from public.service_orders where workshop_id = w;
+          delete from public.workshops where id = w;
+        exception when others then raise warning 'oficina de teste % ficou: %', w, sqlerrm;
+        end;
+      end loop;
+      ${locks.map((t) => `alter table public.${t} enable trigger user;`).join("\n      ")}
+    end $$`);
+}
 
 /**
  * Limpeza dos dados desta execução, no melhor esforço. A auditoria não pode ser
- * apagada e segura alguns usuários; nesse caso anúncios e oficinas saem do ar.
+ * apagada e segura alguns usuários; nesse caso os anúncios saem do ar.
  */
 export default async function teardown() {
   const prefix = `e2e-${required("E2E_RUN")}-`;
@@ -26,7 +51,7 @@ export default async function teardown() {
     await db.from("vehicles").update({ archived_at: new Date().toISOString() }).in("org_id", orgIds).is("archived_at", null);
   }
   await db.from("profiles").update({ platform_role: "user" }).in("id", users).neq("platform_role", "user");
-  for (const id of workshops) await db.from("workshops").delete().eq("id", id);
+  try { deleteWorkshops(prefix); } catch (e) { console.warn("Oficinas de teste não foram apagadas:", e instanceof Error ? e.message : e); }
   for (const id of orgIds) await db.from("organizations").delete().eq("id", id);
   await Promise.all(users.map((id) => db.auth.admin.deleteUser(id).catch(() => undefined)));
 }

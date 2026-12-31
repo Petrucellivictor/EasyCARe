@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/format";
 import { CONSENT_LABEL, DSR_KIND_LABEL, DSR_STATUS_LABEL, ROLE_LABEL } from "@/lib/labels";
 import { EXPORT_ERROR } from "@/lib/export-response";
 import { mustData } from "@/lib/db-result";
+import { ClearDrafts } from "@/components/chat/ClearDrafts";
 import { requestDataSubject, saveNotificationPrefs, saveProfile, signOutEverywhere, signOutOthers } from "./actions";
 import { MfaSection, PushSection } from "./Security";
 
@@ -68,7 +69,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <h3 className="mt-6 mb-2 text-sm font-medium">Sessões</h3>
           <div className="flex flex-wrap gap-2">
             <ActionForm action={signOutOthers} submitLabel="Encerrar outras sessões" variant="secondary" />
-            <ActionForm action={signOutEverywhere} submitLabel="Sair de todos os dispositivos" variant="danger" />
+            <ClearDrafts><ActionForm action={signOutEverywhere} submitLabel="Sair de todos os dispositivos" variant="danger" /></ClearDrafts>
           </div>
           <p className="mt-1 text-sm"><a href="/redefinir-senha" className="inline-flex min-h-11 items-center text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Alterar senha</a></p>
         </Card>

@@ -12,6 +12,8 @@ import { currentDriverVehicleIds } from "@/lib/fleet/drivers";
 import { createChecklist } from "../../checklist-actions";
 import { CHECK_RESULT_LABEL, CHECK_STATUS_LABEL, checklistFor, isCheckStatus, type CheckResult } from "@/lib/checklist";
 import { formatDateTime, formatKm, vehicleLabel } from "@/lib/format";
+import { vehicleName } from "@/lib/vehicle-name";
+import { VehicleName } from "@/components/vehicle/VehicleName";
 
 export const metadata: Metadata = { title: "Checklist pré-viagem" };
 
@@ -29,11 +31,11 @@ const RESULT_CLS: Record<CheckResult, string> = {
   blocked: "bg-status-overdue/12 text-status-overdue-ink",
 };
 
-type Mine = { id: string; make_name: string; model_name: string; model_year: number | null };
+type Mine = { id: string; make_name: string; model_name: string; model_year: number | null; plate: string | null };
 async function myVehicles(supabase: Awaited<ReturnType<typeof getContext>>["supabase"], orgId: string, userId: string): Promise<Mine[]> {
   const ids = [...await currentDriverVehicleIds(supabase, orgId, userId)];
   if (!ids.length) return [];
-  return mustData(await supabase.from("vehicles").select("id, make_name, model_name, model_year").in("id", ids).is("archived_at", null).order("created_at").limit(4), "veículos do motorista") as Mine[];
+  return mustData(await supabase.from("vehicles").select("id, make_name, model_name, model_year, plate").in("id", ids).is("archived_at", null).order("created_at").limit(4), "veículos do motorista") as Mine[];
 }
 
 export default async function ChecklistPage({ params }: { params: Promise<{ id: string }> }) {
@@ -64,7 +66,7 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
             <>
               <h2 className="text-base font-bold text-ink">Este veículo não está atribuído a você</h2>
               <p className="mt-1">Nesta conta, o motorista registra só nos veículos que estão com ele. {mine.length ? "Abra o checklist do seu veículo ou peça ao gestor para mudar a atribuição." : "Nenhum veículo está com você hoje: peça ao gestor da conta para fazer a atribuição."}</p>
-              {mine.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{mine.map((m) => <LinkButton key={m.id} href={`/app/veiculos/${m.id}/checklist`} variant="secondary"><ClipboardCheck className="size-4" aria-hidden /> Checklist do {vehicleLabel(m)}</LinkButton>)}</div>}
+              {mine.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{mine.map((m) => <LinkButton key={m.id} href={`/app/veiculos/${m.id}/checklist`} variant="secondary"><ClipboardCheck className="size-4" aria-hidden /> Checklist do <VehicleName name={vehicleName(m)} /></LinkButton>)}</div>}
             </>
           ) : <p>Seu papel nesta conta{role ? ` (${ROLE_LABEL[role]})` : ""} permite ver os checklists, mas não registrar. Se precisar registrar, peça ao titular ou a um administrador para mudar seu papel.</p>}
         </Card>

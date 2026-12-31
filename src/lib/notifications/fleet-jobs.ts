@@ -5,6 +5,7 @@ import { diffDays } from "@/lib/maintenance/dates";
 import { licenseDedupeKey, licenseMessage, licenseTrigger } from "@/lib/fleet/license";
 import { mustData } from "@/lib/db-result";
 import { errorText } from "@/lib/job-runs";
+import { alreadySent } from "./dedupe";
 import { deliver } from "./dispatch";
 
 interface LicenseRow { org_id: string; user_id: string; expires_on: string; profiles: { full_name: string | null } | null }
@@ -48,11 +49,12 @@ export async function runDriverLicensesJob(admin: SupabaseClient, today: string 
           const { data: inserted, error: insErr } = await admin.from("notifications").insert({
             user_id: userId, org_id: l.org_id, kind: "document_expiring", title: msg.title, body: msg.body, link,
             dedupe_key: licenseDedupeKey(userId, l.org_id, l.user_id, l.expires_on, code), data: { trigger: code, due_on: l.expires_on, driver_id: l.user_id },
-          }).select("id").single();
+          }).select("id").maybeSingle();
           if (insErr) {
-            if (insErr.code === "23505") continue;
+            if (alreadySent(insErr)) continue;
             throw insErr;
           }
+          if (!inserted) continue; // a CNH mudou enquanto a tarefa rodava
           summary.notifications++;
           await deliver(admin, inserted.id as string, userId, prefs ?? undefined, msg, link, summary);
         }

@@ -5,19 +5,28 @@ import { requireWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
 import { SO_STATUS_LABEL } from "@/lib/labels";
 import { formatDate, formatPlate, vehicleLabel } from "@/lib/format";
+import { fetchPage } from "@/lib/paginate";
+import { Pager, pageHref } from "@/components/ui/Pager";
 import type { ServiceOrderStatus } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Ordens de serviço" };
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
-  const { ver } = await searchParams;
+const PAGE = 100;
+interface OrderRow {
+  id: string; number: number; status: ServiceOrderStatus; created_at: string; workshop_customers: { name: string } | null;
+  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null } | null;
+}
+
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ ver?: string; p?: string }> }) {
+  const { ver, p } = await searchParams;
   const closed = ver === "encerradas";
   const w = await requireWorkshop();
-  const q = w.supabase.from("service_orders")
-    .select("id, number, status, created_at, entry_km, workshop_customers(name), vehicles(make_name, model_name, model_year, plate)")
-    .eq("workshop_id", w.workshop.id).order("number", { ascending: false }).limit(200);
-  const { data } = await (closed ? q.in("status", ["delivered", "canceled"]) : q.not("status", "in", "(delivered,canceled)"));
-  const list = (data ?? []) as unknown as { id: string; number: number; status: ServiceOrderStatus; created_at: string; workshop_customers: { name: string } | null; vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null } | null }[];
+  const found = await fetchPage<OrderRow>(p, PAGE, (from, to) => {
+    const q = w.supabase.from("service_orders")
+      .select("id, number, status, created_at, entry_km, workshop_customers(name), vehicles(make_name, model_name, model_year, plate)", { count: "exact" }).eq("workshop_id", w.workshop.id);
+    return (closed ? q.in("status", ["delivered", "canceled"]) : q.not("status", "in", "(delivered,canceled)")).order("number", { ascending: false }).range(from, to).returns<OrderRow[]>();
+  });
+  const list = found.rows;
   return (
     <>
       <PageHeader eyebrow={w.workshop.name} title="Ordens de serviço"
@@ -44,6 +53,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           </table>
         </Card>
       )}
+      <Pager {...found} size={PAGE} href={(n) => pageHref("/app/oficina/os", { ver: closed ? "encerradas" : undefined }, n)} />
     </>
   );
 }

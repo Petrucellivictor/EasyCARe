@@ -1,7 +1,7 @@
 import { Droplets, Fuel, Gauge, Wallet } from "lucide-react";
 import { Card } from "@/components/ui/primitives";
 import { FILL_FUEL_LABEL, FILL_FUEL_UNIT, consumptionSegments, summarizeFuel, totalCostPerKm, type FuelLog, type ServiceCost } from "@/lib/fuel";
-import { mustData } from "@/lib/db-result";
+import { fetchAll } from "@/lib/paginate";
 import { createClient } from "@/lib/supabase/server";
 import { formatBRL, formatDate, formatKm, todayIso } from "@/lib/format";
 import { createFuelLog, voidFuelLog } from "@/app/app/veiculos/abastecimento-actions";
@@ -19,8 +19,9 @@ export async function FuelPanel({ vehicleId, logs, currentKm, canLogFuel, manage
   const segs = consumptionSegments(logs);
   const segByEnd = new Map(segs.map((s) => [s.toId, s]));
   const unit = sum.unit ?? "L";
-  const services = segs.length === 0 ? [] : mustData(await (await createClient()).from("maintenance_records").select("km, total_cost_cents")
-    .eq("vehicle_id", vehicleId).is("voided_at", null), "custos de manutenção") as ServiceCost[];
+  const supabase = await createClient();
+  const services = segs.length === 0 ? [] : await fetchAll<ServiceCost>((from, to) => supabase.from("maintenance_records").select("km, total_cost_cents", { count: "exact" })
+    .eq("vehicle_id", vehicleId).is("voided_at", null).order("id").range(from, to));
   const total = totalCostPerKm(logs, services);
   const sorted = [...logs].sort((a, b) => b.filled_at.localeCompare(a.filled_at) || b.km - a.km);
   const stats = [

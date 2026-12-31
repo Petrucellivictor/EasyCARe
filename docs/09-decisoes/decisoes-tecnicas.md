@@ -258,3 +258,14 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Suspender oficina** só por `set_workshop_status`, com motivo de 5 a 500 caracteres. O gatilho confere que o motivo entrou na auditoria na mesma transação, inclusive para a chave de serviço. O motivo não vai para a oficina nem para o cliente.
 - **Avisos na mesma transação:** oficina, quem pediu o horário e titular, administradores e gestores das contas com horário futuro ativo ou OS aberta. Nada é cancelado.
 - **Cliente de uma oficina** (agendamento, OS ou autorização) continua lendo o cadastro dela fora da aprovação (`is_workshop_customer`), para ver o nome e a situação.
+
+## DT-031 — Um aviso não lido por item e totais completos (migration 20261231000800)
+- **`notifications.item_key`** (pessoa + item do plano, prazo, garantia ou CNH) tem índice único entre os não lidos. O aviso novo marca o anterior da mesma pessoa como lido, sem apagar. E-mail e push continuam decididos pela `dedupe_key`.
+- **Resolver marca como lido para a conta toda:** serviço registrado (se for o mais recente do item), ciclo do plano alterado, item desligado, prazo concluído, cancelado ou com nova data, CNH renovada.
+- **O ciclo que volta traz o aviso de volta.** Ao anular um serviço, devolver a data de um prazo ou CNH ou religar um item, o último aviso daquele ciclo volta a ficar não lido, se ainda valer e só para quem continua cuidando do veículo. É a mesma linha: não há novo e-mail nem push. Prazo concluído ou cancelado não reabre.
+- **Aviso de ciclo que já passou não entra:** a inserção não devolve linha e nada é enviado. Só a violação de `uq_notifications_dedupe` conta como "já enviado".
+- **Mesma data e km:** vale o primeiro registro; um repetido não abre ciclo novo nem resolve aviso.
+- **A pessoa só altera `read_at`** (permissão por coluna).
+- **RLS dos registros** lê as contas da pessoa uma vez por consulta (`my_org_ids`), com a mesma regra de `is_org_member`.
+- **Rascunho de conversa** sai do navegador ao sair, ao terminar a sessão e quando outra pessoa entra na aba. Com a conversa aberta, o texto fica na tela e volta a ser guardado quando a mesma pessoa entra de novo.
+- **Totais** do Histórico vêm de `history_totals`, que respeita o RLS. O PostgREST corta em 1.000 linhas mesmo com `.limit` maior: soma e exportação usam `fetchAll`; lista usa `fetchPage` e `Pager`, que dizem o total.

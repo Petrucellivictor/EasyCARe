@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeForecast, resolveBaseline, resolveInterval, type Forecast, type IntervalRule, type RecordLike } from "./engine";
 import type { CatalogItem, IntervalRow, Vehicle } from "@/lib/types";
+import { fetchAll } from "@/lib/paginate";
 import { todayIso } from "@/lib/format";
 
 export function toRule(row: IntervalRow): IntervalRule {
@@ -30,6 +31,8 @@ export interface VehicleForecastItem {
   isEnabled: boolean;
 }
 
+interface RecordRow { id: string; performed_at: string; km: number; voided_at: string | null; maintenance_record_items: { catalog_id: string }[] }
+
 /**
  * Recalcula e grava as previsões de todos os itens do catálogo para um veículo.
  * DEVE ser chamado com o cliente admin somente após verificar que o usuário
@@ -43,18 +46,21 @@ export async function recomputeVehicleSchedules(admin: SupabaseClient, vehicleId
   if (vehicle.version_id) scopeFilters.push(`version_id.eq.${vehicle.version_id}`);
   if (vehicle.model_id) scopeFilters.push(`model_id.eq.${vehicle.model_id}`);
 
-  const [catalogRes, intervalsRes, recordsRes, schedulesRes, apptRes] = await Promise.all([
+  const [catalogRes, intervalsRes, recordRows, schedulesRes, apptRes] = await Promise.all([
     admin.from("maintenance_catalog").select("*").eq("is_active", true).order("sort_order"),
     admin.from("maintenance_intervals").select("*").eq("is_active", true).or(scopeFilters.join(",")),
-    admin.from("maintenance_records").select("id, performed_at, km, voided_at, maintenance_record_items(catalog_id)").eq("vehicle_id", vehicle.id),
+    // Sem o histórico inteiro, a última troca poderia ficar de fora e a previsão sairia errada.
+    // Com mesma data e km vale o primeiro registrado: um registro repetido não abre outro ciclo.
+    fetchAll<RecordRow>((from, to) => admin.from("maintenance_records").select("id, performed_at, km, voided_at, maintenance_record_items(catalog_id)", { count: "exact" })
+      .eq("vehicle_id", vehicle.id).order("created_at").order("id").range(from, to).returns<RecordRow[]>()),
     admin.from("maintenance_schedules").select("catalog_id, is_enabled").eq("vehicle_id", vehicle.id),
     admin.from("appointments").select("catalog_ids").eq("vehicle_id", vehicle.id).eq("status", "confirmed").gte("confirmed_start", new Date().toISOString()),
   ]);
-  for (const r of [catalogRes, intervalsRes, recordsRes, schedulesRes, apptRes]) if (r.error) throw r.error;
+  for (const r of [catalogRes, intervalsRes, schedulesRes, apptRes]) if (r.error) throw r.error;
 
   const catalog = (catalogRes.data as CatalogItem[]).filter((c) => catalogAppliesTo(c, vehicle));
   const intervals = intervalsRes.data as IntervalRow[];
-  const records: RecordLike[] = (recordsRes.data as { id: string; performed_at: string; km: number; voided_at: string | null; maintenance_record_items: { catalog_id: string }[] }[])
+  const records: RecordLike[] = recordRows
     .map((r) => ({ id: r.id, performedAt: r.performed_at, km: r.km, voided: r.voided_at != null, catalogIds: r.maintenance_record_items.map((i) => i.catalog_id) }));
   const enabled = new Map((schedulesRes.data as { catalog_id: string; is_enabled: boolean }[]).map((s) => [s.catalog_id, s.is_enabled]));
   const booked = new Set((apptRes.data as { catalog_ids: string[] }[]).flatMap((a) => a.catalog_ids));

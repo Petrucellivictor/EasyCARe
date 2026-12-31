@@ -2,6 +2,11 @@ const nf = new Intl.NumberFormat("pt-BR");
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 export const formatKm = (n: number | null | undefined) => (n == null ? "—" : `${nf.format(Math.round(n))} km`);
+/** Quanto falta para o limite por km: "em 1.200 km", "agora" ou "passou 7.714 km". */
+export function relativeKm(n: number): string {
+  const km = Math.round(n);
+  return km === 0 ? "agora" : km > 0 ? `em ${formatKm(km)}` : `passou ${formatKm(-km)}`;
+}
 export const formatNumber = (n: number) => nf.format(n);
 export const formatBRL = (cents: number | null | undefined) => (cents == null ? "—" : brl.format(cents / 100));
 

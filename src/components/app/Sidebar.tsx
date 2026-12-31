@@ -6,6 +6,7 @@ import {
   LayoutDashboard, Warehouse, Wrench, ScrollText, ChartColumn, Bell, CreditCard, Settings, ShieldCheck, Menu, X, LogOut,
   MapPin, CalendarClock, Users, Store, ClipboardList, Contact, Tags, UserCog, Building, House, CarFront, Inbox, MessageSquare, Tag, Truck, ShieldPlus, type LucideIcon,
 } from "lucide-react";
+import { clearDrafts } from "@/lib/chat-draft";
 import { Logo } from "@/components/brand/Logo";
 import { ThemeSwitch } from "@/components/theme/ThemeSwitch";
 import { CommandPalette, type PaletteVehicle } from "./CommandPalette";
@@ -106,7 +107,7 @@ export function Sidebar({ orgName, planName, unread, isStaff, workshopName, sign
       <div className="shrink-0 border-t border-white/[0.08] px-3 pt-3 pb-1">
         <ThemeSwitch />
       </div>
-      <form action={signOutAction} className="shrink-0 px-3 pb-2">
+      <form action={signOutAction} onSubmit={clearDrafts} className="shrink-0 px-3 pb-2">
         <button className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-white/60 hover:bg-white/5 hover:text-white">
           <LogOut className="size-[18px]" aria-hidden /> Sair
         </button>

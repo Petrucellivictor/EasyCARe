@@ -9,11 +9,14 @@ import { Field, Input, Select } from "@/components/ui/form";
 import { KeepForm } from "@/components/workshop/KeepForm";
 import { WarrantyBadge, WarrantyFiles, warrantyLimit, type WarrantyFile } from "@/components/workshop/WarrantyList";
 import { formatDate, formatPlate, todayIso } from "@/lib/format";
+import { fetchAll } from "@/lib/paginate";
+import { Pager, pageHref } from "@/components/ui/Pager";
 import { diffDays } from "@/lib/maintenance/dates";
 import type { WarrantyState } from "@/lib/workshop-warranty";
 
 export const metadata: Metadata = { title: "Garantias da oficina" };
 
+const PAGE = 60;
 type Tab = "vigentes" | "vencendo" | "vencidas";
 const TABS: { id: Tab; label: string; state: WarrantyState }[] = [{ id: "vigentes", label: "Vigentes", state: "active" }, { id: "vencendo", label: "Vencem em 30 dias", state: "expiring" }, { id: "vencidas", label: "Vencidas", state: "expired" }];
 interface Row {
@@ -21,17 +24,22 @@ interface Row {
   service_order_id: string | null; so_number: number | null; customer_name: string | null; make_name: string; model_name: string; plate: string | null; km_reached: boolean; state: WarrantyState; files: number;
 }
 
-export default async function WorkshopWarrantiesPage({ searchParams }: { searchParams: Promise<{ aba?: string; q?: string }> }) {
+export default async function WorkshopWarrantiesPage({ searchParams }: { searchParams: Promise<{ aba?: string; q?: string; p?: string }> }) {
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().slice(0, 80);
   const w = await requireWorkshop();
-  const { data, error } = await w.supabase.rpc("workshop_warranties", { p_ws: w.workshop.id, p_q: q || null });
-  const all = (data ?? []) as Row[];
+  // Lê todas: os números das abas são contados aqui.
+  const loaded = await fetchAll<Row>((from, to) => w.supabase.rpc("workshop_warranties", { p_ws: w.workshop.id, p_q: q || null }, { count: "exact" })
+    .order("warranty_until", { nullsFirst: false }).order("id").range(from, to).then((r) => ({ ...r, data: r.data as Row[] | null }))).catch((e: unknown) => { console.error("[easycare] garantias da oficina", e instanceof Error ? e.message : e); return null; });
+  const all = loaded ?? [];
   // "Vigentes" inclui as que vencem em breve: elas ainda valem.
   const inTab = (r: Row, s: WarrantyState) => (s === "active" ? r.state !== "expired" : r.state === s);
   const count = (s: WarrantyState) => all.filter((r) => inTab(r, s)).length;
   const tab = TABS.find((t) => t.id === sp.aba) ?? TABS[0];
-  const rows = all.filter((r) => inTab(r, tab.state));
+  const inThisTab = all.filter((r) => inTab(r, tab.state));
+  const pages = Math.max(1, Math.ceil(inThisTab.length / PAGE));
+  const page = Math.min(pages, Math.max(1, Math.trunc(Number(sp.p)) || 1));
+  const rows = inThisTab.slice((page - 1) * PAGE, page * PAGE);
   const withFiles = rows.filter((r) => r.files > 0).map((r) => r.id);
   const { data: fileRows } = withFiles.length ? await w.supabase.from("warranty_files").select("warranty_id, kind, path, name").in("warranty_id", withFiles) : { data: [] };
   const files = (fileRows ?? []) as (WarrantyFile & { warranty_id: string })[];
@@ -53,7 +61,7 @@ export default async function WorkshopWarrantiesPage({ searchParams }: { searchP
             {t.label} <span className={`num rounded-full px-1.5 text-xs ${t.id === tab.id ? "bg-white/20" : "bg-slate-100"}`}>{count(t.state)}</span></Link>
         ))}
       </ScrollNav>
-      {error ? <Notice tone="error">Não foi possível carregar as garantias agora. Atualize a página.</Notice>
+      {!loaded ? <Notice tone="error">Não foi possível carregar as garantias agora. Atualize a página.</Notice>
         : rows.length === 0 ? <EmptyState icon={<ShieldCheck className="size-6" />} title={q ? "Nada encontrado nesta situação" : tab.id === "vigentes" ? "Nenhuma garantia vigente" : tab.id === "vencendo" ? "Nada vence nos próximos 30 dias" : "Nenhuma garantia vencida"} description={q ? "Confira as outras abas ou busque por outro termo." : "As garantias registradas nas ordens de serviço aparecem aqui."} /> : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {rows.map((r) => {
@@ -85,6 +93,7 @@ export default async function WorkshopWarrantiesPage({ searchParams }: { searchP
           })}
         </ul>
       )}
+      <Pager page={page} pages={pages} size={PAGE} total={inThisTab.length} href={(n) => pageHref("/app/oficina/garantias", { aba: tab.id, q }, n)} />
     </>
   );
 }

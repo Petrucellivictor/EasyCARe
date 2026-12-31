@@ -12,7 +12,7 @@ export function parseHistoryFilters(raw: Record<string, string | undefined>): { 
   if (raw.de) { if (!isDate(raw.de)) return { error: "Data inicial inválida." }; f.de = raw.de; }
   if (raw.ate) { if (!isDate(raw.ate)) return { error: "Data final inválida." }; f.ate = raw.ate; }
   if (raw.sistema) { if (!Object.hasOwn(SYSTEM_LABEL, raw.sistema)) return { error: "Sistema inválido." }; f.sistema = raw.sistema; }
-  const q = raw.q?.replace(/[%_\\]/g, "").trim().slice(0, 160);
+  const q = raw.q?.replace(/[%_\\*]/g, "").trim().slice(0, 160);
   if (q) f.q = q;
   return { filters: f };
 }

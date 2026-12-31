@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   if (auth.response) return auth.response;
   const supabase = await createClient();
   try {
-    return NextResponse.json({ messages: await loadMessages(supabase, p.data.c, p.data.antes) }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ user: auth.user.id, messages: await loadMessages(supabase, p.data.c, p.data.antes) }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Não foi possível carregar as mensagens" }, { status: 500 });
   }

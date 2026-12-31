@@ -5,7 +5,9 @@ import { canLog, canManage, getContext } from "@/lib/auth";
 import { mustData } from "@/lib/db-result";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { APPOINTMENT_STATUS_LABEL, GRANT_SCOPE_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
-import { formatDate, formatDateTime, formatPlate, plural, vehicleLabel } from "@/lib/format";
+import { formatDate, formatDateTime, plural } from "@/lib/format";
+import { vehicleName } from "@/lib/vehicle-name";
+import { VehicleName } from "@/components/vehicle/VehicleName";
 import type { AppointmentStatus, GrantScope, ServiceOrderStatus, WorkshopStatus } from "@/lib/types";
 import { isSuspended } from "@/lib/workshop-status";
 import { startConversation } from "@/app/app/chat/actions";
@@ -24,13 +26,15 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
   const vehicles = mustData(await ctx.supabase.from("vehicles").select("id").eq("org_id", ctx.org.id), "veículos da conta") as { id: string }[];
   const vehicleIds = vehicles.map((v) => v.id);
   const now = new Date().toISOString();
-  const [apptRes, orderRes, grantRes] = await Promise.all([
-    ctx.supabase.from("appointments").select("id, status, requested_start, confirmed_start, response_note, appointment_photos(path), workshops(id, name, status), vehicles(make_name, model_name, model_year, plate)")
+  const [apptRes, orderRes, grantRes, awaitingRes] = await Promise.all([
+    ctx.supabase.from("appointments").select("id, status, requested_start, confirmed_start, response_note, appointment_photos(path), workshops(id, name, status), vehicles(make_name, model_name, model_year, plate)", { count: "exact" })
       .eq("org_id", ctx.org.id).order("requested_start", { ascending: false }).limit(50),
-    vehicleIds.length ? ctx.supabase.from("service_orders").select("id, number, status, created_at, workshops(name, status), vehicles(make_name, model_name, model_year, plate)")
-      .in("vehicle_id", vehicleIds).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [], error: null }),
+    vehicleIds.length ? ctx.supabase.from("service_orders").select("id, number, status, created_at, workshops(name, status), vehicles(make_name, model_name, model_year, plate)", { count: "exact" })
+      .in("vehicle_id", vehicleIds).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [], error: null, count: 0 }),
     vehicleIds.length ? ctx.supabase.from("vehicle_access_grants").select("id, scope, expires_at, created_at, workshops(name), vehicles(make_name, model_name, model_year, plate)")
       .in("vehicle_id", vehicleIds).is("revoked_at", null).or(`expires_at.is.null,expires_at.gt.${now}`).order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
+    // À parte: um orçamento antigo não pode sumir do aviso porque há 50 ordens mais novas.
+    ctx.supabase.from("service_orders").select("id, number, vehicles!inner(org_id)").eq("vehicles.org_id", ctx.org.id).eq("status", "awaiting_approval").order("created_at", { ascending: false }),
   ]);
   const apList = mustData(apptRes, "agendamentos") as unknown as { id: string; status: AppointmentStatus; requested_start: string; confirmed_start: string | null; response_note: string | null; appointment_photos: { path: string }[]; workshops: Shop | null; vehicles: V }[];
   const soList = mustData(orderRes, "ordens de serviço") as unknown as { id: string; number: number; status: ServiceOrderStatus; created_at: string; workshops: Shop | null; vehicles: V }[];
@@ -38,7 +42,9 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
   const active = apList.filter((a) => ["requested", "reschedule_proposed", "confirmed"].includes(a.status));
   const urls = await workshopFileLinks(ctx.supabase, active.flatMap((a) => a.appointment_photos.map((x) => x.path)));
   const past = apList.filter((a) => !active.includes(a));
-  const awaiting = soList.filter((s) => s.status === "awaiting_approval");
+  const awaiting = mustData(awaitingRes, "orçamentos aguardando") as unknown as { id: string; number: number }[];
+  const shownAppts = [...active, ...past.slice(0, 10)];
+  const apptTotal = apptRes.count ?? apList.length, soTotal = orderRes.count ?? soList.length;
 
   return (
     <>
@@ -52,12 +58,12 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
           <h2 className="mb-3 font-bold">Agendamentos</h2>
           {apList.length === 0 ? <EmptyState icon={<CalendarClock className="size-6" />} title="Nenhum agendamento" /> : (
             <ul className="divide-y divide-slate-200 text-sm">
-              {[...active, ...past.slice(0, 10)].map((a) => (
+              {shownAppts.map((a) => (
                 <li key={a.id} className="py-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-medium">{a.workshops?.name ?? "Oficina"}</div>
-                      <div className="text-xs text-slate-500">{a.vehicles ? vehicleLabel(a.vehicles) : ""} · <span className="num">{formatDateTime(a.confirmed_start ?? a.requested_start)}</span></div>
+                      <div className="text-xs text-slate-500">{a.vehicles ? <VehicleName name={vehicleName(a.vehicles)} /> : ""} · <span className="num">{formatDateTime(a.confirmed_start ?? a.requested_start)}</span></div>
                       {a.response_note && <div className="mt-1 text-xs text-slate-600">Oficina: {a.response_note}</div>}
                     </div>
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{APPOINTMENT_STATUS_LABEL[a.status]}</span>
@@ -79,6 +85,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
               ))}
             </ul>
           )}
+          {apptTotal > shownAppts.length && <p className="mt-3 text-xs text-slate-500">Mostrando os {shownAppts.length} mais recentes de {apptTotal} agendamentos.</p>}
         </Card>
 
         <Card className="p-5">
@@ -89,7 +96,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
                 <li key={s.id}>
                   <Link href={`/app/agendamentos/os/${s.id}`} className="flex min-h-11 items-center justify-between gap-3 py-2.5 hover:bg-slate-50">
                     <span className="min-w-0"><span className="block truncate font-medium">{s.workshops?.name} · <span className="num">OS #{s.number}</span></span>
-                      <span className="text-xs text-slate-500">{s.vehicles ? vehicleLabel(s.vehicles) : ""} · {formatDate(s.created_at)}</span>
+                      <span className="text-xs text-slate-500">{s.vehicles ? <VehicleName name={vehicleName(s.vehicles)} /> : ""} · {formatDate(s.created_at)}</span>
                       {isSuspended(s.workshops) && s.status !== "delivered" && s.status !== "canceled" && <span className="block text-xs font-semibold text-status-urgent-ink">Oficina suspensa</span>}</span>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${s.status === "awaiting_approval" ? "bg-amber-100 text-amber-900" : "bg-slate-100"}`}>{SO_STATUS_LABEL[s.status]}</span>
                   </Link>
@@ -97,6 +104,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
               ))}
             </ul>
           )}
+          {soTotal > soList.length && <p className="mt-3 text-xs text-slate-500">Mostrando as {soList.length} mais recentes de {soTotal} ordens de serviço. As demais aparecem no histórico do veículo.</p>}
         </Card>
       </div>
 
@@ -110,7 +118,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
             {grantList.map((g) => (
               <li key={g.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0"><div className="font-medium">{g.workshops?.name}</div>
-                  <div className="text-xs text-slate-500">{g.vehicles ? vehicleLabel(g.vehicles) : ""} <span className="num">{formatPlate(g.vehicles?.plate)}</span> · {GRANT_SCOPE_LABEL[g.scope]} · {g.expires_at ? `até ${formatDate(g.expires_at)}` : "sem prazo"}</div></div>
+                  <div className="text-xs text-slate-500">{g.vehicles ? <VehicleName name={vehicleName(g.vehicles)} /> : ""} · {GRANT_SCOPE_LABEL[g.scope]} · {g.expires_at ? `até ${formatDate(g.expires_at)}` : "sem prazo"}</div></div>
                 {canManage(ctx.role) && <form action={revokeGrant}><input type="hidden" name="id" value={g.id} /><button className={buttonClass("danger")}>Revogar</button></form>}
               </li>
             ))}

@@ -7,16 +7,22 @@ import { Input } from "@/components/ui/form";
 import { Plate } from "@/components/vehicle/Plate";
 import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
 import { SO_STATUS_LABEL } from "@/lib/labels";
+import { fetchPage } from "@/lib/paginate";
+import { Pager, pageHref } from "@/components/ui/Pager";
 import { formatDate, vehicleLabel } from "@/lib/format";
 import type { WorkshopVehicle } from "@/lib/workshop-vehicles";
 
 export const metadata: Metadata = { title: "Veículos atendidos" };
 
-export default async function WorkshopVehiclesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const q = ((await searchParams).q ?? "").trim().slice(0, 80);
+const PAGE = 60;
+
+export default async function WorkshopVehiclesPage({ searchParams }: { searchParams: Promise<{ q?: string; p?: string }> }) {
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim().slice(0, 80);
   const w = await requireWorkshop();
-  const { data, error } = await w.supabase.rpc("workshop_vehicles", { p_ws: w.workshop.id, p_q: q || null });
-  const list = (data ?? []) as WorkshopVehicle[];
+  const found = await fetchPage<WorkshopVehicle>(sp.p, PAGE, (from, to) => w.supabase.rpc("workshop_vehicles", { p_ws: w.workshop.id, p_q: q || null }, { count: "exact" })
+    .order("last_at", { ascending: false }).order("vehicle_id").range(from, to).then((r) => ({ ...r, data: r.data as WorkshopVehicle[] | null }))).catch(() => null);
+  const list = found?.rows ?? [];
   return (
     <>
       <PageHeader eyebrow={<Link href="/app/oficina/clientes" className="inline-flex min-h-11 items-center hover:underline">Clientes</Link>} title="Veículos atendidos" description="Todo veículo que já teve ordem de serviço aqui, com o histórico feito pela sua oficina." />
@@ -25,7 +31,7 @@ export default async function WorkshopVehiclesPage({ searchParams }: { searchPar
         <Input id="q" name="q" defaultValue={q} placeholder="Placa, modelo ou cliente" />
         <button className={buttonClass("primary", "min-h-12")}>Buscar</button>
       </form>
-      {error ? <Notice tone="error">Não foi possível carregar os veículos agora.</Notice> : list.length === 0 ? <EmptyState icon={<CarFront className="size-6" />} title={q ? "Nenhum veículo encontrado" : "Nenhum veículo atendido ainda"} description={q ? "Busque por outra placa, modelo ou cliente." : "Assim que você abrir a primeira ordem de serviço, o veículo aparece aqui."} /> : (
+      {!found ? <Notice tone="error">Não foi possível carregar os veículos agora.</Notice> : list.length === 0 ? <EmptyState icon={<CarFront className="size-6" />} title={q ? "Nenhum veículo encontrado" : "Nenhum veículo atendido ainda"} description={q ? "Busque por outra placa, modelo ou cliente." : "Assim que você abrir a primeira ordem de serviço, o veículo aparece aqui."} /> : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {list.map((v) => (
             <li key={v.vehicle_id}>
@@ -37,6 +43,7 @@ export default async function WorkshopVehiclesPage({ searchParams }: { searchPar
           ))}
         </ul>
       )}
+      {found && <Pager {...found} size={PAGE} href={(n) => pageHref("/app/oficina/veiculos", { q }, n)} />}
     </>
   );
 }

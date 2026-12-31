@@ -7,6 +7,8 @@ import { chatHref, inboxWhen, messagePreview, type ChatSide, type InboxRow } fro
 import { loadInbox, loadMessages, loadSenderNames } from "@/lib/chat-server";
 import { APPOINTMENT_STATUS_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
 import { formatDateTime, formatPlate } from "@/lib/format";
+import { VehicleName } from "@/components/vehicle/VehicleName";
+import { vehicleName } from "@/lib/vehicle-name";
 import { ChatThread } from "./ChatThread";
 import { InboxLive } from "./InboxLive";
 
@@ -32,7 +34,7 @@ export async function ConversationsView({ supabase, side, scope, userId, activeI
 
   return (
     <>
-      <InboxLive />
+      <InboxLive quiet={!!active} />
       {active && <h1 className="sr-only lg:hidden">Conversa com {other(active)}</h1>}
       <div className={active ? "hidden lg:block" : ""}>
         <PageHeader title="Conversas" description={total > 0 ? `${total} ${total === 1 ? "mensagem não lida" : "mensagens não lidas"}.` : side === "workshop" ? "Fale com os clientes sobre pedidos de horário e ordens de serviço." : "Fale com as oficinas sobre seus agendamentos e serviços."} />
@@ -55,7 +57,7 @@ export async function ConversationsView({ supabase, side, scope, userId, activeI
                       <span className={`mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl ${r.unread ? "bg-accent-50 text-accent-700" : "bg-slate-100 text-slate-600"}`}><VehicleTypeIcon type={r.vehicle_type} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-2"><span className={`truncate ${r.unread ? "font-extrabold" : "font-semibold"}`}>{other(r)}</span><span className="num shrink-0 text-xs text-slate-500">{inboxWhen(r.last_at)}</span></span>
-                        <span className="block truncate text-xs text-slate-500">{vehicle(r)}{r.so_number != null ? <>, OS <span className="num">{r.so_number}</span></> : r.appointment_status ? `, ${APPOINTMENT_STATUS_LABEL[r.appointment_status].toLowerCase()}` : ""}</span>
+                        <span className="block truncate text-xs text-slate-500">{r.make_name ? <VehicleName name={vehicleName({ ...r, make_name: r.make_name, model_name: r.model_name ?? "" })} /> : "Veículo"}{r.so_number != null ? <>, OS <span className="num">{r.so_number}</span></> : r.appointment_status ? `, ${APPOINTMENT_STATUS_LABEL[r.appointment_status].toLowerCase()}` : ""}</span>
                         <span className="mt-0.5 flex items-center gap-2">
                           <span className={`min-w-0 flex-1 truncate text-sm ${r.unread ? "font-semibold text-ink" : "text-slate-600"}`}>{r.last_side === side && "Você: "}{messagePreview({ kind: r.last_kind, body: r.last_body })}</span>
                           {r.unread > 0 && <span className="num shrink-0 rounded-full bg-accent-500 px-1.5 text-xs leading-5 font-bold text-brand-950"><span className="sr-only">Não lidas: </span>{r.unread}</span>}
@@ -69,10 +71,10 @@ export async function ConversationsView({ supabase, side, scope, userId, activeI
           </nav>
 
           {active ? (
-            <section aria-label={`Conversa com ${other(active)}`} className="flex h-[calc(100dvh-12rem)] min-h-[26rem] min-w-0 flex-col lg:h-auto lg:min-h-0">
-              <header className="flex items-center gap-2 border-b border-slate-200 px-2 py-2.5 sm:px-4">
+            <section aria-label={`Conversa com ${other(active)}`} className="flex h-[calc(100dvh-12rem)] min-h-[30rem] min-w-0 flex-col lg:h-auto lg:min-h-0">
+              <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-2 py-2.5 sm:px-4">
                 <Link href={base} aria-label="Voltar para a lista de conversas" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-slate-100 lg:hidden"><ArrowLeft className="size-5" /></Link>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-20">
                   <h2 className="truncate font-bold">{other(active)}</h2>
                   <p className="truncate text-xs text-slate-500">{vehicle(active)}{active.plate && <> <span className="num">{formatPlate(active.plate)}</span></>}, {active.so_status ? SO_STATUS_LABEL[active.so_status].toLowerCase() : active.appointment_status ? <>{APPOINTMENT_STATUS_LABEL[active.appointment_status].toLowerCase()} <span className="num">{formatDateTime(active.appointment_start)}</span></> : "atendimento"}</p>
                 </div>
