@@ -93,7 +93,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                     <div className="mt-0.5 font-bold">{n.title}</div>
                     <p className="mt-0.5 text-sm text-slate-600">{n.body}</p>
                   </div>
-                  {!n.read_at && <span className="mt-2 size-2.5 shrink-0 rounded-full bg-accent-500" aria-label="Não lido" />}
+                  {!n.read_at && <span className="mt-2 size-2.5 shrink-0 rounded-full bg-accent-500" role="img" aria-label="Não lido" />}
                 </Link>
               </li>
             );

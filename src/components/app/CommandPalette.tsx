@@ -90,7 +90,7 @@ export function CommandPalette({ vehicles, hasWorkshop, variant = "bar" }: { veh
                   else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
                   else if (e.key === "Enter") { e.preventDefault(); run(list[sel]); }
                 }}
-                className="min-h-14 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-slate-400" />
+                className="min-h-14 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-slate-500" />
             </div>
             <ul id="cmd-list" role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
               {list.length === 0 && <li className="px-3 py-6 text-center text-sm text-slate-500">Nada encontrado para “{q}”.</li>}

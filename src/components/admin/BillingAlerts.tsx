@@ -7,6 +7,7 @@ import { listBillingAlerts, type BillingAlert } from "@/lib/payments/alerts";
 
 const TEXT: Record<BillingAlert["kind"], string> = {
   unknown_subscription: "Pagamento recebido no Asaas sem conta correspondente no EasyCARe. Procure a assinatura no painel do Asaas e devolva o valor ou fale com o cliente.",
+  old_period_reversed: "Pagamento antigo estornado ou contestado depois que o cliente contratou de novo. O plano atual está pago e continua, mas os dias que vinham desse pagamento ficaram sem cobrança. Veja o caso no Asaas e decida se cobra ou se deixa como está.",
   failed: "O aviso do Asaas chegou, mas não foi possível gravar. O Asaas tenta de novo sozinho. Se continuar aqui, avise o suporte técnico.",
 };
 

@@ -70,7 +70,7 @@ export function DeadlinesPanel({ vehicleId, deadlines, documents, manage }: {
               <ul className="mt-2 divide-y divide-slate-200">
                 {closed.map((d) => (
                   <li key={d.id} className="flex items-start gap-3 py-3 text-sm">
-                    {d.completed_at ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-ok-ink" aria-label="Concluído" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-slate-400" aria-label="Cancelado" />}
+                    {d.completed_at ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-ok-ink" role="img" aria-label="Concluído" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-slate-500" role="img" aria-label="Cancelado" />}
                     <div className="min-w-0">
                       <div className="font-semibold">{d.title} <span className="num font-normal text-slate-500">· {formatDate(d.due_on)}</span></div>
                       <div className="text-slate-500">{d.completed_at ? `Concluído em ${formatDate(d.completed_at)}` : `Cancelado: ${d.cancel_reason}`}</div>

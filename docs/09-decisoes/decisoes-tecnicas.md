@@ -216,3 +216,8 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **IA por mês e por conta:** Gratuito 3, Família 10, Frota 30, Frota Pro 60, além do teto de 10 por dia. Só com o teto diário, uma conta Família no limite custaria mais do que paga.
 - **Modelo:** mantido o padrão. Um modelo mais barato (`ANTHROPIC_MODEL`) só depois de comparar as respostas em relatos reais, porque o assunto envolve segurança.
 - **Anexo que falha** depois de o serviço ser registrado leva ao histórico com aviso, em vez de voltar ao formulário, onde um novo envio duplicaria o registro.
+
+## DT-025 — Estorno do período antigo depois de contratar de novo (migration 20261231000100)
+- **Situação:** quem cancela e contrata de novo tem os dias já pagos somados ao plano novo. Se o pagamento antigo é contestado, esses dias ficam sem pagamento.
+- **Decisão:** o plano novo está pago e não é cortado. O caso aparece em "Pagamentos para conferir", no Admin, uma vez por cobrança. Some sozinho se a contestação for vencida.
+- **Por que não encurtar sozinho:** a próxima cobrança já está marcada no Asaas para o fim do período somado. Mudar a data só no EasyCARe deixaria os dois sistemas diferentes e tiraria acesso de quem está pagando.

@@ -85,7 +85,20 @@ select pg_temp.assert(pg_temp.ev('PAYMENT_CREATED', 'none', 'pending', 'g_p4b', 
 select pg_temp.assert(pg_temp.ev('PAYMENT_CONFIRMED', 'paid', 'confirmed', 'g_p4b', 'g_s4b', :'fim'::date) = 'paid', 'pagou a nova');
 select pg_temp.assert((select not s.cancel_at_period_end and s.canceled_at is null and s.ended_gateway_subscription_id is null and s.gateway_subscription_id = 'g_s4b' and pg_temp.br(s.current_period_end) = (:'fim'::date + interval '1 month')::date from pg_temp.sub(:'o4') s), 'os dias que faltavam foram somados');
 -- Estorno da assinatura antiga não derruba a nova.
-select pg_temp.assert(pg_temp.ev('PAYMENT_REFUNDED', 'reversed', 'refunded', 'g_p4', 'g_s4', :'hoje'::date - 10) = 'replaced_subscription' and pg_temp.plan(:'o4') = 'family', 'estorno da antiga');
+select pg_temp.assert(pg_temp.ev('PAYMENT_CHARGEBACK_REQUESTED', 'reversed', 'refunded', 'g_p4', 'g_s4', :'hoje'::date - 10, 'pix', 1990, '{"payment":{"id":"g_p4","subscription":"g_s4","value":19.9}}') = 'old_period_reversed' and pg_temp.plan(:'o4') = 'family', 'contestação da antiga avisa a equipe');
+select pg_temp.assert(pg_temp.br((pg_temp.sub(:'o4')).current_period_end) = (:'fim'::date + interval '1 month')::date, 'o plano pago não é cortado');
+select pg_temp.assert(pg_temp.ev('PAYMENT_REFUNDED', 'reversed', 'refunded', 'g_p4', 'g_s4', :'hoje'::date - 10, 'pix', 1990, '{"payment":{"id":"g_p4","subscription":"g_s4","value":19.9}}') = 'replaced_subscription', 'segundo aviso do mesmo estorno não repete o alerta');
+select pg_temp.login('00000000-0000-0000-0000-000000070005', 'aal2');
+select pg_temp.assert((select count(*) = 1 from public.admin_billing_alerts() where gateway_payment_id = 'g_p4' and kind = 'old_period_reversed'), 'a equipe vê uma vez');
+select pg_temp.login('', '');
+select pg_temp.assert(pg_temp.ev('PAYMENT_RECEIVED', 'paid', 'received', 'g_p4', 'g_s4', :'hoje'::date - 10, 'pix', 1990, '{"payment":{"id":"g_p4","subscription":"g_s4","value":19.9}}') = 'recorded', 'contestação vencida');
+select pg_temp.login('00000000-0000-0000-0000-000000070005', 'aal2');
+select pg_temp.assert(not exists (select 1 from public.admin_billing_alerts() where gateway_payment_id = 'g_p4'), 'o alerta some quando o dinheiro volta');
+select pg_temp.login('', '');
+-- Mês antigo que já passou não deixa dias sem pagamento: sem alerta.
+insert into public.payments(org_id, gateway_subscription_id, amount_cents, status, method, due_date, gateway, gateway_payment_id, activated_at)
+values (:'o4', 'g_s4', 1990, 'received', 'pix', :'hoje'::date - 70, 'asaas', 'g_p4z', now() - interval '70 days');
+select pg_temp.assert(pg_temp.ev('PAYMENT_REFUNDED', 'reversed', 'refunded', 'g_p4z', 'g_s4', :'hoje'::date - 70) = 'replaced_subscription', 'mês antigo já usado');
 -- Equipe muda o plano durante o período cancelado: vale na hora e sem data de fim.
 select public.cancel_subscription_at_period_end(:'o4', array['g_s4b'], null);
 select public.change_plan_without_billing(:'o4', 'fleet', '{}', null);

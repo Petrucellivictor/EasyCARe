@@ -13,7 +13,7 @@ As cinco etapas do roadmap estão implementadas. A equipe revisou e juntou os PR
 - Integrações prontas e desligadas até haver credenciais: Resend, Web Push, Asaas, Anthropic.
 
 ## Testes
-`npm run check`, `npm run test:db`, `npm run test:e2e` (precisa de `npm run db:start`). O CI roda os três.
+`npm run check`, `npm run test:db`, `npm run test:e2e` (precisa de `npm run db:start`). O CI roda os três. `acessibilidade.spec.ts` confere a WCAG 2.1 AA (parte automática) em cerca de 60 telas, claro e escuro. Leitor de tela real ainda não foi testado.
 
 ## Pendências de configuração
 Supabase na nuvem, modelos de e-mail, primeiro super_admin, credenciais, revisão jurídica. Passo a passo em `docs/PUBLICAR.md`; `npm run verificar` diz o que falta.
@@ -23,4 +23,4 @@ Supabase na nuvem, modelos de e-mail, primeiro super_admin, credenciais, revisã
 - Arquivos que somam 4 MB ou mais vão direto ao Storage (DT-022). Testado no Supabase local; falta conferir na hospedagem e no Supabase na nuvem.
 - Pagamento em dobro ou em assinatura cancelada: o financeiro devolve pelo Admin, com um clique confirmado (DT-023). Ainda não conferido no Asaas real.
 - Link assinado de arquivo emitido antes da exclusão da conta vale até expirar (60 segundos; fotos de anúncio, 5 minutos).
-- Contestação de um mês antigo, depois de cancelar e recontratar o mesmo plano, não encurta o período nem avisa a equipe. Conferir pelo painel do Asaas até corrigir.
+- Contestação de pagamento antigo, depois de cancelar e contratar de novo, não corta o plano novo: vira aviso em "Pagamentos para conferir" (DT-025).

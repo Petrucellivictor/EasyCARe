@@ -47,10 +47,10 @@ export function SlotPicker({ workshopId, today, services }: { workshopId: string
             const n = byDay.get(d)?.length ?? 0;
             const on = d === chosenDay;
             return (
-              <button key={d} type="button" disabled={loading || n === 0} aria-pressed={on} aria-label={`${FULL.format(new Date(`${d}T12:00:00Z`))}${loading ? "" : n ? `, ${n} horários` : ", sem horário"}`}
+              <button key={d} type="button" disabled={loading || n === 0} aria-pressed={on} aria-label={`${dow(d)} ${Number(d.slice(8))}, ${FULL.format(new Date(`${d}T12:00:00Z`))}${loading ? "" : n ? `, ${n} horários` : ", sem horário"}`}
                 onClick={() => { setDay(d); setSlot(null); }}
                 className={`flex min-h-14 w-12 shrink-0 snap-start flex-col items-center justify-center rounded-xl text-xs ring-1 transition-colors ring-inset ${on ? "bg-brand-600 text-white ring-brand-600" : n ? "bg-panel ring-slate-200 hover:ring-brand-500" : "text-slate-400 ring-transparent"}`}>
-                <span>{dow(d)}</span><span className="num text-base font-semibold">{Number(d.slice(8))}</span>
+                <span>{dow(d)}</span>{" "}<span className="num text-base font-semibold">{Number(d.slice(8))}</span>
               </button>
             );
           })}

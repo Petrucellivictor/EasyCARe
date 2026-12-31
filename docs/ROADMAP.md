@@ -82,6 +82,12 @@ Visual "Marinho e verde-água" (DT-012): azul-marinho, azul-claro, verde-água e
 | App instalável (PWA) | ✅ |
 | Duas etapas exigidas no servidor e no banco; auditoria em três voltas | ✅ (DT-018, DT-019, DT-021) |
 
+## Melhorias de 31/12 ✅
+| Item | Situação |
+|---|---|
+| Pagamento antigo contestado depois de contratar de novo vira aviso no Admin | ✅ (DT-025) |
+| Acessibilidade conferida por teste automático; erros de formulário anunciados pelo leitor de tela | ✅ (falta testar com leitor de tela real) |
+
 ## Próximos passos ⏳
 - Configurar Supabase na nuvem e credenciais (passo a passo em `docs/PUBLICAR.md`).
 - Conferir Asaas e IA nos serviços reais. Definir com o jurídico os prazos de guarda de dados.

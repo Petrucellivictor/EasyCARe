@@ -87,12 +87,12 @@ async function staffSecondStep(c: SupabaseClient, email: string) {
 }
 
 /** Contexto do navegador já autenticado, com os mesmos cookies que o app grava no login. */
-export async function login(browser: Browser, user: Pick<TestUser, "email">, options: BrowserContextOptions = {}): Promise<{ context: BrowserContext; page: Page }> {
+export async function login(browser: Browser, user: Pick<TestUser, "email">, options: BrowserContextOptions = {}, password = PASSWORD): Promise<{ context: BrowserContext; page: Page }> {
   const jar = new Map<string, string>();
   const c = createServerClient(required("NEXT_PUBLIC_SUPABASE_URL"), required("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"), {
     cookies: { getAll: () => [...jar].map(([name, value]) => ({ name, value })), setAll: (list) => { for (const { name, value } of list) if (value) jar.set(name, value); else jar.delete(name); } },
   });
-  const { error } = await c.auth.signInWithPassword({ email: user.email, password: PASSWORD });
+  const { error } = await c.auth.signInWithPassword({ email: user.email, password });
   if (error) throw error;
   await staffSecondStep(c, user.email);
   const context = await browser.newContext(options);

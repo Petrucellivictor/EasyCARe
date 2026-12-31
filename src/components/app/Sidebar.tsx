@@ -93,7 +93,7 @@ export function Sidebar({ orgName, planName, unread, isStaff, workshopName, sign
       </Link>
       <ul ref={(el) => trackList(el)} className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-color:rgba(255,255,255,.25)_transparent] [scrollbar-width:thin]">
         {NAV.map(item)}
-        <li role="presentation" className="truncate px-3 pt-5 pb-1.5 text-xs font-medium text-white/60">{workshopName ?? "Para oficinas"}</li>
+        <li className="truncate px-3 pt-5 pb-1.5 text-xs font-medium text-white/60">{workshopName ?? "Para oficinas"}</li>
         {workshopName ? WORKSHOP_NAV.map(item) : item({ href: "/app/oficina/cadastro", label: "Cadastrar minha oficina", icon: Store })}
         {isStaff && (
           <li className="pt-3">
