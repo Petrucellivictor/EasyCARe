@@ -7,6 +7,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { formatDate } from "@/lib/format";
 import { CONSENT_LABEL, DSR_KIND_LABEL, DSR_STATUS_LABEL, ROLE_LABEL } from "@/lib/labels";
 import { EXPORT_ERROR } from "@/lib/export-response";
+import { mustData } from "@/lib/db-result";
 import { requestDataSubject, saveNotificationPrefs, saveProfile, signOutEverywhere, signOutOthers } from "./actions";
 import { MfaSection, PushSection } from "./Security";
 
@@ -17,11 +18,14 @@ const isKey = <T extends object>(map: T, k: PropertyKey): k is keyof T => Object
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ mfa?: string; erro?: string }> }) {
   const { mfa, erro } = await searchParams;
   const ctx = await getContext();
-  const [{ data: prefs }, { data: consents }, { data: requests }] = await Promise.all([
-    ctx.supabase.from("notification_preferences").select("*").eq("user_id", ctx.user.id).single(),
+  const [prefsResult, consentsResult, requestsResult] = await Promise.all([
+    ctx.supabase.from("notification_preferences").select("*").eq("user_id", ctx.user.id).maybeSingle(),
     ctx.supabase.from("consents").select("kind, version, granted, created_at").eq("user_id", ctx.user.id).order("created_at", { ascending: false }),
     ctx.supabase.from("data_subject_requests").select("kind, status, created_at").eq("user_id", ctx.user.id).order("created_at", { ascending: false }),
   ]);
+  const prefs = mustData(prefsResult, "preferências de aviso");
+  const consents = mustData(consentsResult, "consentimentos");
+  const requests = mustData(requestsResult, "pedidos de privacidade");
   const isStaff = (ctx.profile?.platform_role ?? "user") !== "user";
   return (
     <>
@@ -77,7 +81,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <h3 className="mb-2 text-sm font-medium">Solicitações ao encarregado de dados</h3>
             <ActionForm action={requestDataSubject} submitLabel="Enviar solicitação" variant="secondary">
               <Field label="Tipo" htmlFor="kind"><Select id="kind" name="kind"><option value="access">Acesso aos dados</option><option value="correction">Correção</option><option value="portability">Portabilidade</option><option value="deletion">Exclusão da conta e dados</option></Select></Field>
-              <Field label="Detalhes" htmlFor="details"><Textarea id="details" name="details" className="min-h-16" /></Field>
+              <Field label="Detalhes" htmlFor="details"><Textarea id="details" name="details" maxLength={2000} className="min-h-16" /></Field>
             </ActionForm>
             {(requests ?? []).length > 0 && <ul className="mt-3 space-y-1 text-xs text-slate-600">{(requests ?? []).map((r: { kind: string; status: string; created_at: string }, i: number) => <li key={i}>{formatDate(r.created_at)} · {isKey(DSR_KIND_LABEL, r.kind) ? DSR_KIND_LABEL[r.kind] : "Solicitação"} · {isKey(DSR_STATUS_LABEL, r.status) ? DSR_STATUS_LABEL[r.status] : "Em análise"}</li>)}</ul>}
           </div>

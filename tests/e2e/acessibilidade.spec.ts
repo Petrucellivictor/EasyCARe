@@ -11,6 +11,7 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 async function check(page: Page, paths: readonly string[]) {
   for (const path of paths) {
     await openOk(page, path);
+    await expect(page.getByText("Buscando horários…")).toHaveCount(0); // a agenda chega depois: medir no meio da troca de cor erra
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))); // cor no meio da transição mede errado

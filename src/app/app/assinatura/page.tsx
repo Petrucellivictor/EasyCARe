@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Check } from "lucide-react";
 import { getContext } from "@/lib/auth";
+import { mustData } from "@/lib/db-result";
 import { integrations } from "@/lib/env";
 import { buttonClass, Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
@@ -17,17 +18,24 @@ const FEATURE_LABEL: Record<string, string> = {
   documents: "Documentos e anexos", sharing: "Compartilhamento entre membros", expense_reports: "Relatórios de gastos",
   family_permissions: "Permissões familiares", fleet_dashboard: "Painel de frota", drivers: "Gestão de motoristas",
   report_export: "Exportação de relatórios", kpis: "Indicadores de desempenho", audit: "Auditoria avançada",
-  api: "Acesso à API", priority_support: "Suporte prioritário",
+  api: "Acesso à API",
 };
+/** O que o app entrega de verdade: relatórios de gastos valem para todos; suporte prioritário ainda não existe. */
+const planFeatures = (features: Plan["features"]) =>
+  Object.keys(FEATURE_LABEL).filter((k) => k === "expense_reports" || features[k]);
 
 export default async function SubscriptionPage() {
   const ctx = await getContext();
-  const [{ data: plans }, { data: sub }, { data: storage }, { data: payments }] = await Promise.all([
+  const [plansRes, subRes, storageRes, paymentsRes] = await Promise.all([
     ctx.supabase.from("subscription_plans").select("*").eq("is_active", true).eq("is_public", true).order("sort_order"),
     ctx.supabase.from("subscriptions").select("status, billing_cycle, current_period_end, gateway, plan_id, grace_until, cancel_at_period_end").eq("org_id", ctx.org.id).in("status", ["trialing", "active", "past_due"]).maybeSingle(),
     ctx.supabase.rpc("org_storage_used_bytes", { p_org: ctx.org.id }),
     ctx.supabase.from("payments").select("id, amount_cents, status, due_date, paid_at, invoice_url").eq("org_id", ctx.org.id).order("created_at", { ascending: false }).limit(12),
   ]);
+  const plans = mustData(plansRes, "planos");
+  const sub = mustData(subRes, "assinatura");
+  const storage = mustData(storageRes, "armazenamento usado");
+  const payments = mustData(paymentsRes, "pagamentos");
   const current = ctx.plan;
   const usedMb = Math.round(Number(storage ?? 0) / 1024 / 1024);
   // O banco já devolve o plano que vale agora: se difere do contratado, a carência acabou.
@@ -63,7 +71,7 @@ export default async function SubscriptionPage() {
       )}
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-        {((plans ?? []) as Plan[]).map((p) => {
+        {(plans as Plan[]).map((p) => {
           const isCurrent = p.id === current?.id;
           const priced = p.price_monthly_cents > 0 || p.price_yearly_cents > 0;
           return (
@@ -78,7 +86,7 @@ export default async function SubscriptionPage() {
               </div>
               <div className="num mt-2 text-sm font-medium">{p.max_vehicles == null ? `A partir de ${p.min_vehicles} veículos` : p.min_vehicles > 0 ? `${p.min_vehicles} a ${p.max_vehicles} veículos` : `Até ${p.max_vehicles} veículos`}</div>
               <ul className="mt-4 flex-1 space-y-1.5 text-sm text-slate-700">
-                {Object.entries(p.features).filter(([, on]) => on).map(([k]) => <li key={k} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" />{FEATURE_LABEL[k] ?? k}</li>)}
+                {planFeatures(p.features).map((k) => <li key={k} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" />{FEATURE_LABEL[k]}</li>)}
                 <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" /><span className="num">{p.storage_quota_mb >= 1024 ? `${p.storage_quota_mb / 1024} GB` : `${p.storage_quota_mb} MB`}</span> para documentos</li>
                 {integrations.ai && p.ai_monthly_limit > 0 && <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" /><span className="num">{p.ai_monthly_limit}</span> consultas por mês ao assistente</li>}
               </ul>
@@ -123,11 +131,11 @@ export default async function SubscriptionPage() {
         })}
       </div>
 
-      {(payments ?? []).length > 0 && (
+      {payments.length > 0 && (
         <Card className="mt-8 p-5">
           <h2 className="mb-3 font-bold">Pagamentos</h2>
           <ul className="divide-y divide-slate-200 text-sm">
-            {(payments ?? []).map((p: { id: string; amount_cents: number; status: string; due_date: string | null; invoice_url: string | null }) => (
+            {payments.map((p: { id: string; amount_cents: number; status: string; due_date: string | null; invoice_url: string | null }) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"><span className="num">{formatDate(p.due_date)}</span><span>{PAYMENT_STATUS_LABEL[p.status] ?? "Em análise"}</span>
                 <span className="num">{formatBRL(p.amount_cents)}</span>{p.invoice_url && <a href={p.invoice_url} target="_blank" rel="noopener" className="text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Fatura</a>}</li>
             ))}

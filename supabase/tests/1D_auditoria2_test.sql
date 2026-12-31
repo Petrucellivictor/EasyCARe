@@ -311,7 +311,7 @@ insert into public.data_subject_requests(user_id, kind, details) values (pg_temp
 
 -- nenhuma tabela ficou de fora do ensaio
 do $$ declare r record; v_n bigint; begin
-  for r in select b.t, b.n from before_counts b where b.t not in ('maintenance_catalog','vehicle_makes','vehicle_models','vehicle_versions','subscription_plans','platform_announcements','payment_webhook_events','rate_counters','storage_deletions')
+  for r in select b.t, b.n from before_counts b where b.t not in ('maintenance_catalog','vehicle_makes','vehicle_models','vehicle_versions','subscription_plans','platform_announcements','payment_webhook_events','rate_counters','storage_deletions','job_runs')
              and b.t not like 'gateway\_%' loop
     execute format('select count(*) from public.%I', r.t) into v_n;
     if v_n <= r.n then raise exception 'FALHOU: a tabela % não tem registro no ensaio de exclusão', r.t; end if;

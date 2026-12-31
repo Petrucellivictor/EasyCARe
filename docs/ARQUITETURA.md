@@ -64,7 +64,7 @@ Correspondência com a lista da especificação: Users → `auth.users` + `profi
 - Canais: no app (sempre), e-mail (Resend), push (VAPID). Cada envio fica em `notification_deliveries` (enviado, falhou, ignorado por falta de configuração).
 
 ## Equipe de agentes e memória
-`.claude/agents` define os papéis (CEO, CTO, CMO, CFO, pesquisador, backend, frontend, testador, auditor, fiscalizador, RH, memória) e `/piloto` conduz um pedido grande: plano, construção, testes, auditoria, correção e relatório. `nucleo/` guarda memória, plano, tarefas e diário em Markdown (abre como cofre do Obsidian). `npm run nucleo -- buscar "termo"` procura nesses textos.
+`.claude/agents` define os papéis (CEO, arquiteto, CMO, CFO, pesquisador, programadores de backend e frontend, testador, auditor, fiscalizador, RH, memória) e `/piloto` conduz um pedido grande: reunião de abertura, construção, testes, auditoria, correção e publicação. As regras da equipe estão em `nucleo/CLAUDE.md`. `nucleo/` guarda memória, plano, tarefas e diário em Markdown (abre como cofre do Obsidian). `npm run nucleo -- buscar "termo"` procura nesses textos.
 
 ## Módulos avançados
 - **Classificados:** `/app/classificados` e `/anuncios`; documentos de verificação cifrados com `DATA_ENCRYPTION_KEY`.

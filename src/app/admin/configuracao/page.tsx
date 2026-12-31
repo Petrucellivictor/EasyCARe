@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { requireStaff } from "@/lib/auth";
 import { Card, Notice, PageHeader } from "@/components/ui/primitives";
-import { plural } from "@/lib/format";
+import { nowMs, plural } from "@/lib/format";
+import { readLastRun } from "@/lib/job-runs";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { checkEnv, checkRemote, STATUS_TEXT, type CheckStatus } from "@/lib/setup/checks.mjs";
 
 export const metadata: Metadata = { title: "Configuração" };
@@ -14,7 +16,7 @@ export default async function AdminSetup() {
   // Só as que o app usa: o ambiente do servidor não vai inteiro para a verificação.
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(NEXT_PUBLIC_|SUPABASE_SECRET_KEY$|CRON_SECRET$|DATA_ENCRYPTION_KEY$|RESEND_|EMAIL_FROM$|VAPID_|ASAAS_|ANTHROPIC_API_KEY$)/.test(k)));
   const production = process.env.VERCEL_ENV ? process.env.VERCEL_ENV === "production" : !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(env.NEXT_PUBLIC_APP_URL ?? "http://localhost");
-  const items = [...checkEnv(env, { production }), ...(await checkRemote(env, { production }))];
+  const items = [...checkEnv(env, { production }), ...(await checkRemote(env, { production })), await readLastRun(createAdminClient, nowMs())];
   const fails = items.filter((i) => i.status === "fail").length;
   return (
     <>

@@ -8,7 +8,7 @@ const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], 
 export const metadata: Metadata = {
   title: { default: "EasyCARe — Manutenção preventiva inteligente", template: "%s · EasyCARe" },
   description:
-    "Saiba exatamente quando seu veículo precisa de manutenção. Planejamento por km e tempo, histórico digital, alertas e oficinas conectadas.",
+    "Saiba quando seu veículo precisa de manutenção. Informe os intervalos do manual, a quilometragem e os últimos serviços. O EasyCARe calcula a previsão e avisa antes de vencer.",
   applicationName: "EasyCARe",
 };
 

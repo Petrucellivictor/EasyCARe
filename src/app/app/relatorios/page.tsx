@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChartColumn } from "lucide-react";
 import { getContext } from "@/lib/auth";
+import { mustData } from "@/lib/db-result";
 import { Card, EmptyState, PageHeader, Stat } from "@/components/ui/primitives";
 import { HorizontalBars, MonthlyBars } from "@/components/charts/Charts";
 import { formatBRL, todayIso } from "@/lib/format";
@@ -20,11 +21,11 @@ const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
-  const year = /^\d{4}$/.test(sp.ano ?? "") ? Number(sp.ano) : Number(todayIso().slice(0, 4));
-  const { data } = await ctx.supabase.from("maintenance_records")
+  const year = /^(19|20)\d{2}$/.test(sp.ano ?? "") ? Number(sp.ano) : Number(todayIso().slice(0, 4));
+  const data = mustData(await ctx.supabase.from("maintenance_records")
     .select("performed_at, labor_cost_cents, parts_cost_cents, total_cost_cents, provider_name, performer_type, vehicle_id, vehicles(make_name, model_name), maintenance_record_items(maintenance_catalog(system))")
-    .eq("org_id", ctx.org.id).is("voided_at", null).gte("performed_at", `${year}-01-01`).lte("performed_at", `${year}-12-31`);
-  const rows = (data ?? []) as unknown as Row[];
+    .eq("org_id", ctx.org.id).is("voided_at", null).gte("performed_at", `${year}-01-01`).lte("performed_at", `${year}-12-31`), "gastos do ano");
+  const rows = data as unknown as Row[];
   const sum = (f: (r: Row) => number) => rows.reduce((a, r) => a + f(r), 0);
   const monthly = MONTHS.map((label, i) => {
     const m = rows.filter((r) => Number(r.performed_at.slice(5, 7)) === i + 1);

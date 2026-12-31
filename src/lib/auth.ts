@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
+import { mustData } from "@/lib/db-result";
 import { createClient } from "@/lib/supabase/server";
 import type { OrgRole, Plan, PlatformRole } from "@/lib/types";
 
@@ -53,20 +54,24 @@ export interface Membership {
 export const getContext = cache(async () => {
   const user = await requireUser();
   const supabase = await createClient();
-  const [{ data: profile }, { data: memberships }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, phone, platform_role").eq("id", user.id).single(),
+  const [profileRes, membershipsRes] = await Promise.all([
+    supabase.from("profiles").select("id, full_name, phone, platform_role").eq("id", user.id).maybeSingle(),
     supabase.from("organization_members").select("org_id, role, organizations(id, name, kind)").eq("user_id", user.id),
   ]);
-  const list = (memberships ?? []) as unknown as Membership[];
+  const profile = mustData(profileRes, "perfil");
+  const list = (mustData(membershipsRes, "contas da pessoa") ?? []) as unknown as Membership[];
   const cookieStore = await cookies();
   const wanted = cookieStore.get(ACTIVE_ORG_COOKIE)?.value;
   const active = list.find((m) => m.org_id === wanted) ?? list.find((m) => m.organizations.kind === "personal") ?? list[0];
   if (!active) throw new Error("Usuário sem organização vinculada.");
 
-  const [{ data: plan }, { count: vehicleCount }] = await Promise.all([
-    supabase.rpc("org_current_plan", { p_org: active.org_id }).single(),
+  const [planRes, vehiclesRes] = await Promise.all([
+    supabase.rpc("org_current_plan", { p_org: active.org_id }).maybeSingle(),
     supabase.from("vehicles").select("id", { count: "exact", head: true }).eq("org_id", active.org_id).is("archived_at", null),
   ]);
+  // Falha aqui não pode virar "plano Gratuito" nem "nenhum veículo".
+  const plan = mustData(planRes, "plano da conta");
+  mustData(vehiclesRes, "total de veículos");
 
   return {
     user,
@@ -76,7 +81,7 @@ export const getContext = cache(async () => {
     org: active.organizations,
     role: active.role,
     plan: plan as Plan | null,
-    vehicleCount: vehicleCount ?? 0,
+    vehicleCount: vehiclesRes.count ?? 0,
   };
 });
 

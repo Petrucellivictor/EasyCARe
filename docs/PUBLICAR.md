@@ -165,7 +165,7 @@ Use uma segunda conta, como se fosse cliente.
 - [ ] Contratar um plano. No sandbox, abra a cobrança e confirme o pagamento. O plano muda no app em instantes.
 - [ ] Voltar ao Gratuito: a tela mostra "Cancelada, vale até" e a assinatura some do Asaas.
 - [ ] Devolução: em **Assinaturas**, no painel, só aparece quando entra dinheiro em assinatura já cancelada.
-- [ ] No dia seguinte, em **Cron Jobs** na Vercel, a tarefa diária rodou com resposta 200.
+- [ ] No dia seguinte, em **Cron Jobs** na Vercel, a tarefa diária rodou com resposta 200. Em `/admin/configuracao`, "Última execução" está OK.
 - [ ] `/admin/configuracao` sem nenhum item FALTA.
 
 Antes de abrir para o público, peça a revisão jurídica dos Termos e da Política de Privacidade. Os textos atuais são minutas.
@@ -183,6 +183,15 @@ Antes de abrir para o público, peça a revisão jurídica dos Termos e da Polí
 Bom saber:
 - O Asaas desliga a chave depois de 3 meses sem uso.
 - Se o site falhar 15 vezes seguidas ao receber avisos, o Asaas para de enviar. Corrija a causa e reative em Integrações, Webhooks. Ele guarda os avisos por 14 dias.
+
+## Passo 12. Liberar o site para o Google
+
+Até aqui o site pede aos buscadores para não aparecer na busca. Faça este passo só no dia do lançamento, com os textos revisados.
+
+1. Na Vercel, em **Environment Variables**, crie `ALLOW_INDEXING` com o valor `true`, só no ambiente **Production**.
+2. Publique de novo (**Deployments**, **Redeploy**). Sem isso, nada muda.
+
+**Confira:** no terminal, `curl -sI https://app.seudominio.com.br` não mostra mais a linha `x-robots-tag`. Para voltar atrás, apague a variável e publique de novo.
 
 ## Como atualizar depois
 
@@ -214,6 +223,7 @@ Faça na ordem, em horário de pouco movimento.
 | O link do e-mail abre `localhost` | `NEXT_PUBLIC_APP_URL` na Vercel, Site URL no Supabase, e publique de novo |
 | `/admin` manda para Configurações | Ative a verificação em duas etapas |
 | Pagou e o plano não mudou | Webhook do Asaas: endereço, token e se a fila está parada. Veja também "Pagamentos para conferir" em Assinaturas |
+| "Última execução" com FALTA em `/admin/configuracao` | Vercel, **Cron Jobs**: veja se rodou e o registro (**Logs**). Confira `CRON_SECRET`. As tarefas que deram certo não são desfeitas |
 | "Supabase não respondeu" | No plano grátis, o projeto pode estar pausado. Abra o painel e reative |
 | Devolução por Pix recusada | Falta saldo na conta Asaas. Coloque saldo e tente de novo |
 

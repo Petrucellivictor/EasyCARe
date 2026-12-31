@@ -248,10 +248,11 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
       failed.push(f.name);
     }
   }
-  await safeRecompute(vehicle.id);
+  const recomputed = await safeRecompute(vehicle.id);
   revalidatePath("/app", "layout");
   // O serviço já existe: voltar ao formulário faria um novo envio duplicar o registro.
-  redirect(`/app/veiculos/${vehicle.id}?aba=historico&registrado=1${failed.length ? `&anexos=${failed.length}` : ""}`);
+  // A tela monta a mensagem a partir do serviço gravado: item com intervalo, sem intervalo ou nenhum item.
+  redirect(`/app/veiculos/${vehicle.id}?aba=historico&registrado=1&servico=${recordId}${recomputed ? "" : "&previsao=0"}${failed.length ? `&anexos=${failed.length}` : ""}`);
 }
 
 export async function voidRecord(vehicleId: string, recordId: string, _: ActionState, form: FormData): Promise<ActionState> {

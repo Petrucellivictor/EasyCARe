@@ -1,5 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { mustData } from "@/lib/db-result";
+import { errorText } from "@/lib/job-runs";
 import { deliver } from "./dispatch";
 import { addDays, diffDays } from "@/lib/maintenance/dates";
 import { todayIso, vehicleLabel } from "@/lib/format";
@@ -13,6 +15,7 @@ type V = { make_name: string; model_name: string; model_year: number | null } | 
 async function send(admin: SupabaseClient, out: Summary, userId: string, n: {
   kind: "appointment" | "warranty_expiring"; title: string; body: string; link: string; dedupe: string; orgId?: string | null; vehicleId?: string | null; data?: Record<string, string>;
 }) {
+  const prefs = mustData(await admin.from("notification_preferences").select("*").eq("user_id", userId).maybeSingle(), "preferências de aviso");
   const { data, error } = await admin.from("notifications").insert({
     user_id: userId, kind: n.kind, title: n.title, body: n.body, link: n.link, dedupe_key: n.dedupe, org_id: n.orgId ?? null, vehicle_id: n.vehicleId ?? null, data: n.data ?? {},
   }).select("id").single();
@@ -21,7 +24,6 @@ async function send(admin: SupabaseClient, out: Summary, userId: string, n: {
     throw error;
   }
   out.notifications++;
-  const { data: prefs } = await admin.from("notification_preferences").select("*").eq("user_id", userId).maybeSingle();
   await deliver(admin, data.id as string, userId, (prefs as Parameters<typeof deliver>[3] | null) ?? undefined, { title: n.title, body: n.body }, n.link, out);
 }
 
@@ -45,16 +47,16 @@ export async function runAppointmentRemindersJob(admin: SupabaseClient, today: s
         // O horário entra na chave: remarcar gera um lembrete novo.
         link: "/app/agendamentos", dedupe: `appt-reminder:${a.requested_by}:${a.id}:${a.confirmed_start}`, orgId: a.org_id, vehicleId: a.vehicle_id,
       });
-    } catch (e) { out.errors.push(`${a.id}: ${e instanceof Error ? e.message : String(e)}`); }
+    } catch (e) { out.errors.push(`${a.id}: ${errorText(e)}`); }
   }
   for (const [ws, list] of byShop) {
     try {
-      const { data: staff } = await admin.from("workshop_employees").select("user_id").eq("workshop_id", ws).eq("is_active", true);
+      const staff = mustData(await admin.from("workshop_employees").select("user_id").eq("workshop_id", ws).eq("is_active", true), "equipe da oficina");
       const body = list.slice(0, 5).map((a) => `${chatTime(a.confirmed_start)} ${a.vehicles ? vehicleLabel(a.vehicles) : "veículo"}`).join(", ") + (list.length > 5 ? ` e mais ${list.length - 5}` : "");
-      for (const { user_id } of (staff ?? []) as { user_id: string }[]) {
+      for (const { user_id } of staff as { user_id: string }[]) {
         await send(admin, out, user_id, { kind: "appointment", title: list.length === 1 ? "1 veículo agendado para amanhã" : `${list.length} veículos agendados para amanhã`, body: `${body}.`, link: "/app/oficina/agenda", dedupe: `appt-digest:${user_id}:${ws}:${day}` });
       }
-    } catch (e) { out.errors.push(`${ws}: ${e instanceof Error ? e.message : String(e)}`); }
+    } catch (e) { out.errors.push(`${ws}: ${errorText(e)}`); }
   }
   return out;
 }
@@ -78,8 +80,8 @@ export async function runWarrantiesJob(admin: SupabaseClient, today: string = to
       try {
         const org = w.vehicles.org_id;
         if (!members.has(org)) {
-          const { data: m } = await admin.from("organization_members").select("user_id").eq("org_id", org).in("role", ["owner", "admin", "manager"]);
-          members.set(org, ((m ?? []) as { user_id: string }[]).map((x) => x.user_id));
+          const m = mustData(await admin.from("organization_members").select("user_id").eq("org_id", org).in("role", ["owner", "admin", "manager"]), "gestores da conta");
+          members.set(org, (m as { user_id: string }[]).map((x) => x.user_id));
         }
         const msg = warrantyMessage({ part: w.part_name, vehicle: vehicleLabel(w.vehicles), until: w.warranty_until, days, workshop: w.workshops?.name ?? null });
         for (const userId of members.get(org) ?? []) {
@@ -88,7 +90,7 @@ export async function runWarrantiesJob(admin: SupabaseClient, today: string = to
             dedupe: `warranty:${userId}:${w.id}:${code}`, orgId: org, vehicleId: w.vehicle_id, data: { trigger: code, warranty_until: w.warranty_until },
           });
         }
-      } catch (e) { out.errors.push(`${w.id}: ${e instanceof Error ? e.message : String(e)}`); }
+      } catch (e) { out.errors.push(`${w.id}: ${errorText(e)}`); }
     }
     if (rows.length < 500) break;
   }

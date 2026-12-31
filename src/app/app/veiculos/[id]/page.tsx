@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { vehicleAccess } from "@/lib/telemetry/access";
+import { mustData } from "@/lib/db-result";
 import { getVehicleOr404 } from "@/lib/vehicles";
 import { fileLinks } from "@/lib/queries";
 import { computeHealthIndex, STATUS_SEVERITY, worstStatus } from "@/lib/maintenance/engine";
@@ -30,6 +31,7 @@ import type { CatalogItem, DocumentType, IntervalRow, MaintenanceRecord, Schedul
 import {
   addOdometerReading, correctOdometer, deleteDocument, removeUserInterval, saveSpecs, saveUserInterval, setArchived, toggleSchedule, uploadDocument, voidRecord,
 } from "../actions";
+import { RecordedNotice } from "./RecordedNotice";
 import { ConfirmButton, CorrectKmForm, DocumentForm, IntervalForm, OdometerForm, SpecsForm, SpecsView, ToggleSwitch, VoidForm } from "./forms";
 
 export const metadata: Metadata = { title: "Veículo" };
@@ -48,12 +50,12 @@ const TABS: { id: Tab; label: string }[] = [
 
 type ScheduleFull = ScheduleRow & { maintenance_catalog: CatalogItem; maintenance_intervals: IntervalRow | null };
 type RecordFull = MaintenanceRecord & {
-  maintenance_record_items: { maintenance_catalog: { name: string } }[];
+  maintenance_record_items: { catalog_id: string; maintenance_catalog: { name: string } }[];
   maintenance_record_parts: { id: string; name: string; brand: string | null; reference: string | null; quantity: number; warranty_until: string | null }[];
   maintenance_attachments: { id: string; file_name: string; storage_path: string; doc_type: DocumentType; mime_type: string }[];
 };
 
-export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; novo?: string; foto?: string; registrado?: string; anexos?: string }> }) {
+export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; novo?: string; foto?: string; registrado?: string; servico?: string; previsao?: string; anexos?: string; item?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const tab: Tab = (TABS.find((t) => t.id === sp.aba)?.id ?? "visao");
@@ -68,7 +70,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const [schedRes, recRes, docsRes, specsRes, readingsRes, deadlinesRes, fuelRes, sharesRes] = await Promise.all([
     ctx.supabase.from("maintenance_schedules").select("*, maintenance_catalog(*), maintenance_intervals(*)").eq("vehicle_id", v.id),
     ctx.supabase.from("maintenance_records")
-      .select("*, maintenance_record_items(maintenance_catalog(name)), maintenance_record_parts(id, name, brand, reference, quantity, warranty_until), maintenance_attachments(id, file_name, storage_path, doc_type, mime_type)")
+      .select("*, maintenance_record_items(catalog_id, maintenance_catalog(name)), maintenance_record_parts(id, name, brand, reference, quantity, warranty_until), maintenance_attachments(id, file_name, storage_path, doc_type, mime_type)")
       .eq("vehicle_id", v.id).order("performed_at", { ascending: false }).order("created_at", { ascending: false }),
     ctx.supabase.from("vehicle_documents").select("*").eq("vehicle_id", v.id).order("created_at", { ascending: false }),
     ctx.supabase.from("vehicle_specifications").select("*").eq("vehicle_id", v.id).maybeSingle(),
@@ -77,15 +79,18 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
     ctx.supabase.from("fuel_logs").select("id, filled_at, km, fuel, quantity, total_cents, full_tank, station, voided_at, void_reason").eq("vehicle_id", v.id).order("km").limit(1000),
     tab === "historico"
       ? ctx.supabase.from("vehicle_share_links").select("id, label, include_costs, show_plate, expires_at, revoked_at, created_at, view_count, last_viewed_at").eq("vehicle_id", v.id).order("created_at", { ascending: false }).limit(20)
-      : Promise.resolve({ data: [] }),
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  const shareLinks = (sharesRes.data ?? []) as ShareLinkRow[];
-  const fuelLogs = ((fuelRes.data ?? []) as FuelRow[]).map((l) => ({ ...l, quantity: Number(l.quantity), total_cents: Number(l.total_cents) }));
-  const deadlines = (deadlinesRes.data ?? []) as DeadlineRow[];
-  const schedules = ((schedRes.data ?? []) as ScheduleFull[]).sort((a, b) =>
+  const shareLinks = mustData(sharesRes, "links de compartilhamento") as ShareLinkRow[];
+  const fuelLogs = (mustData(fuelRes, "abastecimentos") as FuelRow[]).map((l) => ({ ...l, quantity: Number(l.quantity), total_cents: Number(l.total_cents) }));
+  const deadlines = mustData(deadlinesRes, "prazos") as DeadlineRow[];
+  const schedules = (mustData(schedRes, "plano de manutenção") as ScheduleFull[]).sort((a, b) =>
     STATUS_SEVERITY[b.status] - STATUS_SEVERITY[a.status] || (a.estimated_due_date ?? "9999").localeCompare(b.estimated_due_date ?? "9999") || a.maintenance_catalog.sort_order - b.maintenance_catalog.sort_order);
-  const records = (recRes.data ?? []) as RecordFull[];
-  const docs = (docsRes.data ?? []) as { id: string; title: string; doc_type: DocumentType; storage_path: string; mime_type: string; expires_at: string | null; created_at: string }[];
+  const records = mustData(recRes, "serviços") as RecordFull[];
+  const docs = mustData(docsRes, "documentos") as { id: string; title: string; doc_type: DocumentType; storage_path: string; mime_type: string; expires_at: string | null; created_at: string }[];
+  const specs = (mustData(specsRes, "especificações") ?? {}) as Record<string, string | number | null>;
+  const readings = mustData(readingsRes, "leituras de quilometragem") as { km: number; read_at: string; source: string; note: string | null }[];
+  const registered = records.find((r) => r.id === sp.servico);
   const enabled = schedules.filter((s) => s.is_enabled);
   const health = computeHealthIndex(enabled.map((s) => s.status));
   const worst = worstStatus(enabled.map((s) => s.status));
@@ -106,8 +111,8 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
     <>
       {sp.novo && <div className="mb-4"><Notice tone="success">Veículo cadastrado! Agora configure o plano de manutenção com os intervalos do manual e registre as últimas manutenções realizadas.</Notice></div>}
       {sp.foto === "0" && <div className="mb-4"><Notice tone="warn">A foto não foi guardada. Tente de novo em Editar.</Notice></div>}
-      {sp.registrado && /^\d{1,2}$/.test(sp.anexos ?? "") && <div className="mb-4"><Notice tone="warn">O serviço foi registrado, mas {sp.anexos === "1" ? "1 anexo não foi salvo" : `${sp.anexos} anexos não foram salvos`}. Não registre de novo: envie o que faltou na aba Documentos.</Notice></div>}
-      {sp.registrado && <div className="mb-4"><Notice tone="success">Manutenção registrada. O ciclo foi reiniciado e as previsões foram recalculadas.</Notice></div>}
+      {sp.registrado && registered && /^\d{1,2}$/.test(sp.anexos ?? "") && <div className="mb-4"><Notice tone="warn">O serviço foi registrado, mas {sp.anexos === "1" ? "1 anexo não foi salvo" : `${sp.anexos} anexos não foram salvos`}. Não registre de novo: envie o que faltou na aba Documentos.</Notice></div>}
+      {sp.registrado && registered && !registered.voided_at && <RecordedNotice vehicleId={v.id} record={registered} schedules={schedules} failed={sp.previsao === "0"} manage={manage} />}
       {v.archived_at && <div className="mb-4"><Notice tone="warn">Veículo arquivado em {formatDate(v.archived_at)}. O histórico está preservado; reative para voltar a receber alertas.</Notice></div>}
 
       {/* Cabeçalho do veículo: palco escuro nos dois temas, como a cabine. O carro tem coluna própria e nunca cobre os botões. */}
@@ -234,7 +239,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             <Card className="p-5">
               <h2 className="mb-3 font-bold">Leituras de quilometragem</h2>
               <ul className="space-y-1.5 text-sm">
-                {(readingsRes.data ?? []).map((r: { km: number; read_at: string; source: string; note: string | null }, i: number) => (
+                {readings.map((r, i) => (
                   <li key={i} className="flex justify-between gap-3"><span className="text-slate-500">{formatDate(r.read_at)}{r.note ? ` · ${r.note}` : ""}</span><span className="num">{formatKm(r.km)}</span></li>
                 ))}
               </ul>
@@ -260,7 +265,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           documents={docs.filter((d) => d.doc_type !== "photo").map((d) => ({ id: d.id, title: d.title }))} />
       )}
 
-      {tab === "manutencoes" && <ScheduleTab vehicleId={v.id} schedules={schedules} manage={manage} />}
+      {tab === "manutencoes" && <ScheduleTab vehicleId={v.id} schedules={schedules} manage={manage} log={log} openItem={sp.item} />}
 
       {tab === "historico" && (
         <div>
@@ -363,9 +368,9 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           <div className="mb-4 flex gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><Info className="size-5 shrink-0 text-brand-600" />
             <p>Preencha com dados do manual do proprietário ou de fonte confiável e informe a fonte. O EasyCARe não inventa especificações técnicas.</p></div>
           {manage ? (
-            <SpecsForm action={saveSpecs.bind(null, v.id)} values={(specsRes.data ?? {}) as Record<string, string | number | null>} />
+            <SpecsForm action={saveSpecs.bind(null, v.id)} values={specs} />
           ) : (
-            <SpecsView values={(specsRes.data ?? {}) as Record<string, unknown>} />
+            <SpecsView values={specs} />
           )}
         </Card>
       )}
@@ -410,7 +415,7 @@ function ScheduleLine({ s }: { s: ScheduleFull }) {
   );
 }
 
-function ScheduleTab({ vehicleId, schedules, manage }: { vehicleId: string; schedules: ScheduleFull[]; manage: boolean }) {
+function ScheduleTab({ vehicleId, schedules, manage, log, openItem }: { vehicleId: string; schedules: ScheduleFull[]; manage: boolean; log: boolean; openItem?: string }) {
   const systems = [...new Set(schedules.map((s) => s.maintenance_catalog.system))] as VehicleSystem[];
   const order: VehicleSystem[] = ["engine", "transmission", "brakes", "cooling", "suspension_steering", "electrical", "tires", "other"];
   return (
@@ -427,7 +432,7 @@ function ScheduleTab({ vehicleId, schedules, manage }: { vehicleId: string; sche
             {schedules.filter((s) => s.maintenance_catalog.system === sys).sort((a, b) => a.maintenance_catalog.sort_order - b.maintenance_catalog.sort_order).map((s) => {
               const i = s.maintenance_intervals;
               return (
-                <li key={s.id} className={`px-5 py-4 ${s.is_enabled ? "" : "opacity-60"}`}>
+                <li key={s.id} id={`item-${s.catalog_id}`} className={`scroll-mt-24 px-5 py-4 ${s.is_enabled ? "" : "opacity-60"}`}>
                   <div className="flex flex-wrap items-center gap-3">
                     <StatusLight status={s.status} system={s.maintenance_catalog.system} />
                     <div className="min-w-0 flex-1">
@@ -445,16 +450,20 @@ function ScheduleTab({ vehicleId, schedules, manage }: { vehicleId: string; sche
                     <StatusBadge status={s.status} />
                     {manage && <ToggleSwitch action={toggleSchedule.bind(null, vehicleId, s.catalog_id)} enabled={s.is_enabled} label={`Acompanhar ${s.maintenance_catalog.name}`} />}
                   </div>
+                  {log && s.is_enabled && s.status === "needs_baseline" && (
+                    <LinkButton href={`/app/veiculos/${vehicleId}/registrar?item=${s.catalog_id}`} variant="secondary" className="mt-3">
+                      <Wrench className="size-4" aria-hidden /> Registrar a última vez<span className="sr-only">: {s.maintenance_catalog.name}</span>
+                    </LinkButton>
+                  )}
                   {manage && (
-                    <details className="group mt-3">
-                      <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm font-semibold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">
+                    <details className="group mt-3" open={openItem === s.catalog_id || undefined}>
+                      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">
                         {i?.vehicle_id ? "Editar meu intervalo" : i ? "Usar outro intervalo para este veículo" : "Configurar intervalo"}
                       </summary>
                       <div className="mt-3 max-w-xl animate-fade-up rounded-[16px] bg-slate-50 p-4 ring-1 ring-slate-200">
                         <IntervalForm action={saveUserInterval.bind(null, vehicleId, s.catalog_id)}
                           defaults={i?.vehicle_id ? { km: i.km_interval, months: i.months_interval, skm: i.severe_km_interval, smonths: i.severe_months_interval, notes: i.technical_notes } : undefined} />
                         {i?.vehicle_id && <div className="mt-3"><ConfirmButton action={removeUserInterval.bind(null, vehicleId, i.id)} label="Remover meu intervalo" confirmLabel="Remover" variant="ghost" /></div>}
-                        {s.status === "needs_baseline" && <p className="mt-3 text-xs text-slate-600">Para iniciar a contagem, <Link href={`/app/veiculos/${vehicleId}/registrar?item=${s.catalog_id}`} className="text-brand-700 underline">registre a última vez</Link> que este serviço foi feito.</p>}
                       </div>
                     </details>
                   )}

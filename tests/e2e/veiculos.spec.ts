@@ -26,8 +26,8 @@ async function setInterval(page: Page, vehicle: string, item: string, km: string
   await page.goto(`/app/veiculos/${vehicle}?aba=manutencoes`);
   const row = page.getByRole("listitem").filter({ has: page.getByRole("switch", { name: `Acompanhar ${item}`, exact: true }) });
   await row.getByText(/Configurar intervalo|Editar meu intervalo|Usar outro intervalo/).click();
-  await row.locator("#km_interval").fill(km);
-  await row.locator("#months_interval").fill(months);
+  await row.locator('[name="km_interval"]').fill(km);
+  await row.locator('[name="months_interval"]').fill(months);
   await row.getByRole("button", { name: "Salvar intervalo" }).click();
   await expect(row.getByText("Intervalo salvo e previsão recalculada.")).toBeVisible();
 }

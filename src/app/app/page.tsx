@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { getContext, canManage } from "@/lib/auth";
+import { mustData } from "@/lib/db-result";
 import { listVehiclesWithStatus } from "@/lib/queries";
 import { todayIso } from "@/lib/format";
 import { Dashboard } from "@/components/dashboard/Dashboard";
+import { firstSteps, hasForecast, type PlanRow } from "@/components/dashboard/first-steps";
 
 export const metadata: Metadata = { title: "Início" };
 
@@ -11,21 +13,33 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const ctx = await getContext();
   const vehicles = await listVehiclesWithStatus(ctx.supabase, ctx.org.id);
   const monthStart = `${todayIso().slice(0, 7)}-01`;
-  const vehicleIds = vehicles.map((v) => v.id);
-  const [{ data: monthRecords }, { count: awaiting }, { data: deadlineRows }, { data: monthFuel }] = await Promise.all([
+  const manage = canManage(ctx.role);
+  // Quem já tem previsão em algum veículo conhece o caminho: os primeiros passos não voltam.
+  const newcomer = manage && !vehicles.some((v) => hasForecast(v.schedules));
+  const [recordsRes, awaitingRes, deadlinesRes, fuelRes, planRes] = await Promise.all([
     ctx.supabase.from("maintenance_records").select("total_cost_cents").eq("org_id", ctx.org.id).is("voided_at", null).gte("performed_at", monthStart),
-    vehicleIds.length
-      ? ctx.supabase.from("service_orders").select("id", { count: "exact", head: true }).in("vehicle_id", vehicleIds).eq("status", "awaiting_approval")
-      : Promise.resolve({ count: 0 }),
+    // Filtra pela conta dona, e não por lista de ids: com 200 veículos o endereço ficaria longo demais. Sem `head`, o erro vem completo.
+    ctx.supabase.from("service_orders").select("id, vehicles!inner(org_id, archived_at)", { count: "exact" })
+      .eq("vehicles.org_id", ctx.org.id).is("vehicles.archived_at", null).eq("status", "awaiting_approval").limit(1),
     ctx.supabase.from("vehicle_deadlines").select("id, title, due_on, vehicle_id").eq("org_id", ctx.org.id)
       .is("completed_at", null).is("canceled_at", null).order("due_on").limit(6),
     ctx.supabase.from("fuel_logs").select("total_cents").eq("org_id", ctx.org.id).is("voided_at", null).gte("filled_at", monthStart).limit(5000),
+    newcomer && vehicles.length
+      ? ctx.supabase.from("maintenance_schedules").select("vehicle_id, catalog_id, interval_id, baseline_date, vehicles!inner(org_id, archived_at)")
+        .eq("vehicles.org_id", ctx.org.id).is("vehicles.archived_at", null).eq("is_enabled", true)
+        .or("interval_id.not.is.null,baseline_date.not.is.null").order("computed_at", { ascending: false }).limit(500)
+      : Promise.resolve({ data: [], error: null }),
   ]);
+  const monthRecords = mustData(recordsRes, "serviços do mês") as { total_cost_cents: number }[];
+  const monthFuel = mustData(fuelRes, "abastecimentos do mês") as { total_cents: number }[];
+  const deadlineRows = mustData(deadlinesRes, "prazos") as { id: string; title: string; due_on: string; vehicle_id: string }[];
+  mustData(awaitingRes, "ordens aguardando aprovação");
+  const steps = newcomer ? firstSteps(vehicles.map((v) => v.id), mustData(planRes, "primeiros passos") as PlanRow[]) : null;
   const names = new Map(vehicles.map((v) => [v.id, `${v.make_name} ${v.model_name}`]));
-  const deadlines = ((deadlineRows ?? []) as { id: string; title: string; due_on: string; vehicle_id: string }[])
+  const deadlines = deadlineRows
     .filter((d) => names.has(d.vehicle_id)).map((d) => ({ ...d, vehicleName: names.get(d.vehicle_id) ?? "" }));
-  const monthSpend = (monthRecords ?? []).reduce((a: number, r: { total_cost_cents: number }) => a + r.total_cost_cents, 0)
-    + (monthFuel ?? []).reduce((a: number, r: { total_cents: number }) => a + Number(r.total_cents), 0);
+  const monthSpend = monthRecords.reduce((a, r) => a + r.total_cost_cents, 0)
+    + monthFuel.reduce((a, r) => a + Number(r.total_cents), 0);
   return <Dashboard senha={!!senha} firstName={ctx.profile?.full_name?.split(" ")[0]} vehicles={vehicles}
-    awaiting={awaiting ?? 0} monthSpend={monthSpend} deadlines={deadlines} canAddVehicle={canManage(ctx.role)} />;
+    awaiting={awaitingRes.count ?? 0} monthSpend={monthSpend} deadlines={deadlines} canAddVehicle={manage} steps={steps} />;
 }

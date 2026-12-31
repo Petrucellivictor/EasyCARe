@@ -13,7 +13,8 @@ As cinco etapas do roadmap estão implementadas. No ar em modo de teste, sem cli
 - **Proprietário:** garagem, manutenção, histórico, prazos, abastecimento, checklist pré-viagem, histórico para venda, viagem por GPS, assistente de IA.
 - **Oficina:** `/app/oficina`, com agenda, OS, orçamento, checklist assinado, garantias, galeria e relatórios; conversas em tempo real em `/app/chat`.
 - **Classificados, frota, API v1, telemetria** e **Admin** completo (duas etapas obrigatórias para a equipe).
-- **Equipe de agentes e memória:** `.claude/agents`, `/piloto`, `nucleo/`.
+- **Equipe de agentes:** trabalha como empresa, com reuniões e acordos. Regras e autonomia em `nucleo/CLAUDE.md`; atas em `nucleo/reunioes/`.
+- **Buscadores:** o site envia `noindex` até `ALLOW_INDEXING=true` (DT-027).
 - Integrações prontas e desligadas até haver credenciais: Resend, Web Push, Asaas, Anthropic.
 
 ## Testes

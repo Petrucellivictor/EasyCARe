@@ -228,3 +228,12 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Dados fora do Brasil:** a Política de Privacidade informa a hospedagem nos Estados Unidos. A transferência internacional (LGPD, art. 33) entra na revisão jurídica.
 - **Antes de abrir a clientes,** reavaliar a mudança para `sa-east-1`. Quanto menos dados, mais simples.
 - **Migrations:** aplicadas pela integração do Supabase com o GitHub, a cada junção na `main`. Todas passam em transação única. O seed não roda na nuvem.
+
+## DT-027 — Limites de abuso, falhas visíveis e site fora da busca (migrations 20261231000200 e 0300)
+- **Pedidos LGPD:** um em aberto por tipo e por pessoa, detalhes até 2.000 caracteres. Sem teto diário, para não dificultar um direito. Situação, data e resposta são definidas pelo banco.
+- **Agendamentos pedidos pelo cliente:** 3 sem resposta por veículo e oficina (contam os que esperam a oficina e os com novo horário proposto) e 10 pedidos em 24 horas por pessoa, 30 quando a conta tem o recurso `fleet_dashboard`. Cancelados contam no dia. Servidor e tarefas não têm limite.
+- **Trava (`pg_advisory_xact_lock`) em vez de índice único:** cobre a contagem e não falha com linhas repetidas que já existam.
+- **Consulta que falha vai para a tela de erro** (`mustData`), nunca vira lista vazia nem plano Gratuito. Exceção: endereço de foto, que é complemento.
+- **Tarefa diária:** falha parcial responde 500 sem parar as outras. `job_runs` guarda 90 dias de execuções, só com contagens. `/admin/configuracao` alerta sem sucesso há mais de 26 horas.
+- **Buscadores:** `X-Robots-Tag: noindex, nofollow` em todo o site até `ALLOW_INDEXING=true` (PUBLICAR, passo 12). O valor é lido na publicação.
+- **Planos:** "Suporte prioritário" saiu da tela por não existir. Relatórios de gastos aparecem em todos, porque nunca foram restritos.

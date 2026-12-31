@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getContext } from "@/lib/auth";
+import { mustData } from "@/lib/db-result";
 import { getVehicleOr404 } from "@/lib/vehicles";
 import { Logo } from "@/components/brand/Logo";
 import { formatBRL, formatDate, formatKm, formatPlate, plural, todayIso } from "@/lib/format";
@@ -13,10 +14,10 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const ctx = await getContext();
   const v = await getVehicleOr404(ctx.supabase, id);
-  const { data } = await ctx.supabase.from("maintenance_records")
+  const data = mustData(await ctx.supabase.from("maintenance_records")
     .select("*, maintenance_record_items(maintenance_catalog(name)), maintenance_record_parts(name, brand, reference, warranty_until)")
-    .eq("vehicle_id", v.id).is("voided_at", null).order("performed_at", { ascending: true });
-  const records = (data ?? []) as (MaintenanceRecord & { maintenance_record_items: { maintenance_catalog: { name: string } }[]; maintenance_record_parts: { name: string; brand: string | null; reference: string | null; warranty_until: string | null }[] })[];
+    .eq("vehicle_id", v.id).is("voided_at", null).order("performed_at", { ascending: true }), "histórico para impressão");
+  const records = data as (MaintenanceRecord & { maintenance_record_items: { maintenance_catalog: { name: string } }[]; maintenance_record_parts: { name: string; brand: string | null; reference: string | null; warranty_until: string | null }[] })[];
   const total = records.reduce((a, r) => a + r.total_cost_cents, 0);
   return (
     <div className="mx-auto max-w-3xl bg-panel p-8 text-sm print:p-0">

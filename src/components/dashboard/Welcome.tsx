@@ -7,7 +7,7 @@ import { Silhouette } from "@/components/vehicle/Silhouette";
 import type { VehicleType } from "@/lib/types";
 
 const STEPS = [
-  { icon: CarFront, title: "Todos os seus veículos", text: "Carro, moto, picape, van, caminhão ou ônibus. Cadastre a placa e a quilometragem, e o plano de manutenção aparece com os intervalos do manual." },
+  { icon: CarFront, title: "Todos os seus veículos", text: "Cadastre o veículo, informe os intervalos do manual e a última troca. O app calcula a próxima." },
   { icon: Bell, title: "Avisos antes de vencer", text: "Troca de óleo, freios, revisões, licenciamento e seguro. O aviso chega por data ou por quilometragem, o que vier primeiro." },
   { icon: MessageSquare, title: "A oficina na palma da mão", text: "Agende, receba o orçamento, aprove item por item e converse com a oficina. Tudo fica no histórico do veículo." },
 ] as const;

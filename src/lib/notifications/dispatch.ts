@@ -1,5 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { mustData } from "@/lib/db-result";
+import { errorText } from "@/lib/job-runs";
 import { recomputeVehicleSchedules } from "@/lib/maintenance/service";
 import { buildMaintenanceMessage, dedupeKey, notificationTrigger, DEFAULT_PREFS, type NotificationPrefs } from "@/lib/maintenance/notifications";
 import { sendEmail, sendPush } from "./channels";
@@ -28,8 +30,9 @@ export async function runMaintenanceJob(admin: SupabaseClient, opts: { batchSize
         summary.emails += r.emails;
         summary.pushes += r.pushes;
         summary.skipped += r.skipped;
+        summary.errors.push(...r.errors);
       } catch (e) {
-        summary.errors.push(`${v.id}: ${e instanceof Error ? e.message : String(e)}`);
+        summary.errors.push(`${v.id}: ${errorText(e)}`);
       }
     }
     if (vehicles.length < batch) break;
@@ -39,17 +42,18 @@ export async function runMaintenanceJob(admin: SupabaseClient, opts: { batchSize
 
 async function processVehicle(admin: SupabaseClient, vehicleId: string, orgId: string) {
   const { vehicle, items } = await recomputeVehicleSchedules(admin, vehicleId);
-  const out = { created: 0, emails: 0, pushes: 0, skipped: 0 };
+  const out = { created: 0, emails: 0, pushes: 0, skipped: 0, errors: [] as string[] };
   const due = items.filter((i) => i.isEnabled && i.forecast.cycleKey);
   if (!due.length) return out;
 
-  const { data: members } = await admin.from("organization_members").select("user_id").eq("org_id", orgId).in("role", ["owner", "admin", "manager", "driver"]);
-  const userIds = (members ?? []).map((m: { user_id: string }) => m.user_id);
+  const members = mustData(await admin.from("organization_members").select("user_id").eq("org_id", orgId).in("role", ["owner", "admin", "manager", "driver"]), "membros da conta");
+  const userIds = members.map((m: { user_id: string }) => m.user_id);
   if (!userIds.length) return out;
-  const { data: prefsRows } = await admin.from("notification_preferences").select("*").in("user_id", userIds);
-  const prefsByUser = new Map((prefsRows as Prefs[] | null ?? []).map((p) => [p.user_id, p]));
-  const { data: schedules } = await admin.from("maintenance_schedules").select("id, catalog_id").eq("vehicle_id", vehicleId);
-  const scheduleId = new Map((schedules ?? []).map((s: { id: string; catalog_id: string }) => [s.catalog_id, s.id]));
+  // Sem esta checagem, uma falha mandaria e-mail a quem desligou os avisos.
+  const prefsRows = mustData(await admin.from("notification_preferences").select("*").in("user_id", userIds), "preferências de aviso");
+  const prefsByUser = new Map((prefsRows as Prefs[]).map((p) => [p.user_id, p]));
+  const schedules = mustData(await admin.from("maintenance_schedules").select("id, catalog_id").eq("vehicle_id", vehicleId), "itens do plano");
+  const scheduleId = new Map(schedules.map((s: { id: string; catalog_id: string }) => [s.catalog_id, s.id]));
 
   for (const userId of userIds) {
     const p = prefsByUser.get(userId);
@@ -103,13 +107,15 @@ export async function runDeadlinesJob(admin: SupabaseClient, today: string = tod
     try {
       let userIds = memberCache.get(d.org_id);
       if (!userIds) {
-        const { data: members } = await admin.from("organization_members").select("user_id").eq("org_id", d.org_id).in("role", ["owner", "admin", "manager", "driver"]);
-        userIds = (members ?? []).map((m: { user_id: string }) => m.user_id);
+        const members = mustData(await admin.from("organization_members").select("user_id").eq("org_id", d.org_id).in("role", ["owner", "admin", "manager", "driver"]), "membros da conta");
+        userIds = members.map((m: { user_id: string }) => m.user_id);
         memberCache.set(d.org_id, userIds);
       }
       const msg = deadlineMessage({ title: d.title, vehicleLabel: vehicleLabel(d.vehicles), dueOn: d.due_on, days });
       const link = `/app/veiculos/${d.vehicle_id}?aba=prazos`;
       for (const userId of userIds) {
+        // Antes de gravar o aviso: se a leitura falhar, a próxima execução ainda tenta de novo.
+        const p = mustData(await admin.from("notification_preferences").select("*").eq("user_id", userId).maybeSingle<Prefs>(), "preferências de aviso");
         const { data: inserted, error: insErr } = await admin.from("notifications").insert({
           user_id: userId, org_id: d.org_id, vehicle_id: d.vehicle_id, deadline_id: d.id, kind: "document_expiring",
           title: msg.title, body: msg.body, link, dedupe_key: deadlineDedupeKey(userId, d.id, d.due_on, code),
@@ -120,11 +126,10 @@ export async function runDeadlinesJob(admin: SupabaseClient, today: string = tod
           throw insErr;
         }
         summary.notifications++;
-        const { data: p } = await admin.from("notification_preferences").select("*").eq("user_id", userId).maybeSingle();
-        await deliver(admin, inserted.id as string, userId, (p as Prefs | null) ?? undefined, msg, link, summary);
+        await deliver(admin, inserted.id as string, userId, p ?? undefined, msg, link, summary);
       }
     } catch (e) {
-      summary.errors.push(`${d.id}: ${e instanceof Error ? e.message : String(e)}`);
+      summary.errors.push(`${d.id}: ${errorText(e)}`);
     }
   }
   return summary;
@@ -133,7 +138,7 @@ export async function runDeadlinesJob(admin: SupabaseClient, today: string = tod
 /** Entrega por e-mail e push conforme a preferência do usuário (também usada por workshop-jobs). */
 export async function deliver(
   admin: SupabaseClient, notificationId: string, userId: string, p: Prefs | undefined,
-  msg: { title: string; body: string }, link: string, out: { emails: number; pushes: number; skipped: number },
+  msg: { title: string; body: string }, link: string, out: { emails: number; pushes: number; skipped: number; errors: string[] },
 ) {
   const record = async (channel: "email" | "push", status: string, error?: string, providerId?: string) => {
     await admin.from("notification_deliveries").upsert({
@@ -142,18 +147,25 @@ export async function deliver(
     }, { onConflict: "notification_id,channel" });
   };
   if (p?.email ?? true) {
-    const { data: u } = await admin.auth.admin.getUserById(userId);
+    const { data: u, error } = await admin.auth.admin.getUserById(userId);
+    // O aviso já está no app: a falha do canal fica registrada e a tarefa diária termina com erro.
+    if (error) {
+      await record("email", "failed", "Endereço não pôde ser lido");
+      out.errors.push(`${notificationId}: endereço de e-mail não pôde ser lido`);
+    }
     const email = u?.user?.email;
     if (email) {
       const r = await sendEmail(email, msg.title, msg.body, link);
       await record("email", r.status, r.error, r.providerId);
       if (r.status === "sent") out.emails++; else out.skipped++;
+      if (r.status === "failed") out.errors.push(`${notificationId}: e-mail não enviado`);
     }
   }
   if (p?.push) {
-    const { data: subs } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", userId);
-    let status: "sent" | "failed" | "skipped" = "skipped";
-    let lastErr: string | undefined;
+    const { data: subs, error } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", userId);
+    if (error) out.errors.push(`${notificationId}: aparelhos inscritos não puderam ser lidos`);
+    let status: "sent" | "failed" | "skipped" = error ? "failed" : "skipped";
+    let lastErr: string | undefined = error ? "Aparelhos inscritos não puderam ser lidos" : undefined;
     for (const s of (subs ?? []) as { id: string; endpoint: string; p256dh: string; auth: string }[]) {
       const r = await sendPush(s, { title: msg.title, body: msg.body, link });
       if (r.gone) await admin.from("push_subscriptions").delete().eq("id", s.id);

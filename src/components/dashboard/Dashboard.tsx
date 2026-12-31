@@ -10,14 +10,16 @@ import { STATUS_SEVERITY } from "@/lib/maintenance/engine";
 import { VehicleCard } from "@/components/vehicle/VehicleCard";
 import { Silhouette } from "@/components/vehicle/Silhouette";
 import { Welcome } from "./Welcome";
+import { FirstSteps } from "./FirstSteps";
+import { hasForecast, type FirstStepsState } from "./first-steps";
 import { STATUS_STYLE } from "@/lib/labels";
 import { deadlineStatus } from "@/lib/deadlines";
 import { formatBRL, formatDate, formatKm, relativeDays, todayIso, vehicleLabel } from "@/lib/format";
 
 export interface DashboardDeadline { id: string; title: string; due_on: string; vehicle_id: string; vehicleName: string }
 
-export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, canAddVehicle, deadlines = [] }: {
-  senha: boolean; firstName?: string; vehicles: VehicleWithStatus[]; awaiting: number; monthSpend: number; canAddVehicle: boolean; deadlines?: DashboardDeadline[];
+export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, canAddVehicle, deadlines = [], steps = null }: {
+  senha: boolean; firstName?: string; vehicles: VehicleWithStatus[]; awaiting: number; monthSpend: number; canAddVehicle: boolean; deadlines?: DashboardDeadline[]; steps?: FirstStepsState | null;
 }) {
   const todayStr = todayIso();
   const all = vehicles.flatMap((v) => v.schedules.filter((s) => s.is_enabled).map((s) => ({ ...s, vehicle: v })));
@@ -28,7 +30,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
     .sort((a, b) => (a.remaining_days ?? 9999) - (b.remaining_days ?? 9999)).slice(0, 8);
   const attnCount = count(["overdue", "urgent", "soon"]);
   // Sem intervalo e última realização não há previsão: isso não é "em dia".
-  const noPlan = vehicles.filter((v) => !v.schedules.some((s) => s.is_enabled && s.status !== "not_configured" && s.status !== "needs_baseline")).length;
+  const noPlan = vehicles.filter((v) => !hasForecast(v.schedules)).length;
   const noPlanText = vehicles.length === noPlan ? "Plano não configurado" : `${noPlan} ${noPlan === 1 ? "veículo sem plano configurado" : "veículos sem plano configurado"}`;
   const focus = [...vehicles].sort((a, b) => STATUS_SEVERITY[b.worst] - STATUS_SEVERITY[a.worst])[0];
   const stops = (focus?.schedules ?? [])
@@ -51,6 +53,9 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
     { label: "Próximas", n: count(["soon", "urgent"]), cls: "bg-status-soon" },
     { label: "Vencidas", n: count(["overdue"]), cls: "bg-status-overdue" },
   ];
+
+  const stepsVehicle = vehicles.find((v) => v.id === steps?.vehicleId);
+  const stepsCard = steps && <FirstSteps state={steps} vehicleName={stepsVehicle && vehicleLabel(stepsVehicle)} />;
 
   return (
     <>
@@ -75,9 +80,10 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
       </header>
 
       {vehicles.length === 0 ? (
-        <Welcome canAddVehicle={canAddVehicle} />
+        <div className="space-y-5"><Welcome canAddVehicle={canAddVehicle} />{stepsCard}</div>
       ) : (
         <div className="stagger space-y-5">
+          {stepsCard}
           {hero && (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
               <Link href={`/app/veiculos/${hero.id}`} className="group relative flex flex-col overflow-hidden rounded-[22px] bg-brand-950 p-5 pb-0 text-white ring-1 ring-white/[0.06] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-28px_rgba(14,26,43,.8)] sm:p-6 sm:pb-0">

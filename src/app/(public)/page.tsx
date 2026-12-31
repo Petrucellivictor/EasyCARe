@@ -8,7 +8,7 @@ import { Odometer } from "@/components/vehicle/Odometer";
 import { Plate } from "@/components/vehicle/Plate";
 
 const FEATURES = [
-  { icon: Gauge, title: "Km e tempo, o que vier primeiro", text: "O motor do EasyCARe cruza o intervalo do fabricante, a sua média semanal e o histórico para prever a data exata de cada manutenção." },
+  { icon: Gauge, title: "Km e tempo, o que vier primeiro", text: "O EasyCARe cruza o intervalo do manual, a sua média semanal e o histórico para prever a data estimada de cada manutenção." },
   { icon: Bell, title: "Alertas sem excesso", text: "Avisos 30, 20, 15, 7 e 1 dia antes, no dia e por proximidade de quilometragem. Nunca duas vezes para o mesmo ciclo." },
   { icon: ScrollText, title: "Prontuário digital", text: "Cada serviço com data, km, valores, peças, garantia e anexos. Nada é apagado: correções ficam registradas." },
   { icon: FileText, title: "Documentos protegidos", text: "Notas fiscais, laudos e garantias em armazenamento privado, com links temporários e controle de acesso." },
@@ -25,8 +25,8 @@ export default async function Home() {
           <div className="grid items-end gap-10 lg:grid-cols-[1.15fr_1fr]">
             <div className="animate-fade-up">
               <p className="mb-5 text-sm font-medium text-[#2ec4b6]">Carros, motos, picapes, vans, caminhões e ônibus</p>
-              <h1 className="text-[40px] leading-[1.03] font-extrabold tracking-[-0.035em] sm:text-[56px] lg:text-[64px]">Saiba exatamente quando seu veículo precisa de manutenção.</h1>
-              <p className="mt-6 max-w-xl text-lg text-white/70">O EasyCARe transforma o manual do fabricante, a sua quilometragem e o histórico de serviços em um plano preventivo personalizado, com alertas antecipados.</p>
+              <h1 className="text-[40px] leading-[1.03] font-extrabold tracking-[-0.035em] sm:text-[56px] lg:text-[64px]">Saiba quando seu veículo precisa de manutenção.</h1>
+              <p className="mt-6 max-w-xl text-lg text-white/70">Informe os intervalos do manual, a quilometragem e os últimos serviços. O EasyCARe calcula a previsão e avisa antes de vencer.</p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/cadastro" className={buttonClass("accent", "h-12 px-6 text-base")}>Começar grátis</Link>
                 <Link href="/entrar" className="inline-flex h-12 items-center rounded-[13px] px-6 text-base font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/10">Já tenho conta</Link>
@@ -77,8 +77,8 @@ export default async function Home() {
       <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
         <h2 className="text-3xl font-bold tracking-tight">Planos para cada garagem</h2>
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[["Gratuito", "Até 2 veículos", "Planejamento, alertas, histórico e documentos."], ["Família", "3 a 9 veículos", "Compartilhamento entre membros e relatórios de gastos."],
-            ["Frota", "10 a 50 veículos", "Painel de frota, motoristas e exportação de relatórios."], ["Frota Pro", "51+ veículos", "Indicadores, auditoria, integrações e API."]].map(([n, l, d]) => (
+          {[["Gratuito", "Até 2 veículos", "Planejamento, alertas, histórico e documentos."], ["Família", "3 a 9 veículos", "Até 10 pessoas na mesma conta, com permissões."],
+            ["Frota", "10 a 50 veículos", "Painel de frota, motoristas e exportação de relatórios."], ["Frota Pro", "51 a 200 veículos", "Indicadores, auditoria, integrações e API."]].map(([n, l, d]) => (
             <div key={n} className="card card-hover p-6"><h3 className="font-bold">{n}</h3><div className="num mt-1 text-sm text-brand-700">{l}</div><p className="mt-3 text-sm text-slate-600">{d}</p></div>
           ))}
         </div>

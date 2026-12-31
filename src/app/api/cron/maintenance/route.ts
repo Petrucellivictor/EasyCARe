@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { integrations, serverEnv } from "@/lib/env";
+import { errorText, finishRun, startRun, taskErrors, taskSummary, type RunTasks } from "@/lib/job-runs";
 import { runDeadlinesJob, runMaintenanceJob } from "@/lib/notifications/dispatch";
 import { runDriverLicensesJob } from "@/lib/notifications/fleet-jobs";
 import { cancelSuperseded, reconcileIntents } from "@/lib/payments/billing";
@@ -30,7 +31,8 @@ function authorized(request: NextRequest) {
  * 90 dias, além dos arquivos cujas linhas foram excluídas e das sobras de envio direto
  * com mais de 24 horas. Também passa ao Gratuito os planos cancelados cujo período pago
  * terminou e confere as devoluções em aberto.
- * Uma tarefa que falha não impede as outras; nesse caso a resposta é 500.
+ * Uma tarefa que falha, inteira ou em parte (`errors`), não impede as outras; nesse caso a resposta é 500.
+ * Cada execução fica em job_runs, só com contagens, e aparece em /admin/configuracao.
  * Agendada pelo Vercel Cron (vercel.json) ou pelo pg_cron do Supabase, com
  * o cabeçalho Authorization: Bearer $CRON_SECRET.
  */
@@ -61,17 +63,28 @@ export async function GET(request: NextRequest) {
     ["storage_cleanup", () => removeOrphanFiles(admin)],
     ["upload_inbox", () => purgeUploadInbox(admin)],
   ];
+  const runId = await startRun(admin);
   const report: Record<string, unknown> = {};
+  const tasks: RunTasks = {};
   let failed = false;
   for (const [name, run] of jobs) {
     try {
-      report[name] = await run();
+      const result = await run();
+      const errors = taskErrors(result);
+      report[name] = result;
+      tasks[name] = taskSummary(result);
+      if (errors.length) {
+        failed = true;
+        console.error(`[easycare] tarefa diária ${name}: ${errors.length} falha(s)`, errors.slice(0, 20));
+      }
     } catch (e) {
       failed = true;
       report[name] = { error: "failed" };
-      console.error(`[easycare] tarefa diária ${name} falhou:`, e instanceof Error ? e.message : e);
+      tasks[name] = { ok: false, errors: 1, counts: {} };
+      console.error(`[easycare] tarefa diária ${name} falhou:`, errorText(e));
     }
   }
+  await finishRun(admin, runId, !failed, tasks);
   console.info("[easycare] tarefas diárias", report);
   return NextResponse.json(report, { status: failed ? 500 : 200 });
 }
