@@ -1,5 +1,6 @@
 "use client";
 import { useId, useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form";
 import { buttonClass } from "@/components/ui/primitives";
@@ -57,7 +58,7 @@ export function IntervalForm({ action, defaults }: { action: Act; defaults?: { k
 
 export function VoidForm({ action }: { action: Act }) {
   const [open, setOpen] = useState(false);
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="text-xs text-slate-500 hover:text-status-overdue-ink hover:underline">Anular registro</button>;
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="-my-2 inline-flex min-h-11 items-center text-xs text-slate-500 hover:text-status-overdue-ink hover:underline">Anular registro</button>;
   return (
     <ActionForm action={action} submitLabel="Confirmar anulação" variant="danger" className="mt-3 rounded-xl bg-red-50/50 p-3">
       <Field label="Motivo da anulação" htmlFor="reason" hint="O registro continuará no histórico, marcado como anulado."><Input id="reason" name="reason" required minLength={3} /></Field>
@@ -147,15 +148,35 @@ export function ConfirmButton({ action, label, confirmLabel, variant = "secondar
   );
 }
 
-export function ToggleSwitch({ action, enabled, label }: { action: (v: boolean) => Promise<void>; enabled: boolean; label: string }) {
+/** Liga e desliga na hora. Se o servidor não gravar, volta ao valor anterior e diz por quê. */
+export function ToggleSwitch({ action, enabled, label }: { action: (v: boolean) => Promise<{ error?: string }>; enabled: boolean; label: string }) {
   const [on, setOn] = useState(enabled);
+  const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const toggle = () => {
+    const next = !on;
+    setOn(next); setError(null);
+    start(async () => {
+      let failed: string | null;
+      try {
+        failed = errorOf(await action(next));
+      } catch (e) {
+        unstable_rethrow(e); // sessão encerrada: o Next leva para o login
+        failed = "Não foi possível salvar. Confira a conexão e tente de novo.";
+      }
+      if (failed) { setOn(!next); setError(failed); }
+    });
+  };
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={pending}
-      onClick={() => start(async () => { const v = !on; setOn(v); await action(v); })}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${on ? "bg-brand-600" : "bg-slate-300"}`}>
-      <span className={`inline-block size-5 rounded-full bg-panel shadow transition ${on ? "translate-x-5" : "translate-x-0.5"}`} />
-    </button>
+    <>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} aria-busy={pending} onClick={() => { if (!pending) toggle(); }}
+        className="-my-2.5 inline-flex size-11 shrink-0 items-center rounded-xl">
+        <span aria-hidden className={`inline-flex h-6 w-11 items-center rounded-full transition ${on ? "bg-brand-600" : "bg-slate-300"}`}>
+          <span className={`inline-block size-5 rounded-full bg-panel shadow transition ${on ? "translate-x-5" : "translate-x-0.5"}`} />
+        </span>
+      </button>
+      {error && <div className="w-full"><FormError message={error} /></div>}
+    </>
   );
 }
 

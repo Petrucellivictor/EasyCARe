@@ -66,11 +66,11 @@ export function ListingExplorer({ base, filters: f, cards, total, favorites, log
             <SortLinks base={base} f={f} />
           </div>
           {chips.length > 0 && (
-            <ul className="mt-3 flex flex-wrap gap-2" aria-label="Filtros ativos">
+            <ul className="mt-2 flex flex-wrap gap-x-2" aria-label="Filtros ativos">
               {chips.map(([label, change]) => (
-                <li key={label}><Link href={`${base}${filtersToQuery(f, { ...change, pagina: 1 })}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-50 pr-2.5 pl-3.5 text-[13px] font-semibold text-brand-800 hover:bg-brand-100">{label}<X className="size-3.5" aria-hidden /><span className="sr-only">(remover filtro)</span></Link></li>
+                <li key={label}><Link href={`${base}${filtersToQuery(f, { ...change, pagina: 1 })}`} className="group inline-flex min-h-11 min-w-11 items-center rounded-full text-[13px] font-semibold text-brand-800"><span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-50 pr-2.5 pl-3.5 group-hover:bg-brand-100">{label}<X className="size-3.5" aria-hidden /></span><span className="sr-only">(remover filtro)</span></Link></li>
               ))}
-              <li><Link href={base} className="inline-flex min-h-9 items-center px-2 text-[13px] font-semibold text-slate-500 underline underline-offset-4 hover:text-ink">Limpar tudo</Link></li>
+              <li><Link href={base} className="inline-flex min-h-11 items-center px-2 text-[13px] font-semibold text-slate-500 underline underline-offset-4 hover:text-ink">Limpar tudo</Link></li>
             </ul>
           )}
         </div>

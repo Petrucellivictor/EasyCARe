@@ -4,17 +4,20 @@ Reunião só acontece quando há o que decidir. Cada uma termina em acordos, e a
 
 | Reunião | Quando | Quem | O que sai |
 |---|---|---|---|
-| Abertura de rodada | toda segunda-feira, 9h de Brasília, com até 3 melhorias por rodada | CEO e quem trouxe propostas | acordos com dono e critério de pronto |
+| Abertura de rodada | quando a equipe tem algo a decidir, sem data nem horário fixo; ao fechar uma rodada, a próxima já pode começar | CEO e quem trouxe propostas | acordos com dono e critério de pronto |
 | Encerramento | quando os donos entregam | testador e auditor | aprovado ou devolvido; memória atualizada |
 | Incidente | algo quebrou no ar | arquiteto e dono do arquivo | correção, teste e nota em `logs/erros` |
-| Mensal | uma vez por mês | CEO e CMO, com o CFO se houver custo novo | prioridades e custos revistos |
+| Direção | quando prioridade ou custo mudar | CEO e CMO, com o CFO se houver custo novo | prioridades e custos revistos |
 
 ## Regras
 - Cada área traz no máximo 3 propostas, com evidência no código ou no ar. Opinião sem evidência não entra na pauta.
 - O CEO aprova, adia ou recusa, sempre com o motivo. Proposta adiada volta na próxima abertura.
+- Se todas as propostas cabem na rodada e não disputam arquivos, o Piloto aprova direto, sem convocar o CEO.
 - Empate técnico: decide o arquiteto. Segurança e dados: decide o auditor.
 - Achado crítico ou alto do auditor entra na frente de tudo.
 
 ## Atas
+- [31/12/2026, encerramento da rodada 2](2026-12-31-rodada-2-encerramento.md)
+- [31/12/2026, abertura da rodada 2](2026-12-31-rodada-2-abertura.md)
 - [31/12/2026, encerramento da rodada 1](2026-12-31-encerramento.md)
 - [31/12/2026, abertura da rodada 1](2026-12-31-abertura.md)

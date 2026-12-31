@@ -213,7 +213,8 @@ select pg_temp.login('02');
 select pg_temp.assert((select orders = 1 and plate = 'CHT1A23' from public.workshop_vehicles(:'ws')), 'veículo atendido');
 update public.service_orders set status = 'in_service', technician_id = auth.uid() where id = :'so';
 update public.service_orders set status = 'completed' where id = :'so';
-select public.deliver_service_order(:'so', 50200);
+-- o serviço pedido não está ligado ao plano: a oficina confirma
+select public.deliver_service_order(:'so', 50200, '{}', array['s:' || :'s60']);
 select pg_temp.assert(public.service_order_exit_km(:'so') = 50200, 'oficina vê o km de saída da própria OS');
 select pg_temp.login('04');
 select pg_temp.assert(public.service_order_exit_km(:'so') is null, 'outra oficina não vê o km de saída');

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, ExternalLink, FileCheck2, LockKeyhole, MessageSquare } from "lucide-react";
 import { canManage, getContext } from "@/lib/auth";
+import { mustData } from "@/lib/db-result";
 import { Card, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { Field, Input } from "@/components/ui/form";
 import { Plate } from "@/components/vehicle/Plate";
@@ -30,18 +31,18 @@ export default async function ManageListingPage({ params, searchParams }: { para
   const [{ id }, { novo }] = await Promise.all([params, searchParams]);
   if (!isUuid(id)) notFound();
   const ctx = await getContext();
-  const { data } = await ctx.supabase.from("vehicle_listings").select(
+  const res = await ctx.supabase.from("vehicle_listings").select(
     `id, org_id, vehicle_id, title, price_cents, description, condition, city, state, contact_name, contact_phone, contact_email, contact_whatsapp, show_maintenance_history,
      status, is_demo, is_verified, verified_at, removal_reason, vehicles(make_name, model_name, model_year, plate), listing_photos(id, position),
      listing_verifications(id, status, created_at, reviewed_at, review_notes)`).eq("id", id).maybeSingle();
-  const l = data as unknown as Row | null;
+  const l = mustData(res, "anúncio") as unknown as Row | null;
   // A moderação também lê a tabela pelo RLS; esta tela é só da conta dona.
   const role = ctx.memberships.find((m) => m.org_id === l?.org_id)?.role;
   if (!l || !role) notFound();
   const manage = canManage(role);
   const open = l.status !== "sold" && l.status !== "removed";
-  const { data: msgRows } = await ctx.supabase.from("listing_messages").select("id, sender_name, reply_contact, body, read_at, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(100);
-  const messages = (msgRows ?? []) as Msg[];
+  const msgRes = await ctx.supabase.from("listing_messages").select("id, sender_name, reply_contact, body, read_at, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(100);
+  const messages = mustData(msgRes, "mensagens do anúncio") as Msg[];
   const unread = messages.filter((m) => !m.read_at).length;
   const photos = [...l.listing_photos].sort((a, b) => a.position - b.position).map((p) => p.id);
   const last = [...l.listing_verifications].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];

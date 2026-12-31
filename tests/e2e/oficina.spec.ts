@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addMember, admin, catalogId, clientFor, createUser, createVehicle, login, must } from "./support/db";
+import { addMember, admin, catalogId, clientFor, createUser, createVehicle, day, login, must } from "./support/db";
 import { PNG } from "./support/page";
 import { createWorkshop } from "./support/workshop";
 
@@ -75,7 +75,10 @@ test("do pedido de horário à avaliação, com aprovação parcial do orçament
   const addItem = async (description: string, price: string, catalog?: string) => {
     const box = w.page.locator("details").filter({ hasText: "Adicionar item" });
     if (!(await box.evaluate((d) => (d as HTMLDetailsElement).open))) await box.locator("summary").click();
-    if (catalog) await box.locator("#catalog_id").selectOption(catalog);
+    if (catalog) {
+      await box.locator("#requested_key").selectOption({ index: 1 }); // o serviço que o cliente pediu
+      await box.locator("#catalog_id").selectOption(catalog);
+    }
     await box.locator("#description").fill(description);
     await box.locator("#unit_price").fill(price);
     await box.getByRole("button", { name: "Adicionar ao orçamento" }).click();
@@ -99,6 +102,8 @@ test("do pedido de horário à avaliação, com aprovação parcial do orçament
 
   // Cliente aprova só um item
   await c.page.goto(`/app/agendamentos/os/${so}`);
+  await expect(c.page.getByRole("row", { name: /Óleo 5W30/ })).toContainText("Conta como: Troca de óleo do motor no plano");
+  await expect(c.page.getByRole("row", { name: /Limpeza de bicos/ })).not.toContainText("Conta como");
   await c.page.getByRole("checkbox", { name: "Aprovar Limpeza de bicos" }).uncheck();
   await c.page.getByRole("button", { name: "Enviar decisão" }).click();
   await expect(c.page.getByRole("row", { name: /Limpeza de bicos/ })).toContainText("Não aprovado");
@@ -155,6 +160,99 @@ test("do pedido de horário à avaliação, com aprovação parcial do orçament
   const again = await (await clientFor(customer)).from("reviews").insert({ workshop_id: id, author_id: customer.id, service_order_id: so, rating: 1 });
   expect(again.error).toBeTruthy();
   await c.context.close(); await w.context.close();
+});
+
+test("serviço pedido e aprovado reinicia o plano; recusado não; sem vínculo pede confirmação", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const [ws, customer, oil, tires, brakes] = await Promise.all([createWorkshop("plano"), createUser("plano-cli"), catalogId("engine_oil"), catalogId("tire_replacement"), catalogId("brake_pads")]);
+  const vehicle = await createVehicle(customer, { current_km: 60000 });
+  // Óleo e pastilhas vencidos: feitos aos 40.000 km, a cada 10.000 km.
+  const old = await must(admin().from("maintenance_records").insert({ vehicle_id: vehicle, org_id: customer.orgId, created_by: customer.id, title: "Revisão", performed_at: day(-300), km: 40000, performer_type: "self" }).select("id").single<{ id: string }>());
+  await must(admin().from("maintenance_record_items").insert([oil, brakes].map((catalog_id) => ({ record_id: old.id, catalog_id }))).select("record_id"));
+  await must(admin().from("maintenance_intervals").insert([oil, brakes].map((catalog_id) => ({ vehicle_id: vehicle, catalog_id, km_interval: 10000, source_type: "user_defined", confidence: "medium" }))).select("id"));
+  // Um serviço ligado ao plano e outro que a oficina não ligou, mais dois itens do plano pedidos direto.
+  const services = await must(admin().from("workshop_services").insert([
+    { workshop_id: ws.id, name: "Óleo e filtro", duration_minutes: 30, catalog_id: oil }, { workshop_id: ws.id, name: "Higienização", duration_minutes: 30 },
+  ]).select("id, name")) as { id: string; name: string }[];
+  const start = new Date(Date.now() + 2 * 86_400_000); start.setUTCMinutes(0, 0, 0);
+  const appt = await must((await clientFor(customer)).from("appointments").insert({ vehicle_id: vehicle, org_id: customer.orgId, workshop_id: ws.id, requested_by: customer.id,
+    requested_start: start.toISOString(), contact_name: "Cliente", catalog_ids: [oil, tires, brakes], service_ids: services.map((s) => s.id) }).select("id").single<{ id: string }>());
+  await must(admin().from("vehicle_access_grants").insert({ vehicle_id: vehicle, workshop_id: ws.id, scope: "basic", granted_by: customer.id }).select("id"));
+  const names = new Map((await must(admin().from("maintenance_catalog").select("id, name").in("id", [oil, tires, brakes]))).map((c) => [c.id as string, c.name as string]));
+
+  const w = await login(browser, ws.owner);
+  await w.page.goto("/app/oficina/solicitacoes");
+  await expect(w.page.getByText(`Óleo e filtro, Higienização, ${names.get(tires)}, ${names.get(brakes)}`)).toBeVisible();
+  await w.page.getByRole("button", { name: "Confirmar horário" }).click();
+  await expect(w.page.getByText("Óleo e filtro", { exact: false })).toHaveCount(0);
+  await w.page.goto(`/app/oficina/os/nova?agendamento=${appt.id}`);
+  await expect(w.page.getByRole("listitem").filter({ hasText: "Higienização" })).toBeVisible();
+  await w.page.locator("#entry_km").fill("60000");
+  await w.page.getByRole("button", { name: "Abrir OS" }).click();
+  await expect(w.page).toHaveURL(/\/app\/oficina\/os\/[0-9a-f-]{36}$/);
+  const so = w.page.url().split("/").pop()!;
+
+  const box = w.page.locator("details").filter({ hasText: "Adicionar item" });
+  await box.locator("summary").click();
+  const add = async (label: string, filled: string, link: string) => {
+    await box.locator("#requested_key").selectOption({ label });
+    await expect(box.locator("#description")).toHaveValue(filled);
+    await expect(box.locator("#catalog_id")).toHaveValue(link);
+    await box.locator("#unit_price").fill("100,00");
+    await box.getByRole("button", { name: "Adicionar ao orçamento" }).click();
+    await expect(w.page.getByRole("cell", { name: new RegExp(filled) }).first()).toBeVisible();
+    await expect(box.locator("#description")).toHaveValue("");
+  };
+  await add("Óleo e filtro", "Óleo e filtro", oil);
+  await add(names.get(brakes)!, names.get(brakes)!, brakes);
+  const api = await clientFor(ws.owner);
+  await must(api.from("service_orders").update({ status: "awaiting_approval" }).eq("id", so).select("id"));
+
+  // Dúvida e, depois, aprovação parcial: a tela de solicitações mostra a resposta mais recente.
+  const cli = await clientFor(customer);
+  const decide = async (decision: string, approved: string[], note: string | null) => {
+    const { data: fp } = await cli.rpc("quote_fingerprint", { p_so: so });
+    const { error } = await cli.rpc("decide_quote", { p_so: so, p_approved: approved, p_decision: decision, p_fingerprint: fp, p_note: note });
+    expect(error).toBeNull();
+  };
+  await decide("clarification_requested", [], "O óleo é sintético?");
+  await w.page.goto("/app/oficina/solicitacoes?aba=orcamentos");
+  await expect(w.page.getByText("O óleo é sintético?")).toBeVisible();
+  const items = await must(admin().from("service_order_items").select("id, catalog_id, requested_service_id").eq("service_order_id", so));
+  const oilItem = items.find((i) => i.catalog_id === oil)!;
+  expect(oilItem.requested_service_id).toBe(services.find((s) => s.name === "Óleo e filtro")!.id);
+  await decide("approved_partial", [oilItem.id as string], null);
+  await w.page.reload();
+  await expect(w.page.getByText("O óleo é sintético?")).toHaveCount(0);
+  await expect(w.page.locator(`a[href="/app/oficina/os/${so}"]`)).toHaveCount(1);
+  await must(api.from("service_orders").update({ status: "in_service" }).eq("id", so).select("id"));
+  await must(api.from("service_orders").update({ status: "completed" }).eq("id", so).select("id"));
+
+  // Entrega: pneus e higienização ficaram sem vínculo; as pastilhas foram recusadas e nem aparecem para marcar.
+  await w.page.goto(`/app/oficina/os/${so}`);
+  const form = w.page.locator("form").filter({ has: w.page.getByRole("button", { name: "Confirmar entrega" }) });
+  await expect(form.getByText("Pedido e não aprovado")).toBeVisible();
+  await expect(form.locator(`input[name="catalog_ids"][value="${brakes}"]`)).toHaveCount(0);
+  await expect(form.locator("li")).toHaveText([/Higienização/, names.get(tires)!]);
+  await form.evaluate((f) => { (f as HTMLFormElement).noValidate = true; }); // o servidor também cobra
+  await form.getByRole("button", { name: "Confirmar entrega" }).click();
+  await expect(form.getByRole("alert")).toContainText("Pedido do cliente sem vínculo com o plano");
+  await form.getByText("Marcar outros itens do plano realizados").click();
+  await form.locator(`input[name="catalog_ids"][value="${tires}"]`).check();
+  await expect(form.locator("li")).toHaveText([/Higienização/]);
+  await form.getByLabel("Conferi e quero entregar assim").check();
+  await form.getByRole("button", { name: "Confirmar entrega" }).click();
+  await expect(w.page.getByText("OS encerrada.")).toBeVisible();
+
+  const record = await must(admin().from("maintenance_records").select("maintenance_record_items(catalog_id)").eq("service_order_id", so).single<{ maintenance_record_items: { catalog_id: string }[] }>());
+  expect(record.maintenance_record_items.map((i) => i.catalog_id).sort()).toEqual([oil, tires].sort());
+  const plan = await must(admin().from("maintenance_schedules").select("catalog_id, baseline_km, status").eq("vehicle_id", vehicle).in("catalog_id", [oil, tires, brakes]));
+  expect(await must(admin().from("audit_logs").select("org_id").eq("action", "service_order.unlinked_confirmed").eq("entity_id", so))).toEqual([{ org_id: customer.orgId }]);
+  const of = (id: string) => plan.find((x) => x.catalog_id === id);
+  expect(of(oil)).toMatchObject({ baseline_km: 60000, status: "ok" });
+  expect(of(tires)).toMatchObject({ baseline_km: 60000 });
+  expect(of(brakes)).toMatchObject({ baseline_km: 40000, status: "overdue" });
+  await w.context.close();
 });
 
 test("ninguém entra na equipe sem aceitar o convite", async ({ browser }) => {

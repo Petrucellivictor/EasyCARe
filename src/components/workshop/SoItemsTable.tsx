@@ -17,8 +17,8 @@ const FieldName = ({ children }: { children: string }) => <span className="font-
  * Itens do orçamento. `editable`: oficina pode remover itens pendentes.
  * `selectable`: cliente marca itens pendentes para aprovar (o formulário fica no componente pai).
  */
-export function SoItemsTable({ items, discountCents, soId, editable, selectable }: {
-  items: ServiceOrderItem[]; discountCents: number; soId: string; editable?: boolean; selectable?: boolean;
+export function SoItemsTable({ items, discountCents, soId, editable, selectable, planNames }: {
+  items: ServiceOrderItem[]; discountCents: number; soId: string; editable?: boolean; selectable?: boolean; /** Nome de cada item do plano: cliente e oficina veem o que o serviço reinicia. */ planNames: Record<string, string>;
 }) {
   if (items.length === 0) return <p className="text-sm text-slate-500">Nenhum item no orçamento ainda.</p>;
   const sum = (s: ItemApprovalStatus) => items.filter((i) => i.approval_status === s).reduce((t, i) => t + itemTotalCents(i), 0);
@@ -51,6 +51,7 @@ export function SoItemsTable({ items, discountCents, soId, editable, selectable 
                   {i.kind === "part" ? "Peça" : "Serviço"}{i.part_brand && ` · ${i.part_brand}`}{i.part_reference && ` · ref. ${i.part_reference}`}
                   {i.is_additional && <span className="ml-1 rounded bg-orange-50 px-1 text-accent-700">adicional</span>}
                 </div>
+                {i.catalog_id && i.approval_status !== "rejected" && <div className="text-xs text-slate-500">Conta como: {planNames[i.catalog_id] ?? "item"} no plano</div>}
               </td>
               <td className={`num text-right ${CELL}`}><FieldName>Quantidade</FieldName>{Number(i.quantity).toLocaleString("pt-BR")}</td>
               <td className={`num text-right whitespace-nowrap ${CELL}`}><FieldName>Unitário</FieldName>{formatBRL(i.unit_price_cents)}</td>

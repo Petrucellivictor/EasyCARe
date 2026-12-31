@@ -17,6 +17,8 @@ const FILTERS: { id: string; label: string; statuses: MaintenanceStatus[] }[] = 
   { id: "configurar", label: "A configurar", statuses: ["needs_baseline"] },
 ];
 
+const VEHICLE_LINK = "inline-flex min-h-11 min-w-11 items-center justify-center px-1.5";
+
 export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ filtro?: string; veiculo?: string }> }) {
   const sp = await searchParams;
   const filter = FILTERS.find((f) => f.id === sp.filtro) ?? FILTERS[0];
@@ -32,12 +34,12 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
       <PageHeader title="Manutenções" description="Planejamento preventivo de todos os veículos, pelo primeiro limite atingido: quilometragem ou tempo." />
       <div className="mb-5 flex flex-wrap items-center gap-2">
         {FILTERS.map((f) => (
-          <Link key={f.id} href={qs(f.id, sp.veiculo)} className={`rounded-full px-3.5 py-1.5 text-sm ring-1 ring-inset ${f.id === filter.id ? "bg-brand-600 text-white ring-brand-600" : "bg-panel ring-slate-200 hover:ring-slate-300"}`}>{f.label}</Link>
+          <Link key={f.id} href={qs(f.id, sp.veiculo)} aria-current={f.id === filter.id ? "true" : undefined} className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-sm ring-1 ring-inset ${f.id === filter.id ? "bg-brand-600 text-white ring-brand-600" : "bg-panel ring-slate-200 hover:ring-slate-300"}`}>{f.label}</Link>
         ))}
         {vehicles.length > 1 && (
-          <div className="ml-auto flex flex-wrap gap-2 text-sm">
-            <Link href={qs(filter.id)} className={!sp.veiculo ? "font-medium text-brand-700" : "text-slate-600"}>Todos</Link>
-            {vehicles.map((v) => <Link key={v.id} href={qs(filter.id, v.id)} className={sp.veiculo === v.id ? "font-medium text-brand-700" : "text-slate-600 hover:text-ink"}>{v.model_name}</Link>)}
+          <div className="ml-auto flex flex-wrap gap-x-1 text-sm">
+            <Link href={qs(filter.id)} aria-current={!sp.veiculo ? "true" : undefined} className={`${VEHICLE_LINK} ${!sp.veiculo ? "font-medium text-brand-700" : "text-slate-600 hover:text-ink"}`}>Todos</Link>
+            {vehicles.map((v) => <Link key={v.id} href={qs(filter.id, v.id)} aria-current={sp.veiculo === v.id ? "true" : undefined} className={`${VEHICLE_LINK} ${sp.veiculo === v.id ? "font-medium text-brand-700" : "text-slate-600 hover:text-ink"}`}>{v.model_name}</Link>)}
           </div>
         )}
       </div>
@@ -54,7 +56,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
             <tbody className="divide-y divide-slate-200">
               {rows.map((r) => (
                 <tr key={`${r.vehicle.id}-${r.catalog_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 md:table-row md:p-0">
-                  <td className="w-full md:w-auto md:px-5 md:py-3"><Link href={`/app/veiculos/${r.vehicle.id}?aba=manutencoes`} className="flex items-center gap-2 font-medium hover:underline"><span className={`size-2 rounded-full ${STATUS_STYLE[r.status].dot}`} aria-hidden />{r.maintenance_catalog.name}</Link></td>
+                  <td className="w-full md:w-auto md:px-5 md:py-3"><Link href={`/app/veiculos/${r.vehicle.id}?aba=manutencoes`} className="flex min-h-11 items-center gap-2 font-medium hover:underline"><span className={`size-2 rounded-full ${STATUS_STYLE[r.status].dot}`} aria-hidden />{r.maintenance_catalog.name}</Link></td>
                   <td className="text-slate-600 md:px-3 md:py-3">{vehicleLabel(r.vehicle)}</td>
                   <td className="num text-slate-600 md:px-3 md:py-3">{r.estimated_due_date ? `${formatDate(r.estimated_due_date)} · ${relativeDays(r.remaining_days)}` : "—"}{r.due_by ? <span className="ml-1 text-xs text-slate-500">({r.due_by === "km" ? "km" : "tempo"})</span> : null}</td>
                   <td className="num text-slate-600 md:px-3 md:py-3">{r.remaining_km != null ? formatKm(r.remaining_km) : "—"}</td>

@@ -12,15 +12,17 @@ export function MfaSection({ isStaff = false }: { isStaff?: boolean }) {
   const [factors, setFactors] = useState<Factor[]>([]);
   const [enroll, setEnroll] = useState<{ id: string; qr: string; secret: string } | null>(null);
   const [code, setCode] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function load() {
-    const { data } = await supabase.auth.mfa.listFactors();
-    setFactors((data?.totp ?? []) as Factor[]);
-  }
+  const apply = ({ data, error }: Awaited<ReturnType<typeof supabase.auth.mfa.listFactors>>) => {
+    setLoadFailed(Boolean(error));
+    if (data) setFactors(data.totp as Factor[]);
+  };
+  const load = async () => apply(await supabase.auth.mfa.listFactors());
   useEffect(() => {
     let alive = true;
-    supabase.auth.mfa.listFactors().then(({ data }) => { if (alive) setFactors((data?.totp ?? []) as Factor[]); });
+    supabase.auth.mfa.listFactors().then((r) => { if (alive) apply(r); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -45,10 +47,12 @@ export function MfaSection({ isStaff = false }: { isStaff?: boolean }) {
   const verified = factors.filter((f) => f.status === "verified");
   return (
     <div className="space-y-3 text-sm">
-      {verified.length > 0 ? (
+      {loadFailed ? (
+        <div role="alert"><p>Não foi possível ver se a verificação em duas etapas está ativa.</p><Button variant="secondary" className="mt-2" onClick={() => void load()}>Tentar de novo</Button></div>
+      ) : verified.length > 0 ? (
         <ul className="space-y-2">{verified.map((f) => (
-          <li key={f.id} className="flex items-center justify-between rounded-xl bg-green-50 px-3 py-2 text-green-900"><span>✓ {f.friendly_name ?? "Autenticador"}</span>
-            <button onClick={() => remove(f.id)} className="text-xs underline">Remover</button></li>
+          <li key={f.id} className="flex items-center justify-between gap-3 rounded-xl bg-green-50 py-0.5 pr-1 pl-3 text-green-900"><span>✓ {f.friendly_name ?? "Autenticador"}</span>
+            <button type="button" onClick={() => remove(f.id)} className="inline-flex min-h-11 items-center px-2 text-xs underline">Remover</button></li>
         ))}</ul>
       ) : !enroll && <Button variant="secondary" onClick={start}>Ativar verificação em duas etapas</Button>}
       {enroll && (

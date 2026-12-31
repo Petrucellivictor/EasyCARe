@@ -1,3 +1,4 @@
+import { mustData } from "@/lib/db-result";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Contact } from "lucide-react";
@@ -16,8 +17,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     .eq("workshop_id", w.workshop.id).order("name").limit(300);
   const term = (q ?? "").trim().replace(/[,%()]/g, "");
   if (term) query = query.or(`name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%`);
-  const { data } = await query;
-  const list = (data ?? []) as Customer[];
+  const list = mustData(await query, "clientes da oficina") as Customer[];
   return (
     <>
       <PageHeader eyebrow={w.workshop.name} title="Clientes" description="Clientes são criados automaticamente ao abrir uma OS. Usamos só os dados necessários para o atendimento."
@@ -37,11 +37,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               {list.map((c) => (
                 <tr key={c.id}>
                   <td className="px-4 py-3 font-medium">{c.name}</td>
-                  <td className="px-4 py-3">{c.phone && <a className="num text-brand-700 underline" href={`tel:${c.phone}`}>{c.phone}</a>}<div className="text-xs text-slate-500">{c.email}</div></td>
+                  <td className="px-4 py-3">{c.phone && <a className="num -my-1.5 inline-flex min-h-11 items-center whitespace-nowrap text-brand-700 underline" href={`tel:${c.phone}`}>{c.phone}</a>}<div className="text-xs text-slate-500">{c.email}</div></td>
                   <td className="num px-4 py-3">{formatDate(c.created_at)}</td>
                   <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-1.5">
-                      {c.service_orders.sort((a, b) => b.number - a.number).slice(0, 6).map((s) => <Link key={s.id} href={`/app/oficina/os/${s.id}`} className="num rounded bg-slate-100 px-1.5 py-0.5 text-xs hover:bg-brand-50">#{s.number}</Link>)}
+                    <div className="-my-3 flex flex-wrap">
+                      {c.service_orders.sort((a, b) => b.number - a.number).slice(0, 6).map((s) => <Link key={s.id} href={`/app/oficina/os/${s.id}`} className="group relative inline-flex min-h-11 min-w-11 items-center justify-center rounded px-0.5"><span className="sr-only">Ordem de serviço </span><span className="num rounded bg-slate-100 px-1.5 py-0.5 text-xs group-hover:bg-brand-50">#{s.number}</span></Link>)}
                     </div>
                   </td>
                 </tr>

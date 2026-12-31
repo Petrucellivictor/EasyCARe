@@ -2,17 +2,18 @@
 
 Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 
+## Rodada 2 (31/12/2026)
+✅ 6 acordos prontos: [abertura](../reunioes/2026-12-31-rodada-2-abertura.md) e [encerramento](../reunioes/2026-12-31-rodada-2-encerramento.md).
+
 ## Rodada 1 (31/12/2026)
 ✅ 8 acordos prontos: [abertura](../reunioes/2026-12-31-abertura.md) e [encerramento](../reunioes/2026-12-31-encerramento.md).
 
 Para a próxima abertura:
+- ⬜ Gravar no item do orçamento o vínculo do serviço pedido com o plano
 - ⬜ Reenvio do e-mail de confirmação (depende do e-mail próprio)
 - ⬜ Medir a página do veículo com uso real antes de dividir as consultas
 - ⬜ Preços na página inicial (quando for possível contratar)
 - ⬜ Aviso cujo e-mail falhou não é reenviado no dia seguinte (fica só no app)
-- ⬜ `/historico/[token]` e `telemetry/access` ainda escondem falha do banco
-- ⬜ Início diz "Plano não configurado" quando só falta a última realização
-- ⬜ Alvos pequenos: "Acompanhar" e "Anular registro"
 
 ## A. Classificados
 - ✅ Criar anúncio a partir de um veículo da garagem, com fotos e rascunho

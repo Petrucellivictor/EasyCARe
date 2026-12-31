@@ -11,7 +11,7 @@ import { VehicleCard } from "@/components/vehicle/VehicleCard";
 import { Silhouette } from "@/components/vehicle/Silhouette";
 import { Welcome } from "./Welcome";
 import { FirstSteps } from "./FirstSteps";
-import { hasForecast, type FirstStepsState } from "./first-steps";
+import { MISSING_LAST, planGap, planGapHref, type FirstStepsState } from "./first-steps";
 import { STATUS_STYLE } from "@/lib/labels";
 import { deadlineStatus } from "@/lib/deadlines";
 import { formatBRL, formatDate, formatKm, relativeDays, todayIso, vehicleLabel } from "@/lib/format";
@@ -30,13 +30,23 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
     .sort((a, b) => (a.remaining_days ?? 9999) - (b.remaining_days ?? 9999)).slice(0, 8);
   const attnCount = count(["overdue", "urgent", "soon"]);
   // Sem intervalo e última realização não há previsão: isso não é "em dia".
-  const noPlan = vehicles.filter((v) => !hasForecast(v.schedules)).length;
-  const noPlanText = vehicles.length === noPlan ? "Plano não configurado" : `${noPlan} ${noPlan === 1 ? "veículo sem plano configurado" : "veículos sem plano configurado"}`;
+  const gaps = vehicles.flatMap((v) => { const gap = planGap(v.schedules); return gap ? [{ vehicle: v, gap }] : []; });
+  const noPlan = gaps.length;
+  const noLast = gaps.filter((g) => g.gap.missing === "last").length;
+  const noInterval = noPlan - noLast;
+  const noPlanText = noInterval === vehicles.length ? "Plano não configurado" : noLast === vehicles.length ? MISSING_LAST : [
+    noInterval && `${noInterval} ${noInterval === 1 ? "veículo" : "veículos"} sem plano configurado`,
+    noLast && `${noLast} ${noLast === 1 ? "veículo" : "veículos"} sem a última realização`,
+  ].filter(Boolean).join(" · ");
+  // Quem já definiu o intervalo está mais perto da previsão: o atalho começa por ele.
+  const firstGap = gaps.find((g) => g.gap.missing === "last") ?? gaps[0];
   const focus = [...vehicles].sort((a, b) => STATUS_SEVERITY[b.worst] - STATUS_SEVERITY[a.worst])[0];
   const stops = (focus?.schedules ?? [])
     .filter((s) => s.is_enabled && s.due_km != null && ["ok", "scheduled", "soon", "urgent", "overdue"].includes(s.status))
     .map((s) => ({ key: s.catalog_id, name: s.maintenance_catalog.name, dueKm: s.due_km as number, status: s.status }));
   const hero = nextVehicle ?? focus;
+  const heroGap = hero && planGap(hero.schedules);
+  const focusLast = focus?.schedules.find((s) => s.is_enabled && s.status === "needs_baseline");
   const heroNext = next && nextVehicle ? next : null;
   const windowPct = heroNext?.remaining_days != null ? Math.max(4, Math.min(100, Math.round(((30 - heroNext.remaining_days) / 30) * 100))) : null;
   const today = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(new Date(`${todayIso()}T12:00:00`));
@@ -44,7 +54,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
     hero
       ? { href: `/app/veiculos/${hero.id}/checklist`, label: "Checklist", hint: "Antes de pegar a estrada", icon: ClipboardCheck }
       : { href: "/app/historico", label: "Histórico", hint: "Serviços registrados", icon: ScrollText },
-    { href: "/app/manutencoes", label: "Manutenções", hint: attnCount ? `${attnCount} pedem atenção` : noPlan ? noPlanText : "Plano em dia", icon: Wrench, warn: attnCount > 0 },
+    { href: !attnCount && noLast ? "/app/manutencoes?filtro=configurar" : "/app/manutencoes", label: "Manutenções", hint: attnCount ? `${attnCount} pedem atenção` : noPlan ? noPlanText : "Plano em dia", icon: Wrench, warn: attnCount > 0 },
     { href: "/app/agendamentos", label: "Orçamentos e OS", hint: awaiting ? `${awaiting} aguardando você` : "Nada aguardando", icon: FileText, warn: awaiting > 0 },
     { href: "/app/oficinas", label: "Oficinas", hint: "Encontrar e agendar", icon: MapPin },
   ];
@@ -106,7 +116,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
                     )}
                     <p className="mt-1.5 text-xs text-[#9fb0c8]">Previsão: <span className="num">{formatDate(heroNext.estimated_due_date)}</span> · por {heroNext.due_by === "km" ? "quilometragem" : "tempo"}, o que vier primeiro</p>
                   </div>
-                ) : <p className="mt-4 text-sm text-[#9fb0c8]">Configure o plano de manutenção para ver a próxima parada.</p>}
+                ) : <p className="mt-4 text-sm text-[#9fb0c8]">{heroGap?.missing === "last" ? `${MISSING_LAST} de “${heroGap.itemName}” para ver a próxima parada.` : "Configure o plano de manutenção para ver a próxima parada."}</p>}
                 <div className="relative mx-[-20px] mt-auto flex h-32 shrink-0 items-end pt-2 justify-center bg-[radial-gradient(60%_80%_at_50%_100%,rgba(46,196,182,.2),transparent)] sm:mx-[-24px]">
                   {hero.photoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
@@ -143,6 +153,8 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
               </div>
               {focus.current_km != null && stops.length > 0 ? (
                 <MaintenanceRoad currentKm={focus.current_km} weeklyKm={focus.weekly_km_avg} stops={stops} />
+              ) : focusLast ? (
+                <p className="py-8 text-sm text-slate-500">Sem paradas por quilometragem ainda. {MISSING_LAST} de “{focusLast.maintenance_catalog.name}”.{canAddVehicle && <> <Link href={planGapHref(focus.id, { missing: "last", itemId: focusLast.catalog_id, itemName: focusLast.maintenance_catalog.name })} className="font-medium text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Informar agora</Link></>}</p>
               ) : (
                 <p className="py-8 text-sm text-slate-500">Sem paradas por quilometragem ainda. Configure os intervalos em km no <Link href={`/app/veiculos/${focus.id}?aba=manutencoes`} className="font-medium text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">plano de manutenção</Link>.</p>
               )}
@@ -153,7 +165,11 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
             <Card className="p-5 sm:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-extrabold">Precisa de atenção</h2><StatusLegend /></div>
               {attention.length === 0 ? (
-                <p className="py-8 text-center text-sm text-slate-500">{noPlan === vehicles.length ? "Os avisos aparecem aqui depois que você configurar o plano de manutenção." : "Nada pendente nos próximos 30 dias."}</p>
+                <div className="py-8 text-center text-sm text-slate-500">
+                  <p>{noPlan < vehicles.length ? "Nada pendente nos próximos 30 dias." : noLast ? "Os avisos aparecem aqui depois que você informar quando o serviço foi feito pela última vez." : "Os avisos aparecem aqui depois que você configurar o plano de manutenção."}</p>
+                  {firstGap && <p className="mt-1">{firstGap.gap.missing === "last" ? `${MISSING_LAST} de “${firstGap.gap.itemName}”` : "Falta configurar o plano"} ({vehicleLabel(firstGap.vehicle)}).</p>}
+                  {firstGap && canAddVehicle && <LinkButton href={planGapHref(firstGap.vehicle.id, firstGap.gap)} variant="secondary" className="mt-4">{firstGap.gap.missing === "last" ? "Informar a última realização" : "Configurar o plano"}</LinkButton>}
+                </div>
               ) : (
                 <ul className="-mx-2">
                   {attention.map((s) => (
@@ -206,7 +222,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
 
           <div>
             <h2 className="mt-5 mb-4 text-lg font-extrabold">Seus veículos</h2>
-            <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{vehicles.map((v) => <VehicleCard key={v.id} v={v} />)}</div>
+            <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{vehicles.map((v) => <VehicleCard key={v.id} v={v} canLog={canAddVehicle} />)}</div>
           </div>
         </div>
       )}

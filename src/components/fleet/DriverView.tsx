@@ -35,7 +35,7 @@ export async function DriverView({ ctx }: { ctx: Awaited<ReturnType<typeof getCo
         <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {mine.map((v) => (
             <li key={v.id}>
-              <VehicleCard v={v} />
+              <VehicleCard v={v} canLog />
               <div className="mt-2.5 grid grid-cols-2 gap-2">
                 <LinkButton href={`/app/veiculos/${v.id}/checklist`} variant="secondary"><ClipboardCheck className="size-4" aria-hidden /> Checklist</LinkButton>
                 <LinkButton href={`/app/veiculos/${v.id}?aba=visao#km`} variant="secondary"><Gauge className="size-4" aria-hidden /> Atualizar km</LinkButton>

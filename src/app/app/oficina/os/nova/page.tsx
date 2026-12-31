@@ -4,6 +4,8 @@ import { Card, EmptyState, Notice, PageHeader } from "@/components/ui/primitives
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { formatPlate, vehicleLabel } from "@/lib/format";
+import { mustData } from "@/lib/db-result";
+import { loadRequested } from "@/lib/workshop-requested-server";
 import { openServiceOrder } from "../../actions";
 
 export const metadata: Metadata = { title: "Nova ordem de serviço" };
@@ -14,17 +16,18 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
   const { agendamento } = await searchParams;
   const w = await requireWorkshop();
   const now = new Date().toISOString();
-  const [{ data: grants }, { data: appt }] = await Promise.all([
+  const [grantRes, apptRes] = await Promise.all([
     w.supabase.from("vehicle_access_grants").select("vehicle_id, expires_at, vehicles(id, make_name, model_name, model_year, plate, current_km)")
       .eq("workshop_id", w.workshop.id).is("revoked_at", null).or(`expires_at.is.null,expires_at.gt.${now}`),
     agendamento && /^[0-9a-f-]{36}$/i.test(agendamento)
       ? w.supabase.from("appointments").select("id, vehicle_id, description, status").eq("id", agendamento).eq("workshop_id", w.workshop.id).maybeSingle()
-      : Promise.resolve({ data: null }),
+      : Promise.resolve({ data: null, error: null }),
   ]);
   const seen = new Set<string>();
-  const vehicles = ((grants ?? []) as unknown as GrantRow[]).filter((g) => g.vehicles && !seen.has(g.vehicle_id) && seen.add(g.vehicle_id)).map((g) => g.vehicles!);
-  const ap = appt as { id: string; vehicle_id: string; description: string | null; status: string } | null;
+  const vehicles = (mustData(grantRes, "veículos autorizados") as unknown as GrantRow[]).filter((g) => g.vehicles && !seen.has(g.vehicle_id) && seen.add(g.vehicle_id)).map((g) => g.vehicles!);
+  const ap = mustData(apptRes, "agendamento") as { id: string; vehicle_id: string; description: string | null; status: string } | null;
   const preset = ap?.status === "confirmed" ? ap : null;
+  const requested = await loadRequested(w.supabase, w.workshop.id, preset?.id ?? null);
 
   return (
     <>
@@ -42,6 +45,13 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
               </Select>
             </Field>
             <Field label="Quilometragem de entrada" htmlFor="entry_km" hint="Conforme o painel do veículo."><Input id="entry_km" name="entry_km" inputMode="numeric" className="num" /></Field>
+            {requested.length > 0 && (
+              <div className="rounded-xl p-4 text-sm ring-1 ring-slate-200">
+                <h2 className="font-semibold">Pedido no agendamento</h2>
+                <ul className="mt-1 list-disc pl-5">{requested.map((o) => <li key={o.key}>{o.label}</li>)}</ul>
+                <p className="mt-1 text-slate-500">Os pedidos acompanham a OS e aparecem ao montar o orçamento.</p>
+              </div>
+            )}
             <Field label="Serviços solicitados / relato do cliente" htmlFor="requested"><Textarea id="requested" name="requested" defaultValue={preset?.description ?? ""} /></Field>
           </ActionForm>
         </Card>

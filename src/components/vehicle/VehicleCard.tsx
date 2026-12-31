@@ -5,13 +5,20 @@ import { formatDate, formatKm, relativeDays } from "@/lib/format";
 import { STATUS_STYLE, VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import { HealthGauge } from "@/components/maintenance/status";
 import { StatusLight } from "@/components/maintenance/StatusLight";
+import { MISSING_LAST, planGap, planGapHref } from "@/components/dashboard/first-steps";
+import { ChevronRight } from "lucide-react";
 import { Plate } from "./Plate";
 import { Silhouette } from "./Silhouette";
 
-export function VehicleCard({ v }: { v: VehicleWithStatus }) {
+const FOOT = "mx-4 mb-4 flex items-center gap-3 rounded-[14px] bg-slate-50 p-2.5 pr-3.5 text-sm";
+
+/** `canLog`: a pessoa registra serviços neste veículo. Sem isso, o cartão só diz o que falta. */
+export function VehicleCard({ v, canLog = false }: { v: VehicleWithStatus; canLog?: boolean }) {
   const enabled = v.schedules.filter((s) => s.is_enabled && s.status !== "not_configured");
-  return (
-    <Link href={`/app/veiculos/${v.id}`} className="card card-hover group block overflow-hidden">
+  const gap = planGap(v.schedules);
+  const href = `/app/veiculos/${v.id}`;
+  const body = (
+    <>
       <ViewTransition name={`vehicle-${v.id}`} share="morph" default="none">
         <div className="studio relative h-36 overflow-hidden">
           {v.photoUrl ? (
@@ -33,7 +40,24 @@ export function VehicleCard({ v }: { v: VehicleWithStatus }) {
           <div className="mt-2 flex flex-wrap items-center gap-2.5"><Plate plate={v.plate} size="sm" /><span className="num text-sm">{formatKm(v.current_km)}</span></div>
         </div>
       </div>
-      <div className="mx-4 mb-4 flex items-center gap-3 rounded-[14px] bg-slate-50 p-2.5 pr-3.5 text-sm">
+    </>
+  );
+  if (gap?.missing === "last" && canLog) {
+    // Dois destinos no mesmo cartão: o veículo e o registro do que falta. Link dentro de link não é válido.
+    return (
+      <div className="card card-hover group overflow-hidden">
+        <Link href={href} className="block rounded-t-[inherit] focus-visible:-outline-offset-2">{body}</Link>
+        <Link href={planGapHref(v.id, gap)} className={`${FOOT} min-h-11 font-medium text-brand-700 hover:bg-slate-100`}>
+          <span className="min-w-0 flex-1 px-1">{MISSING_LAST}<span className="block text-xs font-normal text-slate-500">{gap.itemName}</span></span>
+          <ChevronRight className="size-4 shrink-0" aria-hidden />
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <Link href={href} className="card card-hover group block overflow-hidden">
+      {body}
+      <div className={FOOT}>
         {v.next ? (
           <>
             <StatusLight status={v.next.status} system={v.next.maintenance_catalog.system} size="sm" />
@@ -41,7 +65,7 @@ export function VehicleCard({ v }: { v: VehicleWithStatus }) {
             <span className={`num shrink-0 text-xs font-semibold ${STATUS_STYLE[v.next.status].text}`} title={formatDate(v.next.estimated_due_date)}>{relativeDays(v.next.remaining_days)}</span>
           </>
         ) : (
-          <span className="px-1 text-slate-500">Configure o plano para ver previsões.</span>
+          <span className="px-1 text-slate-500">{gap?.missing === "last" ? `${MISSING_LAST}.` : "Configure o plano para ver previsões."}</span>
         )}
       </div>
     </Link>

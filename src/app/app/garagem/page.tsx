@@ -16,8 +16,9 @@ export default async function GaragePage({ searchParams }: { searchParams: Promi
   const ctx = await getContext();
   const archived = arquivados === "1";
   const vehicles = await listVehiclesWithStatus(ctx.supabase, ctx.org.id, { archived });
+  let mine = new Set<string>();
   if (ctx.role === "driver") { // veículos que estão com o motorista vêm primeiro
-    const mine = await currentDriverVehicleIds(ctx.supabase, ctx.org.id, ctx.user.id);
+    mine = await currentDriverVehicleIds(ctx.supabase, ctx.org.id, ctx.user.id);
     vehicles.sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)));
   }
   const max = ctx.plan?.max_vehicles;
@@ -45,7 +46,7 @@ export default async function GaragePage({ searchParams }: { searchParams: Promi
           action={!archived && canManage(ctx.role) ? <LinkButton href="/app/veiculos/novo"><Plus className="size-4" /> Cadastrar veículo</LinkButton> : undefined} />
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {vehicles.map((v) => <VehicleCard key={v.id} v={v} />)}
+          {vehicles.map((v) => <VehicleCard key={v.id} v={v} canLog={!archived && (canManage(ctx.role) || mine.has(v.id))} />)}
         </div>
       )}
     </>

@@ -19,7 +19,7 @@ export default async function WorkshopVehiclesPage({ searchParams }: { searchPar
   const list = (data ?? []) as WorkshopVehicle[];
   return (
     <>
-      <PageHeader eyebrow={<Link href="/app/oficina/clientes" className="hover:underline">Clientes</Link>} title="Veículos atendidos" description="Todo veículo que já teve ordem de serviço aqui, com o histórico feito pela sua oficina." />
+      <PageHeader eyebrow={<Link href="/app/oficina/clientes" className="inline-flex min-h-11 items-center hover:underline">Clientes</Link>} title="Veículos atendidos" description="Todo veículo que já teve ordem de serviço aqui, com o histórico feito pela sua oficina." />
       <form className="mb-5 flex max-w-xl gap-2" role="search">
         <label htmlFor="q" className="sr-only">Buscar veículo</label>
         <Input id="q" name="q" defaultValue={q} placeholder="Placa, modelo ou cliente" />
