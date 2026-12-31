@@ -6,7 +6,8 @@ import { mustData } from "@/lib/db-result";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { APPOINTMENT_STATUS_LABEL, GRANT_SCOPE_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
 import { formatDate, formatDateTime, formatPlate, plural, vehicleLabel } from "@/lib/format";
-import type { AppointmentStatus, GrantScope, ServiceOrderStatus } from "@/lib/types";
+import type { AppointmentStatus, GrantScope, ServiceOrderStatus, WorkshopStatus } from "@/lib/types";
+import { isSuspended } from "@/lib/workshop-status";
 import { startConversation } from "@/app/app/chat/actions";
 import { PhotoStrip } from "@/components/workshop/PhotoStrip";
 import { WarrantiesPanel } from "@/components/workshop/WarrantiesPanel";
@@ -14,6 +15,7 @@ import { workshopFileLinks } from "@/lib/workshop-files";
 import { revokeGrant, updateMyAppointment } from "./actions";
 
 export const metadata: Metadata = { title: "Agendamentos e OS" };
+type Shop = { name: string; status: WorkshopStatus };
 type V = { make_name: string; model_name: string; model_year: number | null; plate: string | null } | null;
 
 export default async function MyAppointmentsPage({ searchParams }: { searchParams: Promise<{ pedido?: string; fotos?: string; erro?: string }> }) {
@@ -23,15 +25,15 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
   const vehicleIds = vehicles.map((v) => v.id);
   const now = new Date().toISOString();
   const [apptRes, orderRes, grantRes] = await Promise.all([
-    ctx.supabase.from("appointments").select("id, status, requested_start, confirmed_start, response_note, appointment_photos(path), workshops(id, name), vehicles(make_name, model_name, model_year, plate)")
+    ctx.supabase.from("appointments").select("id, status, requested_start, confirmed_start, response_note, appointment_photos(path), workshops(id, name, status), vehicles(make_name, model_name, model_year, plate)")
       .eq("org_id", ctx.org.id).order("requested_start", { ascending: false }).limit(50),
-    vehicleIds.length ? ctx.supabase.from("service_orders").select("id, number, status, created_at, workshops(name), vehicles(make_name, model_name, model_year, plate)")
+    vehicleIds.length ? ctx.supabase.from("service_orders").select("id, number, status, created_at, workshops(name, status), vehicles(make_name, model_name, model_year, plate)")
       .in("vehicle_id", vehicleIds).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [], error: null }),
     vehicleIds.length ? ctx.supabase.from("vehicle_access_grants").select("id, scope, expires_at, created_at, workshops(name), vehicles(make_name, model_name, model_year, plate)")
       .in("vehicle_id", vehicleIds).is("revoked_at", null).or(`expires_at.is.null,expires_at.gt.${now}`).order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
   ]);
-  const apList = mustData(apptRes, "agendamentos") as unknown as { id: string; status: AppointmentStatus; requested_start: string; confirmed_start: string | null; response_note: string | null; appointment_photos: { path: string }[]; workshops: { id: string; name: string } | null; vehicles: V }[];
-  const soList = mustData(orderRes, "ordens de serviço") as unknown as { id: string; number: number; status: ServiceOrderStatus; created_at: string; workshops: { name: string } | null; vehicles: V }[];
+  const apList = mustData(apptRes, "agendamentos") as unknown as { id: string; status: AppointmentStatus; requested_start: string; confirmed_start: string | null; response_note: string | null; appointment_photos: { path: string }[]; workshops: Shop | null; vehicles: V }[];
+  const soList = mustData(orderRes, "ordens de serviço") as unknown as { id: string; number: number; status: ServiceOrderStatus; created_at: string; workshops: Shop | null; vehicles: V }[];
   const grantList = mustData(grantRes, "acessos das oficinas") as unknown as { id: string; scope: GrantScope; expires_at: string | null; workshops: { name: string } | null; vehicles: V }[];
   const active = apList.filter((a) => ["requested", "reschedule_proposed", "confirmed"].includes(a.status));
   const urls = await workshopFileLinks(ctx.supabase, active.flatMap((a) => a.appointment_photos.map((x) => x.path)));
@@ -60,6 +62,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
                     </div>
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{APPOINTMENT_STATUS_LABEL[a.status]}</span>
                   </div>
+                  {active.includes(a) && isSuspended(a.workshops) && <div className="mt-2"><Notice tone="warn">Oficina suspensa pela equipe EasyCARe. Seu horário não foi cancelado. Fale com a oficina antes de levar o veículo ou cancele aqui.</Notice></div>}
                   {active.includes(a) && a.appointment_photos.length > 0 && <div className="mt-2"><PhotoStrip photos={a.appointment_photos.map((x) => x.path)} urls={urls} label="Foto enviada" size="size-12" /></div>}
                   {active.includes(a) && (
                     <div className="mt-2 flex flex-wrap gap-2">
@@ -86,7 +89,8 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
                 <li key={s.id}>
                   <Link href={`/app/agendamentos/os/${s.id}`} className="flex min-h-11 items-center justify-between gap-3 py-2.5 hover:bg-slate-50">
                     <span className="min-w-0"><span className="block truncate font-medium">{s.workshops?.name} · <span className="num">OS #{s.number}</span></span>
-                      <span className="text-xs text-slate-500">{s.vehicles ? vehicleLabel(s.vehicles) : ""} · {formatDate(s.created_at)}</span></span>
+                      <span className="text-xs text-slate-500">{s.vehicles ? vehicleLabel(s.vehicles) : ""} · {formatDate(s.created_at)}</span>
+                      {isSuspended(s.workshops) && s.status !== "delivered" && s.status !== "canceled" && <span className="block text-xs font-semibold text-status-urgent-ink">Oficina suspensa</span>}</span>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${s.status === "awaiting_approval" ? "bg-amber-100 text-amber-900" : "bg-slate-100"}`}>{SO_STATUS_LABEL[s.status]}</span>
                   </Link>
                 </li>

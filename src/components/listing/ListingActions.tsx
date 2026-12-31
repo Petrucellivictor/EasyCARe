@@ -4,6 +4,7 @@ import { BadgeDollarSign, Loader2, Pause, Play, Trash2 } from "lucide-react";
 import { FormError } from "@/components/ui/form";
 import { Notice, buttonClass } from "@/components/ui/primitives";
 import { setListingStatus } from "@/app/app/classificados/actions";
+import { orSessionError } from "@/lib/session-ended";
 import type { ListingStatus } from "@/lib/listings";
 
 type Target = "published" | "paused" | "sold" | "removed";
@@ -16,7 +17,7 @@ export function ListingActions({ id, status }: { id: string; status: ListingStat
   const [ask, setAsk] = useState<Target | null>(null);
   const [msg, setMsg] = useState<{ error?: string; ok?: string } | undefined>();
   const [pending, start] = useTransition();
-  const run = (to: Target) => start(async () => { setMsg(await setListingStatus(id, to)); setAsk(null); });
+  const run = (to: Target) => start(async () => { setMsg(await orSessionError(setListingStatus(id, to))); setAsk(null); });
   const confirm = ask && CONFIRM[ask];
   return (
     <div className="space-y-3">

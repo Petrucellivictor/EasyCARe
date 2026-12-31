@@ -62,18 +62,16 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                     </div>
                     {isAdmin && m.role !== "owner" && m.user_id !== ctx.user.id ? (
                       <div className="flex flex-wrap items-center gap-2">
-                        <form action={changeMemberRole} className="flex items-center gap-2">
+                        <ActionForm action={changeMemberRole} submitLabel="Salvar" variant="secondary" className="flex flex-wrap items-center gap-2 space-y-0!">
                           <input type="hidden" name="user_id" value={m.user_id} />
                           <label className="sr-only" htmlFor={`role-${m.user_id}`}>Papel</label>
                           <Select id={`role-${m.user_id}`} name="role" defaultValue={m.role} className="w-40">
                             {(Object.keys(ROLE_HELP) as (keyof typeof ROLE_HELP)[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                           </Select>
-                          <button className={buttonClass("secondary")}>Salvar</button>
-                        </form>
-                        <form action={removeMember}>
+                        </ActionForm>
+                        <ActionForm action={removeMember} submitLabel="Remover" pendingText="Removendo…" variant="danger" className="space-y-0!">
                           <input type="hidden" name="user_id" value={m.user_id} />
-                          <button className={buttonClass("danger")}>Remover</button>
-                        </form>
+                        </ActionForm>
                       </div>
                     ) : (
                       <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">{ROLE_LABEL[m.role]}</span>

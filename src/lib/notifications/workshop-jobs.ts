@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { mustData } from "@/lib/db-result";
 import { errorText } from "@/lib/job-runs";
+import type { WorkshopStatus } from "@/lib/types";
+import { isSuspended } from "@/lib/workshop-status";
 import { deliver } from "./dispatch";
 import { addDays, diffDays } from "@/lib/maintenance/dates";
 import { todayIso, vehicleLabel } from "@/lib/format";
@@ -32,10 +34,10 @@ export async function runAppointmentRemindersJob(admin: SupabaseClient, today: s
   const out = empty();
   const day = addDays(today, 1);
   const { data, error } = await admin.from("appointments")
-    .select("id, org_id, vehicle_id, workshop_id, requested_by, confirmed_start, workshops(name), vehicles(make_name, model_name, model_year)")
+    .select("id, org_id, vehicle_id, workshop_id, requested_by, confirmed_start, workshops(name, status), vehicles(make_name, model_name, model_year)")
     .eq("status", "confirmed").gte("confirmed_start", `${day}T00:00:00-03:00`).lt("confirmed_start", `${addDays(day, 1)}T00:00:00-03:00`).order("confirmed_start").limit(5000);
   if (error) throw error;
-  const rows = (data ?? []) as unknown as { id: string; org_id: string; vehicle_id: string; workshop_id: string; requested_by: string; confirmed_start: string; workshops: { name: string } | null; vehicles: V }[];
+  const rows = (data ?? []) as unknown as { id: string; org_id: string; vehicle_id: string; workshop_id: string; requested_by: string; confirmed_start: string; workshops: { name: string; status: WorkshopStatus } | null; vehicles: V }[];
   const byShop = new Map<string, typeof rows>();
   for (const a of rows) {
     out.checked++;
@@ -43,7 +45,7 @@ export async function runAppointmentRemindersJob(admin: SupabaseClient, today: s
     try {
       await send(admin, out, a.requested_by, {
         kind: "appointment", title: `Amanhã às ${chatTime(a.confirmed_start)}: ${a.workshops?.name ?? "oficina"}`,
-        body: `Leve ${a.vehicles ? `o ${vehicleLabel(a.vehicles)}` : "o veículo"} amanhã às ${chatTime(a.confirmed_start)}. Se não puder ir, cancele no app para liberar o horário.`,
+        body: isSuspended(a.workshops) ? "Esta oficina está suspensa no EasyCARe. O horário não foi cancelado: fale com ela antes de levar o veículo." : `Leve ${a.vehicles ? `o ${vehicleLabel(a.vehicles)}` : "o veículo"} amanhã às ${chatTime(a.confirmed_start)}. Se não puder ir, cancele no app para liberar o horário.`,
         // O horário entra na chave: remarcar gera um lembrete novo.
         link: "/app/agendamentos", dedupe: `appt-reminder:${a.requested_by}:${a.id}:${a.confirmed_start}`, orgId: a.org_id, vehicleId: a.vehicle_id,
       });

@@ -304,7 +304,7 @@ update public.listing_reports set status = 'dismissed' where id = :'rep';
 select pg_temp.login('');
 insert into public.payments(org_id, amount_cents, status, gateway, gateway_payment_id) values (:'org', 1000, 'received', 'asaas', 'pay_aud2');
 insert into public.payment_refunds(payment_id, org_id, gateway_payment_id, amount_cents, method, reason, error, state) select id, org_id, gateway_payment_id, amount_cents, 'pix', :'T', :'T', 'failed' from public.payments where gateway_payment_id = 'pay_aud2';
-insert into public.data_subject_requests(user_id, kind, details) values (pg_temp.uid('001'), 'access', :'T');
+insert into public.data_subject_requests(user_id, kind, details, status, response) values (pg_temp.uid('001'), 'access', :'T', 'completed', :'T');
 insert into public.upload_tickets(user_id, mime_type, size_bytes) values (pg_temp.uid('001'), 'application/pdf', 10) returning id as up \gset
 insert into storage.objects(bucket_id, name) values ('upload-inbox', pg_temp.uid('001') || '/' || :'up');
 insert into public.data_subject_requests(user_id, kind, details) values (pg_temp.uid('001'), 'deletion', :'T') returning id as dsr \gset
@@ -326,6 +326,7 @@ do $$ begin
   perform pg_temp.expect_error($q$select public.anonymize_user(pg_temp.uid('001'), pg_temp.uid('005'))$q$, 'SUBSCRIPTION_ACTIVE');
   execute 'update public.gateway_checkout_intents set state = ''failed'', resolved_at = now() where org_id = $1' using current_setting('aud2.org')::uuid;
 end $$;
+update public.data_subject_requests set contacted_at = now(), contacted_by = pg_temp.uid('005') where id = :'dsr';
 select public.anonymize_user(pg_temp.uid('001'), pg_temp.uid('005'), :'dsr', 'Seus dados foram excluídos.');
 
 -- varredura: nenhum texto do titular em nenhuma coluna

@@ -32,13 +32,17 @@ export default async function TeamPage() {
                 <li key={t.user_id} className={`flex flex-wrap items-center gap-3 py-3 ${t.is_active ? "" : "opacity-60"}`}>
                   <div className="min-w-0 flex-1"><div className="truncate font-medium">{t.full_name ?? "Sem nome"}{!t.is_active && " (inativo)"}</div><div className="truncate text-xs text-slate-500">{t.email}</div></div>
                   {isOwner && t.role !== "owner" ? (
-                    <form action={setEmployee} className="flex flex-wrap items-center gap-2">
-                      <input type="hidden" name="user_id" value={t.user_id} />
-                      <label className="sr-only" htmlFor={`r-${t.user_id}`}>Função</label>
-                      <Select id={`r-${t.user_id}`} name="role" defaultValue={t.role} className="w-36">{ROLES.map((r) => <option key={r} value={r}>{WORKSHOP_ROLE_LABEL[r]}</option>)}</Select>
-                      <button className={buttonClass("secondary")}>Salvar</button>
-                      <button name="active" value={t.is_active ? "0" : "1"} className={buttonClass(t.is_active ? "danger" : "ghost")}>{t.is_active ? "Desativar" : "Reativar"}</button>
-                    </form>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ActionForm action={setEmployee} submitLabel="Salvar" variant="secondary" className="flex flex-wrap items-center gap-2 space-y-0!">
+                        <input type="hidden" name="user_id" value={t.user_id} />
+                        <label className="sr-only" htmlFor={`r-${t.user_id}`}>Função</label>
+                        <Select id={`r-${t.user_id}`} name="role" defaultValue={t.role} className="w-36">{ROLES.map((r) => <option key={r} value={r}>{WORKSHOP_ROLE_LABEL[r]}</option>)}</Select>
+                      </ActionForm>
+                      <ActionForm action={setEmployee} submitLabel={t.is_active ? "Desativar" : "Reativar"} variant={t.is_active ? "danger" : "secondary"} className="flex flex-wrap items-center gap-2 space-y-0!">
+                        <input type="hidden" name="user_id" value={t.user_id} />
+                        <input type="hidden" name="active" value={t.is_active ? "0" : "1"} />
+                      </ActionForm>
+                    </div>
                   ) : <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs">{WORKSHOP_ROLE_LABEL[t.role]}</span>}
                 </li>
               ))}

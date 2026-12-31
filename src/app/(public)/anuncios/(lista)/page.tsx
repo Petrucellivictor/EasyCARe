@@ -23,7 +23,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 export default async function PublicListingsPage({ searchParams }: { searchParams: Promise<RawParams> }) {
   const f = parseFilters(await searchParams);
-  const [supabase, user] = await Promise.all([createClient(), getSessionUser()]);
+  const [supabase, user] = await Promise.all([createClient(), getSessionUser().catch(() => null)]);
   const [{ cards, total }, favs] = await Promise.all([searchListings(supabase, filtersToRpc(f)), user ? favoriteIds(supabase) : Promise.resolve([])]);
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">

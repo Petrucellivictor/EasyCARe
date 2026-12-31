@@ -44,6 +44,57 @@ test("oficina se cadastra, fica fora da busca e entra depois da aprovação", as
   for (const x of [a, b, c]) await x.context.close();
 });
 
+test("suspender oficina pede motivo, avisa quem tem atendimento e não cancela nada", async ({ browser }) => {
+  const [ws, booked, withOrder, boss] = await Promise.all([createWorkshop("alvara"), createUser("susp-hora"), createUser("susp-os"), createUser("susp-adm", { staff: "admin" })]);
+  const [v1, v2] = await Promise.all([createVehicle(booked), createVehicle(withOrder)]);
+  const start = new Date(Date.now() + 3 * 86_400_000); start.setUTCMinutes(0, 0, 0);
+  const appt = await must((await clientFor(booked)).from("appointments").insert({ vehicle_id: v1, org_id: booked.orgId, workshop_id: ws.id, requested_by: booked.id, requested_start: start.toISOString() }).select("id").single<{ id: string }>());
+  await must(admin().from("vehicle_access_grants").insert({ vehicle_id: v2, workshop_id: ws.id, scope: "basic", granted_by: withOrder.id }).select("id"));
+  const so = (await must((await clientFor(ws.owner)).rpc("open_service_order", { p_ws: ws.id, p_vehicle: v2, p_appointment: null, p_entry_km: 40000, p_requested: "Revisão" }))) as string;
+
+  const a = await login(browser, boss, { viewport: { width: 390, height: 844 } });
+  const status = () => must(admin().from("workshops").select("status").eq("id", ws.id).single());
+  await a.page.goto("/admin/oficinas?status=approved");
+  const box = a.page.locator("details").filter({ has: a.page.locator(`input[value="${ws.id}"]`) });
+  await box.locator("summary").click();
+  await box.locator("textarea").fill("    x");
+  await box.getByRole("button", { name: "Confirmar suspensão" }).click();
+  await expect(box.getByText("Informe o motivo (mínimo 5 caracteres).")).toBeVisible();
+  await box.locator("textarea").fill("Alvará XPTO vencido");
+  await box.getByRole("button", { name: "Confirmar suspensão" }).click();
+  await expect(box.getByText(/Marque a confirmação/)).toBeVisible();
+  await expect(box.locator("textarea")).toHaveValue("Alvará XPTO vencido");
+  expect(await status()).toEqual({ status: "approved" });
+  await expectNoOverflow(a.page);
+  await box.getByRole("checkbox").check();
+  await box.getByRole("button", { name: "Confirmar suspensão" }).click();
+  await expect(a.page.getByText(/Oficina suspensa e avisada\..*2 pessoas de contas clientes foram avisadas/)).toBeVisible();
+  expect(await status()).toEqual({ status: "suspended" });
+  expect(await must(admin().from("audit_logs").select("actor_id, metadata").eq("action", "workshop.suspended").eq("entity_id", ws.id))).toEqual([{ actor_id: boss.id, metadata: { reason: "Alvará XPTO vencido", customers_notified: 2 } }]);
+  expect(await must(admin().from("appointments").select("status").eq("id", appt.id).single())).toEqual({ status: "requested" });
+
+  const b = await login(browser, booked, { viewport: { width: 390, height: 844 } });
+  await b.page.goto("/app/notificacoes");
+  await expect(b.page.getByText(`Oficina suspensa: ${ws.name}`)).toBeVisible();
+  await b.page.goto("/app/agendamentos");
+  await expect(b.page.getByText(ws.name).first()).toBeVisible();
+  await expect(b.page.getByText(/Oficina suspensa pela equipe EasyCARe\. Seu horário não foi cancelado/)).toBeVisible();
+  await expect(b.page.getByText("XPTO")).toHaveCount(0);
+  await expectNoOverflow(b.page);
+  const o = await login(browser, withOrder);
+  await o.page.goto(`/app/agendamentos/os/${so}`);
+  await expect(o.page.getByText(/Oficina suspensa pela equipe EasyCARe\. Esta ordem de serviço continua aberta/)).toBeVisible();
+
+  await a.page.goto("/admin/oficinas?status=suspended");
+  await a.page.locator("form").filter({ has: a.page.locator(`input[value="${ws.id}"]`) }).getByRole("button", { name: "Reativar" }).click();
+  await expect(a.page.getByText("Oficina aprovada e avisada.")).toBeVisible();
+  const titles = (await must(admin().from("notifications").select("title").eq("user_id", ws.owner.id).order("created_at"))).map((n) => n.title);
+  expect(titles).toEqual(["Oficina suspensa", "Oficina reativada"]);
+  await b.page.reload();
+  await expect(b.page.getByText(/Oficina suspensa/)).toHaveCount(0);
+  for (const x of [a, b, o]) await x.context.close();
+});
+
 test("do pedido de horário à avaliação, com aprovação parcial do orçamento", async ({ browser }) => {
   test.setTimeout(120_000);
   const [{ owner, id, name }, customer] = await Promise.all([createWorkshop("os"), createUser("os-cliente", { name: "Paula Cliente" })]);

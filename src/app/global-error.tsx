@@ -18,7 +18,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
         <title>Algo deu errado · EasyCARe</title>
         <main className="max-w-md">
           <h1 className="text-[28px] leading-tight font-extrabold tracking-[-0.025em]">Algo deu errado</h1>
-          <p className="mt-3 text-slate-600">O EasyCARe não conseguiu abrir. Seus dados continuam salvos. Tente de novo em instantes.</p>
+          <p className="mt-3 text-slate-600">O EasyCARe não conseguiu abrir. O que já estava salvo não mudou, mas o que você estava preenchendo pode não ter sido gravado. Tente de novo em instantes.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <button type="button" onClick={() => retry()} className={buttonClass("primary")}>Tentar de novo</button>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- recarrega tudo: o layout raiz falhou */}

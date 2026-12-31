@@ -5,6 +5,7 @@ import { Loader2, Mail, MessageCircle, Phone, Send } from "lucide-react";
 import { Field, FormError, Input, Textarea } from "@/components/ui/form";
 import { buttonClass } from "@/components/ui/primitives";
 import { formatPhone, whatsappUrl, type ListingContact } from "@/lib/listings";
+import { orSessionError } from "@/lib/session-ended";
 import { revealContact, sendListingMessage } from "@/app/app/classificados/actions";
 import { StableForm } from "./StableForm";
 
@@ -34,8 +35,8 @@ export function ContactPanel({ id, title, loggedIn, viewer }: { id: string; titl
       ) : (
         <button type="button" disabled={pending} className={buttonClass("accent", "w-full")} onClick={() => start(async () => {
           setError(null);
-          const r = await revealContact(id);
-          if (r.contact) setContact(r.contact); else setError(r.error ?? "Não foi possível abrir o contato.");
+          const r = await orSessionError(revealContact(id));
+          if ("contact" in r && r.contact) setContact(r.contact); else setError(r.error ?? "Não foi possível abrir o contato.");
         })}>{pending ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Abrindo…</> : <><Phone className="size-4" aria-hidden /> Ver contato</>}</button>
       )}
       <FormError message={error} />

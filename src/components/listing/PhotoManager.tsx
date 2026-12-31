@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Star, Trash2 } from "lucide-
 import { FormError } from "@/components/ui/form";
 import { buttonClass } from "@/components/ui/primitives";
 import { MAX_LISTING_PHOTOS, MAX_PHOTO_BYTES } from "@/lib/listings";
+import { orSessionError } from "@/lib/session-ended";
 import { addPhoto, deletePhoto, reorderPhotos } from "@/app/app/classificados/actions";
 import { sendLargeFiles } from "@/lib/uploads-client";
 import { photoUrl } from "./ListingImage";
@@ -51,7 +52,7 @@ export function PhotoManager({ listingId, photos, editable }: { listingId: strin
           const form = new FormData();
           form.set("photo", small);
           const sent = await sendLargeFiles(form, ([it]) => { if (it) setProgress(`Enviando ${i + 1} de ${list.length}, ${Math.floor((it.sent / it.size) * 100)}%`); });
-          const r = sent.form ? await addPhoto(listingId, sent.form) : { error: sent.items[0]?.error ?? sent.error };
+          const r = sent.form ? await orSessionError(addPhoto(listingId, sent.form)) : { error: sent.items[0]?.error ?? sent.error };
           if (r?.error) errors.push(`${f.name}: ${r.error}`);
         } catch {
           errors.push(`${f.name}: não foi possível ler esta foto. Use JPG, PNG ou WEBP.`);
@@ -62,7 +63,7 @@ export function PhotoManager({ listingId, photos, editable }: { listingId: strin
       if (input.current) input.current.value = "";
     });
   }
-  const run = (fn: () => Promise<{ error?: string } | undefined>) => start(async () => { setError(null); const r = await fn(); if (r?.error) setError(r.error); setConfirming(null); });
+  const run = (fn: () => Promise<{ error?: string } | undefined>) => start(async () => { setError(null); const r = await orSessionError(fn()); if (r?.error) setError(r.error); setConfirming(null); });
   const move = (i: number, to: number) => {
     const next = [...photos];
     next.splice(to, 0, ...next.splice(i, 1));

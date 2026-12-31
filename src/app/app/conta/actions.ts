@@ -91,21 +91,27 @@ export async function revokeInvite(form: FormData) {
   revalidatePath("/app/conta");
 }
 
-export async function changeMemberRole(form: FormData) {
+export async function changeMemberRole(_: State, form: FormData): Promise<State> {
   const ctx = await getContext();
-  const role = z.enum(ROLES).safeParse(form.get("role"));
-  if (!isAdmin(ctx.role) || !role.success) return;
-  await ctx.supabase.from("organization_members").update({ role: role.data })
-    .eq("org_id", ctx.org.id).eq("user_id", String(form.get("user_id"))).neq("role", "owner");
+  const p = z.object({ role: z.enum(ROLES), user_id: z.uuid() }).safeParse({ role: form.get("role"), user_id: form.get("user_id") });
+  if (!isAdmin(ctx.role)) return { error: "Só o titular ou um administrador muda papéis." };
+  if (!p.success) return { error: "Escolha o papel." };
+  const { data, error } = await ctx.supabase.from("organization_members").update({ role: p.data.role })
+    .eq("org_id", ctx.org.id).eq("user_id", p.data.user_id).neq("role", "owner").select("user_id");
+  if (error || !data.length) return { error: "Não foi possível mudar o papel. Atualize a página e tente de novo." };
   revalidatePath("/app/conta");
+  return { ok: "Papel atualizado." };
 }
 
-export async function removeMember(form: FormData) {
+export async function removeMember(_: State, form: FormData): Promise<State> {
   const ctx = await getContext();
-  if (!isAdmin(ctx.role)) return;
-  await ctx.supabase.from("organization_members").delete()
-    .eq("org_id", ctx.org.id).eq("user_id", String(form.get("user_id"))).neq("role", "owner");
+  const id = z.uuid().safeParse(form.get("user_id"));
+  if (!isAdmin(ctx.role) || !id.success) return { error: "Só o titular ou um administrador remove pessoas." };
+  const { data, error } = await ctx.supabase.from("organization_members").delete()
+    .eq("org_id", ctx.org.id).eq("user_id", id.data).neq("role", "owner").select("user_id");
+  if (error || !data.length) return { error: "Não foi possível remover. Atualize a página e tente de novo." };
   revalidatePath("/app/conta");
+  return { ok: "Pessoa removida." };
 }
 
 export async function leaveOrg() {

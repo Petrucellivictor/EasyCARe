@@ -251,3 +251,10 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Fora do expediente** é aviso, não bloqueio: a oficina pode combinar uma exceção.
 - **`requested_catalog_id`** guarda o item do plano do serviço pedido no momento do vínculo. Só o banco define, e ele só bloqueia. Um item recusado só é liberado pelo `catalog_id` de uma linha aprovada, que o cliente viu.
 - **Números de formulário** passam por `src/lib/form-numbers.ts`: vazio é nulo, inválido ou negativo é erro do campo e nada é gravado.
+
+## DT-030 — Resposta LGPD inteira e suspensão de oficina (migration 20261231000700)
+- **Resposta ao titular** aparece inteira em Configurações (até 4.000 caracteres). O alerta só aponta para lá. Com provedor de e-mail, o texto inteiro também é enviado. Pedido encerrado não é reescrito.
+- **Exclusão de conta:** `anonymize_user` tira o e-mail do banco, então exige antes `contacted_at` no pedido (`DSR_CONTACT_REQUIRED`). O banco grava quem contatou e quando, nunca o endereço. Respostas de pedidos anteriores saem na exclusão; a do pedido de exclusão fica como prova.
+- **Suspender oficina** só por `set_workshop_status`, com motivo de 5 a 500 caracteres. O gatilho confere que o motivo entrou na auditoria na mesma transação, inclusive para a chave de serviço. O motivo não vai para a oficina nem para o cliente.
+- **Avisos na mesma transação:** oficina, quem pediu o horário e titular, administradores e gestores das contas com horário futuro ativo ou OS aberta. Nada é cancelado.
+- **Cliente de uma oficina** (agendamento, OS ou autorização) continua lendo o cadastro dela fora da aprovação (`is_workshop_customer`), para ver o nome e a situação.

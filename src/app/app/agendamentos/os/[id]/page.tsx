@@ -16,7 +16,8 @@ import { workshopFileLinks } from "@/lib/workshop-files";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
 import { formatBRL, formatDate, formatDateTime, formatKm, itemTotalCents, formatPlate, plural, todayIso, vehicleLabel } from "@/lib/format";
-import type { QuoteDecision, ServiceOrderItem, ServiceOrderStatus } from "@/lib/types";
+import type { QuoteDecision, ServiceOrderItem, ServiceOrderStatus, WorkshopStatus } from "@/lib/types";
+import { isSuspended } from "@/lib/workshop-status";
 import { decideQuote, submitReview } from "../../actions";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
@@ -24,7 +25,7 @@ export const metadata: Metadata = { title: "Ordem de serviço" };
 interface So {
   id: string; number: number; status: ServiceOrderStatus; entry_km: number | null; requested_services: string | null; diagnosis: string | null;
   recommended_services: string | null; estimated_completion: string | null; created_at: string; vehicle_id: string; appointment_id: string | null;
-  workshops: { id: string; name: string; phone: string | null } | null;
+  workshops: { id: string; name: string; phone: string | null; status: WorkshopStatus } | null;
   vehicles: { org_id: string; make_name: string; model_name: string; model_year: number | null; plate: string | null; current_km: number } | null;
 }
 
@@ -41,7 +42,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   const view = viewData as OrderView | null;
   if (!view) notFound();
   const { data } = await ctx.supabase.from("service_orders")
-    .select("id, number, status, entry_km, requested_services, diagnosis, recommended_services, estimated_completion, created_at, vehicle_id, appointment_id, workshops(id, name, phone), vehicles(org_id, make_name, model_name, model_year, plate, current_km)")
+    .select("id, number, status, entry_km, requested_services, diagnosis, recommended_services, estimated_completion, created_at, vehicle_id, appointment_id, workshops(id, name, phone, status), vehicles(org_id, make_name, model_name, model_year, plate, current_km)")
     .eq("id", id).maybeSingle();
   const so = data as unknown as So | null;
   if (!so || !so.vehicles || !ctx.memberships.some((m) => m.org_id === so.vehicles?.org_id)) notFound();
@@ -76,6 +77,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
         description={<>{vehicleLabel(so.vehicles)} · <span className="num">{formatPlate(so.vehicles.plate)}</span> · aberta em {formatDate(so.created_at)}{so.estimated_completion && <> · previsão <span className="num">{formatDateTime(so.estimated_completion)}</span></>}</>}
         actions={<span className="rounded-full bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-800 ring-1 ring-brand-200">{SO_STATUS_LABEL[so.status]}</span>} />
 
+      {isSuspended(so.workshops) && !closed && <div className="mb-4"><Notice tone="warn">Oficina suspensa pela equipe EasyCARe. Esta ordem de serviço continua aberta. Combine o andamento e a retirada direto com a oficina{so.workshops?.phone ? <>: <span className="num">{so.workshops.phone}</span></> : ""}.</Notice></div>}
       {so.status === "delivered" && record && <div className="mb-4"><Notice tone="success">Serviço registrado no histórico do veículo. <Link className="underline" href={`/app/veiculos/${so.vehicle_id}?aba=historico`}>Ver histórico</Link></Notice></div>}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">

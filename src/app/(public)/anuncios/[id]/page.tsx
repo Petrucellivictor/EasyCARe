@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function PublicListingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [data, user] = await Promise.all([load(id), getSessionUser()]);
+  const [data, user] = await Promise.all([load(id), getSessionUser().catch(() => null)]);
   if (!data) notFound();
   const viewer: Viewer = { loggedIn: Boolean(user), favorite: false, name: "", contact: user?.email ?? "" };
   if (user) {

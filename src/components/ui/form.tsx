@@ -1,7 +1,8 @@
 "use client";
 import { useFormStatus } from "react-dom";
-import { createContext, useContext, useId, type ComponentProps, type ReactNode } from "react";
-import { Loader2 } from "lucide-react";
+import { createContext, useContext, useId, useImperativeHandle, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import { ExternalLink, Loader2 } from "lucide-react";
+import { loginHref, needOfMessage } from "@/lib/session-ended";
 import { buttonClass } from "./primitives";
 
 const INPUT =
@@ -41,9 +42,32 @@ export function Input({ className = "", ...props }: ComponentProps<"input">) {
 export function Textarea({ className = "", ...props }: ComponentProps<"textarea">) {
   return <textarea {...useFieldAria()} className={`${INPUT} min-h-24 ${className}`} {...props} />;
 }
-export function Select({ className = "", children, ...props }: ComponentProps<"select">) {
+
+/**
+ * O React grava a opção padrão do <select> só na montagem: depois de salvar, o reinício do formulário voltava ao valor
+ * antigo. Aqui o padrão acompanha `defaultValue` (ou `value`), como já acontece em input, textarea e checkbox.
+ * A escolha que a pessoa fez e ainda não salvou não é trocada.
+ */
+export function Select({ className = "", children, ref: outer, ...props }: ComponentProps<"select">) {
+  const ref = useRef<HTMLSelectElement>(null);
+  const last = useRef<string>(undefined);
+  useImperativeHandle(outer, () => ref.current!, []);
+  const controlled = props.value !== undefined;
+  const wanted = props.value ?? props.defaultValue;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || el.multiple || wanted == null) return;
+    const next = String(wanted), before = last.current, shown = el.value;
+    last.current = next;
+    const options = [...el.options];
+    if (!options.some((o) => o.value === next)) return;
+    for (const o of options) if (o.defaultSelected !== (o.value === next)) o.defaultSelected = o.value === next;
+    // Mudar o padrão pode mexer na seleção: repõe a da pessoa ou, se ela não tocou no campo, mostra o valor novo.
+    const target = !controlled && before !== undefined && before !== next && shown === before ? next : shown;
+    if (el.value !== target) el.value = target;
+  });
   return (
-    <select {...useFieldAria()} className={`${INPUT} pr-9 ${className}`} {...props}>
+    <select ref={ref} {...useFieldAria()} className={`${INPUT} pr-9 ${className}`} {...props}>
       {children}
     </select>
   );
@@ -59,7 +83,21 @@ export function SubmitButton({ children, pendingText = "Salvando…", variant = 
   );
 }
 
+/** Texto do erro. Se for sessão encerrada, com o link para entrar em outra aba e voltar a esta página. */
+export function ErrorText({ message }: { message: string }) {
+  const need = needOfMessage(message);
+  if (!need || typeof window === "undefined") return message;
+  return (
+    <>
+      {message}{" "}
+      <a href={loginHref(need, window.location.pathname + window.location.search)} target="_blank" rel="noopener" className="flex min-h-11 w-fit items-center gap-1.5 font-semibold underline underline-offset-4">
+        {need === "login" ? "Entrar em outra aba" : "Confirmar o código em outra aba"} <ExternalLink className="size-4 shrink-0" aria-hidden />
+      </a>
+    </>
+  );
+}
+
 export function FormError({ message }: { message?: string | null }) {
   if (!message) return null;
-  return <p role="alert" className="animate-fade-up rounded-[14px] bg-red-50 px-4 py-3 text-sm text-red-900 ring-1 ring-inset ring-red-200">{message}</p>;
+  return <p role="alert" className="animate-fade-up rounded-[14px] bg-red-50 px-4 py-3 text-sm text-red-900 ring-1 ring-inset ring-red-200"><ErrorText message={message} /></p>;
 }

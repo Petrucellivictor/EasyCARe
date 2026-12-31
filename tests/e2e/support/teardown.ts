@@ -20,7 +20,7 @@ export default async function teardown() {
   const orgIds = ((orgs ?? []) as { id: string }[]).map((o) => o.id);
   const { data: staff } = await db.from("workshop_employees").select("workshop_id").in("user_id", users).eq("role", "owner");
   const workshops = ((staff ?? []) as { workshop_id: string }[]).map((w) => w.workshop_id);
-  if (workshops.length) await db.from("workshops").update({ status: "suspended" }).in("id", workshops);
+  if (workshops.length) await db.from("workshops").update({ status: "pending" }).in("id", workshops);
   if (orgIds.length) {
     await db.from("vehicle_listings").update({ status: "removed" }).in("org_id", orgIds).in("status", ["draft", "pending_verification", "published", "paused"]);
     await db.from("vehicles").update({ archived_at: new Date().toISOString() }).in("org_id", orgIds).is("archived_at", null);

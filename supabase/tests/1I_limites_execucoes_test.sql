@@ -121,7 +121,7 @@ insert into public.appointments(vehicle_id, org_id, workshop_id, requested_by, r
 select pg_temp.expect_error($q$update public.appointments set description = repeat('x', 2001)$q$, 'APPOINTMENT_DESCRIPTION_TOO_LONG');
 
 -- ===== Pedido LGPD: quem atende não reescreve ==================================
-insert into public.data_subject_requests(user_id, kind, details) values (pg_temp.uid('002'), 'deletion', 'original') returning id as dsr \gset
+insert into public.data_subject_requests(user_id, kind, details) values (pg_temp.uid('002'), 'access', 'original') returning id as dsr \gset
 update public.profiles set platform_role = 'support' where id = pg_temp.uid('003');
 set role authenticated;
 select pg_temp.login('003');

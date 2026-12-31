@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { EyeOff, ExternalLink, Loader2, LockKeyhole } from "lucide-react";
 import { FormError } from "@/components/ui/form";
 import { buttonClass } from "@/components/ui/primitives";
+import { orSessionError } from "@/lib/session-ended";
 import { openVerification, type SensitiveData as Data } from "@/app/admin/classificados/actions";
 
 /** RENAVAM, chassi e documento só aparecem a pedido; cada abertura é auditada. */
@@ -15,8 +16,8 @@ export function SensitiveData({ id }: { id: string }) {
       <div className="space-y-3">
         <button type="button" disabled={pending} className={buttonClass("secondary")} onClick={() => start(async () => {
           setError(null);
-          const r = await openVerification(id);
-          if (r.data) setData(r.data); else setError(r.error ?? "Não foi possível abrir.");
+          const r = await orSessionError(openVerification(id));
+          if ("data" in r && r.data) setData(r.data); else setError(r.error ?? "Não foi possível abrir.");
         })}>{pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <LockKeyhole className="size-4" aria-hidden />} Abrir RENAVAM, chassi e documento</button>
         <p className="text-xs text-slate-500">A consulta fica registrada na auditoria com o seu nome.</p>
         <FormError message={error} />
