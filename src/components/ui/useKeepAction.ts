@@ -1,6 +1,7 @@
 "use client";
 import { startTransition, useActionState, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { sessionMessage } from "@/lib/session-ended";
+import { focusError, reveal, stayedPut } from "./form-focus";
 import { needsDirectUpload, sendLargeFiles, type UploadItem } from "@/lib/uploads-client";
 
 /** Situação do envio direto dos arquivos. Desenhe com <UploadStatus upload={upload} />. */
@@ -13,6 +14,7 @@ const IDLE = { busy: false, items: [] as UploadItem[], error: undefined as strin
  * verdadeiro para o resultado, o formulário volta aos valores iniciais.
  * Sessão encerrada no envio também vira `error` no estado, com os campos mantidos.
  * Arquivos que somam 4 MB ou mais vão antes, direto ao Storage (DT-022): a action chama receiveUploads().
+ * Com erro, o foco vai ao primeiro campo recusado (ou à mensagem), se a pessoa não tiver ido para outro lugar durante o envio.
  * Espalhe `props` no <form>, passe `pending` ao SubmitButton e mostre `upload` nos formulários com arquivo.
  */
 export function useKeepAction<S>(action: (state: Awaited<S>, form: FormData) => S | Promise<S>, initial: Awaited<S>, resetWhen?: (state: Awaited<S>) => boolean) {
@@ -36,10 +38,30 @@ export function useKeepAction<S>(action: (state: Awaited<S>, form: FormData) => 
   useEffect(() => () => abort.current?.abort(), []);
   const pending = running || sending.busy;
 
+  const before = useRef<Element>(null);
+  const seen = useRef<unknown>(initial);
+  const failure = sending.error ? sending : failed ? state : null;
+  useEffect(() => {
+    if (pending || seen.current === failure) return;
+    seen.current = failure;
+    if (!failure || !ref.current || !stayedPut(before.current)) return;
+    const errors = "fieldErrors" in failure && typeof failure.fieldErrors === "object" ? failure.fieldErrors : null;
+    focusError(ref.current, Object.keys(errors ?? {}));
+  }, [failure, pending]);
+  // Validação do navegador: ele foca o primeiro campo, mas pode deixá-lo sob o cabeçalho fixo.
+  const checking = useRef(false);
+  const onInvalidCapture = (e: FormEvent<HTMLFormElement>) => {
+    if (checking.current) return;
+    checking.current = true;
+    setTimeout(() => { checking.current = false; });
+    reveal(e.target as HTMLElement);
+  };
+
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (pending || abort.current) return;
     button.current = (e.nativeEvent as SubmitEvent).submitter;
+    before.current = document.activeElement;
     const data = new FormData(e.currentTarget, button.current);
     if (!needsDirectUpload(data)) {
       setSending(IDLE);
@@ -58,5 +80,5 @@ export function useKeepAction<S>(action: (state: Awaited<S>, form: FormData) => 
     });
   };
   const upload: UploadState = { ...sending, cancel: () => abort.current?.abort(), retry: () => ref.current?.requestSubmit(button.current) };
-  return { state, pending, upload, props: { ref, action: native, onSubmit, "aria-busy": pending } };
+  return { state, pending, upload, props: { ref, action: native, onSubmit, onInvalidCapture, "aria-busy": pending } };
 }

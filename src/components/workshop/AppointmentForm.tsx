@@ -11,9 +11,11 @@ import { SlotPicker } from "./SlotPicker";
 export interface FormService { id: string; name: string; price_from_cents: number | null; duration_minutes: number | null }
 
 export function AppointmentForm({ workshopId, slots, today, vehicles, services, catalog, contactName, contactPhone }: {
-  workshopId: string; slots: boolean; today: string; vehicles: { id: string; label: string }[]; services: FormService[]; catalog: { id: string; name: string }[]; contactName: string; contactPhone: string;
+  workshopId: string; slots: boolean; today: string; vehicles: { id: string; label: string; hidden: string[] }[]; services: FormService[]; catalog: { id: string; name: string }[]; contactName: string; contactPhone: string;
 }) {
   const [picked, setPicked] = useState<string[]>([]);
+  const [vehicle, setVehicle] = useState(vehicles.length === 1 ? vehicles[0].id : "");
+  const hidden = vehicles.find((v) => v.id === vehicle)?.hidden ?? [];
   const toggle = (id: string, on: boolean) => setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id)));
   const chosen = services.filter((s) => picked.includes(s.id));
   const minutes = chosen.reduce((n, s) => n + (s.duration_minutes ?? 60), 0);
@@ -21,7 +23,7 @@ export function AppointmentForm({ workshopId, slots, today, vehicles, services, 
     <KeepForm action={requestAppointment} submitLabel="Enviar pedido" pendingText="Enviando pedido…" variant="accent" submitClassName="w-full">
       <input type="hidden" name="workshop_id" value={workshopId} />
       <Field label="Veículo" htmlFor="vehicle_id" required>
-        <Select id="vehicle_id" name="vehicle_id" required defaultValue={vehicles.length === 1 ? vehicles[0].id : ""}>
+        <Select id="vehicle_id" name="vehicle_id" required value={vehicle} onChange={(e) => setVehicle(e.target.value)}>
           <option value="" disabled>Selecione</option>
           {vehicles.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
         </Select>
@@ -43,7 +45,7 @@ export function AppointmentForm({ workshopId, slots, today, vehicles, services, 
       )}
       <details className="text-sm">
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-brand-700">Itens do plano de manutenção (opcional)</summary>
-        <div className="mt-1 max-h-52 overflow-y-auto rounded-xl px-3 ring-1 ring-slate-200">{catalog.map((c) => <label key={c.id} className="flex min-h-11 items-center gap-2.5"><input type="checkbox" name="catalog_ids" value={c.id} className="size-5" />{c.name}</label>)}</div>
+        <div className="mt-1 max-h-52 overflow-y-auto rounded-xl px-3 ring-1 ring-slate-200">{catalog.filter((c) => !hidden.includes(c.id)).map((c) => <label key={c.id} className="flex min-h-11 items-center gap-2.5"><input type="checkbox" name="catalog_ids" value={c.id} className="size-5" />{c.name}</label>)}</div>
       </details>
       {slots ? <SlotPicker workshopId={workshopId} today={today} services={picked} /> : (
         <Field label="Data e horário desejados" htmlFor="requested_start" hint="A oficina ainda não publicou os horários. Ela confirma ou propõe outro. Horário de Brasília." required>

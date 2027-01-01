@@ -112,6 +112,8 @@
   .grid > *, fieldset { min-width: 0; }
   body { overflow-wrap: break-word; }
   h1, h2, h3 { letter-spacing: -0.015em; }
+  /* Âncora e Tab não deixam o campo sob o cabeçalho fixo nem sob a barra de atalhos do celular. */
+  input, select, textarea { scroll-margin-block: 7rem; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
   ::selection { background: color-mix(in srgb, var(--color-brand-500) 30%, transparent); }
 }

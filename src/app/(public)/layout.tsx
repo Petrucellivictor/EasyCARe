@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { buttonClass } from "@/components/ui/primitives";
+import { todayIso } from "@/lib/format";
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -18,7 +19,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       {children}
       <footer className="border-t border-slate-200 py-10 text-sm text-slate-500">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6">
-          <span>© {new Date().getFullYear()} EasyCARe</span>
+          <span>© {todayIso().slice(0, 4)} EasyCARe</span>
           <nav className="flex flex-wrap gap-x-5" aria-label="Rodapé"><Link href="/anuncios" className="inline-flex min-h-11 items-center hover:text-ink">Anúncios</Link><Link href="/termos" className="inline-flex min-h-11 items-center hover:text-ink">Termos de Uso</Link><Link href="/privacidade" className="inline-flex min-h-11 items-center hover:text-ink">Privacidade</Link></nav>
         </div>
       </footer>

@@ -174,7 +174,7 @@ select pg_temp.expect_error(format('update public.vehicle_access_grants set revo
 insert into public.appointments(vehicle_id, org_id, workshop_id, requested_by, requested_start, contact_name, contact_phone) values (:'v', :'org', :'ws', auth.uid(), now() + interval '2 days', 'Dono Silva', '11988887777') returning id as ap \gset
 insert into public.vehicle_access_grants(vehicle_id, workshop_id, scope, granted_by) values (:'v', :'ws', 'basic', auth.uid());
 select pg_temp.login('004');
-select pg_temp.expect_error(format($q$update public.appointments set status = 'canceled' where id = %L$q$, :'ap'), 'APPOINTMENT_INVALID_TRANSITION');
+select pg_temp.expect_error(format($q$update public.appointments set status = 'canceled' where id = %L$q$, :'ap'), 'READ_ONLY_ROLE');
 select pg_temp.login('002');
 select pg_temp.expect_error(format($q$update public.appointments set status = 'confirmed', confirmed_start = now() + interval '9 days' where id = %L$q$, :'ap'), 'APPOINTMENT_TIME_CHANGED');
 update public.appointments set status = 'confirmed' where id = :'ap';

@@ -339,6 +339,7 @@ test("ninguém entra na equipe sem aceitar o convite", async ({ browser }) => {
   await expect(second).toBeVisible();
   const path2 = /\/convite\/oficina\/[\w-]+/.exec((await second.textContent())!)![0];
   await o.page.getByRole("button", { name: `Cancelar convite de ${other.email}` }).click();
+  await o.page.getByRole("button", { name: "Cancelar este convite" }).click();
   await expect(o.page.getByRole("heading", { name: "Convites pendentes" })).toHaveCount(0);
   await x.page.goto(path2);
   await expect(x.page.getByRole("heading", { name: "Convite não encontrado" })).toBeVisible();

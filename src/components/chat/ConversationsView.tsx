@@ -7,17 +7,18 @@ import { chatHref, inboxWhen, messagePreview, type ChatSide, type InboxRow } fro
 import { loadInbox, loadMessages, loadSenderNames } from "@/lib/chat-server";
 import { APPOINTMENT_STATUS_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
 import { formatDateTime, formatPlate } from "@/lib/format";
-import { blockedVehicles, READ_ONLY_VEHICLE } from "@/lib/fleet/drivers";
+import { blockedVehicles, readOnlyReason } from "@/lib/fleet/drivers";
 import { VehicleName } from "@/components/vehicle/VehicleName";
 import { vehicleName } from "@/lib/vehicle-name";
+import type { OrgRole } from "@/lib/types";
 import { ChatThread } from "./ChatThread";
 import { InboxLive } from "./InboxLive";
 
 const vehicle = (r: InboxRow) => (r.make_name ? `${r.make_name} ${r.model_name ?? ""}`.trim() : "Veículo");
 
 /** Lista de conversas e, ao lado (ou no lugar, no celular), a conversa aberta. */
-export async function ConversationsView({ supabase, side, scope, userId, activeId, failed }: {
-  supabase: SupabaseClient; side: ChatSide; scope: string; userId: string; activeId?: string; failed?: boolean;
+export async function ConversationsView({ supabase, side, scope, userId, role, activeId, failed }: {
+  supabase: SupabaseClient; side: ChatSide; scope: string; userId: string; role?: OrgRole; activeId?: string; failed?: boolean;
 }) {
   const rows = await loadInbox(supabase, side, scope);
   const active = activeId ? rows.find((r) => r.id === activeId) ?? null : null;
@@ -29,7 +30,7 @@ export async function ConversationsView({ supabase, side, scope, userId, activeI
           : Promise.resolve(0),
       ])
     : [[], {}, 0];
-  const readOnly = active && side === "customer" && (await blockedVehicles(supabase, scope)).has(active.vehicle_id) ? READ_ONLY_VEHICLE : undefined;
+  const readOnly = active && side === "customer" && (await blockedVehicles(supabase, scope)).has(active.vehicle_id) ? readOnlyReason(role) : undefined;
   const other = (r: InboxRow) => (side === "workshop" ? r.customer_name : r.workshop_name);
   const total = rows.reduce((n, r) => n + r.unread, 0);
   const base = side === "workshop" ? "/app/oficina/conversas" : "/app/chat";

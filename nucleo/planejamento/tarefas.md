@@ -2,6 +2,9 @@
 
 Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 
+## Rodada 7 (31/12/2026)
+✅ 6 acordos prontos: [abertura](../reunioes/2026-12-31-rodada-7-abertura.md) e [encerramento](../reunioes/2026-12-31-rodada-7-encerramento.md).
+
 ## Rodada 6 (31/12/2026)
 ✅ 4 acordos prontos: [abertura](../reunioes/2026-12-31-rodada-6-abertura.md) e [encerramento](../reunioes/2026-12-31-rodada-6-encerramento.md).
 
@@ -21,7 +24,8 @@ Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 ✅ 8 acordos prontos: [abertura](../reunioes/2026-12-31-abertura.md) e [encerramento](../reunioes/2026-12-31-encerramento.md).
 
 Para a próxima abertura:
-- ⬜ Papel Leitura conversa com a oficina e avalia: limitar à consulta
+- ⬜ Confirmação em dois passos: segundo clique rápido tira o foco do teclado
+- ⬜ Remover item da OS e decidir denúncia agem em um toque
 - ⬜ Formulários fora do `useKeepAction` perdem o texto quando a sessão termina
 - ⬜ Reenvio do e-mail de confirmação (depende do e-mail próprio)
 - ⬜ Medir a página do veículo com uso real antes de dividir as consultas

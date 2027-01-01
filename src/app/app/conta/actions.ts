@@ -84,11 +84,13 @@ export async function inviteMember(_: State, form: FormData): Promise<State> {
   return { ok: `Convite criado. O envio de e-mail não está configurado: envie este link para a pessoa (vale 7 dias e só funciona com o e-mail convidado): ${link}` };
 }
 
-export async function revokeInvite(form: FormData) {
+export async function revokeInvite(_: State, form: FormData): Promise<State> {
   const ctx = await getContext();
-  if (!isAdmin(ctx.role)) return;
-  await ctx.supabase.from("organization_invitations").delete().eq("id", String(form.get("id"))).eq("org_id", ctx.org.id).is("accepted_at", null);
+  if (!isAdmin(ctx.role)) return { error: "Só o titular ou um administrador cancela convites." };
+  const { error } = await ctx.supabase.from("organization_invitations").delete().eq("id", String(form.get("id"))).eq("org_id", ctx.org.id).is("accepted_at", null);
+  if (error) return { error: "Não foi possível cancelar o convite. Ele continua valendo. Tente de novo." };
   revalidatePath("/app/conta");
+  return undefined;
 }
 
 export async function changeMemberRole(_: State, form: FormData): Promise<State> {
@@ -114,10 +116,11 @@ export async function removeMember(_: State, form: FormData): Promise<State> {
   return { ok: "Pessoa removida." };
 }
 
-export async function leaveOrg() {
+export async function leaveOrg(): Promise<State> {
   const ctx = await getContext();
-  if (ctx.role === "owner") return;
-  await ctx.supabase.from("organization_members").delete().eq("org_id", ctx.org.id).eq("user_id", ctx.user.id);
+  if (ctx.role === "owner") return { error: "O titular não pode sair da própria conta." };
+  const { error } = await ctx.supabase.from("organization_members").delete().eq("org_id", ctx.org.id).eq("user_id", ctx.user.id);
+  if (error) return { error: "Não foi possível sair da conta. Tente de novo." };
   (await cookies()).delete(ACTIVE_ORG_COOKIE);
   revalidatePath("/app", "layout");
   redirect("/app");

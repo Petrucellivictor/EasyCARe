@@ -149,13 +149,15 @@ export async function addWorkshopPhotos(_: State, form: FormData): Promise<State
   return { ok: added === 1 ? "Foto adicionada." : `${added} fotos adicionadas.` };
 }
 
-export async function removeWorkshopPhoto(form: FormData) {
+export async function removeWorkshopPhoto(_: State, form: FormData): Promise<State> {
   const w = await requireWorkshop();
   const id = uuid.safeParse(form.get("id"));
-  if (!id.success || !canManageWorkshop(w.wsRole)) return;
-  const { data } = await w.supabase.from("workshop_photos").delete().eq("id", id.data).eq("workshop_id", w.workshop.id).select("path").maybeSingle();
+  if (!id.success || !canManageWorkshop(w.wsRole)) return { error: "Só responsável ou gerente exclui fotos." };
+  const { data, error } = await w.supabase.from("workshop_photos").delete().eq("id", id.data).eq("workshop_id", w.workshop.id).select("path").maybeSingle();
+  if (error) return { error: "Não foi possível excluir a foto. Tente de novo." };
   if (data) await w.supabase.storage.from(WORKSHOP_BUCKET).remove([data.path as string]);
   revalidatePath("/app/oficina/perfil");
+  return undefined;
 }
 
 export async function switchWorkshop(form: FormData) {
@@ -188,12 +190,14 @@ export async function inviteEmployee(_: State, form: FormData): Promise<State> {
   return { ok: `Convite criado. O envio de e-mail não está configurado: envie este link para a pessoa (vale 7 dias e só funciona com o e-mail convidado): ${link}` };
 }
 
-export async function revokeEmployeeInvite(form: FormData) {
+export async function revokeEmployeeInvite(_: State, form: FormData): Promise<State> {
   const w = await requireWorkshop();
   const id = uuid.safeParse(form.get("id"));
-  if (!id.success || w.wsRole !== "owner") return;
-  await w.supabase.from("workshop_invitations").delete().eq("id", id.data).eq("workshop_id", w.workshop.id).is("accepted_at", null);
+  if (!id.success || w.wsRole !== "owner") return { error: "Só o responsável pela oficina cancela convites." };
+  const { error } = await w.supabase.from("workshop_invitations").delete().eq("id", id.data).eq("workshop_id", w.workshop.id).is("accepted_at", null);
+  if (error) return { error: "Não foi possível cancelar o convite. Ele continua valendo. Tente de novo." };
   revalidatePath("/app/oficina/equipe");
+  return undefined;
 }
 
 /** O erro volta como código, nunca como texto na URL. */

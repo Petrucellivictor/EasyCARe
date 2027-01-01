@@ -188,18 +188,18 @@ test("sessão revogada ao navegar volta à mesma página, sem sair do site", asy
 });
 
 test("formulário simples sem sessão: a tela diz a verdade e leva de volta", async ({ browser }) => {
-  const owner = await createUser("sessao-conta", { plan: "family" });
-  await must(admin().from("organization_invitations").insert({ org_id: owner.orgId, email: "convidado@example.com", role: "viewer", token_hash: `e2e-${owner.id}`.padEnd(64, "0"), invited_by: owner.id }).select("id"));
+  const owner = await createUser("sessao-conta");
+  await must(admin().from("notifications").insert({ user_id: owner.id, org_id: owner.orgId, kind: "system", title: "Aviso", body: "Aviso do teste" }).select("id"));
   const { page, context } = await login(browser, owner);
-  await page.goto("/app/conta");
+  await page.goto("/app/notificacoes");
   await hydrated(page);
   await context.clearCookies();
-  await page.getByRole("button", { name: "Cancelar convite" }).click();
+  await page.getByRole("button", { name: "Marcar todos como lidos" }).click();
   await expect(page.getByText("O que você acabou de enviar não foi gravado.")).toBeVisible();
   await expect(page.getByText("continuam salvos")).toHaveCount(0);
   await page.getByRole("link", { name: "Entrar de novo" }).click();
   await signIn(page, owner);
-  await expect(page).toHaveURL(/\/app\/conta$/);
+  await expect(page).toHaveURL(/\/app\/notificacoes$/);
   await context.close();
 });
 

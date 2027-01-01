@@ -5,6 +5,7 @@ import { fetchPage } from "@/lib/paginate";
 import { Pager, pageHref } from "@/components/ui/Pager";
 import { requireWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input } from "@/components/ui/form";
 import { APPOINTMENT_STATUS_LABEL } from "@/lib/labels";
@@ -96,9 +97,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
               {a.status === "confirmed" && (
                 <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-slate-200 pt-4">
                   <LinkButton href={`/app/oficina/os/nova?agendamento=${a.id}`}>Receber veículo e abrir OS</LinkButton>
-                  <ActionForm action={respondAppointment} submitLabel="Não compareceu" variant="secondary">
-                    <input type="hidden" name="id" value={a.id} /><input type="hidden" name="action" value="no_show" />
-                  </ActionForm>
+                  <ConfirmForm action={respondAppointment} fields={{ id: a.id, action: "no_show" }} variant="secondary" label="Não compareceu" confirm="Registrar falta"
+                    question="O agendamento é encerrado e o cliente vê que não compareceu. Não dá para desfazer." />
                   <CancelBox id={a.id} />
                 </div>
               )}

@@ -6,7 +6,7 @@ import { getVehicleOr404 } from "@/lib/vehicles";
 import { Card, LinkButton, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { AssistantForm, type AiQuota } from "@/components/fleet/AssistantForm";
-import { ConfirmForm } from "@/components/fleet/ConfirmForm";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { DiagnosisView, SafetyNotice } from "@/components/fleet/DiagnosisView";
 import { alertByKey } from "@/lib/ai/safety";
 import { diagnosisSchema, URGENCY_LABEL } from "@/lib/ai/schema";

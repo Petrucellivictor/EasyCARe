@@ -6,7 +6,7 @@ import { canManage, getContext } from "@/lib/auth";
 import { Card, EmptyState, LinkButton, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select } from "@/components/ui/form";
-import { ConfirmForm } from "@/components/fleet/ConfirmForm";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { LicenseBadge } from "@/components/fleet/LicenseBadge";
 import { UpgradePanel } from "@/components/fleet/Upgrade";
 import { isCurrentPeriod } from "@/lib/fleet/drivers";

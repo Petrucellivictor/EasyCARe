@@ -109,6 +109,7 @@ test("motorista com a regra ligada não responde à oficina pelo veículo dos ou
   // A regra muda com a página aberta: a recusa também diz o motivo.
   await must(api.from("vehicle_drivers").select("id").eq("vehicle_id", mine).single<{ id: string }>()).then(async (d) => expect((await api.rpc("end_vehicle_driver", { p_id: d.id })).error).toBeNull());
   await row("Meu").getByRole("button", { name: "Cancelar" }).click();
+  await row("Meu").getByRole("button", { name: "Cancelar agendamento" }).click();
   await expect(page).toHaveURL(/erro=veiculo/);
   await must(api.rpc("assign_vehicle_driver", { p_vehicle: mine, p_user: driver.id, p_primary: true, p_starts_on: day() }));
   await openOk(page, "/app/agendamentos");

@@ -4,11 +4,12 @@ import Link from "next/link";
 import { BadgeCheck, MapPin, Navigation, Phone, Star } from "lucide-react";
 import { canManage, getContext } from "@/lib/auth";
 import { Card, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { catalogAppliesTo, catalogInUse } from "@/lib/maintenance/service";
 import { fetchAll } from "@/lib/paginate";
 import { AppointmentForm, type FormService } from "@/components/workshop/AppointmentForm";
 import { VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import { formatBRL, formatDate, formatPlate, todayIso, vehicleLabel } from "@/lib/format";
-import type { Vehicle, Workshop } from "@/lib/types";
+import type { CatalogItem, Vehicle, Workshop } from "@/lib/types";
 import { workshopFileHref } from "@/lib/workshop-links";
 import { workshopFileLinks } from "@/lib/workshop-files";
 import { hasOpeningHours, minutesLabel, openStatus, periodsLabel, todayWeekday, WEEKDAYS } from "@/lib/workshop-hours";
@@ -30,12 +31,14 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
     fetchAll<Review>((from, to) => ctx.supabase.from("reviews").select("id, rating, comment, created_at", { count: "exact" })
       .eq("workshop_id", id).eq("is_hidden", false).order("created_at", { ascending: false }).order("id").range(from, to)),
     ctx.supabase.from("vehicles").select("id, make_name, model_name, model_year, plate, vehicle_type").eq("org_id", ctx.org.id).is("archived_at", null).order("make_name"),
-    ctx.supabase.from("maintenance_catalog").select("id, name").eq("is_active", true).order("sort_order"),
+    ctx.supabase.from("maintenance_catalog").select("id, name, applies_to").eq("is_active", true).order("sort_order"),
     ctx.supabase.from("workshop_photos").select("path").eq("workshop_id", id).order("created_at"),
   ]);
   const avg = rv.length ? rv.reduce((n, x) => n + x.rating, 0) / rv.length : null;
   const vList = (vehicles ?? []) as Pick<Vehicle, "id" | "make_name" | "model_name" | "model_year" | "plate" | "vehicle_type">[];
   const compatible = vList.filter((v) => w.vehicle_types.length === 0 || w.vehicle_types.includes(v.vehicle_type));
+  const items = (catalog ?? []) as Pick<CatalogItem, "id" | "name" | "applies_to">[];
+  const inUse = canManage(ctx.role) ? await catalogInUse(ctx.supabase, compatible.map((v) => v.id)) : null;
   const svc = (services ?? []) as (FormService & { description: string | null })[];
   const photos = ((gallery ?? []) as { path: string }[]).map((p) => p.path);
   const urls = await workshopFileLinks(ctx.supabase, photos);
@@ -130,8 +133,10 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
           {!canManage(ctx.role) ? <Notice tone="info">Peça a um titular, administrador ou gestor da conta para agendar.</Notice>
             : vList.length === 0 ? <div className="space-y-3"><Notice tone="info">Cadastre um veículo para agendar.</Notice><LinkButton href="/app/veiculos/novo">Cadastrar veículo</LinkButton></div>
             : compatible.length === 0 ? <Notice tone="info">Esta oficina não atende os tipos de veículo da sua garagem.</Notice> : (
-            <AppointmentForm workshopId={w.id} slots={configured} today={todayIso()} vehicles={compatible.map((v) => ({ id: v.id, label: `${vehicleLabel(v)}, ${formatPlate(v.plate)}` }))}
-              services={svc.map(({ id: sid, name, price_from_cents, duration_minutes }) => ({ id: sid, name, price_from_cents, duration_minutes }))} catalog={(catalog ?? []) as { id: string; name: string }[]}
+            <AppointmentForm workshopId={w.id} slots={configured} today={todayIso()} vehicles={compatible.map((v) => ({ id: v.id, label: `${vehicleLabel(v)}, ${formatPlate(v.plate)}`,
+              // itens que não existem neste tipo de veículo; o que ele já usa continua
+              hidden: items.filter((c) => !catalogAppliesTo(c, v) && !inUse?.get(v.id)?.has(c.id)).map((c) => c.id) }))}
+              services={svc.map(({ id: sid, name, price_from_cents, duration_minutes }) => ({ id: sid, name, price_from_cents, duration_minutes }))} catalog={items.map(({ id: cid, name }) => ({ id: cid, name }))}
               contactName={ctx.profile?.full_name ?? ""} contactPhone={ctx.profile?.phone ?? ""} />
           )}
         </Card>

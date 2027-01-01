@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeForecast, resolveBaseline, resolveInterval, type Forecast, type IntervalRule, type RecordLike } from "./engine";
 import type { CatalogItem, IntervalRow, Vehicle } from "@/lib/types";
+import { mustData } from "@/lib/db-result";
 import { fetchAll } from "@/lib/paginate";
 import { todayIso } from "@/lib/format";
 
@@ -22,6 +23,15 @@ export function toRule(row: IntervalRow): IntervalRule {
 
 export function catalogAppliesTo(item: Pick<CatalogItem, "applies_to">, v: Pick<Vehicle, "vehicle_type">) {
   return !item.applies_to || item.applies_to.length === 0 || item.applies_to.includes(v.vehicle_type);
+}
+
+/** Itens fora do tipo do veículo que ele já usa (intervalo, registro, agendamento ou OS), por veículo: continuam visíveis. */
+export async function catalogInUse(supabase: SupabaseClient, vehicleIds: string[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>(vehicleIds.map((id) => [id, new Set()]));
+  if (!vehicleIds.length) return out;
+  const rows = mustData(await supabase.rpc("catalog_in_use", { p_vehicles: vehicleIds }), "itens já usados no veículo") as { vehicle_id: string; catalog_id: string }[];
+  for (const r of rows) out.get(r.vehicle_id)?.add(r.catalog_id);
+  return out;
 }
 
 export interface VehicleForecastItem {
@@ -46,7 +56,7 @@ export async function recomputeVehicleSchedules(admin: SupabaseClient, vehicleId
   if (vehicle.version_id) scopeFilters.push(`version_id.eq.${vehicle.version_id}`);
   if (vehicle.model_id) scopeFilters.push(`model_id.eq.${vehicle.model_id}`);
 
-  const [catalogRes, intervalsRes, recordRows, schedulesRes, apptRes] = await Promise.all([
+  const [catalogRes, intervalsRes, recordRows, schedulesRes, apptRes, inUse] = await Promise.all([
     admin.from("maintenance_catalog").select("*").eq("is_active", true).order("sort_order"),
     admin.from("maintenance_intervals").select("*").eq("is_active", true).or(scopeFilters.join(",")),
     // Sem o histórico inteiro, a última troca poderia ficar de fora e a previsão sairia errada.
@@ -55,14 +65,16 @@ export async function recomputeVehicleSchedules(admin: SupabaseClient, vehicleId
       .eq("vehicle_id", vehicle.id).order("created_at").order("id").range(from, to).returns<RecordRow[]>()),
     admin.from("maintenance_schedules").select("catalog_id, is_enabled").eq("vehicle_id", vehicle.id),
     admin.from("appointments").select("catalog_ids").eq("vehicle_id", vehicle.id).eq("status", "confirmed").gte("confirmed_start", new Date().toISOString()),
+    catalogInUse(admin, [vehicle.id]),
   ]);
   for (const r of [catalogRes, intervalsRes, schedulesRes, apptRes]) if (r.error) throw r.error;
 
-  const catalog = (catalogRes.data as CatalogItem[]).filter((c) => catalogAppliesTo(c, vehicle));
   const intervals = intervalsRes.data as IntervalRow[];
   const records: RecordLike[] = recordRows
     .map((r) => ({ id: r.id, performedAt: r.performed_at, km: r.km, voided: r.voided_at != null, catalogIds: r.maintenance_record_items.map((i) => i.catalog_id) }));
   const enabled = new Map((schedulesRes.data as { catalog_id: string; is_enabled: boolean }[]).map((s) => [s.catalog_id, s.is_enabled]));
+  // Previsão já gravada é sempre recalculada, mesmo fora do tipo: parada no tempo, continuaria alertando.
+  const catalog = (catalogRes.data as CatalogItem[]).filter((c) => catalogAppliesTo(c, vehicle) || enabled.has(c.id) || inUse.get(vehicle.id)?.has(c.id));
   const booked = new Set((apptRes.data as { catalog_ids: string[] }[]).flatMap((a) => a.catalog_ids));
 
   const now = new Date().toISOString();

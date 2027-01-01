@@ -10,7 +10,7 @@ import { receiveUploads } from "@/lib/uploads";
 import { pickedFiles, uploadWorkshopFile, validateFiles } from "@/lib/workshop-files";
 import type { Slot } from "@/lib/workshop-hours";
 
-type State = { error?: string; ok?: string } | undefined;
+type State = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
 const GRANT_DAYS = 90;
 
 /** Horários com vaga (calculados no banco) a partir de um dia, para duas semanas. */
@@ -42,10 +42,14 @@ export async function requestAppointment(_: State, form: FormData): Promise<Stat
     description: String(form.get("description") ?? ""), contact_name: String(form.get("contact_name") ?? ""),
     contact_phone: String(form.get("contact_phone") ?? ""), scope: form.get("share_history") ? "history" : "basic",
   });
-  if (!p.success) return { error: p.error.issues[0]?.message ?? "Revise os dados." };
+  const timeField = form.has("slot") ? "slot" : "requested_start";
+  const start = String(form.get("slot") ?? "") || brasiliaLocalToIso(String(form.get("requested_start") ?? ""));
+  if (!p.success || !start) {
+    const fieldErrors: Record<string, string> = start ? {} : { [timeField]: "Escolha o dia e o horário." };
+    for (const i of p.error?.issues ?? []) fieldErrors[String(i.path[0])] ??= i.message;
+    return { error: `Pedido não enviado. ${Object.keys(fieldErrors).length === 1 ? "Revise o campo destacado." : "Revise os campos destacados."}`, fieldErrors };
+  }
   const d = p.data;
-  const start = d.slot || brasiliaLocalToIso(String(form.get("requested_start") ?? ""));
-  if (!start) return { error: "Escolha o dia e o horário." };
   const { data: v } = await ctx.supabase.from("vehicles").select("id, org_id, make_name, model_name, model_year").eq("id", d.vehicle_id).eq("org_id", ctx.org.id).maybeSingle();
   if (!v) return { error: "Veículo não encontrado nesta conta." };
   const up = await receiveUploads(form);
@@ -101,7 +105,8 @@ export async function updateMyAppointment(form: FormData) {
   const ctx = await getContext();
   const id = z.uuid().safeParse(form.get("id"));
   const action = form.get("action");
-  if (!id.success || (action !== "cancel" && action !== "accept") || !canLog(ctx.role)) return;
+  if (!id.success || (action !== "cancel" && action !== "accept")) return;
+  if (!canLog(ctx.role)) redirect("/app/agendamentos?erro=veiculo");
   let change = ctx.supabase.from("appointments").update({ status: action === "cancel" ? "canceled" : "confirmed" }).eq("id", id.data).eq("org_id", ctx.org.id);
   // A oficina pode ter trocado a proposta com esta página aberta: só vale o aceite do horário que estava na tela.
   if (action === "accept") {
@@ -110,7 +115,7 @@ export async function updateMyAppointment(form: FormData) {
     change = change.eq("confirmed_start", seen.data);
   }
   const { data, error } = await change.select("workshop_id, contact_name, confirmed_start").maybeSingle();
-  if (error) redirect(`/app/agendamentos?erro=${error.message.includes("VEHICLE_NOT_ASSIGNED") ? "veiculo" : "1"}`);
+  if (error) redirect(`/app/agendamentos?erro=${/VEHICLE_NOT_ASSIGNED|READ_ONLY_ROLE/.test(error.message) ? "veiculo" : "1"}`);
   if (!data && action === "accept") redirect("/app/agendamentos?erro=horario");
   if (data) {
     await notifyUsers(await workshopStaff(data.workshop_id), {
@@ -121,12 +126,21 @@ export async function updateMyAppointment(form: FormData) {
   revalidatePath("/app/agendamentos");
 }
 
-export async function revokeGrant(form: FormData) {
+/** Cancelar não tem volta: a tela pergunta antes (ConfirmForm). */
+export async function cancelMyAppointment(_: State, form: FormData): Promise<State> {
+  form.set("action", "cancel");
+  await updateMyAppointment(form);
+  return undefined;
+}
+
+export async function revokeGrant(_: State, form: FormData): Promise<State> {
   const ctx = await getContext();
   const id = z.uuid().safeParse(form.get("id"));
-  if (!id.success || !canManage(ctx.role)) return;
-  await ctx.supabase.from("vehicle_access_grants").update({ revoked_at: new Date().toISOString() }).eq("id", id.data).is("revoked_at", null);
+  if (!id.success || !canManage(ctx.role)) return { error: "Só titular, administrador ou gestor revoga o acesso." };
+  const { error } = await ctx.supabase.from("vehicle_access_grants").update({ revoked_at: new Date().toISOString() }).eq("id", id.data).is("revoked_at", null);
+  if (error) return { error: "Não foi possível revogar. A oficina continua com acesso. Tente de novo." };
   revalidatePath("/app/agendamentos");
+  return undefined;
 }
 
 async function soForCustomer(id: string) {

@@ -54,7 +54,7 @@ export default async function GaragePage({ searchParams }: { searchParams: Promi
           action={!archived && canManage(ctx.role) ? <LinkButton href="/app/veiculos/novo"><Plus className="size-4" /> Cadastrar veículo</LinkButton> : undefined} />
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {vehicles.map((v) => <VehicleCard key={v.id} v={v} canLog={!archived && (logsAll || mine.has(v.id))} />)}
+          {vehicles.map((v) => <VehicleCard key={v.id} v={v} canLog={!archived && (logsAll || mine.has(v.id))} canEdit={!archived && canManage(ctx.role)} />)}
         </div>
       )}
     </>

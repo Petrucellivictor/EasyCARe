@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { Button } from "@/components/ui/primitives";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { Input } from "@/components/ui/form";
 
 type Factor = { id: string; status: string; friendly_name?: string };
@@ -51,8 +52,9 @@ export function MfaSection({ isStaff = false }: { isStaff?: boolean }) {
         <div role="alert"><p>Não foi possível ver se a verificação em duas etapas está ativa.</p><Button variant="secondary" className="mt-2" onClick={() => void load()}>Tentar de novo</Button></div>
       ) : verified.length > 0 ? (
         <ul className="space-y-2">{verified.map((f) => (
-          <li key={f.id} className="flex items-center justify-between gap-3 rounded-xl bg-green-50 py-0.5 pr-1 pl-3 text-green-900"><span>✓ {f.friendly_name ?? "Autenticador"}</span>
-            <button type="button" onClick={() => remove(f.id)} className="inline-flex min-h-11 items-center px-2 text-xs underline">Remover</button></li>
+          <li key={f.id} className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-green-50 py-0.5 pr-1 pl-3 text-green-900"><span>✓ {f.friendly_name ?? "Autenticador"}</span>
+            <ConfirmForm action={async () => { await remove(f.id); return undefined; }} label="Remover" openerClassName="inline-flex min-h-11 items-center px-2 text-xs underline" className="py-2"
+              question="Sua conta fica só com a senha. Para voltar a usar duas etapas, será preciso ler um novo QR code." confirm="Remover autenticador" /></li>
         ))}</ul>
       ) : !enroll && <Button variant="secondary" onClick={start}>Ativar verificação em duas etapas</Button>}
       {enroll && (

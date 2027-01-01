@@ -219,7 +219,7 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
   const parts = readParts(form);
   const bad = numberErrors({ km, labor_cost: labor, parts_cost: partsCost, parts: { value: null, error: parts.error } });
   if (!parsed.success || bad) return { error: "Nada foi salvo. Revise os campos destacados.", fieldErrors: { ...bad?.fieldErrors, ...(parsed.success ? {} : fieldErrors(parsed.error)) } };
-  if (parsed.data.performed_at > todayIso()) return { error: "A data do serviço não pode estar no futuro." };
+  if (parsed.data.performed_at > todayIso()) return { error: "Nada foi salvo. Revise o campo destacado.", fieldErrors: { performed_at: "A data do serviço não pode estar no futuro." } };
 
   const up = await receiveUploads(form);
   if (up.error) return { error: up.error };

@@ -184,14 +184,16 @@ export async function saveInterval(_: State, form: FormData): Promise<State> {
   return { ok: `Intervalo publicado (auditado). Previsões de ${n} ${n === 1 ? "veículo" : "veículos"} recalculadas.` };
 }
 
-export async function deactivateInterval(form: FormData) {
+export async function deactivateInterval(_: State, form: FormData): Promise<State> {
   const ctx = await requireStaff(["admin"]);
   const id = z.uuid().safeParse(form.get("id"));
-  if (!id.success) return;
-  const { data } = await ctx.supabase.from("maintenance_intervals").update({ is_active: false }).eq("id", id.data).is("vehicle_id", null).select("model_id, version_id").maybeSingle();
+  if (!id.success) return { error: "Dados inválidos." };
+  const { data, error } = await ctx.supabase.from("maintenance_intervals").update({ is_active: false }).eq("id", id.data).is("vehicle_id", null).select("model_id, version_id").maybeSingle();
+  if (error) return { error: "Não foi possível desativar. O intervalo continua valendo. Tente de novo." };
   if (data?.model_id) await recomputeWhere("model_id", data.model_id);
   if (data?.version_id) await recomputeWhere("version_id", data.version_id);
   revalidatePath("/admin/intervalos");
+  return undefined;
 }
 
 // ---------- Etapa 4: usuários e níveis de acesso -------------------------------

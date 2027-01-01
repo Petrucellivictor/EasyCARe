@@ -3,7 +3,7 @@ import { getContext } from "@/lib/auth";
 import { vehicleAccess } from "@/lib/telemetry/access";
 import { mustData } from "@/lib/db-result";
 import { getVehicleOr404 } from "@/lib/vehicles";
-import { catalogAppliesTo } from "@/lib/maintenance/service";
+import { catalogAppliesTo, catalogInUse } from "@/lib/maintenance/service";
 import { Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { todayIso, vehicleLabel } from "@/lib/format";
 import type { CatalogItem } from "@/lib/types";
@@ -19,7 +19,8 @@ export default async function RegisterPage({ params, searchParams }: { params: P
   const ctx = await getContext();
   const v = await getVehicleOr404(ctx.supabase, id);
   const items = mustData(await ctx.supabase.from("maintenance_catalog").select("*").eq("is_active", true).order("sort_order"), "itens de manutenção");
-  const catalog = (items as CatalogItem[]).filter((c) => catalogAppliesTo(c, v));
+  const used = (await catalogInUse(ctx.supabase, [v.id])).get(v.id);
+  const catalog = (items as CatalogItem[]).filter((c) => catalogAppliesTo(c, v) || used?.has(c.id));
   const allowed = !v.archived_at && (await vehicleAccess(ctx.supabase, v.id)).log;
   return (
     <>

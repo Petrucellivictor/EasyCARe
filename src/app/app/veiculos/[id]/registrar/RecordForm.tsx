@@ -78,7 +78,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
           <button type="button" onClick={() => setParts((p) => [...p, Date.now()])} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm text-brand-700 hover:bg-brand-50"><Plus className="size-4" /> Adicionar peça</button>
         </div>
         {parts.length === 0 && <p className="text-xs text-slate-500">Opcional: marca, referência e garantia ajudam no controle de garantias.</p>}
-        <div className="space-y-3">
+        <div className="space-y-3" data-invalid={(!pending && fe.parts) || undefined}>
           {parts.map((key) => (
             <div key={key} className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-[2fr_1fr_1fr_80px_100px_auto]">
               <Input name="part_name" placeholder="Peça" aria-label="Peça" required />
