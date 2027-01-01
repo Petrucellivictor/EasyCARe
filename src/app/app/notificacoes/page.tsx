@@ -4,7 +4,8 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { Bell, CalendarClock, ClipboardCheck, CreditCard, FileText, MessageSquare, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 import { getContext } from "@/lib/auth";
-import { EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { EmptyState, PageHeader } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/ActionForm";
 import { Pager, pageHref } from "@/components/ui/Pager";
 import { formatDateTime, formatPlate } from "@/lib/format";
 import { fetchPage } from "@/lib/paginate";
@@ -38,11 +39,13 @@ const KIND_STYLE: Record<Kind, { icon: LucideIcon; tag: string; cls: string }> =
   system: { icon: Bell, tag: "EasyCARe", cls: "bg-slate-100 text-slate-700" },
 };
 
-async function markAllRead() {
+async function markAllRead(): Promise<{ error?: string } | undefined> {
   "use server";
   const ctx = await getContext();
-  await ctx.supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", ctx.user.id).is("read_at", null);
+  const { error } = await ctx.supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", ctx.user.id).is("read_at", null);
+  if (error) return { error: "Não foi possível marcar os avisos como lidos. Tente de novo." };
   revalidatePath("/app", "layout");
+  return undefined;
 }
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ aba?: string; p?: string }> }) {
@@ -68,7 +71,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   return (
     <>
       <PageHeader title="Alertas" description="Manutenção, prazos de documentos, oficina e conta. Ajuste canais e antecedência em Configurações."
-        actions={unread > 0 ? <form action={markAllRead}><button className={buttonClass("secondary")}>Marcar todos como lidos</button></form> : undefined} />
+        actions={unread > 0 ? <ActionForm action={markAllRead} submitLabel="Marcar todos como lidos" variant="secondary" /> : undefined} />
       <ScrollNav label="Filtrar alertas" activeKey={group.id} className="-mx-4 mb-5 px-4 sm:mx-0 sm:px-0">
         <div className="inline-flex gap-1 rounded-[16px] bg-brand-100 p-1 dark:bg-slate-100">
           {GROUPS.map((g) => {

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { admin, ageSessions, clientFor, createUser, createVehicle, login, must, PASSWORD, uniqueEmail } from "./support/db";
 import { codeFromEmail, linkFromEmail } from "./support/mail";
 import { totp } from "./support/totp";
@@ -238,7 +238,7 @@ test("trocar a senha em sessão com mais de 24 horas pede o código do e-mail", 
 
 test("erro do convite não mostra texto vindo da URL", async ({ page }) => {
   const owner = await createUser("convite-dono", { plan: "family" });
-  const token = "a".repeat(43);
+  const token = randomBytes(32).toString("base64url"); // fixo, bateria com o de uma execução anterior
   await must(admin().from("organization_invitations").insert({
     org_id: owner.orgId, email: uniqueEmail("convidado"), role: "viewer", invited_by: owner.id, token_hash: createHash("sha256").update(token).digest("hex"),
   }).select("id"));

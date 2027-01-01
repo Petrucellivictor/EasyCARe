@@ -296,20 +296,30 @@ export async function checkRefundAction(_: State, form: FormData): Promise<State
 }
 
 // ---------- Etapa 4: moderação e LGPD ------------------------------------------
-export async function setReviewHidden(form: FormData) {
+const STALE = "Este item mudou ou não existe mais. Atualize a página.";
+
+export async function setReviewHidden(_: State, form: FormData): Promise<State> {
   const ctx = await requireStaff(["moderator", "admin"]);
   const p = z.object({ id: z.uuid(), hidden: z.enum(["1", "0"]) }).safeParse({ id: form.get("id"), hidden: form.get("hidden") });
-  if (!p.success) return;
-  await ctx.supabase.from("reviews").update({ is_hidden: p.data.hidden === "1" }).eq("id", p.data.id);
+  if (!p.success) return { error: "Dados inválidos." };
+  const { data, error } = await ctx.supabase.from("reviews").update({ is_hidden: p.data.hidden === "1" }).eq("id", p.data.id).select("id");
+  if (error) return { error: dbErrorMessage(error.message) };
+  if (data.length === 0) return { error: STALE };
   revalidatePath("/admin/moderacao");
+  return undefined;
 }
 
-export async function handleListingReport(form: FormData) {
+export async function handleListingReport(_: State, form: FormData): Promise<State> {
   const ctx = await requireStaff(["moderator", "admin"]);
   const p = z.object({ id: z.uuid(), status: z.enum(["dismissed", "actioned", "open"]) }).safeParse({ id: form.get("id"), status: form.get("status") });
-  if (!p.success) return;
-  await ctx.supabase.from("listing_reports").update({ status: p.data.status }).eq("id", p.data.id);
+  if (!p.success) return { error: "Dados inválidos." };
+  // Outra pessoa da equipe pode ter decidido com esta tela aberta: a decisão dela não é trocada sem aviso.
+  const change = ctx.supabase.from("listing_reports").update({ status: p.data.status }).eq("id", p.data.id);
+  const { data, error } = await (p.data.status === "open" ? change.neq("status", "open") : change.eq("status", "open")).select("id");
+  if (error) return { error: dbErrorMessage(error.message) };
+  if (data.length === 0) return { error: p.data.status === "open" ? "Esta denúncia já está aberta. Atualize a página." : "Esta denúncia já foi decidida por outra pessoa da equipe. Atualize a página." };
   revalidatePath("/admin/moderacao");
+  return undefined;
 }
 
 /** A função do banco confere o papel (financeiro ou administrador) e registra na auditoria. */

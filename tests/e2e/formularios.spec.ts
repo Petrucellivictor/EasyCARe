@@ -193,13 +193,24 @@ test("formulário simples sem sessão: a tela diz a verdade e leva de volta", as
   const { page, context } = await login(browser, owner);
   await page.goto("/app/notificacoes");
   await hydrated(page);
+  const session = await context.cookies();
   await context.clearCookies();
   await page.getByRole("button", { name: "Marcar todos como lidos" }).click();
+  await expect(page.getByText(/Sua sessão terminou e nada foi gravado/)).toBeVisible();
+
+  // Formulário sem mensagem própria: quem avisa é a tela de erro.
+  await context.addCookies(session);
+  const other = await createUser("sessao-conta-2", { plan: "family" });
+  await addMember(other.orgId, owner, "viewer");
+  await page.goto("/app/conta");
+  await hydrated(page);
+  await context.clearCookies();
+  await page.locator(`form:has(input[value="${other.orgId}"]) button`).click();
   await expect(page.getByText("O que você acabou de enviar não foi gravado.")).toBeVisible();
   await expect(page.getByText("continuam salvos")).toHaveCount(0);
   await page.getByRole("link", { name: "Entrar de novo" }).click();
   await signIn(page, owner);
-  await expect(page).toHaveURL(/\/app\/notificacoes$/);
+  await expect(page).toHaveURL(/\/app\/conta$/);
   await context.close();
 });
 

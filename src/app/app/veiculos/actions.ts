@@ -308,12 +308,15 @@ export async function saveUserInterval(vehicleId: string, catalogId: string, _: 
   return { ok: "Intervalo salvo e previsão recalculada." };
 }
 
-export async function removeUserInterval(vehicleId: string, intervalId: string): Promise<void> {
+export async function removeUserInterval(vehicleId: string, intervalId: string): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  await ctx.supabase.from("maintenance_intervals").update({ is_active: false }).eq("id", intervalId).eq("vehicle_id", vehicle.id);
+  const { data, error } = await ctx.supabase.from("maintenance_intervals").update({ is_active: false }).eq("id", intervalId).eq("vehicle_id", vehicle.id).eq("is_active", true).select("id");
+  if (error) return { error: dbErrorMessage(error.message) };
+  if (data.length === 0) return { error: "Não foi possível remover. O intervalo já foi removido ou você não tem permissão para mudar este veículo." };
   await safeRecompute(vehicle.id);
   revalidatePath(`/app/veiculos/${vehicle.id}`);
+  return undefined;
 }
 
 export async function toggleSchedule(vehicleId: string, catalogId: string, enabled: boolean): Promise<{ error?: string }> {

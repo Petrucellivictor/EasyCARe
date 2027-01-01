@@ -10,7 +10,7 @@ const VARIANT: Record<Variant, string> = {
   danger: "bg-panel text-status-overdue-ink ring-1 ring-inset ring-red-200 hover:bg-red-50",
 };
 const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[14px] px-4 text-sm font-bold transition-[background-color,box-shadow,transform,filter] duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[14px] px-4 text-sm font-bold transition-[background-color,box-shadow,transform,filter] duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100";
 
 export function buttonClass(variant: Variant = "primary", extra = "") {
   return `${BASE} ${VARIANT[variant]} ${extra}`;

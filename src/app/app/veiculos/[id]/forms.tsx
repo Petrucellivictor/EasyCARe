@@ -3,7 +3,6 @@ import { useId, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/form";
-import { buttonClass } from "@/components/ui/primitives";
 import { DOC_TYPE_LABEL } from "@/lib/labels";
 import { DEADLINE_KINDS, DEADLINE_KIND_LABEL } from "@/lib/deadlines";
 import { orSessionError } from "@/lib/session-ended";
@@ -129,25 +128,6 @@ export function SpecsForm({ action, values }: { action: Act; values: Record<stri
 }
 
 const errorOf = (r: unknown): string | null => (typeof r === "object" && r !== null && "error" in r && typeof r.error === "string" ? r.error : null);
-
-/** Ação com confirmação em dois toques. Se a ação devolver `{ error }`, a mensagem aparece aqui. */
-export function ConfirmButton({ action, label, confirmLabel, variant = "secondary" }: { action: () => Promise<unknown>; label: string; confirmLabel: string; variant?: "secondary" | "danger" | "ghost" }) {
-  const [armed, setArmed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const run = () => start(async () => { const r = await orSessionError(action()); setError(errorOf(r)); setArmed(false); });
-  return (
-    <span className="inline-flex flex-col items-end gap-1">
-      {armed ? (
-        <span className="inline-flex gap-2">
-          <button type="button" disabled={pending} onClick={run} className={buttonClass("danger", "min-h-11 px-3 text-xs")}>{pending ? "Aguarde…" : confirmLabel}</button>
-          <button type="button" onClick={() => setArmed(false)} className={buttonClass("ghost", "min-h-11 px-3 text-xs")}>Cancelar</button>
-        </span>
-      ) : <button type="button" onClick={() => { setError(null); setArmed(true); }} className={buttonClass(variant, "min-h-11 px-3 text-xs")}>{label}</button>}
-      <FormError message={error ?? undefined} />
-    </span>
-  );
-}
 
 /** Liga e desliga na hora. Se o servidor não gravar, volta ao valor anterior e diz por quê. */
 export function ToggleSwitch({ action, enabled, label }: { action: (v: boolean) => Promise<{ error?: string }>; enabled: boolean; label: string }) {

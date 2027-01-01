@@ -3,6 +3,7 @@ import { APPROVAL_LABEL } from "@/lib/labels";
 import { formatBRL, itemTotalCents } from "@/lib/format";
 import type { ItemApprovalStatus, ServiceOrderItem } from "@/lib/types";
 import { removeSoItem } from "@/app/app/oficina/actions";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 
 const BADGE: Record<ItemApprovalStatus, string> = {
   pending: "bg-amber-50 text-amber-800 ring-amber-200",
@@ -58,12 +59,10 @@ export function SoItemsTable({ items, discountCents, soId, editable, selectable,
               <td className={`num text-right font-medium whitespace-nowrap ${CELL}`}><FieldName>Total</FieldName>{formatBRL(itemTotalCents(i))}</td>
               <td className={CELL}><FieldName>Situação</FieldName><span className={`inline-block rounded-full px-2 py-0.5 text-xs whitespace-nowrap ring-1 ring-inset ${BADGE[i.approval_status]}`}>{APPROVAL_LABEL[i.approval_status]}</span></td>
               {editable && (
-                <td className="py-1.5 max-sm:absolute max-sm:top-1 max-sm:right-1 max-sm:p-0">
+                <td className="py-1.5 max-sm:absolute max-sm:top-1 max-sm:right-1 max-sm:p-0 max-sm:has-[form]:static max-sm:has-[form]:block max-sm:has-[form]:pt-2 sm:has-[form]:min-w-56">
                   {i.approval_status === "pending" && (
-                    <form action={removeSoItem}>
-                      <input type="hidden" name="id" value={soId} /><input type="hidden" name="item_id" value={i.id} />
-                      <button className="grid size-11 place-items-center rounded-xl text-slate-500 hover:bg-red-50 hover:text-red-700" aria-label={`Remover ${i.description}`}><Trash2 className="size-4" /></button>
-                    </form>
+                    <ConfirmForm action={removeSoItem} fields={{ id: soId, item_id: i.id }} ariaLabel={`Remover ${i.description}`} label={<Trash2 className="size-4" aria-hidden />}
+                      openerClassName="grid size-11 place-items-center rounded-xl text-slate-500 hover:bg-red-50 hover:text-red-700" question="Remover este item do orçamento?" confirm="Remover item" />
                   )}
                 </td>
               )}
