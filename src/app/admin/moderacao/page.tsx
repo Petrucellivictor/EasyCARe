@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { integrations } from "@/lib/env";
 import { Card, EmptyState, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { Select, Textarea } from "@/components/ui/form";
 import { DSR_KIND_LABEL, DSR_STATUS_LABEL, REPORT_STATUS_LABEL } from "@/lib/labels";
 import { REPORT_KIND_LABEL, type ListingStatus, type ReportKind } from "@/lib/listings";
@@ -66,8 +67,9 @@ async function Reviews({ ctx }: { ctx: Ctx }) {
             <p className="mt-1.5 text-sm whitespace-pre-line text-slate-700">{r.comment || <span className="text-slate-500">Sem comentário.</span>}</p>
             <p className="mt-1 text-xs text-slate-500">{formatDateTime(r.created_at)}</p>
           </div>
-          <form action={setReviewHidden}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="hidden" value={r.is_hidden ? "0" : "1"} />
-            <button className={buttonClass(r.is_hidden ? "secondary" : "danger")}>{r.is_hidden ? "Voltar a exibir" : "Ocultar"}</button></form>
+          {/* Ocultar e voltar a exibir se desfazem no mesmo botão: um toque, com o erro na tela. */}
+          <ActionForm action={setReviewHidden} submitLabel={r.is_hidden ? "Voltar a exibir" : "Ocultar"} variant={r.is_hidden ? "secondary" : "danger"}>
+            <input type="hidden" name="id" value={r.id} /><input type="hidden" name="hidden" value={r.is_hidden ? "0" : "1"} /></ActionForm>
         </Card>
       ))}
     </div>
@@ -102,10 +104,13 @@ async function Reports({ ctx, all }: { ctx: Ctx; all: boolean }) {
                       <p className="mt-3 text-xs text-slate-500">As outras denúncias abertas deste anúncio também são encerradas como procedentes.</p></div>
                   </details>
                 )}
-                <form action={handleListingReport} className="flex flex-wrap gap-2 *:flex-1"><input type="hidden" name="id" value={r.id} />
-                  {r.status === "open" ? (<><button name="status" value="actioned" className={buttonClass("secondary")}>{active ? "Procedente, sem remover" : "Procedente"}</button><button name="status" value="dismissed" className={buttonClass("ghost")}>Descartar</button></>)
-                    : <button name="status" value="open" className={buttonClass("ghost")}>Reabrir</button>}
-                </form>
+                {r.status === "open" ? (
+                  <div className="flex flex-wrap items-start gap-2 *:flex-1 has-[form]:flex-col">
+                    <ConfirmForm action={handleListingReport} fields={{ id: r.id, status: "actioned" }} variant="secondary" label={active ? "Procedente, sem remover" : "Procedente"}
+                      question={active ? "Encerrar como procedente e manter o anúncio no ar?" : "Encerrar esta denúncia como procedente?"} confirm="Encerrar como procedente" />
+                    <ConfirmForm action={handleListingReport} fields={{ id: r.id, status: "dismissed" }} label="Descartar" question="Descartar esta denúncia? O anúncio continua como está." confirm="Descartar denúncia" />
+                  </div>
+                ) : <ActionForm action={handleListingReport} submitLabel="Reabrir" variant="ghost"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="open" /></ActionForm>}
               </div>
             </Card>);
         })}</div>

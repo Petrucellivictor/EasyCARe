@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Eye, Heart, MessageSquare, Plus, Tag } from "lucide-react";
 import { canManage, getContext } from "@/lib/auth";
-import { Card, EmptyState, LinkButton, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/ActionForm";
 import { ListingCard } from "@/components/listing/ListingCard";
 import { ListingExplorer } from "@/components/listing/ListingExplorer";
 import { ListingImage } from "@/components/listing/ListingImage";
@@ -59,7 +60,7 @@ async function Favorites({ ctx }: { ctx: Ctx }) {
       {gone > 0 && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-slate-100 px-4 py-2 text-sm text-slate-700">
           <span><span className="num font-semibold">{gone}</span> {gone === 1 ? "favorito saiu do ar" : "favoritos saíram do ar"} (vendido, pausado ou removido).</span>
-          <form action={clearUnavailableFavorites}><button className={buttonClass("ghost")}>Tirar da lista</button></form>
+          <ActionForm action={clearUnavailableFavorites} submitLabel="Tirar da lista" variant="ghost" />
         </div>
       )}
       {cards.length === 0 ? (

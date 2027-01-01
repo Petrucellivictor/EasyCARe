@@ -38,7 +38,8 @@ import { VoidedKmNotice, type VoidedKmSignal } from "@/components/vehicle/Voided
 import { voidedKm } from "@/lib/voided-km";
 import { FILL_FUEL_LABEL } from "@/lib/fuel";
 import { RecordedNotice } from "./RecordedNotice";
-import { ConfirmButton, CorrectKmForm, DocumentForm, IntervalForm, OdometerForm, SpecsForm, SpecsView, ToggleSwitch, VoidForm } from "./forms";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
+import { CorrectKmForm, DocumentForm, IntervalForm, OdometerForm, SpecsForm, SpecsView, ToggleSwitch, VoidForm } from "./forms";
 import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Veículo" };
@@ -270,8 +271,8 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             {access.manage && (
               <div className="flex justify-end no-print">
                 {v.archived_at
-                  ? <ConfirmButton action={setArchived.bind(null, v.id, false)} label="Reativar veículo" confirmLabel="Confirmar reativação" />
-                  : <ConfirmButton action={setArchived.bind(null, v.id, true)} label="Arquivar veículo" confirmLabel="Arquivar (histórico preservado)" variant="ghost" />}
+                  ? <ConfirmForm key="reativar" action={setArchived.bind(null, v.id, false)} variant="secondary" label="Reativar veículo" question="Reativar este veículo? Ele volta a contar no limite do plano e a receber avisos." confirm="Confirmar reativação" />
+                  : <ConfirmForm key="arquivar" action={setArchived.bind(null, v.id, true)} label="Arquivar veículo" question="Arquivar este veículo? O histórico fica guardado e você pode reativar depois." confirm="Confirmar arquivamento" />}
               </div>
             )}
           </div>
@@ -376,7 +377,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                         <FileText className="size-5 shrink-0 text-slate-400" />
                         <span className="min-w-0"><span className="block truncate text-sm font-medium">{d.title}</span><span className="text-xs text-slate-500">{DOC_TYPE_LABEL[d.doc_type]}{d.expires_at ? ` · validade ${formatDate(d.expires_at)}` : ""}</span></span>
                       </a>
-                      {manage && <ConfirmButton action={deleteDocument.bind(null, v.id, d.id)} label="Excluir" confirmLabel="Excluir definitivamente" variant="ghost" />}
+                      {manage && <ConfirmForm action={deleteDocument.bind(null, v.id, d.id)} label="Excluir" question="Excluir este documento? O arquivo é apagado e não dá para recuperar." confirm="Excluir definitivamente" />}
                     </li>
                   ))}
                 </ul>
@@ -487,7 +488,7 @@ function ScheduleTab({ vehicleId, schedules, manage, log, openItem }: { vehicleI
                       <div className="mt-3 max-w-xl animate-fade-up rounded-[16px] bg-slate-50 p-4 ring-1 ring-slate-200">
                         <IntervalForm action={saveUserInterval.bind(null, vehicleId, s.catalog_id)}
                           defaults={i?.vehicle_id ? { km: i.km_interval, months: i.months_interval, skm: i.severe_km_interval, smonths: i.severe_months_interval, notes: i.technical_notes } : undefined} />
-                        {i?.vehicle_id && <div className="mt-3"><ConfirmButton action={removeUserInterval.bind(null, vehicleId, i.id)} label="Remover meu intervalo" confirmLabel="Remover" variant="ghost" /></div>}
+                        {i?.vehicle_id && <div className="mt-3"><ConfirmForm action={removeUserInterval.bind(null, vehicleId, i.id)} label="Remover meu intervalo" question="Remover o seu intervalo? A previsão deste item é recalculada sem ele." confirm="Remover intervalo" /></div>}
                       </div>
                     </details>
                   )}

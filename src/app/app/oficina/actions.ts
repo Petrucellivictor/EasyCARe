@@ -257,12 +257,16 @@ export async function saveService(_: State, form: FormData): Promise<State> {
   return { ok: "Serviço salvo." };
 }
 
-export async function toggleService(form: FormData) {
+export async function toggleService(_: State, form: FormData): Promise<State> {
   const w = await requireWorkshop();
   const id = uuid.safeParse(form.get("id"));
-  if (!id.success || !canManageWorkshop(w.wsRole)) return;
-  await w.supabase.from("workshop_services").update({ is_active: form.get("active") === "1" }).eq("id", id.data).eq("workshop_id", w.workshop.id);
+  if (!id.success) return { error: "Serviço inválido." };
+  if (!canManageWorkshop(w.wsRole)) return { error: "Só o dono ou o gerente da oficina muda os serviços." };
+  const { data, error } = await w.supabase.from("workshop_services").update({ is_active: form.get("active") === "1" }).eq("id", id.data).eq("workshop_id", w.workshop.id).select("id");
+  if (error) return { error: dbErrorMessage(error.message) };
+  if (data.length === 0) return { error: "Este serviço não existe mais. Atualize a página." };
   revalidatePath("/app/oficina/servicos");
+  return undefined;
 }
 
 // ---------- Agenda -----------------------------------------------------------
@@ -406,12 +410,15 @@ export async function addSoItem(_: State, form: FormData): Promise<State> {
   return { ok: "Item adicionado. Ele fica pendente até o cliente aprovar." };
 }
 
-export async function removeSoItem(form: FormData) {
+export async function removeSoItem(_: State, form: FormData): Promise<State> {
   const { w, so } = await loadSo(String(form.get("id")));
   const item = uuid.safeParse(form.get("item_id"));
-  if (!so || !item.success) return;
-  await w.supabase.from("service_order_items").delete().eq("id", item.data).eq("service_order_id", so.id);
+  if (!so || !item.success) return { error: "Item não encontrado." };
+  const { data, error } = await w.supabase.from("service_order_items").delete().eq("id", item.data).eq("service_order_id", so.id).select("id");
+  if (error) return { error: dbErrorMessage(error.message) };
+  if (data.length === 0) return { error: "Este item não está mais no orçamento. Atualize a página." };
   revalidatePath(`/app/oficina/os/${so.id}`);
+  return undefined;
 }
 
 export async function saveChecklist(_: State, form: FormData): Promise<State> {

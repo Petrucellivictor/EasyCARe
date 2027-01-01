@@ -1,6 +1,6 @@
 import { Eye, Link2 } from "lucide-react";
 import { Card } from "@/components/ui/primitives";
-import { ConfirmButton } from "@/app/app/veiculos/[id]/forms";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { ShareCreateForm } from "./ShareCreateForm";
 import { createShareLink, revokeShareLink } from "@/app/app/veiculos/compartilhar-actions";
 import { shareLinkState } from "@/lib/share";
@@ -51,7 +51,7 @@ export function SharePanel({ vehicleId, links, manage }: { vehicleId: string; li
                   </p>
                   <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500"><Eye className="size-3.5" aria-hidden /> <span className="num">{l.view_count}</span> {plural(l.view_count, "visualização", "visualizações")}{l.last_viewed_at ? <>, última em <span className="num">{formatDateTime(l.last_viewed_at)}</span></> : ""}</p>
                 </div>
-                {manage && st === "active" && <ConfirmButton action={revokeShareLink.bind(null, vehicleId, l.id)} label="Revogar" confirmLabel="Revogar link" />}
+                {manage && st === "active" && <ConfirmForm action={revokeShareLink.bind(null, vehicleId, l.id)} variant="secondary" label="Revogar" question="Revogar este link? Quem tiver o endereço deixa de ver o histórico." confirm="Revogar link" />}
               </li>
             );
           })}

@@ -1,7 +1,7 @@
 import { mustData } from "@/lib/db-result";
 import type { Metadata } from "next";
 import { requireWorkshop, canManageWorkshop } from "@/lib/workshop";
-import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select } from "@/components/ui/form";
 import { formatBRL } from "@/lib/format";
@@ -46,7 +46,7 @@ export default async function ServicesPage() {
             <Card key={s.id} className={`p-5 ${s.is_active ? "" : "opacity-60"}`}>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div><h3 className="font-bold">{s.name}</h3><p className="num text-sm text-slate-600">{s.price_from_cents != null ? `a partir de ${formatBRL(s.price_from_cents)}` : "sob orçamento"}{s.duration_minutes ? ` · ${s.duration_minutes} min` : ""}</p></div>
-                {manage && <form action={toggleService}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="active" value={s.is_active ? "0" : "1"} /><button className={buttonClass("ghost")}>{s.is_active ? "Desativar" : "Reativar"}</button></form>}
+                {manage && <ActionForm action={toggleService} submitLabel={s.is_active ? "Desativar" : "Reativar"} variant="ghost"><input type="hidden" name="id" value={s.id} /><input type="hidden" name="active" value={s.is_active ? "0" : "1"} /></ActionForm>}
               </div>
               {manage && <details><summary className="inline-flex min-h-11 cursor-pointer items-center pr-3 text-sm text-brand-700">Editar<span className="sr-only"> {s.name}</span></summary><div className="mt-3"><ServiceForm s={s} catalog={cat} /></div></details>}
             </Card>

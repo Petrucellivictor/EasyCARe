@@ -14,7 +14,7 @@ export function ActionForm({ action, children, submitLabel, pendingText, variant
   children?: ReactNode;
   submitLabel: string;
   pendingText?: string;
-  variant?: "primary" | "secondary" | "accent" | "danger";
+  variant?: "primary" | "secondary" | "accent" | "danger" | "ghost";
   className?: string;
   submitClassName?: string;
 }) {

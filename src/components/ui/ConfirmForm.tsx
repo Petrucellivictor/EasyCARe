@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button, buttonClass } from "./primitives";
 import { FormError } from "./form";
 import { useKeepAction } from "./useKeepAction";
@@ -9,7 +9,8 @@ const NIGHT = "inline-flex min-h-11 items-center rounded-[14px] px-4 text-sm fon
 
 /**
  * Ação em dois toques, para o que não dá para desfazer. O primeiro toque só mostra a pergunta, com o foco em
- * "Voltar" e o botão de confirmar parado por meio segundo: toque duplo ou Enter repetido não confirma. `night`: sobre fundo escuro nos dois temas.
+ * "Voltar" e o botão de confirmar parado por meio segundo: toque duplo ou Enter repetido não confirma.
+ * Parado ou enviando, o botão usa `aria-disabled` e o envio é barrado aqui: com `disabled`, o clique tiraria o foco do teclado. `night`: sobre fundo escuro nos dois temas.
  */
 export function ConfirmForm({ action, fields = {}, label, ariaLabel, question, confirm, variant = "ghost", className = "", openerClassName, night = false, disabled = false }: {
   action: (s: State, f: FormData) => Promise<State>; fields?: Record<string, string>; label: ReactNode; ariaLabel?: string; question: string; confirm: string;
@@ -33,15 +34,18 @@ export function ConfirmForm({ action, fields = {}, label, ariaLabel, question, c
   }, [asking]);
   const cancel = () => { returning.current = true; setOld(state); setAsking(false); };
 
+  const waiting = pending || !armed;
+  const submit = (e: FormEvent<HTMLFormElement>) => { if (waiting) e.preventDefault(); else props.onSubmit(e); };
+
   if (!asking) {
     return <button ref={opener} type="button" disabled={disabled} aria-label={ariaLabel} onClick={() => setAsking(true)} className={openerClassName ?? (night ? NIGHT : buttonClass(variant, className))}>{label}</button>;
   }
   return (
-    <form {...props} role="group" aria-labelledby={id} onKeyDown={(e) => { if (e.key === "Escape" && !pending) cancel(); }} className={`animate-fade-up space-y-2 ${className}`}>
+    <form {...props} onSubmit={submit} role="group" aria-labelledby={id} onKeyDown={(e) => { if (e.key === "Escape" && !pending) cancel(); }} className={`animate-fade-up space-y-2 ${className}`}>
       {Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <p id={id} className={`max-w-72 text-sm ${night ? "text-white/80" : "text-slate-600"}`}>{question}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={pending || !armed} className={buttonClass("danger")} aria-live="polite">{pending ? "Aguarde…" : confirm}</button>
+        <button type="submit" aria-disabled={waiting} className={buttonClass("danger")} aria-live="polite">{pending ? "Aguarde…" : confirm}</button>
         {night ? <button ref={back} type="button" disabled={pending} onClick={cancel} className={NIGHT}>Voltar</button>
           : <Button ref={back} type="button" variant="ghost" disabled={pending} onClick={cancel}>Voltar</Button>}
       </div>

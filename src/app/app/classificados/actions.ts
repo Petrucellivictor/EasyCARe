@@ -175,19 +175,22 @@ export async function setFavorite(id: string, on: boolean): Promise<ListingState
 }
 
 /** Limpa os favoritos cujo anúncio saiu do ar. */
-export async function clearUnavailableFavorites(): Promise<void> {
+export async function clearUnavailableFavorites(): Promise<{ error?: string } | undefined> {
+  const failed = { error: "Não foi possível tirar os anúncios da lista. Tente de novo." };
   const ctx = await getContext();
-  const { data: favs } = await ctx.supabase.from("listing_favorites").select("listing_id").limit(200);
+  const { data: favs, error: unread } = await ctx.supabase.from("listing_favorites").select("listing_id").limit(200);
+  if (unread) return failed;
   const ids = ((favs ?? []) as { listing_id: string }[]).map((f) => f.listing_id);
   const alive = new Set<string>();
   for (let i = 0; i < ids.length; i += 48) {
     const { data, error } = await ctx.supabase.rpc("search_listings", { p_ids: ids.slice(i, i + 48), p_limit: 48 });
-    if (error) return;
+    if (error) return failed;
     for (const r of (data ?? []) as { id: string }[]) alive.add(r.id);
   }
   const gone = ids.filter((i) => !alive.has(i));
-  if (gone.length) await ctx.supabase.from("listing_favorites").delete().eq("user_id", ctx.user.id).in("listing_id", gone);
+  if (gone.length && (await ctx.supabase.from("listing_favorites").delete().eq("user_id", ctx.user.id).in("listing_id", gone)).error) return failed;
   revalidatePath("/app/classificados");
+  return undefined;
 }
 
 export async function revealContact(id: string): Promise<{ error?: string; contact?: ListingContact }> {

@@ -73,11 +73,12 @@ export function Select({ className = "", children, ref: outer, ...props }: Compo
   );
 }
 
-export function SubmitButton({ children, pendingText = "Salvando…", variant = "primary", className = "", pending: busy }: { children: ReactNode; pendingText?: string; pending?: boolean; variant?: "primary" | "secondary" | "accent" | "danger"; className?: string }) {
+/** Com `pending` (useKeepAction), o segundo envio já é barrado lá: o botão usa só `aria-disabled` e não perde o foco do teclado. */
+export function SubmitButton({ children, pendingText = "Salvando…", variant = "primary", className = "", pending: busy }: { children: ReactNode; pendingText?: string; pending?: boolean; variant?: "primary" | "secondary" | "accent" | "danger" | "ghost"; className?: string }) {
   const status = useFormStatus();
   const pending = busy ?? status.pending;
   return (
-    <button type="submit" disabled={pending} className={buttonClass(variant, className)} aria-live="polite">
+    <button type="submit" disabled={busy === undefined && pending} aria-disabled={pending} className={buttonClass(variant, className)} aria-live="polite">
       {pending ? (<><Loader2 className="size-4 animate-spin" aria-hidden /> {pendingText}</>) : children}
     </button>
   );
