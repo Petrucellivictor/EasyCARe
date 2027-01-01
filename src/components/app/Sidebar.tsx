@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   LayoutDashboard, Warehouse, Wrench, ScrollText, ChartColumn, Bell, CreditCard, Settings, ShieldCheck, Menu, X, LogOut,
   MapPin, CalendarClock, Users, Store, ClipboardList, Contact, Tags, UserCog, Building, House, CarFront, Inbox, MessageSquare, Tag, Truck, ShieldPlus, type LucideIcon,
@@ -9,6 +9,7 @@ import {
 import { clearDrafts } from "@/lib/chat-draft";
 import { Logo } from "@/components/brand/Logo";
 import { ThemeSwitch } from "@/components/theme/ThemeSwitch";
+import { useDialogFocus } from "@/components/ui/useDialogFocus";
 import { CommandPalette, type PaletteVehicle } from "./CommandPalette";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean };
@@ -66,6 +67,9 @@ export function Sidebar({ orgName, planName, unread, isStaff, workshopName, sign
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const drawer = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  useDialogFocus(open, drawer, { onClose: () => setOpen(false), opener: more });
   const active = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`) || (href === "/app/garagem" && pathname.startsWith("/app/veiculos")));
 
   const item = ({ href, label, icon: Icon, exact }: NavItem) => {
@@ -162,17 +166,17 @@ export function Sidebar({ orgName, planName, unread, isStaff, workshopName, sign
             </Link>
           );
         })}
-        <button onClick={() => setOpen(true)} aria-expanded={open} aria-haspopup="dialog"
+        <button ref={more} type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-haspopup="dialog"
           className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[14px] text-[11px] font-semibold transition-colors duration-200 ${inMore ? "bg-accent-50 text-ink" : "text-slate-500 hover:text-ink"}`}>
           <Menu className={`size-[22px] ${inMore ? "text-brand-700 dark:text-accent-500" : ""}`} aria-hidden strokeWidth={inMore ? 2.3 : 1.9} /> Mais
         </button>
       </nav>
 
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu completo">
+        <div ref={drawer} className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu completo">
           <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 left-0 w-72 animate-[drawer-in_.35s_var(--ease-out-soft)_both] bg-rail">
-            <button onClick={() => setOpen(false)} className="absolute top-3 right-3 grid size-11 place-items-center text-white" aria-label="Fechar menu"><X className="size-5" /></button>
+            <button type="button" onClick={() => setOpen(false)} className="absolute top-3 right-3 grid size-11 place-items-center text-white" aria-label="Fechar menu"><X className="size-5" /></button>
             {nav}
           </div>
         </div>

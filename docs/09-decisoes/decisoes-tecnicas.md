@@ -279,3 +279,8 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Sem provedor** o envio fica como `skipped`, que nunca é reenviado. Push não tem reenvio.
 - **Parâmetro repetido no endereço** (`?q=a&q=b`) chega como lista e derrubava a página. `single` fica com o primeiro, e um teste confere que toda página que lê `searchParams` o usa.
 - **Oficinas do administrador:** a busca vale para nome, razão social e CNPJ, em páginas de 25, e mostra quantas achou em cada situação.
+
+## DT-033 — Papel Leitura e catálogo por tipo de veículo (migration 20261231001000)
+- **Leitura só consulta.** `driver_blocked` e `my_blocked_vehicles` passam a incluir o papel, em todos os veículos. Ele não abre nem escreve em conversa, não anexa, não avalia e não responde agendamento, nem o que pediu quando tinha outro papel. A recusa é `READ_ONLY_ROLE`. Continua lendo tudo e cuidando do próprio perfil. Matriz por papel em `1O_rodada7_test.sql`.
+- **Catálogo por tipo:** só sai o que claramente não existe no tipo. Dos 51 itens, saíram três, todos da moto: ar-condicionado, filtro de cabine e direção hidráulica. Na dúvida, o item fica (rodízio, pivôs e terminais existem em algumas motos). A migration só muda linha com o `applies_to` da instalação.
+- **O que o veículo já usa continua visível.** `catalog_in_use` devolve os itens fora do tipo com intervalo, registro, agendamento, OS ou previsão calculada. Previsão vazia, que toda moto já tinha, não conta como uso: fica no banco e sai da tela.

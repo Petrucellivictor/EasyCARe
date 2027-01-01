@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireWorkshop } from "@/lib/workshop";
-import { Card, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Card, Notice, PageHeader } from "@/components/ui/primitives";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select } from "@/components/ui/form";
 import { WORKSHOP_ROLE_LABEL } from "@/lib/labels";
@@ -63,10 +64,10 @@ export default async function TeamPage() {
                 <h3 className="mb-1 text-sm font-bold">Convites pendentes</h3>
                 <ul className="divide-y divide-slate-200">
                   {invites.map((i) => (
-                    <li key={i.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
                       <div className="min-w-0"><div className="truncate font-medium">{i.email}</div>
                         <div className="text-xs text-slate-500">{WORKSHOP_ROLE_LABEL[i.role]} · {Date.parse(i.expires_at) > now ? "vale até" : "venceu em"} <span className="num">{formatDate(i.expires_at)}</span></div></div>
-                      <form action={revokeEmployeeInvite}><input type="hidden" name="id" value={i.id} /><button className={buttonClass("danger")} aria-label={`Cancelar convite de ${i.email}`}>Cancelar</button></form>
+                      <ConfirmForm action={revokeEmployeeInvite} fields={{ id: i.id }} variant="danger" label="Cancelar" ariaLabel={`Cancelar convite de ${i.email}`} confirm="Cancelar este convite" question="O link já enviado para de funcionar." />
                     </li>
                   ))}
                 </ul>

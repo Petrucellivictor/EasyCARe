@@ -5,6 +5,7 @@ import type { TripResponse } from "@/app/app/veiculos/[id]/viagem/actions";
 import { addFix, formatDuration, newTrip, parseSavedTrip, tripKm, type SavedTrip, type TripState } from "@/lib/telemetry/gps";
 import { sessionMessage } from "@/lib/session-ended";
 import { formatKm, nowMs } from "@/lib/format";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { ErrorText } from "@/components/ui/form";
 import { Button, Notice } from "@/components/ui/primitives";
 
@@ -142,7 +143,7 @@ export function TripRecorder({ save, storageKey }: { save: (trip: { key: string;
         {failure && <p role="alert" className="mt-4 rounded-[14px] bg-white/10 px-4 py-3 text-sm"><ErrorText message={failure.error} /></p>}
         <div className="mt-6 flex flex-wrap gap-2">
           {!failure?.final && <Button type="button" variant="accent" disabled={sending} onClick={send}>{sending ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Registrando…</> : "Registrar no veículo"}</Button>}
-          <button type="button" disabled={sending} onClick={() => { store(null); setFailure(null); }} className="inline-flex min-h-11 items-center rounded-[14px] px-4 text-sm font-semibold text-white/75 ring-1 ring-white/15 transition hover:bg-white/10 hover:text-white">Descartar</button>
+          <ConfirmForm night disabled={sending} action={async () => { store(null); setFailure(null); return undefined; }} label="Descartar" question="Descartar esta viagem? A distância medida é apagada deste aparelho." confirm="Descartar viagem" />
         </div>
       </div>
     );

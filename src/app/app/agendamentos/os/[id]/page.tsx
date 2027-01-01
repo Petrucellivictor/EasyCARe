@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canManage, getContext } from "@/lib/auth";
-import { blockedVehicles, READ_ONLY_VEHICLE } from "@/lib/fleet/drivers";
+import { blockedVehicles, readOnlyReason } from "@/lib/fleet/drivers";
 import { mustData } from "@/lib/db-result";
 import { vehicleAccess } from "@/lib/telemetry/access";
 import { Card, Notice, PageHeader } from "@/components/ui/primitives";
@@ -128,7 +128,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
             </Card>
           )}
 
-          <ChatPanel supabase={ctx.supabase} serviceOrderId={so.id} userId={ctx.user.id} side="customer" otherLabel={so.workshops?.name ?? "Oficina"} canceled={so.status === "canceled"} readOnly={blocked ? READ_ONLY_VEHICLE : undefined} />
+          <ChatPanel supabase={ctx.supabase} serviceOrderId={so.id} userId={ctx.user.id} side="customer" otherLabel={so.workshops?.name ?? "Oficina"} canceled={so.status === "canceled"} readOnly={blocked ? readOnlyReason(memberRole) : undefined} />
         </div>
 
         <div className="space-y-6">
@@ -138,7 +138,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
                 <Link href={`/app/agendamentos/os/${so.id}/documento/${ck.kind === "check_in" ? "recepcao" : "entrega"}`} className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">Documento</Link></div>
               <ChecklistView checklist={ck} urls={urls} />
               {!ck.customer_confirmed_at && (receiver ? <ConfirmChecklist soId={so.id} checklistId={ck.id} seen={ck.fingerprint} />
-                : <p className="mt-3 text-sm text-slate-600">{blocked ? READ_ONLY_VEHICLE : "Quem só visualiza a conta não confirma o checklist."}</p>)}
+                : <p className="mt-3 text-sm text-slate-600">{blocked ? readOnlyReason(memberRole) : "Quem só visualiza a conta não confirma o checklist."}</p>)}
             </Card>
           ))}
 

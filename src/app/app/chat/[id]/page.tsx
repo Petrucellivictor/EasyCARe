@@ -12,6 +12,7 @@ export default async function ChatConversationPage({ params }: { params: Promise
   const ctx = await getContext();
   // Alerta pode levar a uma conversa de outra conta do usuário: usa a conta da conversa.
   const { data } = await ctx.supabase.from("chat_conversations").select("org_id").eq("id", id).maybeSingle();
-  if (!data || !ctx.memberships.some((m) => m.org_id === data.org_id)) notFound();
-  return <ConversationsView supabase={ctx.supabase} side="customer" scope={data.org_id as string} userId={ctx.user.id} activeId={id} />;
+  const member = ctx.memberships.find((m) => m.org_id === data?.org_id);
+  if (!data || !member) notFound();
+  return <ConversationsView supabase={ctx.supabase} side="customer" scope={data.org_id as string} userId={ctx.user.id} role={member.role} activeId={id} />;
 }

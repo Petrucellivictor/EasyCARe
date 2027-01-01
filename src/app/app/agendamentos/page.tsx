@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarClock, MessageSquare } from "lucide-react";
 import { canLog, canManage, getContext } from "@/lib/auth";
-import { blockedVehicles, READ_ONLY_VEHICLE } from "@/lib/fleet/drivers";
+import { blockedVehicles, READ_ONLY_ROLE, READ_ONLY_VEHICLE, readOnlyReason } from "@/lib/fleet/drivers";
 import { mustData } from "@/lib/db-result";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { APPOINTMENT_STATUS_LABEL, GRANT_SCOPE_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
@@ -12,10 +12,11 @@ import { VehicleName } from "@/components/vehicle/VehicleName";
 import type { AppointmentStatus, GrantScope, ServiceOrderStatus, WorkshopStatus } from "@/lib/types";
 import { isSuspended } from "@/lib/workshop-status";
 import { startConversation } from "@/app/app/chat/actions";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { PhotoStrip } from "@/components/workshop/PhotoStrip";
 import { WarrantiesPanel } from "@/components/workshop/WarrantiesPanel";
 import { workshopFileLinks } from "@/lib/workshop-files";
-import { revokeGrant, updateMyAppointment } from "./actions";
+import { cancelMyAppointment, revokeGrant, updateMyAppointment } from "./actions";
 import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Agendamentos e OS" };
@@ -27,6 +28,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
   const ctx = await getContext();
   const vehicles = mustData(await ctx.supabase.from("vehicles").select("id").eq("org_id", ctx.org.id), "veículos da conta") as { id: string }[];
   const blocked = await blockedVehicles(ctx.supabase, ctx.org.id);
+  const viewer = ctx.role === "viewer"; // um aviso no topo, em vez de um por agendamento
   const vehicleIds = vehicles.map((v) => v.id);
   const now = new Date().toISOString();
   const [apptRes, orderRes, grantRes, awaitingRes] = await Promise.all([
@@ -51,9 +53,10 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
 
   return (
     <>
-      <PageHeader title="Agendamentos e ordens de serviço" actions={<LinkButton href="/app/oficinas">Agendar em uma oficina</LinkButton>} />
+      <PageHeader title="Agendamentos e ordens de serviço" actions={viewer ? undefined : <LinkButton href="/app/oficinas">Agendar em uma oficina</LinkButton>} />
+      {viewer && erro !== "veiculo" && <div className="mb-4"><Notice>{READ_ONLY_ROLE}</Notice></div>}
       {pedido && <div className="mb-4"><Notice tone="success">Pedido enviado. Você será avisado quando a oficina responder.{fotos && ` ${fotos} ${plural(Number(fotos), "foto não foi enviada", "fotos não foram enviadas")}; mande pela conversa.`}</Notice></div>}
-      {erro && <div className="mb-4"><Notice tone="error">{erro === "veiculo" ? READ_ONLY_VEHICLE : erro === "horario" ? "A oficina mudou o horário proposto depois que você abriu a página. Nada foi confirmado. Confira o novo horário e responda de novo." : "Não foi possível atualizar o agendamento. Se era um horário proposto, ele pode ter sido ocupado: fale com a oficina."}</Notice></div>}
+      {erro && <div className="mb-4"><Notice tone="error">{erro === "veiculo" ? readOnlyReason(ctx.role) : erro === "horario" ? "A oficina mudou o horário proposto depois que você abriu a página. Nada foi confirmado. Confira o novo horário e responda de novo." : "Não foi possível atualizar o agendamento. Se era um horário proposto, ele pode ter sido ocupado: fale com a oficina."}</Notice></div>}
       {awaiting.length > 0 && <div className="mb-4"><Notice tone="warn">{awaiting.length} {plural(awaiting.length, "orçamento", "orçamentos")} aguardando sua aprovação: {awaiting.map((s) => <Link key={s.id} href={`/app/agendamentos/os/${s.id}`} className="num ml-1 font-semibold underline">OS #{s.number}</Link>)}</Notice></div>}
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -75,14 +78,15 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
                   {active.includes(a) && a.appointment_photos.length > 0 && <div className="mt-2"><PhotoStrip photos={a.appointment_photos.map((x) => x.path)} urls={urls} label="Foto enviada" size="size-12" /></div>}
                   {active.includes(a) && (
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                    {blocked.has(a.vehicle_id) && <p className="basis-full text-xs text-slate-600">{READ_ONLY_VEHICLE}{a.requested_by === ctx.user.id && " Como o pedido é seu, você ainda pode cancelá-lo."}</p>}
+                    {!viewer && blocked.has(a.vehicle_id) && <p className="basis-full text-xs text-slate-600">{READ_ONLY_VEHICLE}{a.requested_by === ctx.user.id && " Como o pedido é seu, você ainda pode cancelá-lo."}</p>}
                     {!blocked.has(a.vehicle_id) && <form action={startConversation}><input type="hidden" name="appointment" value={a.id} /><input type="hidden" name="side" value="customer" /><button className={buttonClass("secondary")}><MessageSquare className="size-4" aria-hidden /> Conversar</button></form>}
-                    {canLog(ctx.role) && (!blocked.has(a.vehicle_id) || a.requested_by === ctx.user.id) && <form action={updateMyAppointment} className="flex flex-wrap gap-2">
+                    {canLog(ctx.role) && a.status === "reschedule_proposed" && !blocked.has(a.vehicle_id) && <form action={updateMyAppointment}>
                       <input type="hidden" name="id" value={a.id} />
-                      {a.status === "reschedule_proposed" && <input type="hidden" name="seen_start" value={a.confirmed_start ?? ""} />}
-                      {a.status === "reschedule_proposed" && !blocked.has(a.vehicle_id) && <button name="action" value="accept" className={buttonClass("primary")}>Aceitar {formatDateTime(a.confirmed_start)}</button>}
-                      <button name="action" value="cancel" className={buttonClass("danger")}>Cancelar</button>
+                      <input type="hidden" name="seen_start" value={a.confirmed_start ?? ""} />
+                      <button name="action" value="accept" className={buttonClass("primary")}>Aceitar {formatDateTime(a.confirmed_start)}</button>
                     </form>}
+                    {canLog(ctx.role) && (!blocked.has(a.vehicle_id) || a.requested_by === ctx.user.id) && <ConfirmForm action={cancelMyAppointment} fields={{ id: a.id }} variant="danger"
+                      label="Cancelar" question="Cancelar este agendamento? A oficina é avisada e o horário fica livre. Para voltar atrás, só com um novo pedido." confirm="Cancelar agendamento" />}
                     </div>
                   )}
                 </li>
@@ -123,7 +127,8 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
               <li key={g.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0"><div className="font-medium">{g.workshops?.name}</div>
                   <div className="text-xs text-slate-500">{g.vehicles ? <VehicleName name={vehicleName(g.vehicles)} /> : ""} · {GRANT_SCOPE_LABEL[g.scope]} · {g.expires_at ? `até ${formatDate(g.expires_at)}` : "sem prazo"}</div></div>
-                {canManage(ctx.role) && <form action={revokeGrant}><input type="hidden" name="id" value={g.id} /><button className={buttonClass("danger")}>Revogar</button></form>}
+                {canManage(ctx.role) && <ConfirmForm action={revokeGrant} fields={{ id: g.id }} variant="danger" label="Revogar" confirm="Revogar acesso"
+                  question={`${g.workshops?.name ?? "A oficina"} deixa de ver este veículo. Para liberar de novo, só com outro agendamento.`} />}
               </li>
             ))}
           </ul>

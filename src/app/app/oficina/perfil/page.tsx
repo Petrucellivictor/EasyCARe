@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Trash2 } from "lucide-react";
 import { requireWorkshop, canManageWorkshop } from "@/lib/workshop";
 import { Card, LinkButton, Notice, PageHeader } from "@/components/ui/primitives";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { Field, Input } from "@/components/ui/form";
 import { HoursEditor } from "@/components/workshop/HoursEditor";
 import { KeepForm } from "@/components/workshop/KeepForm";
@@ -60,10 +61,11 @@ export default async function WorkshopProfilePage() {
             {photos.length > 0 && (
               <ul className="mb-4 grid grid-cols-3 gap-2">
                 {photos.map((p, i) => (
-                  <li key={p.id} className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
+                  <li key={p.id} className="group relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-100 has-[form]:col-span-full has-[form]:aspect-auto">
                     {/* eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL */}
-                    {urls.has(p.path) && <img src={urls.get(p.path)} alt={`Foto ${i + 1} da oficina`} className="size-full object-cover" />}
-                    {manage && <form action={removeWorkshopPhoto} className="absolute top-1 right-1"><input type="hidden" name="id" value={p.id} /><button aria-label={`Excluir foto ${i + 1}`} className="grid size-11 place-items-center"><span className="grid size-8 place-items-center rounded-lg bg-brand-950/80 text-white"><Trash2 className="size-4" /></span></button></form>}
+                    {urls.has(p.path) && <img src={urls.get(p.path)} alt={`Foto ${i + 1} da oficina`} className="size-full object-cover group-has-[form]:h-40" />}
+                    {manage && <ConfirmForm action={removeWorkshopPhoto} fields={{ id: p.id }} ariaLabel={`Excluir foto ${i + 1}`} className="p-3" openerClassName="absolute top-1 right-1 grid size-11 place-items-center"
+                      label={<span className="grid size-8 place-items-center rounded-lg bg-brand-950/80 text-white"><Trash2 className="size-4" /></span>} question="Excluir esta foto? Não dá para desfazer." confirm="Excluir foto" />}
                   </li>
                 ))}
               </ul>

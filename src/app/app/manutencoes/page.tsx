@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Wrench } from "lucide-react";
-import { getContext } from "@/lib/auth";
+import { canManage, getContext } from "@/lib/auth";
 import { listVehiclesWithStatus } from "@/lib/queries";
-import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Card, EmptyState, LinkButton, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { StatusBadge, StatusLegend } from "@/components/maintenance/status";
-import { STATUS_SEVERITY, type MaintenanceStatus } from "@/lib/maintenance/engine";
+import type { MaintenanceStatus } from "@/lib/maintenance/engine";
+import { compareDue, dueIn, isUndated, weeklyKmHref } from "@/lib/maintenance/due";
 import { formatDate, formatKm, relativeDays, relativeKm } from "@/lib/format";
 import { vehicleNames } from "@/lib/vehicle-name";
 import { VehicleName } from "@/components/vehicle/VehicleName";
@@ -34,7 +35,10 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   const rows = vehicles
     .filter((v) => !sp.veiculo || v.id === sp.veiculo)
     .flatMap((v) => v.schedules.filter((s) => s.is_enabled && filter.statuses.includes(s.status)).map((s) => ({ ...s, vehicle: v })))
-    .sort((a, b) => STATUS_SEVERITY[b.status] - STATUS_SEVERITY[a.status] || (a.estimated_due_date ?? "9").localeCompare(b.estimated_due_date ?? "9"));
+    .sort(compareDue);
+  const edits = canManage(ctx.role);
+  // Nada pendente não é "nada configurado": quem já tem previsão vai para a lista completa.
+  const configured = vehicles.filter((v) => !sp.veiculo || v.id === sp.veiculo).flatMap((v) => v.schedules).filter((s) => s.is_enabled && FILTERS[1].statuses.includes(s.status));
   const qs = (f: string, veh?: string) => `/app/manutencoes?filtro=${f}${veh ? `&veiculo=${veh}` : ""}`;
   return (
     <>
@@ -60,7 +64,8 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
       <div className="mb-4"><StatusLegend /></div>
       {rows.length === 0 ? (
         <EmptyState icon={<Wrench className="size-6" />} title={filter.id === "pendentes" ? "Nenhuma manutenção pendente" : "Nada por aqui"}
-          description={filter.id === "configurar" ? "Todos os itens com intervalo já têm a última realização registrada." : "Configure intervalos no plano de manutenção de cada veículo para ver as previsões."} />
+          description={filter.id === "configurar" ? "Todos os itens com intervalo já têm a última realização registrada." : configured.length ? `${configured.length === 1 ? "O item configurado está" : `Os ${configured.length} itens configurados estão`} em dia.` : "Configure intervalos no plano de manutenção de cada veículo para ver as previsões."}
+          action={filter.id === "pendentes" && configured.length ? <LinkButton href={qs("todas", sp.veiculo)} variant="secondary">Ver todas</LinkButton> : undefined} />
       ) : (
         <Card className="overflow-hidden">
           <table className="w-full text-sm">
@@ -70,10 +75,12 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
             <tbody className="divide-y divide-slate-200">
               {rows.map((r) => (
                 <tr key={`${r.vehicle.id}-${r.catalog_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 md:table-row md:p-0">
-                  <td className="w-full md:w-auto md:px-5 md:py-3"><Link href={`/app/veiculos/${r.vehicle.id}?aba=manutencoes`} className="flex min-h-11 items-center gap-2 font-medium hover:underline"><span className={`size-2 rounded-full ${STATUS_STYLE[r.status].dot}`} aria-hidden />{r.maintenance_catalog.name}</Link></td>
+                  <td className="w-full md:w-auto md:px-5 md:py-3"><Link href={`/app/veiculos/${r.vehicle.id}?aba=manutencoes`} className="flex min-h-11 items-center gap-2 font-medium hover:underline"><span className={`size-2 rounded-full ${STATUS_STYLE[r.status].dot}`} aria-hidden /><span>{r.maintenance_catalog.name}{isUndated(r) && <span className="num"> {dueIn(r)}</span>}</span></Link></td>
                   <td className="text-slate-600 md:px-3 md:py-3"><VehicleName name={names.get(r.vehicle.id) ?? ""} /></td>
-                  <td className="num text-slate-600 md:px-3 md:py-3">{r.estimated_due_date ? `${formatDate(r.estimated_due_date)} · ${relativeDays(r.remaining_days)}` : "—"}{r.due_by ? <span className="ml-1 text-xs text-slate-500">({r.due_by === "km" ? "km" : "tempo"})</span> : null}</td>
-                  <td className="num text-slate-600 md:px-3 md:py-3">{r.remaining_km == null ? "—" : r.remaining_km < 0 ? relativeKm(r.remaining_km) : formatKm(r.remaining_km)}</td>
+                  {isUndated(r) ? (
+                    <td className="text-slate-600 md:px-3">{edits ? <Link href={weeklyKmHref(r.vehicle.id)} className="inline-flex min-h-11 items-center font-medium text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Informar a média semanal</Link> : "Sem data prevista"}</td>
+                  ) : <td className="num text-slate-600 md:px-3 md:py-3">{r.estimated_due_date ? `${formatDate(r.estimated_due_date)} · ${relativeDays(r.remaining_days)}` : "—"}{r.due_by ? <span className="ml-1 text-xs text-slate-500">({r.due_by === "km" ? "km" : "tempo"})</span> : null}</td>}
+                  <td className={`num text-slate-600 md:px-3 md:py-3 ${isUndated(r) ? "max-md:hidden" : ""}`}>{r.remaining_km == null ? "—" : r.remaining_km < 0 ? relativeKm(r.remaining_km) : formatKm(r.remaining_km)}</td>
                   <td className="ml-auto md:px-5 md:py-3 md:text-right"><StatusBadge status={r.status} /></td>
                 </tr>
               ))}

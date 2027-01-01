@@ -5,6 +5,8 @@ import {
   Gauge, Wrench, Pencil, ClipboardCheck, FileText, Paperclip, CalendarClock, Fuel, Cog, MapPin, Info, Printer, Store, Navigation, Stethoscope,
 } from "lucide-react";
 import { getContext } from "@/lib/auth";
+import { catalogAppliesTo, catalogInUse } from "@/lib/maintenance/service";
+import { READ_ONLY_ROLE } from "@/lib/fleet/drivers";
 import { vehicleAccess } from "@/lib/telemetry/access";
 import { mustData } from "@/lib/db-result";
 import { fetchAll } from "@/lib/paginate";
@@ -69,10 +71,11 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   // Papel na conta dona do veículo, decidido no banco: a conta em uso pode ser outra.
   const access = await vehicleAccess(ctx.supabase, v.id);
   const manage = access.manage && !v.archived_at;
+  const viewer = ctx.memberships.find((m) => m.org_id === v.org_id)?.role === "viewer";
   // Motorista: a conta pode limitar os registros aos veículos dele (regra no banco).
   const log = access.log && !v.archived_at;
 
-  const [schedRes, records, docsRes, specsRes, readingsRes, deadlinesRes, fuelRows, sharesRes] = await Promise.all([
+  const [schedRes, records, docsRes, specsRes, readingsRes, deadlinesRes, fuelRows, sharesRes, inUse] = await Promise.all([
     ctx.supabase.from("maintenance_schedules").select("*, maintenance_catalog(*), maintenance_intervals(*)").eq("vehicle_id", v.id),
     fetchAll<RecordFull>((from, to) => ctx.supabase.from("maintenance_records")
       .select("*, maintenance_record_items(catalog_id, maintenance_catalog(name)), maintenance_record_parts(id, name, brand, reference, quantity, warranty_until), maintenance_attachments(id, file_name, storage_path, doc_type, mime_type)", { count: "exact" })
@@ -86,11 +89,14 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
     tab === "historico"
       ? ctx.supabase.from("vehicle_share_links").select("id, label, include_costs, show_plate, expires_at, revoked_at, created_at, view_count, last_viewed_at").eq("vehicle_id", v.id).order("created_at", { ascending: false }).limit(20)
       : Promise.resolve({ data: [], error: null }),
+    catalogInUse(ctx.supabase, [v.id]),
   ]);
   const shareLinks = mustData(sharesRes, "links de compartilhamento") as ShareLinkRow[];
   const fuelLogs = fuelRows.map((l) => ({ ...l, quantity: Number(l.quantity), total_cents: Number(l.total_cents) }));
   const deadlines = mustData(deadlinesRes, "prazos") as DeadlineRow[];
-  const schedules = (mustData(schedRes, "plano de manutenção") as ScheduleFull[]).sort((a, b) =>
+  const schedules = (mustData(schedRes, "plano de manutenção") as ScheduleFull[])
+    // Item que não existe neste tipo de veículo só aparece se ele já o usa.
+    .filter((s) => catalogAppliesTo(s.maintenance_catalog, v) || inUse.get(v.id)?.has(s.catalog_id)).sort((a, b) =>
     STATUS_SEVERITY[b.status] - STATUS_SEVERITY[a.status] || (a.estimated_due_date ?? "9999").localeCompare(b.estimated_due_date ?? "9999") || a.maintenance_catalog.sort_order - b.maintenance_catalog.sort_order);
   const docs = mustData(docsRes, "documentos") as { id: string; title: string; doc_type: DocumentType; storage_path: string; mime_type: string; expires_at: string | null; created_at: string }[];
   const specs = (mustData(specsRes, "especificações") ?? {}) as Record<string, string | number | null>;
@@ -129,6 +135,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
       {sp.registrado && registered && !registered.voided_at && <RecordedNotice vehicleId={v.id} record={registered} schedules={schedules} failed={sp.previsao === "0"} manage={manage} />}
       <VoidedKmNotice key={tab} signal={kmSignal} canCorrect={manage} correct={correctOdometer.bind(null, v.id)} confirm={addOdometerReading.bind(null, v.id)} />
       {kmUnchecked && <div className="mb-4"><Notice tone="warn">Há um registro anulado com a quilometragem atual e não foi possível conferir se ela veio dele. Veja se o número está certo ou recarregue a página.</Notice></div>}
+      {viewer && <div className="mb-4"><Notice>{READ_ONLY_ROLE}</Notice></div>}
       {v.archived_at && <div className="mb-4"><Notice tone="warn">Veículo arquivado em {formatDate(v.archived_at)}. O histórico está preservado; reative para voltar a receber alertas.</Notice></div>}
 
       {/* Cabeçalho do veículo: palco escuro nos dois temas, como a cabine. O carro tem coluna própria e nunca cobre os botões. */}
@@ -218,7 +225,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             {actionable.length === 0 ? (
               <EmptyState icon={<CalendarClock className="size-6" />} title="Nenhuma manutenção configurada"
                 description={pendingConfig > 0 ? `Há ${pendingConfig} ${plural(pendingConfig, "item", "itens")} com intervalo definido aguardando a data da última realização.` : "Informe os intervalos do manual do veículo no plano de manutenção."}
-                action={<LinkButton href={`/app/veiculos/${v.id}?aba=manutencoes`} variant="secondary">Configurar plano</LinkButton>} />
+                action={viewer ? undefined : <LinkButton href={`/app/veiculos/${v.id}?aba=manutencoes`} variant="secondary">Configurar plano</LinkButton>} />
             ) : (
               <ul className="divide-y divide-slate-200">
                 {actionable.slice(0, 6).map((s) => <ScheduleLine key={s.id} s={s} />)}

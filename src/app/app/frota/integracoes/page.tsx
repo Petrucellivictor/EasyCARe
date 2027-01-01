@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { BookOpen, KeyRound } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { Card, LinkButton, Notice, PageHeader } from "@/components/ui/primitives";
-import { ConfirmForm } from "@/components/fleet/ConfirmForm";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { KeyForm } from "@/components/fleet/KeyForm";
 import { UpgradePanel } from "@/components/fleet/Upgrade";
 import { API_SCOPES, SCOPE_LABEL, type ApiScope } from "@/lib/api/keys";

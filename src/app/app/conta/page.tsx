@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Building2, Users } from "lucide-react";
 import { getContext } from "@/lib/auth";
-import { Card, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
+import { Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select } from "@/components/ui/form";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -70,9 +71,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                             {(Object.keys(ROLE_HELP) as (keyof typeof ROLE_HELP)[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                           </Select>
                         </ActionForm>
-                        <ActionForm action={removeMember} submitLabel="Remover" pendingText="Removendo…" variant="danger" className="space-y-0!">
-                          <input type="hidden" name="user_id" value={m.user_id} />
-                        </ActionForm>
+                        <ConfirmForm action={removeMember} fields={{ user_id: m.user_id }} variant="danger" label="Remover" confirm="Remover pessoa"
+                          ariaLabel={`Remover ${m.full_name ?? m.email ?? "pessoa"}`} question={`${m.full_name ?? m.email ?? "Esta pessoa"} perde o acesso agora. Para voltar, só com outro convite.`} />
                       </div>
                     ) : (
                       <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">{ROLE_LABEL[m.role]}</span>
@@ -93,7 +93,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                           <div className="truncate">{i.email}</div>
                           <div className="text-xs text-slate-500">{ROLE_LABEL[i.role]} · {expired ? "expirado" : `vale até ${formatDate(i.expires_at)}`}</div>
                         </div>
-                        <form action={revokeInvite}><input type="hidden" name="id" value={i.id} /><button className={buttonClass("ghost")}>Cancelar convite</button></form>
+                        <ConfirmForm action={revokeInvite} fields={{ id: i.id }} label="Cancelar convite" confirm="Cancelar este convite" question="O link já enviado para de funcionar. Para convidar de novo, será preciso outro link." />
                       </li>
                     );
                   })}
@@ -146,7 +146,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               })}
             </ul>
             {ctx.role !== "owner" && (
-              <form action={leaveOrg} className="mt-4"><button className={buttonClass("danger", "w-full")}>Sair de {ctx.org.name}</button></form>
+              <div className="mt-4"><ConfirmForm action={leaveOrg} variant="danger" className="w-full" label={`Sair de ${ctx.org.name}`} confirm="Sair da conta"
+                question={`Você perde o acesso aos veículos de ${ctx.org.name}. Para voltar, só com outro convite.`} /></div>
             )}
           </Card>
 

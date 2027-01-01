@@ -2,7 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MaintenanceStatus } from "@/lib/maintenance/engine";
 import { mustData } from "@/lib/db-result";
-import { computeHealthIndex, STATUS_SEVERITY, worstStatus } from "@/lib/maintenance/engine";
+import { compareDue, isUndated } from "@/lib/maintenance/due";
+import { computeHealthIndex, worstStatus } from "@/lib/maintenance/engine";
 import type { Vehicle } from "@/lib/types";
 import { BUCKET } from "@/lib/vehicles";
 
@@ -30,8 +31,8 @@ const ACTIONABLE: MaintenanceStatus[] = ["ok", "scheduled", "soon", "urgent", "o
 
 export function nextDue(schedules: ScheduleSummary[]): ScheduleSummary | null {
   return schedules
-    .filter((s) => s.is_enabled && ACTIONABLE.includes(s.status) && s.estimated_due_date)
-    .sort((a, b) => STATUS_SEVERITY[b.status] - STATUS_SEVERITY[a.status] || (a.estimated_due_date ?? "").localeCompare(b.estimated_due_date ?? ""))[0] ?? null;
+    .filter((s) => s.is_enabled && ACTIONABLE.includes(s.status) && (s.estimated_due_date || isUndated(s)))
+    .sort(compareDue)[0] ?? null;
 }
 
 /** Endereço estável das fotos que a pessoa pode ver. Mesma ideia de workshopFileLinks: a assinatura daqui só confere o acesso. */

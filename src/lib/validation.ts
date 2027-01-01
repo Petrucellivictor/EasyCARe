@@ -249,6 +249,7 @@ export function dbErrorMessage(message: string | undefined, opts: { canCorrectKm
     ["REASON_REQUIRED", "Escreva o motivo (mínimo 5 letras)."],
     ["PLAN_FEATURE_REQUIRED", "Este recurso não faz parte do plano atual da conta. Veja as opções em Assinatura."],
     ["VEHICLE_NOT_ASSIGNED", "Este veículo não está com você. Nesta conta, só quem está com o veículo ou o gestor responde à oficina."],
+    ["READ_ONLY_ROLE", "Seu papel nesta conta é Leitura: você consulta tudo, mas não registra nem responde à oficina."],
     ["DRIVER_NOT_MEMBER", "Esta pessoa precisa fazer parte da conta com um papel que registra dados (não apenas leitura)."],
     ["DRIVER_OVERLAP", "Já existe motorista nesse período. Marque “encerrar o motorista atual” ou escolha outra data."],
     ["DRIVER_PERIOD_CLOSED", "Este período já foi encerrado."],

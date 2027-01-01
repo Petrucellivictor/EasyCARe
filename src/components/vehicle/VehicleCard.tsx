@@ -1,19 +1,20 @@
 import Link from "next/link";
 import { ViewTransition } from "react";
 import type { VehicleWithStatus } from "@/lib/queries";
-import { formatDate, formatKm, relativeDays } from "@/lib/format";
+import { formatDate, formatKm } from "@/lib/format";
 import { STATUS_STYLE, VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import { HealthGauge } from "@/components/maintenance/status";
 import { StatusLight } from "@/components/maintenance/StatusLight";
 import { MISSING_LAST, planGap, planGapHref } from "@/components/dashboard/first-steps";
+import { dueIn, isUndated, weeklyKmHref } from "@/lib/maintenance/due";
 import { ChevronRight } from "lucide-react";
 import { Plate } from "./Plate";
 import { Silhouette } from "./Silhouette";
 
 const FOOT = "mx-4 mb-4 flex items-center gap-3 rounded-[14px] bg-slate-50 p-2.5 pr-3.5 text-sm";
 
-/** `canLog`: a pessoa registra serviços neste veículo. Sem isso, o cartão só diz o que falta. */
-export function VehicleCard({ v, canLog = false }: { v: VehicleWithStatus; canLog?: boolean }) {
+/** `canLog`: a pessoa registra serviços neste veículo. `canEdit`: altera o cadastro. Sem isso, o cartão só diz o que falta. */
+export function VehicleCard({ v, canLog = false, canEdit = false }: { v: VehicleWithStatus; canLog?: boolean; canEdit?: boolean }) {
   const enabled = v.schedules.filter((s) => s.is_enabled && s.status !== "not_configured");
   const gap = planGap(v.schedules);
   const href = `/app/veiculos/${v.id}`;
@@ -54,6 +55,21 @@ export function VehicleCard({ v, canLog = false }: { v: VehicleWithStatus; canLo
       </div>
     );
   }
+  if (v.next && isUndated(v.next)) {
+    const line = (
+      <>
+        <StatusLight status={v.next.status} system={v.next.maintenance_catalog.system} size="sm" />
+        <span className="min-w-0 flex-1 font-medium text-ink">{v.next.maintenance_catalog.name} <span className={`num font-semibold whitespace-nowrap ${STATUS_STYLE[v.next.status].text}`}>{dueIn(v.next)}</span>
+          <span className={`block text-xs font-normal ${canEdit ? "text-brand-700" : "text-slate-500"}`}>{canEdit ? "Informe a média semanal para estimar a data" : "Sem média semanal, não há data prevista"}</span></span>
+      </>
+    );
+    return (
+      <div className="card card-hover group overflow-hidden">
+        <Link href={href} className="block rounded-t-[inherit] focus-visible:-outline-offset-2">{body}</Link>
+        {canEdit ? <Link href={weeklyKmHref(v.id)} className={`${FOOT} min-h-11 hover:bg-slate-100`}>{line}<ChevronRight className="size-4 shrink-0 text-brand-700" aria-hidden /></Link> : <div className={FOOT}>{line}</div>}
+      </div>
+    );
+  }
   return (
     <Link href={href} className="card card-hover group block overflow-hidden">
       {body}
@@ -62,7 +78,7 @@ export function VehicleCard({ v, canLog = false }: { v: VehicleWithStatus; canLo
           <>
             <StatusLight status={v.next.status} system={v.next.maintenance_catalog.system} size="sm" />
             <span className="min-w-0 flex-1 truncate font-medium">{v.next.maintenance_catalog.name}</span>
-            <span className={`num shrink-0 text-xs font-semibold ${STATUS_STYLE[v.next.status].text}`} title={formatDate(v.next.estimated_due_date)}>{relativeDays(v.next.remaining_days)}</span>
+            <span className={`num shrink-0 text-xs font-semibold ${STATUS_STYLE[v.next.status].text}`} title={formatDate(v.next.estimated_due_date)}>{dueIn(v.next)}</span>
           </>
         ) : (
           <span className="px-1 text-slate-500">{gap?.missing === "last" ? `${MISSING_LAST}.` : "Configure o plano para ver previsões."}</span>

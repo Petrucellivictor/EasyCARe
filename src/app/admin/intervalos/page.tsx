@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireStaff } from "@/lib/auth";
-import { Card, EmptyState, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Card, EmptyState, Notice, PageHeader } from "@/components/ui/primitives";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { CONFIDENCE_LABEL, SOURCE_LABEL } from "@/lib/labels";
@@ -50,7 +51,7 @@ export default async function IntervalsAdmin() {
                       {(r.severe_km_interval || r.severe_months_interval) && <span className="text-slate-500"> · severo: {[r.severe_km_interval && formatKm(r.severe_km_interval), r.severe_months_interval && `${r.severe_months_interval} meses`].filter(Boolean).join(" ou ")}</span>}</div>
                     <div className="text-xs text-slate-500">{SOURCE_LABEL[r.source_type]} · confiança {CONFIDENCE_LABEL[r.confidence].toLowerCase()} · {r.source_reference} · {formatDate(r.created_at)}</div>
                   </div>
-                  <form action={deactivateInterval}><input type="hidden" name="id" value={r.id} /><button className={buttonClass("ghost")}>Desativar</button></form>
+                  <ConfirmForm action={deactivateInterval} fields={{ id: r.id }} label="Desativar" confirm="Desativar intervalo" question="Os veículos deixam de receber este intervalo. Para voltar, é preciso publicar o intervalo de novo." />
                 </div>
               ))}
             </Card>

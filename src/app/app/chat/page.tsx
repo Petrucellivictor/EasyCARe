@@ -8,5 +8,5 @@ export const metadata: Metadata = { title: "Conversas" };
 export default async function ChatPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const { erro } = single(await searchParams);
   const ctx = await getContext();
-  return <ConversationsView supabase={ctx.supabase} side="customer" scope={ctx.org.id} userId={ctx.user.id} failed={Boolean(erro)} />;
+  return <ConversationsView supabase={ctx.supabase} side="customer" scope={ctx.org.id} userId={ctx.user.id} role={ctx.role} failed={Boolean(erro)} />;
 }

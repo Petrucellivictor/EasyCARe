@@ -5,7 +5,7 @@ import { getContext } from "@/lib/auth";
 import { getVehicleOr404 } from "@/lib/vehicles";
 import { Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
-import { ConfirmForm } from "@/components/fleet/ConfirmForm";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { DeviceForm } from "@/components/fleet/DeviceForm";
 import { TripRecorder } from "@/components/fleet/TripRecorder";
 import { vehicleAccess } from "@/lib/telemetry/access";

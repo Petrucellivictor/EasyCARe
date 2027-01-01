@@ -15,6 +15,7 @@ import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "@/components/w
 import { workshopFileLinks } from "@/lib/workshop-files";
 import { DeliveryPlan } from "@/components/workshop/DeliveryPlan";
 import { RequestedLink } from "@/components/workshop/RequestedLink";
+import { catalogInUse } from "@/lib/maintenance/service";
 import { mustData } from "@/lib/db-result";
 import { loadRequested } from "@/lib/workshop-requested-server";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
@@ -43,7 +44,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   const so = data as unknown as So | null;
   if (!so) notFound();
 
-  const [itemsRes, { data: quotes }, { data: history }, { data: checklists }, { data: warranties }, { data: team }, catalogRes, { data: records }, { data: photos }, requested] = await Promise.all([
+  const [itemsRes, { data: quotes }, { data: history }, { data: checklists }, { data: warranties }, { data: team }, catalogRes, { data: records }, { data: photos }, requested, inUse] = await Promise.all([
     w.supabase.from("service_order_items").select("*").eq("service_order_id", id).order("created_at"),
     w.supabase.from("quote_approvals").select("id, decision, note, decided_at").eq("service_order_id", id).order("decided_at", { ascending: false }),
     w.supabase.from("service_order_status_history").select("id, to_status, created_at").eq("service_order_id", id).order("created_at", { ascending: false }),
@@ -54,12 +55,13 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
     w.supabase.from("maintenance_records").select("id, title, performed_at, km, provider_name").eq("vehicle_id", so.vehicle_id).is("voided_at", null).order("performed_at", { ascending: false }).limit(5),
     so.appointment_id ? w.supabase.from("appointment_photos").select("path").eq("appointment_id", so.appointment_id).order("created_at") : Promise.resolve({ data: [] }),
     loadRequested(w.supabase, w.workshop.id, so.appointment_id),
+    catalogInUse(w.supabase, [so.vehicle_id]),
   ]);
   const itemList = mustData(itemsRes, "itens da OS") as ServiceOrderItem[];
   const closed = so.status === "delivered" || so.status === "canceled";
   const vType = so.vehicles?.vehicle_type;
-  const linked = new Set([...requested.map((o) => o.catalogId), ...itemList.map((i) => i.catalog_id)]);
-  // O que já foi pedido ou vinculado aparece mesmo que o item tenha saído do catálogo.
+  const linked = new Set([...requested.map((o) => o.catalogId), ...itemList.map((i) => i.catalog_id), ...(inUse.get(so.vehicle_id) ?? [])]);
+  // O que já foi pedido, vinculado ou usado no veículo aparece mesmo que o item tenha saído do catálogo.
   const catalogList = (mustData(catalogRes, "itens de manutenção") as { id: string; name: string; applies_to: VehicleType[] | null; is_active: boolean }[])
     .filter((c) => linked.has(c.id) || (c.is_active && (!c.applies_to || (vType && c.applies_to.includes(vType))))).map(({ id, name }) => ({ id, name }));
   const teamList = ((team ?? []) as { user_id: string; full_name: string | null; role: WorkshopRole; is_active: boolean }[]).filter((t) => t.is_active);
