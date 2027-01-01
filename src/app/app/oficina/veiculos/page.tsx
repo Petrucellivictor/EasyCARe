@@ -11,13 +11,14 @@ import { fetchPage } from "@/lib/paginate";
 import { Pager, pageHref } from "@/components/ui/Pager";
 import { formatDate, vehicleLabel } from "@/lib/format";
 import type { WorkshopVehicle } from "@/lib/workshop-vehicles";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Veículos atendidos" };
 
 const PAGE = 60;
 
 export default async function WorkshopVehiclesPage({ searchParams }: { searchParams: Promise<{ q?: string; p?: string }> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const q = (sp.q ?? "").trim().slice(0, 80);
   const w = await requireWorkshop();
   const found = await fetchPage<WorkshopVehicle>(sp.p, PAGE, (from, to) => w.supabase.rpc("workshop_vehicles", { p_ws: w.workshop.id, p_q: q || null }, { count: "exact" })

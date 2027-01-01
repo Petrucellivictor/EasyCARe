@@ -3,22 +3,30 @@ import Link from "next/link";
 import { Plus, Warehouse } from "lucide-react";
 import { getContext, canManage } from "@/lib/auth";
 import { listVehiclesWithStatus } from "@/lib/queries";
-import { currentDriverVehicleIds } from "@/lib/fleet/drivers";
+import { currentDriverVehicleIds, logsOnlyAssigned, type FleetSettings } from "@/lib/fleet/drivers";
+import { mustData } from "@/lib/db-result";
 import { EmptyState, LinkButton, Notice, PageHeader } from "@/components/ui/primitives";
 import { VehicleCard } from "@/components/vehicle/VehicleCard";
 import { StatusLegend } from "@/components/maintenance/status";
 import { plural } from "@/lib/format";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Minha garagem" };
 
 export default async function GaragePage({ searchParams }: { searchParams: Promise<{ arquivados?: string }> }) {
-  const { arquivados } = await searchParams;
+  const { arquivados } = single(await searchParams);
   const ctx = await getContext();
   const archived = arquivados === "1";
   const vehicles = await listVehiclesWithStatus(ctx.supabase, ctx.org.id, { archived });
   let mine = new Set<string>();
+  let logsAll = canManage(ctx.role);
   if (ctx.role === "driver") { // veículos que estão com o motorista vêm primeiro
-    mine = await currentDriverVehicleIds(ctx.supabase, ctx.org.id, ctx.user.id);
+    const [ids, settings] = await Promise.all([
+      currentDriverVehicleIds(ctx.supabase, ctx.org.id, ctx.user.id),
+      ctx.supabase.from("org_fleet_settings").select("drivers_only_assigned").eq("org_id", ctx.org.id).maybeSingle<FleetSettings>(),
+    ]);
+    mine = ids;
+    logsAll = !logsOnlyAssigned(mustData(settings, "regra de registro dos motoristas"), ctx.plan);
     vehicles.sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)));
   }
   const max = ctx.plan?.max_vehicles;
@@ -46,7 +54,7 @@ export default async function GaragePage({ searchParams }: { searchParams: Promi
           action={!archived && canManage(ctx.role) ? <LinkButton href="/app/veiculos/novo"><Plus className="size-4" /> Cadastrar veículo</LinkButton> : undefined} />
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {vehicles.map((v) => <VehicleCard key={v.id} v={v} canLog={!archived && (canManage(ctx.role) || mine.has(v.id))} />)}
+          {vehicles.map((v) => <VehicleCard key={v.id} v={v} canLog={!archived && (logsAll || mine.has(v.id))} />)}
         </div>
       )}
     </>

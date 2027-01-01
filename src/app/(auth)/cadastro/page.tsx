@@ -2,11 +2,12 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { safeNext } from "@/lib/redirects";
 import { SignUpForm } from "../AuthForms";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Criar conta" };
 
 export default async function SignUpPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const { next } = await searchParams;
+  const { next } = single(await searchParams);
   const back = next ? `?next=${encodeURIComponent(safeNext(next))}` : "";
   return (
     <>

@@ -10,12 +10,13 @@ import { formatKm, formatPlate, vehicleLabel } from "@/lib/format";
 import { normalizePhone } from "@/lib/listings";
 import type { Vehicle } from "@/lib/types";
 import { createListing } from "../actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Anunciar veículo" };
 type Row = Pick<Vehicle, "id" | "make_name" | "model_name" | "version_name" | "model_year" | "plate" | "current_km" | "vehicle_type">;
 
 export default async function NewListingPage({ searchParams }: { searchParams: Promise<{ veiculo?: string }> }) {
-  const { veiculo } = await searchParams;
+  const { veiculo } = single(await searchParams);
   const ctx = await getContext();
   const header = <PageHeader eyebrow={<Link href="/app/classificados?aba=meus" className="-my-3 inline-flex min-h-11 items-center hover:underline">Meus anúncios</Link>} title="Anunciar veículo" description="Primeiro o anúncio, depois as fotos e a análise dos documentos. Nada vai ao ar antes da aprovação." />;
   if (!canManage(ctx.role)) return <>{header}<Notice tone="info">Peça a um titular, administrador ou gestor da conta para criar o anúncio.</Notice></>;

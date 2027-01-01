@@ -16,6 +16,7 @@ import { formatDateTime, formatDay, vehicleLabel } from "@/lib/format";
 import { isUuid, replyLink, VERIFIED_SHORT, VERIFIED_TEXT, type ListingStatus } from "@/lib/listings";
 import { verificationAvailable } from "@/lib/listings-server";
 import { markMessagesRead, submitVerification, updateListing } from "../../actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Gerenciar anúncio" };
 
@@ -28,7 +29,7 @@ type Row = ListingValues & {
 interface Msg { id: string; sender_name: string; reply_contact: string; body: string; read_at: string | null; created_at: string }
 
 export default async function ManageListingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ novo?: string }> }) {
-  const [{ id }, { novo }] = await Promise.all([params, searchParams]);
+  const [{ id }, { novo }] = await Promise.all([params, searchParams.then(single)]);
   if (!isUuid(id)) notFound();
   const ctx = await getContext();
   const res = await ctx.supabase.from("vehicle_listings").select(

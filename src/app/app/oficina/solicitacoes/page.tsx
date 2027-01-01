@@ -16,6 +16,7 @@ import { messagePreview, type ChatKind } from "@/lib/chat";
 import { mustData } from "@/lib/db-result";
 import { latestByOrder, requestedOptions, type RequestedService } from "@/lib/workshop-requested";
 import { respondAppointment } from "../actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Solicitações" };
 
@@ -42,7 +43,7 @@ type Entry =
   | { kind: "chat"; at: string; data: { id: string; count: number; last: Msg } };
 
 export default async function InboxPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
-  const { aba } = await searchParams;
+  const { aba } = single(await searchParams);
   const tab: Tab = TABS.find((t) => t.id === aba)?.id ?? "todas";
   const w = await requireWorkshop();
   const since = daysAgoIso(30);

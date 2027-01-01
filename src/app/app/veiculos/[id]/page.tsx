@@ -37,6 +37,7 @@ import { voidedKm } from "@/lib/voided-km";
 import { FILL_FUEL_LABEL } from "@/lib/fuel";
 import { RecordedNotice } from "./RecordedNotice";
 import { ConfirmButton, CorrectKmForm, DocumentForm, IntervalForm, OdometerForm, SpecsForm, SpecsView, ToggleSwitch, VoidForm } from "./forms";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Veículo" };
 
@@ -61,7 +62,7 @@ type RecordFull = MaintenanceRecord & {
 
 export default async function VehiclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; novo?: string; foto?: string; registrado?: string; servico?: string; previsao?: string; anexos?: string; item?: string }> }) {
   const { id } = await params;
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const tab: Tab = (TABS.find((t) => t.id === sp.aba)?.id ?? "visao");
   const ctx = await getContext();
   const v = await getVehicleOr404(ctx.supabase, id);

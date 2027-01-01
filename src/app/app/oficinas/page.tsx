@@ -3,11 +3,12 @@ import { getContext } from "@/lib/auth";
 import { Notice, PageHeader } from "@/components/ui/primitives";
 import { Directory } from "@/components/workshop/Directory";
 import { readFilters, searchWorkshops, type WorkshopResult } from "@/lib/workshop-search";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Encontrar oficinas" };
 
 export default async function WorkshopsSearchPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const filters = readFilters(await searchParams);
+  const filters = readFilters(single(await searchParams));
   const ctx = await getContext();
   let list: WorkshopResult[] = [];
   let failed = false;

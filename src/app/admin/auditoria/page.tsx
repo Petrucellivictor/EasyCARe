@@ -6,13 +6,14 @@ import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primi
 import { Input, Select } from "@/components/ui/form";
 import { ADMIN_AUDIT_ACTIONS, ADMIN_AUDIT_ENTITIES, describeAdminAudit } from "@/lib/admin-audit";
 import { formatDateTime, plural } from "@/lib/format";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Auditoria" };
 const PAGE = 50;
 type Log = { id: number; actor_id: string | null; action: string; entity_type: string; entity_id: string | null; org_id: string | null; metadata: Record<string, unknown>; created_at: string };
 
 export default async function AdminAudit({ searchParams }: { searchParams: Promise<{ acao?: string; entidade?: string; de?: string; ate?: string; p?: string }> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const ctx = await requireStaff(["admin"]);
   const page = Math.max(1, Number(sp.p) || 1);
   const date = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);

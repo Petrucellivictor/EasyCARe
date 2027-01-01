@@ -6,6 +6,7 @@ import { ClearDrafts } from "@/components/chat/ClearDrafts";
 import { SubmitButton } from "@/components/ui/form";
 import { MfaForm } from "../../AuthForms";
 import { signOut } from "../../actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Verificação em duas etapas" };
 
@@ -15,7 +16,7 @@ async function leave() {
 }
 
 export default async function MfaPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const next = safeNext((await searchParams).next);
+  const next = safeNext((single(await searchParams)).next);
   const auth = await getSessionAuth();
   if (!auth) redirect(`/entrar?next=${encodeURIComponent(next)}`);
   if (!auth.needsMfa) redirect(next);

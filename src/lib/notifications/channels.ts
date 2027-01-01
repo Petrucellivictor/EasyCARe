@@ -4,10 +4,14 @@ import { sendNotification, setVapidDetails } from "web-push";
 import { env, integrations, serverEnv } from "@/lib/env";
 import { isPushEndpoint } from "./push-hosts";
 
-export type ChannelResult = { status: "sent" | "failed" | "skipped"; error?: string; providerId?: string; gone?: boolean };
+export type ChannelResult = { status: "sent" | "failed" | "skipped"; error?: string; providerId?: string; gone?: boolean; /** O provedor recusou por limite de envios (429). */ limited?: boolean };
 
-/** E-mail transacional via Resend. Sem RESEND_API_KEY/EMAIL_FROM → "skipped". */
-export async function sendEmail(to: string, subject: string, text: string, link?: string, footer = "Você recebe este e-mail porque ativou alertas por e-mail. Ajuste em Configurações › Notificações."): Promise<ChannelResult> {
+/**
+ * E-mail transacional via Resend. Sem RESEND_API_KEY/EMAIL_FROM → "skipped".
+ * Com `key`, uma falha sem resposta clara (rede, 5xx) é repetida na hora com a mesma chave: se o primeiro pedido tiver
+ * saído, o Resend devolve o mesmo envio em vez de mandar outro.
+ */
+export async function sendEmail(to: string, subject: string, text: string, link?: string, footer = "Você recebe este e-mail porque ativou alertas por e-mail. Ajuste em Configurações › Notificações.", key?: string): Promise<ChannelResult> {
   if (!integrations.email) return { status: "skipped", error: "E-mail não configurado (RESEND_API_KEY, EMAIL_FROM)" };
   const resend = new Resend(serverEnv.resendApiKey);
   const url = link ? new URL(link, env.appUrl).toString() : env.appUrl;
@@ -17,8 +21,10 @@ export async function sendEmail(to: string, subject: string, text: string, link?
   <p style="font-size:15px;line-height:1.5;white-space:pre-line">${escapeHtml(text)}</p>
   <p><a href="${url}" style="background:#0e1a2b;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none">Abrir no EasyCARe</a></p>
   <p style="font-size:12px;color:#64748b">${escapeHtml(footer)}</p></div>`;
-  const { data, error } = await resend.emails.send({ from: serverEnv.emailFrom!, to, subject, text: `${text}\n\n${url}`, html });
-  if (error) return { status: "failed", error: error.message };
+  const send = () => resend.emails.send({ from: serverEnv.emailFrom!, to, subject, text: `${text}\n\n${url}`, html }, key ? { idempotencyKey: key } : undefined);
+  let { data, error } = await send();
+  if (key && error && (error.statusCode == null || error.statusCode >= 500)) ({ data, error } = await send());
+  if (error) return { status: "failed", error: error.message, ...(error.statusCode === 429 ? { limited: true } : {}) };
   return { status: "sent", providerId: data?.id };
 }
 

@@ -14,6 +14,7 @@ import { VehicleName } from "@/components/vehicle/VehicleName";
 import { fetchAll, fetchPage } from "@/lib/paginate";
 import { Pager, pageHref } from "@/components/ui/Pager";
 import type { MaintenanceRecord } from "@/lib/types";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Histórico" };
 
@@ -21,7 +22,7 @@ type Row = MaintenanceRecord & { vehicles: { make_name: string; model_name: stri
 const PAGE = 50;
 
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ veiculo?: string; de?: string; ate?: string; sistema?: string; q?: string; erro?: string; p?: string }> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const ctx = await getContext();
   const vehicles = await fetchAll<NamedVehicle & { id: string }>((from, to) => ctx.supabase.from("vehicles")
     .select("id, make_name, model_name, model_year, plate", { count: "exact" }).eq("org_id", ctx.org.id).order("make_name").order("model_name").order("plate").order("id").range(from, to));

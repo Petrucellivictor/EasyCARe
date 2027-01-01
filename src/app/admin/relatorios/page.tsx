@@ -9,6 +9,7 @@ import { PERIODS, financeSchema, growthSchema, parsePeriod, snapshotSchema } fro
 import { monthLabels } from "@/lib/fleet/months";
 import { integrations } from "@/lib/env";
 import { formatBRL, formatNumber } from "@/lib/format";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Relatórios" };
 const METRICS = [
@@ -16,7 +17,7 @@ const METRICS = [
 ] as const;
 
 export default async function AdminReportsPage({ searchParams }: { searchParams: Promise<{ meses?: string }> }) {
-  const months = parsePeriod((await searchParams).meses);
+  const months = parsePeriod((single(await searchParams)).meses);
   const ctx = await requireStaff(["admin", "finance"]);
   const [g, f, s] = await Promise.all([ctx.supabase.rpc("admin_growth_report", { p_months: months }), ctx.supabase.rpc("admin_finance_report", { p_months: months }), ctx.supabase.rpc("admin_revenue_snapshot")]);
   const growth = growthSchema.safeParse(g.data), finance = financeSchema.safeParse(f.data), snap = snapshotSchema.safeParse(s.data);

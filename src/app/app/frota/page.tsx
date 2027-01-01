@@ -18,6 +18,7 @@ import { SORTS, STATUS_FILTERS, availability, dashboardSchema, filterFleet, kpiS
 import { formatKm, relativeDays } from "@/lib/format";
 import { VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import type { VehicleType } from "@/lib/types";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Frota" };
 const PAGE = 25;
@@ -27,7 +28,7 @@ const SORT_TEXT: Record<FleetSort, string> = { priority: "Mais urgente", name: "
 type Params = { q?: string; status?: string; tipo?: string; motorista?: string; ordem?: string; p?: string; fila?: string };
 
 export default async function FleetPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const ctx = await getContext();
   if (ctx.role === "driver") return <DriverView ctx={ctx} />;
 

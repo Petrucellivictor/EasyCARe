@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarClock, MessageSquare } from "lucide-react";
 import { canLog, canManage, getContext } from "@/lib/auth";
+import { blockedVehicles, READ_ONLY_VEHICLE } from "@/lib/fleet/drivers";
 import { mustData } from "@/lib/db-result";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { APPOINTMENT_STATUS_LABEL, GRANT_SCOPE_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
@@ -15,19 +16,21 @@ import { PhotoStrip } from "@/components/workshop/PhotoStrip";
 import { WarrantiesPanel } from "@/components/workshop/WarrantiesPanel";
 import { workshopFileLinks } from "@/lib/workshop-files";
 import { revokeGrant, updateMyAppointment } from "./actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Agendamentos e OS" };
 type Shop = { name: string; status: WorkshopStatus };
 type V = { make_name: string; model_name: string; model_year: number | null; plate: string | null } | null;
 
 export default async function MyAppointmentsPage({ searchParams }: { searchParams: Promise<{ pedido?: string; fotos?: string; erro?: string }> }) {
-  const { pedido, fotos, erro } = await searchParams;
+  const { pedido, fotos, erro } = single(await searchParams);
   const ctx = await getContext();
   const vehicles = mustData(await ctx.supabase.from("vehicles").select("id").eq("org_id", ctx.org.id), "veículos da conta") as { id: string }[];
+  const blocked = await blockedVehicles(ctx.supabase, ctx.org.id);
   const vehicleIds = vehicles.map((v) => v.id);
   const now = new Date().toISOString();
   const [apptRes, orderRes, grantRes, awaitingRes] = await Promise.all([
-    ctx.supabase.from("appointments").select("id, status, requested_start, confirmed_start, response_note, appointment_photos(path), workshops(id, name, status), vehicles(make_name, model_name, model_year, plate)", { count: "exact" })
+    ctx.supabase.from("appointments").select("id, status, vehicle_id, requested_by, requested_start, confirmed_start, response_note, appointment_photos(path), workshops(id, name, status), vehicles(make_name, model_name, model_year, plate)", { count: "exact" })
       .eq("org_id", ctx.org.id).order("requested_start", { ascending: false }).limit(50),
     vehicleIds.length ? ctx.supabase.from("service_orders").select("id, number, status, created_at, workshops(name, status), vehicles(make_name, model_name, model_year, plate)", { count: "exact" })
       .in("vehicle_id", vehicleIds).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [], error: null, count: 0 }),
@@ -36,7 +39,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
     // À parte: um orçamento antigo não pode sumir do aviso porque há 50 ordens mais novas.
     ctx.supabase.from("service_orders").select("id, number, vehicles!inner(org_id)").eq("vehicles.org_id", ctx.org.id).eq("status", "awaiting_approval").order("created_at", { ascending: false }),
   ]);
-  const apList = mustData(apptRes, "agendamentos") as unknown as { id: string; status: AppointmentStatus; requested_start: string; confirmed_start: string | null; response_note: string | null; appointment_photos: { path: string }[]; workshops: Shop | null; vehicles: V }[];
+  const apList = mustData(apptRes, "agendamentos") as unknown as { id: string; status: AppointmentStatus; vehicle_id: string; requested_by: string; requested_start: string; confirmed_start: string | null; response_note: string | null; appointment_photos: { path: string }[]; workshops: Shop | null; vehicles: V }[];
   const soList = mustData(orderRes, "ordens de serviço") as unknown as { id: string; number: number; status: ServiceOrderStatus; created_at: string; workshops: Shop | null; vehicles: V }[];
   const grantList = mustData(grantRes, "acessos das oficinas") as unknown as { id: string; scope: GrantScope; expires_at: string | null; workshops: { name: string } | null; vehicles: V }[];
   const active = apList.filter((a) => ["requested", "reschedule_proposed", "confirmed"].includes(a.status));
@@ -50,7 +53,7 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
     <>
       <PageHeader title="Agendamentos e ordens de serviço" actions={<LinkButton href="/app/oficinas">Agendar em uma oficina</LinkButton>} />
       {pedido && <div className="mb-4"><Notice tone="success">Pedido enviado. Você será avisado quando a oficina responder.{fotos && ` ${fotos} ${plural(Number(fotos), "foto não foi enviada", "fotos não foram enviadas")}; mande pela conversa.`}</Notice></div>}
-      {erro && <div className="mb-4"><Notice tone="error">{erro === "horario" ? "A oficina mudou o horário proposto depois que você abriu a página. Nada foi confirmado. Confira o novo horário e responda de novo." : "Não foi possível atualizar o agendamento. Se era um horário proposto, ele pode ter sido ocupado: fale com a oficina."}</Notice></div>}
+      {erro && <div className="mb-4"><Notice tone="error">{erro === "veiculo" ? READ_ONLY_VEHICLE : erro === "horario" ? "A oficina mudou o horário proposto depois que você abriu a página. Nada foi confirmado. Confira o novo horário e responda de novo." : "Não foi possível atualizar o agendamento. Se era um horário proposto, ele pode ter sido ocupado: fale com a oficina."}</Notice></div>}
       {awaiting.length > 0 && <div className="mb-4"><Notice tone="warn">{awaiting.length} {plural(awaiting.length, "orçamento", "orçamentos")} aguardando sua aprovação: {awaiting.map((s) => <Link key={s.id} href={`/app/agendamentos/os/${s.id}`} className="num ml-1 font-semibold underline">OS #{s.number}</Link>)}</Notice></div>}
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -71,12 +74,13 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
                   {active.includes(a) && isSuspended(a.workshops) && <div className="mt-2"><Notice tone="warn">Oficina suspensa pela equipe EasyCARe. Seu horário não foi cancelado. Fale com a oficina antes de levar o veículo ou cancele aqui.</Notice></div>}
                   {active.includes(a) && a.appointment_photos.length > 0 && <div className="mt-2"><PhotoStrip photos={a.appointment_photos.map((x) => x.path)} urls={urls} label="Foto enviada" size="size-12" /></div>}
                   {active.includes(a) && (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                    <form action={startConversation}><input type="hidden" name="appointment" value={a.id} /><input type="hidden" name="side" value="customer" /><button className={buttonClass("secondary")}><MessageSquare className="size-4" aria-hidden /> Conversar</button></form>
-                    {canLog(ctx.role) && <form action={updateMyAppointment} className="flex flex-wrap gap-2">
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {blocked.has(a.vehicle_id) && <p className="basis-full text-xs text-slate-600">{READ_ONLY_VEHICLE}{a.requested_by === ctx.user.id && " Como o pedido é seu, você ainda pode cancelá-lo."}</p>}
+                    {!blocked.has(a.vehicle_id) && <form action={startConversation}><input type="hidden" name="appointment" value={a.id} /><input type="hidden" name="side" value="customer" /><button className={buttonClass("secondary")}><MessageSquare className="size-4" aria-hidden /> Conversar</button></form>}
+                    {canLog(ctx.role) && (!blocked.has(a.vehicle_id) || a.requested_by === ctx.user.id) && <form action={updateMyAppointment} className="flex flex-wrap gap-2">
                       <input type="hidden" name="id" value={a.id} />
                       {a.status === "reschedule_proposed" && <input type="hidden" name="seen_start" value={a.confirmed_start ?? ""} />}
-                      {a.status === "reschedule_proposed" && <button name="action" value="accept" className={buttonClass("primary")}>Aceitar {formatDateTime(a.confirmed_start)}</button>}
+                      {a.status === "reschedule_proposed" && !blocked.has(a.vehicle_id) && <button name="action" value="accept" className={buttonClass("primary")}>Aceitar {formatDateTime(a.confirmed_start)}</button>}
                       <button name="action" value="cancel" className={buttonClass("danger")}>Cancelar</button>
                     </form>}
                     </div>

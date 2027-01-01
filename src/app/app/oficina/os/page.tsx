@@ -8,6 +8,7 @@ import { formatDate, formatPlate, vehicleLabel } from "@/lib/format";
 import { fetchPage } from "@/lib/paginate";
 import { Pager, pageHref } from "@/components/ui/Pager";
 import type { ServiceOrderStatus } from "@/lib/types";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Ordens de serviço" };
 
@@ -18,7 +19,7 @@ interface OrderRow {
 }
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ ver?: string; p?: string }> }) {
-  const { ver, p } = await searchParams;
+  const { ver, p } = single(await searchParams);
   const closed = ver === "encerradas";
   const w = await requireWorkshop();
   const found = await fetchPage<OrderRow>(p, PAGE, (from, to) => {

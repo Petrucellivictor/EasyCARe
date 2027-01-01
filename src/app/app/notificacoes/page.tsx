@@ -8,6 +8,7 @@ import { EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives"
 import { Pager, pageHref } from "@/components/ui/Pager";
 import { formatDateTime, formatPlate } from "@/lib/format";
 import { fetchPage } from "@/lib/paginate";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Alertas" };
 
@@ -45,7 +46,7 @@ async function markAllRead() {
 }
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ aba?: string; p?: string }> }) {
-  const { aba, p } = await searchParams;
+  const { aba, p } = single(await searchParams);
   const group = GROUPS.find((g) => g.id === aba) ?? GROUPS[0];
   const ctx = await getContext();
   // Os números das abas vêm contados do banco: contar a lista carregada escondia o que passava do limite.

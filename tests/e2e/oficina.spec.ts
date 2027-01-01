@@ -35,7 +35,7 @@ test("oficina se cadastra, fica fora da busca e entra depois da aprovação", as
   const c = await login(browser, customer);
   expect((await c.page.goto(`/app/oficinas/${id}`))?.status()).toBe(404);
   const b = await login(browser, boss);
-  await b.page.goto("/admin/oficinas");
+  await b.page.goto(`/admin/oficinas?q=${encodeURIComponent(name)}`);
   await b.page.getByRole("button", { name: "Aprovar" }).and(b.page.locator(`form:has(input[value="${id}"]) button`)).click();
   await expect(b.page.locator(`input[value="${id}"]`)).toHaveCount(0);
   expect((await c.page.goto(`/app/oficinas/${id}`))?.status()).toBe(200);

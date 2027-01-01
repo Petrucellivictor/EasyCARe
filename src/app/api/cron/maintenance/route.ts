@@ -5,6 +5,7 @@ import { integrations, serverEnv } from "@/lib/env";
 import { errorText, finishRun, startRun, taskErrors, taskSummary, type RunTasks } from "@/lib/job-runs";
 import { runDeadlinesJob, runMaintenanceJob } from "@/lib/notifications/dispatch";
 import { runDriverLicensesJob } from "@/lib/notifications/fleet-jobs";
+import { runEmailRetriesJob } from "@/lib/notifications/email-retry";
 import { cancelSuperseded, reconcileIntents } from "@/lib/payments/billing";
 import { checkOpenRefunds } from "@/lib/payments/refunds";
 import { purgeClosedVerifications } from "@/lib/listings-server";
@@ -13,6 +14,8 @@ import { purgeUploadInbox } from "@/lib/uploads";
 import { runAppointmentRemindersJob, runWarrantiesJob } from "@/lib/notifications/workshop-jobs";
 
 export const maxDuration = 300;
+/** Depois disto nenhum e-mail é reenviado: sobra tempo para o último envio e para gravar o registro da execução. */
+const RETRY_UNTIL_MS = 240_000;
 
 function authorized(request: NextRequest) {
   const secret = serverEnv.cronSecret;
@@ -31,6 +34,7 @@ function authorized(request: NextRequest) {
  * 90 dias, além dos arquivos cujas linhas foram excluídas e das sobras de envio direto
  * com mais de 24 horas. Também passa ao Gratuito os planos cancelados cujo período pago
  * terminou e confere as devoluções em aberto.
+ * No fim, tenta de novo os e-mails de alerta que falharam em execuções anteriores.
  * Uma tarefa que falha, inteira ou em parte (`errors`), não impede as outras; nesse caso a resposta é 500.
  * Cada execução fica em job_runs, só com contagens, e aparece em /admin/configuracao.
  * Agendada pelo Vercel Cron (vercel.json) ou pelo pg_cron do Supabase, com
@@ -39,6 +43,8 @@ function authorized(request: NextRequest) {
 export async function GET(request: NextRequest) {
   if (!authorized(request)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const admin = createAdminClient();
+  const startedMs = Date.now();
+  const startedAt = new Date(startedMs).toISOString();
   const jobs: [string, () => Promise<unknown>][] = [
     ["maintenance", () => runMaintenanceJob(admin)],
     ["deadlines", () => runDeadlinesJob(admin)],
@@ -62,6 +68,9 @@ export async function GET(request: NextRequest) {
     ["verification_purge", () => purgeClosedVerifications(admin)],
     ["storage_cleanup", () => removeOrphanFiles(admin)],
     ["upload_inbox", () => purgeUploadInbox(admin)],
+    // Por último e com hora para parar: não pode tomar o tempo dos cancelamentos e das limpezas. Também precisa vir depois
+    // dos avisos do dia, porque os substituídos por um mais novo já estão como lidos e não saem.
+    ["email_retries", () => runEmailRetriesJob(admin, startedAt, startedMs + RETRY_UNTIL_MS)],
   ];
   const runId = await startRun(admin);
   const report: Record<string, unknown> = {};

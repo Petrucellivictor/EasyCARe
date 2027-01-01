@@ -9,8 +9,8 @@ import { sendFirstSoMessage } from "@/app/app/chat/actions";
 import { ChatThread } from "./ChatThread";
 
 /** Conversa da OS dentro da página da ordem de serviço. */
-export async function ChatPanel({ supabase, serviceOrderId, userId, side, otherLabel, canceled, hasItems }: {
-  supabase: SupabaseClient; serviceOrderId: string; userId: string; side: ChatSide; otherLabel: string; canceled?: boolean; hasItems?: boolean;
+export async function ChatPanel({ supabase, serviceOrderId, userId, side, otherLabel, canceled, hasItems, readOnly }: {
+  supabase: SupabaseClient; serviceOrderId: string; userId: string; side: ChatSide; otherLabel: string; canceled?: boolean; hasItems?: boolean; readOnly?: string;
 }) {
   const { data: conv } = await supabase.from("chat_conversations").select("id").eq("service_order_id", serviceOrderId).maybeSingle();
   const id = conv?.id as string | undefined;
@@ -22,9 +22,9 @@ export async function ChatPanel({ supabase, serviceOrderId, userId, side, otherL
         {id && <Link href={chatHref(side, id)} className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">Abrir em tela cheia</Link>}
       </div>
       {id ? (
-        <ChatThread conversationId={id} side={side} userId={userId} otherLabel={otherLabel} initial={messages} names={names} closed={canceled}
+        <ChatThread conversationId={id} side={side} userId={userId} otherLabel={otherLabel} initial={messages} names={names} closed={canceled} readOnly={readOnly}
           quoteSoId={side === "workshop" && hasItems ? serviceOrderId : null} className="h-[30rem] border-t border-slate-200" />
-      ) : canceled ? <p className="px-5 pb-5 text-sm text-slate-500">Nenhuma mensagem trocada nesta OS.</p> : (
+      ) : canceled ? <p className="px-5 pb-5 text-sm text-slate-500">Nenhuma mensagem trocada nesta OS.</p> : readOnly ? <p className="px-5 pb-5 text-sm text-slate-600">{readOnly}</p> : (
         <div className="px-5 pb-5">
           <ActionForm action={sendFirstSoMessage} submitLabel="Enviar" pendingText="Enviando…" variant="secondary">
             <input type="hidden" name="so" value={serviceOrderId} /><input type="hidden" name="side" value={side} />

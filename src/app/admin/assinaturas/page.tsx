@@ -11,6 +11,7 @@ import { BillingAlerts } from "@/components/admin/BillingAlerts";
 import { Refunds } from "@/components/admin/Refunds";
 import { listRefunds } from "@/lib/payments/refunds";
 import { changeOrgPlan } from "../actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Assinaturas" };
 const PAGE = 50;
@@ -25,7 +26,7 @@ const EVENT_LABEL: Record<string, string> = { created: "Criada", upgraded: "Mudo
   cancel_scheduled: "Cancelada: vale até o fim do período pago", ended: "Período pago terminou: conta no Gratuito" };
 
 export default async function AdminSubscriptions({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; p?: string }> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const ctx = await requireStaff(["admin", "finance", "support"]);
   const role = ctx.profile?.platform_role;
   const canChange = role === "admin" || role === "finance" || role === "super_admin";

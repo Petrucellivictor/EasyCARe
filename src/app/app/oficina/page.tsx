@@ -9,6 +9,7 @@ import { vehicleName } from "@/lib/vehicle-name";
 import { VehicleName } from "@/components/vehicle/VehicleName";
 import type { AppointmentStatus, ServiceOrderStatus } from "@/lib/types";
 import { switchWorkshop } from "./actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Painel da oficina" };
 
@@ -16,7 +17,7 @@ const OPEN: ServiceOrderStatus[] = ["scheduled", "awaiting_dropoff", "received",
 type V = { make_name: string; model_name: string; model_year: number | null; plate: string | null } | null;
 
 export default async function WorkshopHome({ searchParams }: { searchParams: Promise<{ nova?: string }> }) {
-  const { nova } = await searchParams;
+  const { nova } = single(await searchParams);
   const w = await requireWorkshop();
   const [{ data: appts }, { data: orders }, { data: ratings }, report] = await Promise.all([
     w.supabase.from("appointments").select("id, status, requested_start, confirmed_start, contact_name, vehicles(make_name, model_name, model_year, plate)")

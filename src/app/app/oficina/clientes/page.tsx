@@ -6,6 +6,7 @@ import { requireWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
 import { Pager, pageHref } from "@/components/ui/Pager";
 import { formatDate } from "@/lib/format";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Clientes da oficina" };
 
@@ -14,7 +15,7 @@ interface Customer { id: string; name: string; phone: string | null; email: stri
 const PAGE = 100;
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; p?: string }> }) {
-  const { q, p } = await searchParams;
+  const { q, p } = single(await searchParams);
   const w = await requireWorkshop();
   const term = (q ?? "").trim().replace(/[,%()]/g, "");
   const found = await fetchPage<Customer>(p, PAGE, (from, to) => {

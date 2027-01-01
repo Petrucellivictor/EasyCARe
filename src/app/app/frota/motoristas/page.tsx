@@ -18,6 +18,7 @@ import { VehicleName } from "@/components/vehicle/VehicleName";
 import { ROLE_LABEL } from "@/lib/labels";
 import type { OrgRole } from "@/lib/types";
 import { assignDriver, endDriver, saveLicense, setOnlyAssigned } from "../actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Motoristas" };
 interface Member { user_id: string; full_name: string | null; email: string | null; role: OrgRole }
@@ -27,7 +28,7 @@ interface VehicleOption { id: string; make_name: string; model_name: string; mod
 
 
 export default async function DriversPage({ searchParams }: { searchParams: Promise<{ veiculo?: string }> }) {
-  const { veiculo } = await searchParams;
+  const { veiculo } = single(await searchParams);
   const ctx = await getContext();
   if (!canManage(ctx.role)) redirect("/app/frota");
   const enabled = hasFeature(ctx.plan, "drivers");
@@ -144,8 +145,8 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
             <Card className="p-5">
               <h2 className="font-bold">Registrar só nos próprios veículos</h2>
               <p className="mt-1.5 mb-4 text-sm text-slate-600">{onlyAssigned
-                ? "Ligado. Quem tem o papel Motorista lança km, serviços, abastecimentos e checklists só nos veículos que estão com ele. A consulta continua liberada."
-                : "Desligado. Quem tem o papel Motorista pode registrar em qualquer veículo da conta."}</p>
+                ? "Ligado. Quem tem o papel Motorista lança km, serviços, abastecimentos e checklists e responde à oficina só nos veículos que estão com ele. Os outros ficam só para consulta: ele ainda vê histórico, gastos e documentos."
+                : "Desligado. Quem tem o papel Motorista pode registrar em qualquer veículo da conta. Com a regra ligada, ele registra só nos que estão com ele e continua consultando os outros."}</p>
               <ActionForm action={setOnlyAssigned} submitLabel={onlyAssigned ? "Desligar regra" : "Ligar regra"} variant="secondary"><input type="hidden" name="on" value={onlyAssigned ? "0" : "1"} /></ActionForm>
             </Card>
           </aside>

@@ -7,6 +7,7 @@ import { SO_STATUS_LABEL } from "@/lib/labels";
 import { formatBRL, formatDate, plural } from "@/lib/format";
 import { formatHours } from "@/lib/inbox";
 import type { ServiceOrderStatus } from "@/lib/types";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Relatórios da oficina" };
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -23,7 +24,7 @@ interface Insights {
 const PERIODS = [30, 90, 365] as const;
 
 export default async function WorkshopReports({ searchParams }: { searchParams: Promise<{ dias?: string }> }) {
-  const { dias } = await searchParams;
+  const { dias } = single(await searchParams);
   const days = PERIODS.find((d) => String(d) === dias) ?? 90;
   const w = await requireWorkshop();
   if (!canManageWorkshop(w.wsRole)) {

@@ -7,6 +7,8 @@ import { recomputeVehicleSchedules } from "@/lib/maintenance/service";
 import { buildMaintenanceMessage, dedupeKey, notificationTrigger, DEFAULT_PREFS, type NotificationPrefs } from "@/lib/maintenance/notifications";
 import { alreadySent } from "./dedupe";
 import { sendEmail, sendPush } from "./channels";
+import { alertNames, type AlertNames } from "./alert-names";
+import { integrations } from "@/lib/env";
 import { todayIso, vehicleLabel } from "@/lib/format";
 import { deadlineDedupeKey, deadlineMessage, deadlineStatus, deadlineTrigger } from "@/lib/deadlines";
 
@@ -20,6 +22,7 @@ interface Prefs { user_id: string; in_app: boolean; email: boolean; push: boolea
 export async function runMaintenanceJob(admin: SupabaseClient, opts: { batchSize?: number } = {}) {
   const batch = opts.batchSize ?? 200;
   const summary = { vehicles: 0, notifications: 0, emails: 0, pushes: 0, skipped: 0, errors: [] as string[] };
+  const names = alertNames(admin);
   for (let from = 0; ; from += batch) {
     const { data: vehicles, error } = await admin
       .from("vehicles").select("id, org_id").is("archived_at", null).order("id").range(from, from + batch - 1);
@@ -27,7 +30,7 @@ export async function runMaintenanceJob(admin: SupabaseClient, opts: { batchSize
     if (!vehicles?.length) break;
     for (const v of vehicles as { id: string; org_id: string }[]) {
       try {
-        const r = await processVehicle(admin, v.id, v.org_id);
+        const r = await processVehicle(admin, v.id, v.org_id, names);
         summary.vehicles++;
         summary.notifications += r.created;
         summary.emails += r.emails;
@@ -43,7 +46,7 @@ export async function runMaintenanceJob(admin: SupabaseClient, opts: { batchSize
   return summary;
 }
 
-async function processVehicle(admin: SupabaseClient, vehicleId: string, orgId: string) {
+async function processVehicle(admin: SupabaseClient, vehicleId: string, orgId: string, names: AlertNames) {
   const { vehicle, items } = await recomputeVehicleSchedules(admin, vehicleId);
   const out = { created: 0, emails: 0, pushes: 0, skipped: 0, errors: [] as string[] };
   const due = items.filter((i) => i.isEnabled && i.forecast.cycleKey);
@@ -58,6 +61,7 @@ async function processVehicle(admin: SupabaseClient, vehicleId: string, orgId: s
   const schedules = mustData(await admin.from("maintenance_schedules").select("id, catalog_id").eq("vehicle_id", vehicleId), "itens do plano");
   const scheduleId = new Map(schedules.map((s: { id: string; catalog_id: string }) => [s.catalog_id, s.id]));
 
+  const name = (await names(orgId)).get(vehicleId) ?? vehicleLabel(vehicle);
   for (const userId of userIds) {
     const p = prefsByUser.get(userId);
     const prefs: NotificationPrefs = p ? { daysBefore: p.days_before, kmBefore: p.km_before, overdueRepeatDays: p.overdue_repeat_days } : DEFAULT_PREFS;
@@ -65,7 +69,7 @@ async function processVehicle(admin: SupabaseClient, vehicleId: string, orgId: s
       const trigger = notificationTrigger(item.forecast, prefs);
       const sid = scheduleId.get(item.catalog.id);
       if (!trigger || !sid || !item.forecast.cycleKey) continue;
-      const msg = buildMaintenanceMessage({ serviceName: item.catalog.name, vehicleLabel: vehicleLabel(vehicle), forecast: item.forecast, trigger });
+      const msg = buildMaintenanceMessage({ serviceName: item.catalog.name, vehicleLabel: name, forecast: item.forecast, trigger });
       const key = dedupeKey(userId, sid, item.forecast.cycleKey, trigger.code);
       const link = `/app/veiculos/${vehicle.id}`;
       const { data: inserted, error } = await admin.from("notifications").insert({
@@ -101,6 +105,7 @@ export async function runDeadlinesJob(admin: SupabaseClient, today: string = tod
     .select("id, org_id, vehicle_id, title, due_on, vehicles(make_name, model_name, model_year, archived_at)", { count: "exact" })
     .is("completed_at", null).is("canceled_at", null).lte("due_on", horizon).order("due_on").order("id").range(from, to).returns<OpenDeadline[]>());
   const memberCache = new Map<string, string[]>();
+  const names = alertNames(admin);
   for (const d of open) {
     if (!d.vehicles || d.vehicles.archived_at) continue;
     summary.deadlines++;
@@ -114,7 +119,7 @@ export async function runDeadlinesJob(admin: SupabaseClient, today: string = tod
         userIds = members.map((m: { user_id: string }) => m.user_id);
         memberCache.set(d.org_id, userIds);
       }
-      const msg = deadlineMessage({ title: d.title, vehicleLabel: vehicleLabel(d.vehicles), dueOn: d.due_on, days });
+      const msg = deadlineMessage({ title: d.title, vehicleLabel: (await names(d.org_id)).get(d.vehicle_id) ?? vehicleLabel(d.vehicles), dueOn: d.due_on, days });
       const link = `/app/veiculos/${d.vehicle_id}?aba=prazos`;
       for (const userId of userIds) {
         // Antes de gravar o aviso: se a leitura falhar, a próxima execução ainda tenta de novo.
@@ -145,21 +150,23 @@ export async function deliver(
   msg: { title: string; body: string }, link: string, out: { emails: number; pushes: number; skipped: number; errors: string[] },
 ) {
   const record = async (channel: "email" | "push", status: string, error?: string, providerId?: string) => {
-    await admin.from("notification_deliveries").upsert({
+    const { error: saveError } = await admin.from("notification_deliveries").upsert({
       notification_id: notificationId, channel, status, attempts: 1, last_error: error ?? null,
-      provider_message_id: providerId ?? null, sent_at: status === "sent" ? new Date().toISOString() : null,
+      provider_message_id: providerId ?? null, sent_at: status === "sent" ? new Date().toISOString() : null, last_attempt_at: new Date().toISOString(),
     }, { onConflict: "notification_id,channel" });
+    if (saveError) out.errors.push(`${notificationId}: resultado do envio não foi gravado`);
   };
   if (p?.email ?? true) {
     const { data: u, error } = await admin.auth.admin.getUserById(userId);
     // O aviso já está no app: a falha do canal fica registrada e a tarefa diária termina com erro.
     if (error) {
-      await record("email", "failed", "Endereço não pôde ser lido");
+      // Sem provedor não houve tentativa: "failed" entraria na fila de reenvio.
+      await record("email", integrations.email ? "failed" : "skipped", "Endereço não pôde ser lido");
       out.errors.push(`${notificationId}: endereço de e-mail não pôde ser lido`);
     }
     const email = u?.user?.email;
     if (email) {
-      const r = await sendEmail(email, msg.title, msg.body, link);
+      const r = await sendEmail(email, msg.title, msg.body, link, undefined, `aviso-${notificationId}-1`);
       await record("email", r.status, r.error, r.providerId);
       if (r.status === "sent") out.emails++; else out.skipped++;
       if (r.status === "failed") out.errors.push(`${notificationId}: e-mail não enviado`);

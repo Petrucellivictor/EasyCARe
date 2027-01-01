@@ -8,6 +8,7 @@ import { PLATFORM_ROLE_LABEL } from "@/lib/labels";
 import { formatDate, formatDateTime, nowMs, plural } from "@/lib/format";
 import type { PlatformRole } from "@/lib/types";
 import { setPlatformRole, setUserAccess } from "../actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Usuários" };
 const PAGE = 50;
@@ -15,7 +16,7 @@ const ROLES = Object.keys(PLATFORM_ROLE_LABEL) as PlatformRole[];
 type Row = { id: string; full_name: string | null; email: string; platform_role: PlatformRole; created_at: string; last_sign_in_at: string | null; banned_until: string | null; deleted_at: string | null; is_demo: boolean; org_count: number; total: number };
 
 export default async function AdminUsers({ searchParams }: { searchParams: Promise<{ q?: string; papel?: string; p?: string }> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const ctx = await requireStaff(["admin", "support"]);
   const isSuper = ctx.profile?.platform_role === "super_admin";
   const role = ROLES.includes(sp.papel as PlatformRole) ? (sp.papel as PlatformRole) : null;

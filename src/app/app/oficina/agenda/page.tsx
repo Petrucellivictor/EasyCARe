@@ -18,6 +18,7 @@ import { ProposeTimeForm } from "@/components/workshop/ProposeTimeForm";
 import { workshopFileLinks } from "@/lib/workshop-files";
 import { hasOpeningHours, minutesLabel } from "@/lib/workshop-hours";
 import { respondAppointment } from "../actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Agenda da oficina" };
 
@@ -30,7 +31,7 @@ interface Appt {
 const PAGE = 100;
 
 export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ ver?: string; p?: string }> }) {
-  const { ver, p } = await searchParams;
+  const { ver, p } = single(await searchParams);
   const w = await requireWorkshop();
   const past = ver === "historico";
   const [found, { data: catalog }, { data: services }] = await Promise.all([

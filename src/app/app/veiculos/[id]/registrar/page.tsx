@@ -9,12 +9,13 @@ import { todayIso, vehicleLabel } from "@/lib/format";
 import type { CatalogItem } from "@/lib/types";
 import { recordMaintenance } from "../../actions";
 import { RecordForm } from "./RecordForm";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Registrar manutenção" };
 
 export default async function RegisterPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ item?: string }> }) {
   const { id } = await params;
-  const { item } = await searchParams;
+  const { item } = single(await searchParams);
   const ctx = await getContext();
   const v = await getVehicleOr404(ctx.supabase, id);
   const items = mustData(await ctx.supabase.from("maintenance_catalog").select("*").eq("is_active", true).order("sort_order"), "itens de manutenção");
