@@ -11,6 +11,7 @@ import { vehicleNames } from "@/lib/vehicle-name";
 import { VehicleName } from "@/components/vehicle/VehicleName";
 import { Select } from "@/components/ui/form";
 import { STATUS_STYLE } from "@/lib/labels";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Manutenções" };
 
@@ -25,7 +26,7 @@ const MAX_LINKS = 6;
 const VEHICLE_LINK = "inline-flex min-h-11 min-w-11 items-center justify-center px-1.5";
 
 export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ filtro?: string; veiculo?: string }> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const filter = FILTERS.find((f) => f.id === sp.filtro) ?? FILTERS[0];
   const ctx = await getContext();
   const vehicles = await listVehiclesWithStatus(ctx.supabase, ctx.org.id);

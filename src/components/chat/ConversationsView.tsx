@@ -7,6 +7,7 @@ import { chatHref, inboxWhen, messagePreview, type ChatSide, type InboxRow } fro
 import { loadInbox, loadMessages, loadSenderNames } from "@/lib/chat-server";
 import { APPOINTMENT_STATUS_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
 import { formatDateTime, formatPlate } from "@/lib/format";
+import { blockedVehicles, READ_ONLY_VEHICLE } from "@/lib/fleet/drivers";
 import { VehicleName } from "@/components/vehicle/VehicleName";
 import { vehicleName } from "@/lib/vehicle-name";
 import { ChatThread } from "./ChatThread";
@@ -28,6 +29,7 @@ export async function ConversationsView({ supabase, side, scope, userId, activeI
           : Promise.resolve(0),
       ])
     : [[], {}, 0];
+  const readOnly = active && side === "customer" && (await blockedVehicles(supabase, scope)).has(active.vehicle_id) ? READ_ONLY_VEHICLE : undefined;
   const other = (r: InboxRow) => (side === "workshop" ? r.customer_name : r.workshop_name);
   const total = rows.reduce((n, r) => n + r.unread, 0);
   const base = side === "workshop" ? "/app/oficina/conversas" : "/app/chat";
@@ -83,7 +85,7 @@ export async function ConversationsView({ supabase, side, scope, userId, activeI
                   : <Link href={side === "workshop" ? "/app/oficina/agenda" : "/app/agendamentos"} className={buttonClass("secondary", "shrink-0")}><CalendarClock className="size-4" aria-hidden /> <span className="max-sm:sr-only">Agendamento</span></Link>}
               </header>
               <ChatThread key={active.id} conversationId={active.id} side={side} userId={userId} otherLabel={other(active)} initial={messages} names={names}
-                closed={active.is_closed} quoteSoId={items > 0 ? active.service_order_id : null} className="flex-1" />
+                closed={active.is_closed} readOnly={readOnly} quoteSoId={items > 0 ? active.service_order_id : null} className="flex-1" />
             </section>
           ) : (
             <div className="hidden place-items-center bg-slate-50/60 p-8 text-center text-sm text-slate-500 lg:grid"><div><MessagesSquare className="mx-auto mb-3 size-8 text-slate-400" aria-hidden />Escolha uma conversa para abrir.</div></div>

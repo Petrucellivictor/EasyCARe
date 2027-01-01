@@ -233,7 +233,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
 
           <div>
             <h2 className="mt-5 mb-4 text-lg font-extrabold">{driver?.shared ? "Veículos da conta" : driver ? "Veículos com você" : "Seus veículos"}</h2>
-            <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{vehicles.map((v) => <VehicleCard key={v.id} v={v} canLog={canAddVehicle || (driver !== null && !driver.shared)} />)}</div>
+            <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{vehicles.map((v) => <VehicleCard key={v.id} v={v} canLog={canAddVehicle || driver !== null} />)}</div>
             {driver && driver.others > 0 && <LinkButton href="/app/garagem" variant="secondary" className="mt-5">Ver todos os veículos da conta</LinkButton>}
           </div>
         </div>

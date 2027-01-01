@@ -1,7 +1,7 @@
 import { ClipboardCheck, Gauge, IdCard, KeyRound } from "lucide-react";
 import type { getContext } from "@/lib/auth";
 import { listVehiclesWithStatus } from "@/lib/queries";
-import { currentDriverVehicleIds } from "@/lib/fleet/drivers";
+import { currentDriverVehicleIds, logsOnlyAssigned, type FleetSettings } from "@/lib/fleet/drivers";
 import { Card, EmptyState, LinkButton, Notice, PageHeader } from "@/components/ui/primitives";
 import { VehicleCard } from "@/components/vehicle/VehicleCard";
 import { LicenseBadge } from "./LicenseBadge";
@@ -16,7 +16,7 @@ export async function DriverView({ ctx }: { ctx: Awaited<ReturnType<typeof getCo
     ctx.supabase.from("org_fleet_settings").select("drivers_only_assigned").eq("org_id", ctx.org.id).maybeSingle(),
   ]);
   const mine = all.filter((v) => ids.has(v.id));
-  const restricted = (settings as { drivers_only_assigned: boolean } | null)?.drivers_only_assigned === true && ctx.plan?.features?.drivers === true;
+  const restricted = logsOnlyAssigned(settings as FleetSettings | null, ctx.plan);
   const cnh = license as { category: string; expires_on: string } | null;
   return (
     <>
@@ -28,7 +28,7 @@ export async function DriverView({ ctx }: { ctx: Awaited<ReturnType<typeof getCo
           <LicenseBadge expiresOn={cnh.expires_on} today={todayIso()} />
         </Card>
       )}
-      {restricted && <div className="mb-6"><Notice>Nesta conta, você registra km, serviços e checklists só nos veículos que estão com você.</Notice></div>}
+      {restricted && <div className="mb-6"><Notice>Nesta conta, você registra km, serviços e checklists e responde à oficina só nos veículos que estão com você. Os outros veículos da conta ficam só para consulta.</Notice></div>}
       {mine.length === 0 ? (
         <EmptyState icon={<KeyRound className="size-6" />} title="Nenhum veículo com você hoje" description="Quando o gestor colocar você como motorista, o veículo aparece aqui." action={<LinkButton href="/app/garagem" variant="secondary">Abrir a garagem</LinkButton>} />
       ) : (

@@ -4,11 +4,12 @@ import { safeNext } from "@/lib/redirects";
 import { ForgetDrafts } from "@/components/chat/ForgetDrafts";
 import { SignInForm } from "../AuthForms";
 import { Notice } from "@/components/ui/primitives";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Entrar" };
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; erro?: string }> }) {
-  const { next, erro } = await searchParams;
+  const { next, erro } = single(await searchParams);
   const back = next ? `?next=${encodeURIComponent(safeNext(next))}` : "";
   return (
     <>

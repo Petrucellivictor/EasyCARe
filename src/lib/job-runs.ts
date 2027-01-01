@@ -13,7 +13,7 @@ const MAX_AGE_HOURS = 26; // um dia e a folga do agendador
 
 export const TASK_LABEL: Record<string, string> = {
   maintenance: "avisos de manutenção", deadlines: "avisos de prazos", appointments: "lembretes de agendamento", warranties: "avisos de garantia",
-  licenses: "avisos de CNH", gateway_intents: "contratações sem resposta", gateway_cancellations: "cancelamentos no Asaas", canceled_plans: "planos cancelados",
+  licenses: "avisos de CNH", email_retries: "novo envio de e-mails que falharam", gateway_intents: "contratações sem resposta", gateway_cancellations: "cancelamentos no Asaas", canceled_plans: "planos cancelados",
   refund_checks: "conferência de devoluções", verification_purge: "limpeza de documentos de anúncios", storage_cleanup: "limpeza de arquivos", upload_inbox: "limpeza de envios",
 };
 

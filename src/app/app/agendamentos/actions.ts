@@ -110,7 +110,7 @@ export async function updateMyAppointment(form: FormData) {
     change = change.eq("confirmed_start", seen.data);
   }
   const { data, error } = await change.select("workshop_id, contact_name, confirmed_start").maybeSingle();
-  if (error) redirect("/app/agendamentos?erro=1");
+  if (error) redirect(`/app/agendamentos?erro=${error.message.includes("VEHICLE_NOT_ASSIGNED") ? "veiculo" : "1"}`);
   if (!data && action === "accept") redirect("/app/agendamentos?erro=horario");
   if (data) {
     await notifyUsers(await workshopStaff(data.workshop_id), {

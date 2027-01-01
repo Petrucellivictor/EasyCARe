@@ -80,6 +80,7 @@ describe("suspender oficina", () => {
   it("com motivo, volta à lista dizendo quantos foram avisados; repetido não diz que suspendeu", async () => {
     await expect(set({ reason: "CNPJ inválido", confirm: "on" })).rejects.toThrow("REDIRECT /admin/oficinas?status=approved&feito=suspended&avisados=2");
     expect(m.rpcs[0].args).toEqual({ p_ws: ID, p_status: "suspended", p_reason: "CNPJ inválido" });
+    await expect(set({ reason: "CNPJ inválido", confirm: "on", q: "Mecânica", p: "2" })).rejects.toThrow("status=approved&q=Mec%C3%A2nica&p=2&feito=suspended");
     m.rpc = { data: null, error: null };
     await expect(set({ reason: "CNPJ inválido", confirm: "on" })).rejects.toThrow("feito=igual");
   });

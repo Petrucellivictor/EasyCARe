@@ -6,6 +6,21 @@ import { todayIso } from "@/lib/format";
 /** Período vigente hoje: ends_on é o dia em que a pessoa deixou o veículo. */
 export const isCurrentPeriod = (p: { starts_on: string; ends_on: string | null }, today: string) => p.starts_on <= today && (p.ends_on === null || p.ends_on > today);
 
+export interface FleetSettings { drivers_only_assigned: boolean }
+
+/**
+ * A regra "Registrar só nos próprios veículos" limita o registro, nunca a consulta (DT-032). Espelha
+ * `can_log_vehicle`, que decide no banco: sem o recurso de motoristas no plano, ela não tem efeito.
+ */
+export const logsOnlyAssigned = (settings: FleetSettings | null, plan: { features?: Record<string, unknown> } | null | undefined) =>
+  settings?.drivers_only_assigned === true && plan?.features?.drivers === true;
+
+/** Veículos da conta em que a pessoa só consulta, segundo o banco. Vazio para quem não é motorista. */
+export async function blockedVehicles(supabase: SupabaseClient, orgId: string): Promise<Set<string>> {
+  return new Set(mustData(await supabase.rpc("my_blocked_vehicles", { p_org: orgId }), "veículos só de consulta") as string[]);
+}
+export const READ_ONLY_VEHICLE = "Este veículo não está com você, então aqui você só consulta. Quem responde à oficina é o gestor da conta ou quem está com o veículo.";
+
 export async function currentDriverVehicleIds(supabase: SupabaseClient, orgId: string, userId: string): Promise<Set<string>> {
   const today = todayIso();
   // Falha na consulta não pode virar "nenhum veículo com você".

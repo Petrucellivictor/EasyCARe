@@ -7,6 +7,7 @@ As cinco etapas do roadmap estão implementadas. No ar em modo de teste, sem cli
 
 - **Banco:** projeto BD-EasyCARe no Supabase (`us-east-2`), ligado a este repositório. Cada push na `main` aplica sozinho as migrations novas. Ele não aplica `[auth]` nem o `seed.sql`.
 - **Site:** Vercel, funções em `cle1`, publica a `main` sozinho.
+- **Rodadas de melhoria:** seis concluídas em 31/12/2026, uma emendada na outra, sem horário fixo (atas em `nucleo/reunioes/`; decisões DT-027 a DT-032).
 - **Conferido no ar:** cadastro, e-mail de confirmação, login, duas etapas, primeiro veículo com foto e busca pública de anúncios.
 
 ## O que existe

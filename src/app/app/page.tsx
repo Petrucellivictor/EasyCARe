@@ -8,11 +8,12 @@ import { todayIso } from "@/lib/format";
 import { vehicleNames } from "@/lib/vehicle-name";
 import { Dashboard } from "@/components/dashboard/Dashboard";
 import { firstSteps, hasForecast, type PlanRow } from "@/components/dashboard/first-steps";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Início" };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ senha?: string }> }) {
-  const { senha } = await searchParams;
+  const { senha } = single(await searchParams);
   const ctx = await getContext();
   const isDriver = ctx.role === "driver";
   const [all, assigned] = await Promise.all([

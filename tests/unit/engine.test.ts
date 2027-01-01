@@ -35,6 +35,13 @@ describe("motor de manutenção — exemplo da especificação (10.000 km ou 12 
   it("estima a chegada aos 10.000 km em 175 dias (25 semanas)", () => {
     expect(f.estimatedDateByKm).toBe("2026-06-25");
   });
+  it("leitura feita às 21h30 conta no dia de Brasília, não no seguinte", () => {
+    const at = (currentKmUpdatedAt: string) => computeForecast({
+      today: "2026-01-01", interval: oil, baseline: { date: "2026-01-01", km: 50_000 }, usage: usage({ currentKmUpdatedAt }),
+    }).estimatedDueDate;
+    expect(at("2026-01-02T00:30:00+00:00")).toBe(at("2026-01-01"));
+    expect(at("2026-01-01T12:00:00.123+00:00")).toBe(at("2026-01-01"));
+  });
   it("vence por quilometragem, pois ocorre antes dos 12 meses", () => {
     expect(f.dueBy).toBe("km");
     expect(f.estimatedDueDate).toBe("2026-06-25");

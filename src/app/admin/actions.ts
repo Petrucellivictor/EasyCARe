@@ -57,7 +57,9 @@ export async function setWorkshopStatus(_: State, form: FormData): Promise<State
   if (error) return { error: dbErrorMessage(error.message) };
   revalidatePath("/admin/oficinas");
   // A oficina sai da lista aberta: a mensagem vai na página, não no formulário que some.
-  redirect(`/admin/oficinas?${new URLSearchParams({ status: from, feito: typeof data === "number" ? status : "igual", ...(typeof data === "number" && status === "suspended" ? { avisados: String(data) } : {}) })}`);
+  const back = z.object({ q: z.string().trim().min(1).max(100).optional().catch(undefined), p: z.string().regex(/^\d{1,6}$/).optional().catch(undefined) })
+    .parse({ q: form.get("q") ?? undefined, p: form.get("p") ?? undefined });
+  redirect(`/admin/oficinas?${new URLSearchParams({ status: from, ...(back.q ? { q: back.q } : {}), ...(back.p ? { p: back.p } : {}), feito: typeof data === "number" ? status : "igual", ...(typeof data === "number" && status === "suspended" ? { avisados: String(data) } : {}) })}`);
 }
 
 // ---------- Catálogo de manutenção --------------------------------------------

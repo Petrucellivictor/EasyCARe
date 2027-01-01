@@ -13,6 +13,7 @@ import { fetchAll } from "@/lib/paginate";
 import { Pager, pageHref } from "@/components/ui/Pager";
 import { diffDays } from "@/lib/maintenance/dates";
 import type { WarrantyState } from "@/lib/workshop-warranty";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Garantias da oficina" };
 
@@ -25,7 +26,7 @@ interface Row {
 }
 
 export default async function WorkshopWarrantiesPage({ searchParams }: { searchParams: Promise<{ aba?: string; q?: string; p?: string }> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const q = (sp.q ?? "").trim().slice(0, 80);
   const w = await requireWorkshop();
   // Lê todas: os números das abas são contados aqui.

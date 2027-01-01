@@ -7,13 +7,14 @@ import { formatPlate, vehicleLabel } from "@/lib/format";
 import { mustData } from "@/lib/db-result";
 import { loadRequested } from "@/lib/workshop-requested-server";
 import { openServiceOrder } from "../../actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Nova ordem de serviço" };
 
 interface GrantRow { vehicle_id: string; expires_at: string | null; vehicles: { id: string; make_name: string; model_name: string; model_year: number | null; plate: string | null; current_km: number } | null }
 
 export default async function NewOrderPage({ searchParams }: { searchParams: Promise<{ agendamento?: string }> }) {
-  const { agendamento } = await searchParams;
+  const { agendamento } = single(await searchParams);
   const w = await requireWorkshop();
   const now = new Date().toISOString();
   const [grantRes, apptRes] = await Promise.all([

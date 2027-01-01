@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   clean: async () => ({ removed: 0 }),
-  maintenance: vi.fn(), after: vi.fn(), saved: [] as { op: string; row: unknown }[], logFails: false,
+  maintenance: vi.fn(), retry: vi.fn(async () => ({ emails: 0 })), after: vi.fn(), saved: [] as { op: string; row: unknown }[], logFails: false,
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({ integrations: { payments: false }, serverEnv: { cronSecret: "segredo" } }));
 vi.mock("@/lib/notifications/dispatch", () => ({ runMaintenanceJob: m.maintenance, runDeadlinesJob: m.clean }));
 vi.mock("@/lib/notifications/fleet-jobs", () => ({ runDriverLicensesJob: m.clean }));
 vi.mock("@/lib/notifications/workshop-jobs", () => ({ runAppointmentRemindersJob: m.clean, runWarrantiesJob: m.clean }));
+vi.mock("@/lib/notifications/email-retry", () => ({ runEmailRetriesJob: m.retry }));
 vi.mock("@/lib/payments/billing", () => ({ cancelSuperseded: async () => ({ canceled: 0, pending: 0 }), reconcileIntents: m.clean }));
 vi.mock("@/lib/payments/refunds", () => ({ checkOpenRefunds: m.clean }));
 vi.mock("@/lib/listings-server", () => ({ purgeClosedVerifications: m.clean }));
@@ -66,6 +67,15 @@ describe("tarefa diária", () => {
     m.maintenance.mockRejectedValue(new Error("caiu"));
     expect((await call()).status).toBe(500);
     expect(m.after).toHaveBeenCalledOnce();
+  });
+  it("novo envio de e-mails é a última tarefa e tem hora para parar", async () => {
+    m.retry.mockClear();
+    const before = Date.now();
+    await call();
+    expect(m.retry.mock.invocationCallOrder[0]).toBeGreaterThan(m.after.mock.invocationCallOrder[0]);
+    const [, , until] = m.retry.mock.calls[0] as unknown as [unknown, string, number];
+    expect(until - before).toBeGreaterThan(0);
+    expect(until - before).toBeLessThan(270_000);
   });
   it("falha ao registrar não interrompe nada", async () => {
     m.logFails = true;

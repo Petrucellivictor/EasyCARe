@@ -11,13 +11,14 @@ import { mustData } from "@/lib/db-result";
 import { ClearDrafts } from "@/components/chat/ClearDrafts";
 import { requestDataSubject, saveNotificationPrefs, saveProfile, signOutEverywhere, signOutOthers } from "./actions";
 import { MfaSection, PushSection } from "./Security";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Configurações" };
 
 const isKey = <T extends object>(map: T, k: PropertyKey): k is keyof T => Object.hasOwn(map, k);
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ mfa?: string; erro?: string }> }) {
-  const { mfa, erro } = await searchParams;
+  const { mfa, erro } = single(await searchParams);
   const ctx = await getContext();
   const [prefsResult, consentsResult, requestsResult] = await Promise.all([
     ctx.supabase.from("notification_preferences").select("*").eq("user_id", ctx.user.id).maybeSingle(),

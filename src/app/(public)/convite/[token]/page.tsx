@@ -10,13 +10,14 @@ import { ROLE_LABEL } from "@/lib/labels";
 import { formatDate } from "@/lib/format";
 import type { OrgRole } from "@/lib/types";
 import { acceptInvite } from "@/app/app/conta/actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Convite", robots: { index: false } };
 
 interface Preview { org_name: string; role: OrgRole; email: string; expires_at: string; accepted: boolean; inviter_name: string | null }
 
 export default async function InvitePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ erro?: string }> }) {
-  const [{ token }, { erro }] = await Promise.all([params, searchParams]);
+  const [{ token }, { erro }] = await Promise.all([params, searchParams.then(single)]);
   const supabase = await createClient();
   const [{ data }, auth] = await Promise.all([
     supabase.rpc("invitation_preview", { p_token_hash: hashToken(token) }).maybeSingle(),

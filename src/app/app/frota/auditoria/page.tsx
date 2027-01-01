@@ -9,6 +9,7 @@ import { UpgradePanel } from "@/components/fleet/Upgrade";
 import { AUDIT_ENTITIES, auditChanges, describeAudit, isAuditEntity, type AuditRow } from "@/lib/fleet/audit";
 import { hasFeature } from "@/lib/fleet/features";
 import type { OrgRole } from "@/lib/types";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Auditoria da conta" };
 const PAGE = 50;
@@ -19,7 +20,7 @@ const timeFmt = new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, hour: "2-digit"
 type Params = { assunto?: string; pessoa?: string; de?: string; ate?: string; antes?: string };
 
 export default async function OrgAuditPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const ctx = await getContext();
   if (ctx.role !== "owner" && ctx.role !== "admin") redirect("/app/frota");
   const header = <PageHeader eyebrow={ctx.org.name} title="Auditoria" description="Quem fez o quê nesta conta, e quando. O registro é automático e não pode ser editado nem apagado." />;

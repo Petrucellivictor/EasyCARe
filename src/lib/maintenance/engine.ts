@@ -8,7 +8,7 @@
  * Funções puras (sem I/O) para serem testáveis e reutilizáveis no backend
  * (server actions, jobs agendados) e, futuramente, em apps móveis.
  */
-import { addDays, addMonths, diffDays, minDate, parseIsoDate, toIsoDate, type IsoDate } from "./dates";
+import { brasiliaDay, addDays, addMonths, diffDays, minDate, parseIsoDate, toIsoDate, type IsoDate } from "./dates";
 
 export type MaintenanceStatus =
   | "ok" // verde: em dia
@@ -50,8 +50,8 @@ export interface Baseline {
 export interface UsageProfile {
   /** Última quilometragem registrada (odômetro). */
   currentKm: number;
-  /** Data da última leitura de quilometragem. */
-  currentKmUpdatedAt: IsoDate | Date;
+  /** Dia (YYYY-MM-DD) ou instante da última leitura de quilometragem; o instante vale pelo dia em Brasília. */
+  currentKmUpdatedAt: string;
   /** Média de km por semana informada pelo proprietário. */
   weeklyKmAvg: number | null;
   /** Uso severo: aplica intervalos severos quando o fabricante os define. */
@@ -126,7 +126,7 @@ export function effectiveInterval(rule: IntervalRule, severe: boolean) {
 export function computeForecast(input: ForecastInput): Forecast {
   const t = input.thresholds ?? DEFAULT_THRESHOLDS;
   const today = toIsoDate(parseIsoDate(input.today));
-  const readingDate = toIsoDate(parseIsoDate(input.usage.currentKmUpdatedAt));
+  const readingDate = brasiliaDay(input.usage.currentKmUpdatedAt);
   const avgDailyKm =
     input.usage.weeklyKmAvg && input.usage.weeklyKmAvg > 0 ? input.usage.weeklyKmAvg / 7 : null;
 

@@ -17,6 +17,12 @@ export function parseIsoDate(s: IsoDate | Date): Date {
   return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
 }
 
+const BRASILIA = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" });
+/** Dia em Brasília de um instante. Uma data sem hora volta igual: às 21h o dia em UTC já é o seguinte. */
+export function brasiliaDay(s: string): IsoDate {
+  return s.length > 10 ? BRASILIA.format(new Date(s)) : toIsoDate(parseIsoDate(s));
+}
+
 export function addDays(d: IsoDate, days: number): IsoDate {
   return toIsoDate(new Date(parseIsoDate(d).getTime() + days * DAY_MS));
 }

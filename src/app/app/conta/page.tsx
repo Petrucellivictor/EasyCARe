@@ -9,6 +9,7 @@ import { ROLE_LABEL } from "@/lib/labels";
 import { formatDate, plural } from "@/lib/format";
 import type { OrgRole } from "@/lib/types";
 import { changeMemberRole, createOrg, inviteMember, leaveOrg, removeMember, renameOrg, revokeInvite, switchOrg } from "./actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Conta e membros" };
 
@@ -24,7 +25,7 @@ interface Member { user_id: string; full_name: string | null; email: string | nu
 interface Invite { id: string; email: string; role: OrgRole; expires_at: string; created_at: string }
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ nova?: string }> }) {
-  const { nova } = await searchParams;
+  const { nova } = single(await searchParams);
   const ctx = await getContext();
   const isAdmin = ctx.role === "owner" || ctx.role === "admin";
   const [{ data: members, error: membersError }, { data: invites }] = await Promise.all([

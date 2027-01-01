@@ -11,6 +11,7 @@ import { topGroups } from "@/lib/top-groups";
 import { vehicleName, vehicleNames, type NamedVehicle } from "@/lib/vehicle-name";
 import { SYSTEM_LABEL } from "@/lib/labels";
 import type { VehicleSystem } from "@/lib/types";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Relatórios" };
 
@@ -22,7 +23,7 @@ type Row = {
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ ano?: string }> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const ctx = await getContext();
   const year = /^(19|20)\d{2}$/.test(sp.ano ?? "") ? Number(sp.ano) : Number(todayIso().slice(0, 4));
   const [rows, vehicles] = await Promise.all([fetchAll<Row>((from, to) => ctx.supabase.from("maintenance_records")

@@ -27,9 +27,9 @@ const CONNECTION: Record<Connection, { label: string; dot: string }> = {
  * pelo RLS; se o canal cair, a tela passa a consultar em intervalos e avisa.
  * O canal pode levar segundos para notar a queda, então "Ao vivo" também depende da última consulta ter chegado.
  */
-export function ChatThread({ conversationId, side, userId, otherLabel, initial, names, closed, quoteSoId, className = "" }: {
+export function ChatThread({ conversationId, side, userId, otherLabel, initial, names, closed, readOnly, quoteSoId, className = "" }: {
   conversationId: string; side: ChatSide; userId: string; otherLabel: string; initial: ChatMessage[]; names: Record<string, string>;
-  closed?: boolean; quoteSoId?: string | null; className?: string;
+  closed?: boolean; /** Motivo de a pessoa só ler esta conversa. */ readOnly?: string; quoteSoId?: string | null; className?: string;
 }) {
   const [messages, setMessages] = useState(initial);
   const [channelState, setConn] = useState<Exclude<Connection, "offline">>("connecting");
@@ -286,7 +286,9 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
         )}
       </div>
 
-      {closed ? (
+      {readOnly && !closed ? (
+        <p className="border-t border-slate-200 px-4 py-4 text-center text-sm text-slate-600">{readOnly}</p>
+      ) : closed ? (
         <p className="border-t border-slate-200 px-4 py-4 text-center text-sm text-slate-500">Atendimento cancelado. As mensagens ficam guardadas, mas não é possível responder.</p>
       ) : (
         <form onSubmit={(e) => void submit(e)} className="border-t border-slate-200 bg-panel p-3">

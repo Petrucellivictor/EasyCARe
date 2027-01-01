@@ -6,6 +6,7 @@ import { errorText } from "@/lib/job-runs";
 import type { WorkshopStatus } from "@/lib/types";
 import { isSuspended } from "@/lib/workshop-status";
 import { alreadySent } from "./dedupe";
+import { alertNames } from "./alert-names";
 import { deliver } from "./dispatch";
 import { addDays, diffDays } from "@/lib/maintenance/dates";
 import { todayIso, vehicleLabel } from "@/lib/format";
@@ -41,13 +42,14 @@ export async function runAppointmentRemindersJob(admin: SupabaseClient, today: s
     .select("id, org_id, vehicle_id, workshop_id, requested_by, confirmed_start, workshops(name, status), vehicles(make_name, model_name, model_year)", { count: "exact" })
     .eq("status", "confirmed").gte("confirmed_start", `${day}T00:00:00-03:00`).lt("confirmed_start", `${addDays(day, 1)}T00:00:00-03:00`).order("confirmed_start").order("id").range(from, to).returns<Reminder[]>());
   const byShop = new Map<string, typeof rows>();
+  const names = alertNames(admin);
   for (const a of rows) {
     out.checked++;
     byShop.set(a.workshop_id, [...(byShop.get(a.workshop_id) ?? []), a]);
     try {
       await send(admin, out, a.requested_by, {
         kind: "appointment", title: `Amanhã às ${chatTime(a.confirmed_start)}: ${a.workshops?.name ?? "oficina"}`,
-        body: isSuspended(a.workshops) ? "Esta oficina está suspensa no EasyCARe. O horário não foi cancelado: fale com ela antes de levar o veículo." : `Leve ${a.vehicles ? `o ${vehicleLabel(a.vehicles)}` : "o veículo"} amanhã às ${chatTime(a.confirmed_start)}. Se não puder ir, cancele no app para liberar o horário.`,
+        body: isSuspended(a.workshops) ? "Esta oficina está suspensa no EasyCARe. O horário não foi cancelado: fale com ela antes de levar o veículo." : `Leve ${a.vehicles ? `o ${(await names(a.org_id)).get(a.vehicle_id) ?? vehicleLabel(a.vehicles)}` : "o veículo"} amanhã às ${chatTime(a.confirmed_start)}. Se não puder ir, cancele no app para liberar o horário.`,
         // O horário entra na chave: remarcar gera um lembrete novo.
         link: "/app/agendamentos", dedupe: `appt-reminder:${a.requested_by}:${a.id}:${a.confirmed_start}`, orgId: a.org_id, vehicleId: a.vehicle_id,
       });
@@ -69,6 +71,7 @@ export async function runAppointmentRemindersJob(admin: SupabaseClient, today: s
 export async function runWarrantiesJob(admin: SupabaseClient, today: string = todayIso()): Promise<Summary> {
   const out = empty();
   const members = new Map<string, string[]>();
+  const names = alertNames(admin);
   for (let from = 0; ; from += 500) {
     const { data, error } = await admin.from("warranties")
       .select("id, part_name, warranty_until, service_order_id, vehicle_id, workshops(name), vehicles(org_id, make_name, model_name, model_year, archived_at)")
@@ -87,7 +90,7 @@ export async function runWarrantiesJob(admin: SupabaseClient, today: string = to
           const m = mustData(await admin.from("organization_members").select("user_id").eq("org_id", org).in("role", ["owner", "admin", "manager"]), "gestores da conta");
           members.set(org, (m as { user_id: string }[]).map((x) => x.user_id));
         }
-        const msg = warrantyMessage({ part: w.part_name, vehicle: vehicleLabel(w.vehicles), until: w.warranty_until, days, workshop: w.workshops?.name ?? null });
+        const msg = warrantyMessage({ part: w.part_name, vehicle: (await names(org)).get(w.vehicle_id) ?? vehicleLabel(w.vehicles), until: w.warranty_until, days, workshop: w.workshops?.name ?? null });
         for (const userId of members.get(org) ?? []) {
           await send(admin, out, userId, {
             kind: "warranty_expiring", ...msg, link: w.service_order_id ? `/app/agendamentos/os/${w.service_order_id}` : "/app/agendamentos#garantias",

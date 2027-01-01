@@ -15,6 +15,7 @@ import { LISTING_STATUS_LABEL, LISTING_STATUSES, type ListingStatus } from "@/li
 import { verificationAvailable } from "@/lib/listings-server";
 import type { VehicleType } from "@/lib/types";
 import { decideVerification } from "./actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Classificados" };
 const PAGE = 30;
@@ -26,7 +27,7 @@ interface Row {
 }
 
 export default async function AdminListingsPage({ searchParams }: { searchParams: Promise<{ aba?: string; q?: string; status?: string; pagina?: string }> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const ctx = await requireStaff(["moderator", "admin"]);
   const list = sp.aba === "anuncios";
   const status = LISTING_STATUSES.find((s) => s === sp.status) ?? null;

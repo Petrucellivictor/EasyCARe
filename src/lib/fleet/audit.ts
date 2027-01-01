@@ -81,7 +81,7 @@ export function describeAudit(r: AuditRow): string {
       return ins ? `Cadastrou o aparelho ${name}${on}` : r.action === "disable" ? `Desligou ${name}${on}` : `Ligou ${name}${on}`;
     }
     case "org_api_keys": return r.action === "revoke" ? `Revogou a chave da API ${subject}` : `Criou a chave da API ${subject}`;
-    case "org_fleet_settings": return r.metadata.drivers_only_assigned === true ? "Limitou os motoristas aos veículos atribuídos" : "Liberou os motoristas para todos os veículos";
+    case "org_fleet_settings": return r.metadata.drivers_only_assigned === true ? "Limitou os registros dos motoristas aos veículos que estão com eles" : "Liberou os motoristas para registrar em todos os veículos";
     case "subscriptions": return ins ? "Iniciou a assinatura" : "plan_id" in c ? "Mudou o plano da conta" : "Atualizou a assinatura";
     case "service_orders": return `A oficina entregou a OS ${typeof r.metadata.number === "number" ? `#${r.metadata.number} ` : ""}e confirmou que parte do pedido não atualiza o plano`;
     case "payments": return ins ? "Gerou uma cobrança" : "Atualizou uma cobrança";

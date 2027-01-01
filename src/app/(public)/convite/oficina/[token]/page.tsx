@@ -10,6 +10,7 @@ import { WORKSHOP_ROLE_LABEL } from "@/lib/labels";
 import { formatDate, nowMs } from "@/lib/format";
 import type { WorkshopRole } from "@/lib/types";
 import { acceptWorkshopInvite } from "@/app/app/oficina/actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Convite da oficina", robots: { index: false }, referrer: "no-referrer" };
 
@@ -17,7 +18,7 @@ interface Preview { workshop_name: string; role: WorkshopRole; email: string; ex
 const ERRORS = new Set(["not_found", "used", "expired", "email_mismatch"]);
 
 export default async function WorkshopInvitePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ erro?: string }> }) {
-  const [{ token }, { erro }] = await Promise.all([params, searchParams]);
+  const [{ token }, { erro }] = await Promise.all([params, searchParams.then(single)]);
   const supabase = await createClient();
   const [{ data, error }, user] = await Promise.all([
     supabase.rpc("workshop_invitation_preview", { p_token_hash: hashToken(token) }).maybeSingle<Preview>(),

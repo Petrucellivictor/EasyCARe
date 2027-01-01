@@ -15,13 +15,14 @@ import { ListingStatusChip } from "@/components/listing/ListingStatusChip";
 import { RemoveListingForm } from "@/components/listing/RemoveListingForm";
 import { formatDateTime, nowMs, plural } from "@/lib/format";
 import { answerDataRequest, handleListingReport, markRequesterContacted, setReviewHidden } from "../actions";
+import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Moderação" };
 type Tab = "avaliacoes" | "denuncias" | "lgpd";
 const PAGE = 25;
 
 export default async function AdminModeration({ searchParams }: { searchParams: Promise<{ aba?: string; todas?: string; pagina?: string }> }) {
-  const sp = await searchParams;
+  const sp = single(await searchParams);
   const ctx = await requireStaff(["moderator", "support", "admin"]);
   const role = ctx.profile?.platform_role;
   const canModerate = role === "moderator" || role === "admin" || role === "super_admin";

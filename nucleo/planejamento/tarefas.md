@@ -2,6 +2,9 @@
 
 Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 
+## Rodada 6 (31/12/2026)
+✅ 4 acordos prontos: [abertura](../reunioes/2026-12-31-rodada-6-abertura.md) e [encerramento](../reunioes/2026-12-31-rodada-6-encerramento.md).
+
 ## Rodada 5 (31/12/2026)
 ✅ 4 acordos prontos: [abertura](../reunioes/2026-12-31-rodada-5-abertura.md) e [encerramento](../reunioes/2026-12-31-rodada-5-encerramento.md).
 
@@ -18,14 +21,11 @@ Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 ✅ 8 acordos prontos: [abertura](../reunioes/2026-12-31-abertura.md) e [encerramento](../reunioes/2026-12-31-encerramento.md).
 
 Para a próxima abertura:
-- ⬜ Motorista limitado aos próprios veículos ainda lê o histórico de todos pela API
-- ⬜ Placa no e-mail e no push de alerta
+- ⬜ Papel Leitura conversa com a oficina e avalia: limitar à consulta
 - ⬜ Formulários fora do `useKeepAction` perdem o texto quando a sessão termina
-- ⬜ Busca na lista de oficinas do administrador
 - ⬜ Reenvio do e-mail de confirmação (depende do e-mail próprio)
 - ⬜ Medir a página do veículo com uso real antes de dividir as consultas
 - ⬜ Preços na página inicial (quando for possível contratar)
-- ⬜ Aviso cujo e-mail falhou não é reenviado no dia seguinte (fica só no app)
 
 ## A. Classificados
 - ✅ Criar anúncio a partir de um veículo da garagem, com fotos e rascunho
