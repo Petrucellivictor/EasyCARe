@@ -21,7 +21,7 @@ const RULES: [RegExp, string][] = [
   [/(?<![\d.,])\d{3}[.\s]?\d{3}[.\s]?\d{3}[\s.-]{0,3}\d{2}(?![\d])/g, "[documento]"],                     // CPF, CNH, RENAVAM (11 dígitos)
   [/\b\d{2}\.\d{3}\.\d{3}-[\dxX]\b/g, "[documento]"],                       // RG
   // Inscrição de embarcação na Marinha, depois do nome do documento (o formato muda por Capitania).
-  [/(?<![\p{L}\d])(inscri[çc][ãa]o|tiem?)(?![\p{L}\d])([^\p{L}\d]|\b(é|e|da|do|n|no|num|número|numero|nº|n°)\b){0,8}(?=[A-Z\d./-]*\d)[A-Z\d][A-Z\d./-]{2,19}/giu, "[inscrição]"],
+  [/(?<![\p{L}\d[])(inscri[çc][ãa]o|tiem?)(?![\p{L}\d])([^\p{L}\d]|\b(é|e|da|do|n|no|num|número|numero|nº|n°)\b){0,8}(?=[A-Z\d./-]*\d)[A-Z\d][A-Z\d./-]{2,19}/giu, "[inscrição]"],
   [/(?<![\p{L}\d])[A-Z]{3}[\s-]?\d[A-Z0-9]\d{2}(?![\p{L}\d])/giu, "[placa]"],
   // Endereço com nome próprio (Rua das Flores), com número depois da vírgula, ou apartamento.
   [new RegExp(`(?<![\\p{L}\\d])(?:[Rr]ua|RUA|[Aa]venida|AVENIDA|[Aa]v\\.|[Aa]lameda|[Tt]ravessa|[Rr]odovia|[Ee]strada|[Pp]raça|[Ll]argo|[Vv]iela)\\s+(?:d[aeo]s?\\s+)?(?:\\p{Lu}${WORD}*|\\d{1,2}(?=\\s+de\\s))(?:\\s+(?:(?:d[aeo]s?|e)\\s+)?(?:\\p{Lu}${WORD}*|\\d{1,2}\\b(?!${TECH})))*(?:\\s*,?\\s*(?:n[º°.]?|número|numero)?\\s*\\d{1,5}\\b(?!${TECH}|[-.,]\\d))?`, "gu"), "[endereço]"],

@@ -79,7 +79,7 @@ describe("cadastro mais rápido", () => {
     expect(maskCnpj("12abc34501de35")).toBe("12.ABC.345/01DE-35");
     expect(maskCnpj("123")).toBe("12.3");
     expect([maskCep("01310100"), maskCep("013")]).toEqual(["01310-100", "013"]);
-    expect(["11912345678", "1133334444", "+55 11 91234-5678", "5511912345678", "11", "08001234567"].map(maskPhone)).toEqual(["(11) 91234-5678", "(11) 3333-4444", "+55 11 91234-5678", "(11) 91234-5678", "11", "08001234567"]);
+    expect(["11912345678", "1133334444", "+55 11 91234-5678", "5511912345678", "11", "08001234567", "40041234"].map(maskPhone)).toEqual(["(11) 91234-5678", "(11) 3333-4444", "+55 11 91234-5678", "(11) 91234-5678", "11", "08001234567", "40041234"]);
   });
   it("nome da Receita sem caixa alta", () => expect(titleCase("RUA DAS FLORES E SILVA")).toBe("Rua das Flores e Silva"));
 });
@@ -87,6 +87,7 @@ describe("cadastro mais rápido", () => {
 it("inscrição da embarcação sai do texto enviado à IA", () => {
   expect(redactPersonal("TIE 401-123456-7 e o motor falha em 4000 rpm")).toBe("[inscrição] e o motor falha em 4000 rpm");
   expect(redactPersonal("a 401M2024123456 falha", { ids: ["401M2024123456"] })).toBe("a [inscrição] falha");
+  expect(redactPersonal("jet 401M2024 4000 rpm falha", { ids: ["401M2024"] })).toBe("jet [inscrição] 4000 rpm falha");
   expect(redactPersonal("tie o cabo solto")).toBe("tie o cabo solto");
 });
 

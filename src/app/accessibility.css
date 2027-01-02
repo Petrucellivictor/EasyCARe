@@ -18,7 +18,7 @@
 }
 /* slate-200 e 300 também são fundo: só as bordas mudam, na mesma camada dos utilitários para os estados (marcado, foco) vencerem. */
 @layer utilities {
-  :where(:root[data-contrast="more"]) :is(.border-slate-200, .border-slate-300, .card) { border-color: light-dark(#6b7582, #8ea0bb); }
+  :where(:root[data-contrast="more"]) :is(.border-slate-200, .border-slate-300, .card:where(:not([class*="border-l-"]))) { border-color: light-dark(#6b7582, #8ea0bb); }
   :where(:root[data-contrast="more"]) :is(.divide-slate-200, .divide-slate-300) > :not(:last-child) { border-color: light-dark(#6b7582, #8ea0bb); }
   :where(:root[data-contrast="more"]) :is(.ring-slate-200, .ring-slate-300) { --tw-ring-color: light-dark(#6b7582, #8ea0bb); }
 }
