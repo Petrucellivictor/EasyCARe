@@ -16,7 +16,7 @@ export function toTwin(v: { id: string; vehicle_type: VehicleType; fuel: FuelTyp
     id: v.id, type: v.vehicle_type, electric: v.fuel === "electric", km: v.current_km, today: v.current_km == null ? null : today, weekly: v.weekly_km_avg,
     items: schedules.filter((s) => s.is_enabled).map((s) => ({
       id: s.catalog_id, system: s.maintenance_catalog.system, name: s.maintenance_catalog.name, status: s.status,
-      due: s.status === "needs_baseline" ? "falta a última vez" : s.status === "not_configured" ? "sem plano" : dueBy(s),
+      due: s.status === "needs_baseline" ? "falta a última vez" : s.status === "not_configured" ? "sem plano" : dueBy(s, v.vehicle_type),
       remaining_km: s.remaining_km, remaining_days: s.remaining_days, due_by: s.due_by, at: s.due_km, interval: s.due_km != null && s.baseline_km != null ? s.due_km - s.baseline_km : null,
       href: `/app/veiculos/${v.id}?aba=manutencoes&item=${s.catalog_id}#item-${s.catalog_id}`, logHref: canLog ? `/app/veiculos/${v.id}/registrar?item=${s.catalog_id}` : null,
     })),

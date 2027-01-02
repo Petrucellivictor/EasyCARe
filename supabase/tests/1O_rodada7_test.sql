@@ -119,12 +119,12 @@ reset role;
 -- ===== 2. Catálogo por tipo =====
 select pg_temp.login('');
 create or replace function pg_temp.fora(p_type public.vehicle_type) returns text language sql as $$
-  select coalesce(string_agg(code, ' ' order by code collate "C"), '') from public.maintenance_catalog where cardinality(applies_to) > 0 and not p_type = any (applies_to);
+  select coalesce(string_agg(code, ' ' order by code collate "C"), '') from public.maintenance_catalog where cardinality(applies_to) > 0 and not p_type = any (applies_to) and not applies_to <@ '{jetski,boat}'; -- os náuticos são conferidos em 1P
 $$;
 select pg_temp.assert(pg_temp.fora('motorcycle') = 'air_brake_system air_conditioning cabin_filter diesel_water_separator differential_oil power_steering_fluid tachograph', 'moto: ' || pg_temp.fora('motorcycle'));
-select pg_temp.assert((select bool_and(pg_temp.fora(t) = 'air_brake_system motorcycle_chain_kit tachograph') from unnest('{car,pickup,van}'::public.vehicle_type[]) t), 'carro, picape e van sem mudança');
-select pg_temp.assert((select bool_and(pg_temp.fora(t) = 'motorcycle_chain_kit') from unnest('{truck,bus}'::public.vehicle_type[]) t), 'caminhão e ônibus sem mudança');
-select pg_temp.assert((select count(*) = 51 from public.maintenance_catalog where is_active), 'nenhum item apagado');
+select pg_temp.assert((select bool_and(pg_temp.fora(t) = 'air_brake_system motorcycle_chain_kit motorcycle_drive_belt tachograph') from unnest('{car,pickup,van}'::public.vehicle_type[]) t), 'carro, picape e van sem mudança');
+select pg_temp.assert((select bool_and(pg_temp.fora(t) = 'motorcycle_chain_kit motorcycle_drive_belt') from unnest('{truck,bus}'::public.vehicle_type[]) t), 'caminhão e ônibus sem mudança');
+select pg_temp.assert((select count(*) = 75 from public.maintenance_catalog where is_active), 'nenhum item apagado');
 
 select id as ar from public.maintenance_catalog where code = 'air_conditioning' \gset
 select id as cabine from public.maintenance_catalog where code = 'cabin_filter' \gset

@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { mustData } from "@/lib/db-result";
 import { dbErrorMessage } from "@/lib/validation";
+import type { VehicleType } from "@/lib/types";
 
 /**
  * Quem pode registrar e quem pode gerenciar este veículo, segundo o banco (vale também a regra "só nos próprios veículos").
@@ -35,6 +36,6 @@ export async function canCorrectKm(supabase: SupabaseClient, vehicleId: string):
 }
 
 /** Como `dbErrorMessage`, e nas recusas de quilometragem diz a quem não pode corrigir que chame o gestor da conta. */
-export async function vehicleErrorMessage(supabase: SupabaseClient, vehicleId: string, message: string | undefined): Promise<string> {
-  return dbErrorMessage(message, /KM_(DECREASE|IMPLAUSIBLE)/.test(message ?? "") ? { canCorrectKm: await canCorrectKm(supabase, vehicleId) } : {});
+export async function vehicleErrorMessage(supabase: SupabaseClient, vehicleId: string, message: string | undefined, type?: VehicleType): Promise<string> {
+  return dbErrorMessage(message, { type, ...(/KM_(DECREASE|IMPLAUSIBLE)/.test(message ?? "") ? { canCorrectKm: await canCorrectKm(supabase, vehicleId) } : {}) });
 }

@@ -1,9 +1,10 @@
-import { Cog, Disc3, Droplets, Gauge, Thermometer, Zap, CircleDot, Wrench, type LucideIcon } from "lucide-react";
+import { BatteryCharging, Cog, Fan, Ship, Disc3, Droplets, Gauge, Thermometer, Zap, CircleDot, Wrench, type LucideIcon } from "lucide-react";
 import type { MaintenanceStatus } from "@/lib/maintenance/engine";
 import { PartShot } from "@/components/twin/PartShot";
 
 const ICON: Record<string, LucideIcon> = {
   engine: Droplets, transmission: Cog, brakes: Disc3, cooling: Thermometer, suspension_steering: Gauge, electrical: Zap, tires: CircleDot, other: Wrench,
+  high_voltage: BatteryCharging, hull: Ship, propulsion: Fan,
 };
 const TONE: Record<MaintenanceStatus, string> = {
   ok: "text-status-ok-ink bg-status-ok/14 ring-status-ok/35",

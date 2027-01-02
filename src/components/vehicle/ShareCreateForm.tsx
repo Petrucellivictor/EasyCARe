@@ -7,7 +7,7 @@ import { Notice, buttonClass } from "@/components/ui/primitives";
 import { SHARE_DURATIONS } from "@/lib/share";
 import type { ShareState } from "@/app/app/veiculos/compartilhar-actions";
 
-export function ShareCreateForm({ action }: { action: (s: ShareState, f: FormData) => Promise<ShareState> }) {
+export function ShareCreateForm({ action, plate }: { plate: boolean; action: (s: ShareState, f: FormData) => Promise<ShareState> }) {
   const { state, pending, props } = useKeepAction(action, undefined, (s) => Boolean(s?.url));
   const [copied, setCopied] = useState(false);
   const url = state?.url;
@@ -40,7 +40,7 @@ export function ShareCreateForm({ action }: { action: (s: ShareState, f: FormDat
         <fieldset className="space-y-2 text-sm">
           <legend className="sr-only">O que mostrar</legend>
           <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="include_costs" className="size-5 accent-[#0e1a2b]" /> Mostrar os valores pagos</label>
-          <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="show_plate" className="size-5 accent-[#0e1a2b]" /> Mostrar a placa completa <span className="text-[13px] text-slate-500">(sem marcar, aparece parcial)</span></label>
+          {plate && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="show_plate" className="size-5 accent-[#0e1a2b]" /> Mostrar a placa completa <span className="text-[13px] text-slate-500">(sem marcar, aparece parcial)</span></label>}
         </fieldset>
         <FormError message={state?.error} />
         <SubmitButton pending={pending} pendingText="Gerando link…"><Share2 className="size-4" /> Gerar link</SubmitButton>

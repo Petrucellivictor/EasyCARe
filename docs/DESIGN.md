@@ -1,4 +1,4 @@
-# Guia de design: "Raio-X" (DT-035)
+# Guia de design: "Raio-X" (DT-037)
 
 O veículo é a interface. Ele aparece em 3D, com a lataria transparente, e cada peça acende na cor da situação da manutenção. O resto da tela serve a ele.
 

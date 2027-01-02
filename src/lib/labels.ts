@@ -3,7 +3,7 @@ import type { DocumentType, FuelType, OrgRole, PerformerType, TransmissionType, 
 import type { AppointmentStatus, ChecklistKind, GrantScope, QuoteDecision, ServiceOrderStatus, WorkshopRole, WorkshopStatus, ItemApprovalStatus, PlatformRole } from "@/lib/types";
 
 export const VEHICLE_TYPE_LABEL: Record<VehicleType, string> = {
-  car: "Carro", motorcycle: "Moto", pickup: "Picape", van: "Van / utilitário", truck: "Caminhão", bus: "Ônibus", other: "Outro",
+  car: "Carro", motorcycle: "Moto", pickup: "Picape", van: "Van / utilitário", truck: "Caminhão", bus: "Ônibus", jetski: "Jet ski", boat: "Lancha", other: "Outro",
 };
 export const FUEL_LABEL: Record<FuelType, string> = {
   gasoline: "Gasolina", ethanol: "Etanol", flex: "Flex", diesel: "Diesel", cng: "GNV", electric: "Elétrico", hybrid: "Híbrido", other: "Outro",
@@ -14,7 +14,8 @@ export const TRANSMISSION_LABEL: Record<TransmissionType, string> = {
 export const USAGE_LABEL: Record<UsageType, string> = { urban: "Urbano", highway: "Rodoviário", mixed: "Misto" };
 export const SYSTEM_LABEL: Record<VehicleSystem, string> = {
   engine: "Motor", transmission: "Transmissão", brakes: "Freios", cooling: "Arrefecimento",
-  suspension_steering: "Suspensão e direção", electrical: "Elétrica", tires: "Pneus", other: "Outros",
+  suspension_steering: "Suspensão e direção", electrical: "Elétrica", tires: "Pneus",
+  high_voltage: "Bateria e recarga", hull: "Casco", propulsion: "Hélice ou turbina", other: "Outros",
 };
 export const PERFORMER_LABEL: Record<PerformerType, string> = {
   self: "Por conta própria", workshop: "Oficina", third_party: "Outro profissional",
@@ -92,13 +93,25 @@ export const GRANT_SCOPE_LABEL: Record<GrantScope, string> = {
   basic: "Dados básicos do veículo", history: "Dados básicos + histórico de manutenção", documents: "Básico + histórico + documentos",
 };
 export const CHECKLIST_KIND_LABEL: Record<ChecklistKind, string> = { check_in: "Checklist de entrada", check_out: "Checklist de saída" };
-/** Itens padrão sugeridos no checklist. A oficina pode marcar "não se aplica". */
-export const CHECKLIST_TEMPLATE: { section: string; items: string[] }[] = [
+type ChecklistSection = { section: string; items: string[] };
+const LAND_CHECKLIST: ChecklistSection[] = [
   { section: "Externo", items: ["Para-choque dianteiro", "Para-choque traseiro", "Laterais e portas", "Teto e capô", "Vidros e para-brisa", "Retrovisores", "Faróis e lanternas"] },
   { section: "Rodas e pneus", items: ["Pneus dianteiros", "Pneus traseiros", "Estepe", "Rodas"] },
   { section: "Interno", items: ["Painel e luzes de alerta", "Bancos", "Tapetes", "Rádio / multimídia", "Ar-condicionado"] },
   { section: "Itens obrigatórios", items: ["Triângulo", "Macaco e chave de roda", "Documento do veículo"] },
 ];
+const WATER_CHECKLIST: ChecklistSection[] = [
+  { section: "Casco", items: ["Proa e costado", "Fundo do casco", "Popa e plataforma", "Bujões e drenos"] },
+  { section: "Motor e propulsão", items: ["Motor e compartimento", "Hélice ou turbina", "Comandos de direção e acelerador", "Bateria"] },
+  { section: "Painel e acabamento", items: ["Painel e luzes de alerta", "Bancos e estofados", "Capa ou toldo", "Som e eletrônicos"] },
+  { section: "Segurança e documentos", items: ["Coletes", "Extintor", "Chave e cordão de segurança", "Documento da embarcação", "Carreta"] },
+];
+const CHARGING_SECTION: ChecklistSection = { section: "Recarga", items: ["Tomada de recarga", "Cabo de recarga"] };
+/** Itens padrão do checklist de entrada e saída, conforme o veículo. A oficina pode marcar "não se aplica". */
+export function workshopChecklist(type: VehicleType, fuel: string | null): ChecklistSection[] {
+  const base = type === "jetski" || type === "boat" ? WATER_CHECKLIST : LAND_CHECKLIST;
+  return fuel === "electric" || fuel === "hybrid" ? [...base, CHARGING_SECTION] : base;
+}
 export const CHECKLIST_ITEM_STATUS: Record<"ok" | "attention" | "damaged" | "na", string> = {
   ok: "OK", attention: "Atenção", damaged: "Avaria", na: "Não se aplica",
 };

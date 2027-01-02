@@ -5,7 +5,7 @@
  */
 
 /** SHA-256 do script de tema em app/layout.tsx. tests/unit/csp.test.ts acusa se um mudar sem o outro. */
-export const THEME_BOOT_HASH = "sha256-Yd+wwAy6h10H/IOfq4ak7hBXPTlBhxQ+e6Dn/HsPD5s=";
+export const THEME_BOOT_HASH = "sha256-dV90gG+lvfJmdbBVYNa8UV8BW1PUVrWNx/uo40ZrfrE=";
 
 export function buildCsp(nonce: string, o: { supabaseUrl?: string; https: boolean; dev: boolean }): string {
   const api = o.supabaseUrl ? new URL(o.supabaseUrl).origin : "";

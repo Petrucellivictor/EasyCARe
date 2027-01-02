@@ -20,6 +20,8 @@ const RULES: [RegExp, string][] = [
   [/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, "[documento]"],            // CNPJ
   [/(?<![\d.,])\d{3}[.\s]?\d{3}[.\s]?\d{3}[\s.-]{0,3}\d{2}(?![\d])/g, "[documento]"],                     // CPF, CNH, RENAVAM (11 dígitos)
   [/\b\d{2}\.\d{3}\.\d{3}-[\dxX]\b/g, "[documento]"],                       // RG
+  // Inscrição de embarcação na Marinha, depois do nome do documento (o formato muda por Capitania).
+  [/(?<![\p{L}\d[])(inscri[çc][ãa]o|tiem?)(?![\p{L}\d])([^\p{L}\d]|\b(é|e|da|do|n|no|num|número|numero|nº|n°)\b){0,8}(?=[A-Z\d./-]*\d)[A-Z\d][A-Z\d./-]{2,19}/giu, "[inscrição]"],
   [/(?<![\p{L}\d])[A-Z]{3}[\s-]?\d[A-Z0-9]\d{2}(?![\p{L}\d])/giu, "[placa]"],
   // Endereço com nome próprio (Rua das Flores), com número depois da vírgula, ou apartamento.
   [new RegExp(`(?<![\\p{L}\\d])(?:[Rr]ua|RUA|[Aa]venida|AVENIDA|[Aa]v\\.|[Aa]lameda|[Tt]ravessa|[Rr]odovia|[Ee]strada|[Pp]raça|[Ll]argo|[Vv]iela)\\s+(?:d[aeo]s?\\s+)?(?:\\p{Lu}${WORD}*|\\d{1,2}(?=\\s+de\\s))(?:\\s+(?:(?:d[aeo]s?|e)\\s+)?(?:\\p{Lu}${WORD}*|\\d{1,2}\\b(?!${TECH})))*(?:\\s*,?\\s*(?:n[º°.]?|número|numero)?\\s*\\d{1,5}\\b(?!${TECH}|[-.,]\\d))?`, "gu"), "[endereço]"],
@@ -78,8 +80,12 @@ function knownNames(text: string, people: string[], places: string[]): string {
   return t;
 }
 
-/** `people`: pessoas da conta. `places`: conta, oficinas e prestadores (só o nome inteiro). */
-export function redactPersonal(text: string, known: { people?: string[]; places?: string[] } = {}): string {
+/** `people`: pessoas da conta. `places`: conta, oficinas e prestadores (só o nome inteiro). `ids`: inscrições de embarcação, com ou sem pontuação. */
+export function redactPersonal(text: string, known: { people?: string[]; places?: string[]; ids?: string[] } = {}): string {
+  for (const id of known.ids ?? []) {
+    const chars = id.replace(/[^\p{L}\d]/gu, "");
+    if (chars.length >= 3) text = text.replace(new RegExp(`(?<![\\p{L}\\d])${[...chars].join("[\\s./-]*")}(?![\\p{L}\\d])`, "giu"), "[inscrição]");
+  }
   const t = RULES.reduce((acc, [re, to]) => acc.replace(re, to), hideChassis(knownNames(text, known.people ?? [], known.places ?? [])));
   return t.replace(/\[nome\](\s+\[nome\])+/g, "[nome]");
 }

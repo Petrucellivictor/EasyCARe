@@ -2,14 +2,15 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ScanLine, X } from "lucide-react";
-import { STATUS_SEVERITY, type MaintenanceStatus } from "@/lib/maintenance/engine";
+import { HOUR_THRESHOLDS, STATUS_SEVERITY, type MaintenanceStatus } from "@/lib/maintenance/engine";
 import { leadingAfter, statusAfter, travelDays, type TravelItem } from "@/lib/maintenance/travel";
+import { prefersLessMotion } from "@/lib/reading-prefs";
 import { STATUS_STYLE } from "@/lib/labels";
 import type { VehicleType } from "@/lib/types";
 import { Silhouette } from "@/components/vehicle/Silhouette";
 import { Odometer } from "@/components/vehicle/Odometer";
 import { PART_LABEL, byPart, partColors, useLight } from "./look";
-import { amount, inHours } from "./measure";
+import { formatUsage, relativeUsage, usageUnit } from "@/lib/usage";
 import type { Part } from "./models";
 import type { Pin } from "./renderer";
 import { DAY, NIGHT, type TwinStage } from "./stage";
@@ -20,14 +21,13 @@ export interface TwinVehicle { id: string; type: VehicleType; electric: boolean;
 const SPAN = 15000, PX = 0.062; // a fita mostra 15 mil km (ou 150 h), 62 px a cada mil
 const DATED: MaintenanceStatus[] = ["ok", "scheduled", "soon", "urgent", "overdue"];
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** "em 500 km" ou "passou 3 dias", no ponto da viagem em que a pessoa está. */
 function dueAfter(i: TwinItem, ahead: number, weekly: number | null, type: VehicleType) {
   if (!ahead || !DATED.includes(i.status)) return i.due;
   const lead = leadingAfter(i, ahead, weekly);
   if (!lead) return i.due;
-  if (lead.by === "km") return lead.left < 0 ? `passou ${amount(-lead.left, type)}` : `em ${amount(lead.left, type)}`;
+  if (lead.by === "km") return relativeUsage(lead.left, type);
   const days = lead.left;
   return days < 0 ? `passou ${-days} ${days === -1 ? "dia" : "dias"}` : days === 0 ? "hoje" : `em ${days} ${days === 1 ? "dia" : "dias"}`;
 }
@@ -48,9 +48,9 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
   const [ahead, setAhead] = useState(0);
   const [part, setPart] = useState<Part | null>(null);
   const [xray, setXray] = useState(true);
-  const hours = inHours(v.type), step = hours ? 0.01 : (v.weekly ?? 0) > 1000 ? 2 : 1, max = SPAN * step;
+  const hours = usageUnit(v.type) === "h", step = hours ? 0.01 : (v.weekly ?? 0) > 1000 ? 2 : 1, max = SPAN * step;
 
-  const items = useMemo(() => v.items.map((i) => ({ ...i, was: i.status, status: statusAfter(i, ahead, v.weekly) })), [v.items, v.weekly, ahead]);
+  const items = useMemo(() => v.items.map((i) => ({ ...i, was: i.status, status: statusAfter(i, ahead, v.weekly, hours ? HOUR_THRESHOLDS : undefined) })), [v.items, v.weekly, ahead, hours]);
   const parts = useMemo(() => byPart(items), [items]);
   const key = JSON.stringify([...parts].map(([p, i]) => [p, i.status, i.id]));
   // Recebem etiqueta só os sistemas que pedem atenção, do mais grave para o menos.
@@ -94,7 +94,7 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
     void import("./stage").then(({ TwinStage: Stage }) => {
       if (gone) return;
       const day = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "light" : window.matchMedia("(prefers-color-scheme: light)").matches;
-      stage.current = new Stage(el, { type: v.type, electric: v.electric, look: day ? DAY : NIGHT, still: still(), onPins: (p) => placeRef.current(p),
+      stage.current = new Stage(el, { type: v.type, electric: v.electric, look: day ? DAY : NIGHT, still: prefersLessMotion(), onPins: (p) => placeRef.current(p),
         // O celular pode derrubar o desenho em segundo plano. Recomeça em um canvas novo e, se insistir, fica a ilustração.
         onLost: () => { if (gone) return; if (life < 2) { setState("wait"); setLife(life + 1); } else setState("off"); } });
       setState("on");
@@ -129,7 +129,7 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
   useEffect(() => { now.current = ahead; }, [ahead]);
   useEffect(() => () => cancelAnimationFrame(glide.current), []);
   const run = (from: number, dv: number) => { const f = () => { if (Math.abs(dv) < 0.4) return; from = clamp(from - (dv / PX) * step, 0, max); go(from); dv *= 0.93; glide.current = requestAnimationFrame(f); }; f(); };
-  const back = () => { const a = now.current, t0 = performance.now(), ms = still() ? 1 : 700; const f = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / ms)); go(a * (1 - k) ** 3); if (k < 1) glide.current = requestAnimationFrame(f); }; cancelAnimationFrame(glide.current); glide.current = requestAnimationFrame(f); document.getElementById(`${uid}-fita`)?.focus({ preventScroll: true }); };
+  const back = () => { const a = now.current, t0 = performance.now(), ms = prefersLessMotion() ? 1 : 700; const f = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / ms)); go(a * (1 - k) ** 3); if (k < 1) glide.current = requestAnimationFrame(f); }; cancelAnimationFrame(glide.current); glide.current = requestAnimationFrame(f); document.getElementById(`${uid}-fita`)?.focus({ preventScroll: true }); };
   const keys = (e: React.KeyboardEvent) => {
     const s = 250 * step, to: Record<string, number> = { ArrowRight: ahead + s, ArrowUp: ahead + s, ArrowLeft: ahead - s, ArrowDown: ahead - s, PageUp: ahead + 4 * s, PageDown: ahead - 4 * s, Home: 0, End: max };
     if (e.key in to) { e.preventDefault(); cancelAnimationFrame(glide.current); go(to[e.key]); }
@@ -187,7 +187,7 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
                 <li key={i.id} className="flex items-center gap-3 border-t border-slate-200 py-3">
                   <Link href={i.href} className="min-w-0 flex-1 rounded-md"><span className="block font-semibold">{i.name}</span>
                     <span className={`num block text-[15px] font-semibold ${STATUS_STYLE[i.status].text}`}>{STATUS_STYLE[i.status].label}{DATED.includes(i.status) && `, ${dueAfter(i, ahead, v.weekly, v.type)}`}</span>
-                    {i.at != null && DATED.includes(i.status) && <span className="num block text-[15px] text-slate-600">vence aos {amount(i.at, v.type)}</span>}</Link>
+                    {i.at != null && DATED.includes(i.status) && <span className="num block text-[15px] text-slate-600">vence aos {formatUsage(i.at, v.type)}</span>}</Link>
                   {i.logHref && <Link href={i.logHref} aria-label={`Registrar ${i.name}`} className="inline-flex min-h-11 items-center rounded-[10px] bg-slate-100 px-3.5 text-[15px] font-semibold hover:bg-accent-500 hover:text-brand-950">Registrar</Link>}
                 </li>
               ))}
@@ -198,17 +198,17 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
 
       <div className="relative -mt-4">
         <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-3 px-4">
-          <Odometer km={ahead > 0 && v.today != null ? v.today + ahead : v.km} digits={hours ? 4 : 6} unit={hours ? "h" : "km"} className="text-[22px] sm:text-[26px]" />
+          <Odometer km={ahead > 0 && v.today != null ? v.today + ahead : v.km} unit={usageUnit(v.type)} className="text-[22px] sm:text-[26px]" />
           {ahead > 0
-            ? <><span className="num text-brand-700">{date ? `cerca de ${date}` : `mais ${amount(ahead, v.type)}, sem prever a data`}</span><button type="button" onClick={back} className="min-h-11 px-1 font-semibold text-accent-600">Voltar</button></>
-            : <span className="text-slate-600">{v.today !== v.km && v.today != null ? <>última leitura, hoje cerca de <span className="num">{amount(v.today, v.type)}</span></> : "hoje"}</span>}
+            ? <><span className="num text-brand-700">{date ? `cerca de ${date}` : `mais ${formatUsage(ahead, v.type)}, sem prever a data`}</span><button type="button" onClick={back} className="min-h-11 px-1 font-semibold text-accent-600">Voltar</button></>
+            : <span className="text-slate-600">{v.today !== v.km && v.today != null ? <>última leitura, hoje cerca de <span className="num">{formatUsage(v.today, v.type)}</span></> : "hoje"}</span>}
         </div>
         <div id={`${uid}-fita`} role="slider" tabIndex={0} aria-label="Viagem no tempo" aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(ahead)}
-          aria-valuetext={ahead ? `Mais ${amount(ahead, v.type)}${date ? `, cerca de ${date}` : ""}. ${late} ${late === 1 ? "item vencido" : "itens vencidos"}` : "Hoje"}
+          aria-valuetext={ahead ? `Mais ${formatUsage(ahead, v.type)}${date ? `, cerca de ${date}` : ""}. ${late} ${late === 1 ? "item vencido" : "itens vencidos"}` : "Hoje"}
           onKeyDown={keys}
           onPointerDown={(e) => { cancelAnimationFrame(glide.current); grab.current = { x: e.clientX, at: now.current, last: e.clientX, v: 0 }; e.currentTarget.setPointerCapture(e.pointerId); }}
           onPointerMove={(e) => { const g = grab.current; if (!g) return; g.v = e.clientX - g.last; g.last = e.clientX; go(g.at - ((e.clientX - g.x) / PX) * step); }}
-          onPointerUp={() => { const g = grab.current; grab.current = null; if (g && !still()) run(now.current, g.v); }} onPointerCancel={() => { grab.current = null; }}
+          onPointerUp={() => { const g = grab.current; grab.current = null; if (g && !prefersLessMotion()) run(now.current, g.v); }} onPointerCancel={() => { grab.current = null; }}
           className="twin-ruler">
           <div className="twin-tape" style={{ width: SPAN * PX, transform: `translateX(${(-ahead / step) * PX}px)` }}>
             {Array.from({ length: SPAN / 1000 + 1 }, (_, k) => <span key={k} className="num" style={{ left: k * 1000 * PX }}>{k ? `+${(k * 1000 * step).toLocaleString("pt-BR")}` : "hoje"}</span>)}

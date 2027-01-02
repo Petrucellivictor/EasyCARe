@@ -1,6 +1,12 @@
-/** Placa no padrão Mercosul (faixa azul "BRASIL"). Placas antigas aparecem com hífen. */
-export function Plate({ plate, size = "md", className = "" }: { plate: string | null | undefined; size?: "sm" | "md" | "lg"; className?: string }) {
-  if (!plate) return <span className={`text-sm text-slate-500 ${className}`}>Sem placa</span>;
+import type { VehicleType } from "@/lib/types";
+
+/** Placa no padrão Mercosul (faixa azul "BRASIL"). Placas antigas aparecem com hífen. Embarcação mostra a inscrição. */
+export function Plate({ plate, hull, type, size = "md", className = "" }: { plate: string | null | undefined; hull?: string | null; type?: VehicleType; size?: "sm" | "md" | "lg"; className?: string }) {
+  const water = type === "jetski" || type === "boat";
+  // Listas vindas do banco trazem a inscrição no lugar da placa.
+  const id = hull ?? (water ? plate : null);
+  if (id) return <span className={`text-sm ${className}`}>Inscrição <b className="num font-semibold">{id}</b></span>;
+  if (!plate) return <span className={`text-sm text-slate-500 ${className}`}>{water ? "Sem inscrição" : "Sem placa"}</span>;
   const old = /^[A-Z]{3}[0-9]{4}$/.test(plate);
   const text = old ? `${plate.slice(0, 3)}-${plate.slice(3)}` : plate;
   const dims = { sm: "w-[84px] text-[13px] leading-[18px]", md: "w-[98px] text-[15px] leading-[21px]", lg: "w-[124px] text-[19px] leading-[27px]" }[size];

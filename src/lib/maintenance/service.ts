@@ -1,10 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { computeForecast, resolveBaseline, resolveInterval, type Forecast, type IntervalRule, type RecordLike } from "./engine";
+import { computeForecast, HOUR_THRESHOLDS, resolveBaseline, resolveInterval, type Forecast, type IntervalRule, type RecordLike } from "./engine";
 import type { CatalogItem, IntervalRow, Vehicle } from "@/lib/types";
 import { mustData } from "@/lib/db-result";
 import { fetchAll } from "@/lib/paginate";
 import { todayIso } from "@/lib/format";
+import { hasTractionBattery, isElectric, usageUnit } from "@/lib/usage";
 
 export function toRule(row: IntervalRow): IntervalRule {
   return {
@@ -21,7 +22,10 @@ export function toRule(row: IntervalRow): IntervalRule {
   };
 }
 
-export function catalogAppliesTo(item: Pick<CatalogItem, "applies_to">, v: Pick<Vehicle, "vehicle_type">) {
+/** Serve a este veículo? Pelo tipo e pela energia: elétrico puro não tem óleo do motor nem velas. */
+export function catalogAppliesTo(item: Pick<CatalogItem, "applies_to" | "energy">, v: Pick<Vehicle, "vehicle_type" | "fuel">) {
+  if (item.energy === "combustion" && isElectric(v)) return false;
+  if (item.energy === "traction_battery" && !hasTractionBattery(v)) return false;
   return !item.applies_to || item.applies_to.length === 0 || item.applies_to.includes(v.vehicle_type);
 }
 
@@ -95,6 +99,7 @@ export async function recomputeVehicleSchedules(admin: SupabaseClient, vehicleId
         severeUsage: vehicle.severe_usage,
       },
       hasAppointment: booked.has(c.id),
+      thresholds: usageUnit(vehicle.vehicle_type) === "h" ? HOUR_THRESHOLDS : undefined,
     });
     const isEnabled = enabled.get(c.id) ?? true;
     items.push({ catalog: c, interval: intervalRow, forecast, isEnabled });

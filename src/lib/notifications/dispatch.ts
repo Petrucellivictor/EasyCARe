@@ -4,12 +4,13 @@ import { mustData } from "@/lib/db-result";
 import { fetchAll } from "@/lib/paginate";
 import { errorText } from "@/lib/job-runs";
 import { recomputeVehicleSchedules } from "@/lib/maintenance/service";
-import { buildMaintenanceMessage, dedupeKey, notificationTrigger, DEFAULT_PREFS, type NotificationPrefs } from "@/lib/maintenance/notifications";
+import { buildMaintenanceMessage, dedupeKey, notificationTrigger, prefsFor, DEFAULT_PREFS, type NotificationPrefs } from "@/lib/maintenance/notifications";
 import { alreadySent } from "./dedupe";
 import { sendEmail, sendPush } from "./channels";
 import { alertNames, type AlertNames } from "./alert-names";
 import { integrations } from "@/lib/env";
 import { todayIso, vehicleLabel } from "@/lib/format";
+import { usageUnit } from "@/lib/usage";
 import { deadlineDedupeKey, deadlineMessage, deadlineStatus, deadlineTrigger } from "@/lib/deadlines";
 
 interface Prefs { user_id: string; in_app: boolean; email: boolean; push: boolean; days_before: number[]; km_before: number[]; overdue_repeat_days: number }
@@ -66,10 +67,10 @@ async function processVehicle(admin: SupabaseClient, vehicleId: string, orgId: s
     const p = prefsByUser.get(userId);
     const prefs: NotificationPrefs = p ? { daysBefore: p.days_before, kmBefore: p.km_before, overdueRepeatDays: p.overdue_repeat_days } : DEFAULT_PREFS;
     for (const item of due) {
-      const trigger = notificationTrigger(item.forecast, prefs);
+      const trigger = notificationTrigger(item.forecast, prefsFor(prefs, usageUnit(vehicle.vehicle_type)));
       const sid = scheduleId.get(item.catalog.id);
       if (!trigger || !sid || !item.forecast.cycleKey) continue;
-      const msg = buildMaintenanceMessage({ serviceName: item.catalog.name, vehicleLabel: name, forecast: item.forecast, trigger });
+      const msg = buildMaintenanceMessage({ serviceName: item.catalog.name, vehicleLabel: name, forecast: item.forecast, trigger, unit: usageUnit(vehicle.vehicle_type) });
       const key = dedupeKey(userId, sid, item.forecast.cycleKey, trigger.code);
       const link = `/app/veiculos/${vehicle.id}`;
       const { data: inserted, error } = await admin.from("notifications").insert({

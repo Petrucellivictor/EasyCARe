@@ -23,7 +23,7 @@ const okReport = z.object({
   include_costs: z.boolean(),
   is_demo: z.boolean(),
   vehicle: z.object({
-    vehicle_type: z.enum(["car", "motorcycle", "pickup", "van", "truck", "bus", "other"]),
+    vehicle_type: z.enum(["car", "motorcycle", "pickup", "van", "truck", "bus", "jetski", "boat", "other"]),
     make_name: z.string(),
     model_name: z.string(),
     version_name: z.string().nullable(),

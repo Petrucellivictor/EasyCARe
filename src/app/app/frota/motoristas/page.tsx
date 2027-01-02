@@ -33,10 +33,10 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
   if (!canManage(ctx.role)) redirect("/app/frota");
   const enabled = hasFeature(ctx.plan, "drivers");
   const today = todayIso();
-  const cols = "id, vehicle_id, user_id, is_primary, starts_on, ends_on, vehicles(make_name, model_name, model_year, plate)";
+  const cols = "id, vehicle_id, user_id, is_primary, starts_on, ends_on, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type)";
   const [members, vehiclesRes, openRes, licensesRes, settingsRes] = await Promise.all([
     ctx.supabase.rpc("org_member_directory", { p_org: ctx.org.id }),
-    ctx.supabase.from("vehicles").select("id, make_name, model_name, model_year, plate").eq("org_id", ctx.org.id).is("archived_at", null).order("make_name").order("model_name").limit(1000),
+    ctx.supabase.from("vehicles").select("id, make_name, model_name, model_year, plate, hull_registration, vehicle_type").eq("org_id", ctx.org.id).is("archived_at", null).order("make_name").order("model_name").limit(1000),
     ctx.supabase.from("vehicle_drivers").select(cols).eq("org_id", ctx.org.id).or(`ends_on.is.null,ends_on.gt.${today}`).order("starts_on", { ascending: false }).limit(1000),
     ctx.supabase.from("driver_licenses").select("user_id, category, expires_on").eq("org_id", ctx.org.id),
     ctx.supabase.from("org_fleet_settings").select("drivers_only_assigned").eq("org_id", ctx.org.id).maybeSingle(),

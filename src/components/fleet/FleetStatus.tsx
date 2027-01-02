@@ -44,7 +44,7 @@ export function FleetStatus({ vehicles, href }: { vehicles: FleetRow[]; href: (s
                   <TwinShot type={v.vehicle_type} solid className="h-24 w-full transition-transform duration-500 group-hover:-translate-y-1" />
                   <span aria-hidden className={`-mt-2 block h-1 rounded-full blur-[1px] ${s?.color ?? "bg-status-none"}`} />
                   <span className="mt-2.5 block truncate text-[15px] font-semibold">{v.make_name} {v.model_name}</span>
-                  <span className="mt-1 flex items-center justify-between gap-2"><Plate plate={v.plate} size="sm" /><span className="truncate text-[14px] text-slate-600">{!s || s.key === "none" ? "Sem previsão" : s.label}</span></span>
+                  <span className="mt-1 flex items-center justify-between gap-2"><Plate plate={v.plate} type={v.vehicle_type} size="sm" /><span className="truncate text-[14px] text-slate-600">{!s || s.key === "none" ? "Sem previsão" : s.label}</span></span>
                 </Link>
               </li>
             );

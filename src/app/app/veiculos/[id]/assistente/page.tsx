@@ -45,8 +45,8 @@ export default async function AssistantPage({ params }: { params: Promise<{ id: 
               <h2 className="text-lg font-bold">Antes de começar</h2>
               <div className="mt-3 space-y-3 text-[15px] text-slate-600">
                 <p>As respostas são geradas pelo Claude, da Anthropic, uma empresa dos Estados Unidos. Para isso, enviamos a ela:</p>
-                <ul className="list-disc space-y-1 pl-5 marker:text-accent-500"><li>o texto que você escrever;</li><li>marca, modelo, ano, motor, combustível e quilometragem do veículo;</li><li>títulos, datas e quilometragem dos últimos serviços.</li></ul>
-                <p>Não enviamos fotos, documentos nem os dados do seu cadastro. Se você escrever nomes, telefone, endereço, e-mail, CPF, RENAVAM ou placa, tentamos remover antes do envio, mas algo pode passar. Prefira não escrever dados pessoais. A Anthropic pode guardar os dados por um período limitado, conforme as regras dela. As perguntas e respostas ficam no histórico desta conta, e podem ser apagadas por quem perguntou ou por um administrador.</p>
+                <ul className="list-disc space-y-1 pl-5 marker:text-accent-500"><li>o texto que você escrever;</li><li>marca, modelo, ano, motor, combustível e quilometragem ou horas de motor;</li><li>títulos, datas e uso registrado nos últimos serviços.</li></ul>
+                <p>Não enviamos fotos, documentos nem os dados do seu cadastro. Se você escrever nomes, telefone, endereço, e-mail, CPF, RENAVAM, placa ou inscrição, tentamos remover antes do envio, mas algo pode passar. Prefira não escrever dados pessoais. A Anthropic pode guardar os dados por um período limitado, conforme as regras dela. As perguntas e respostas ficam no histórico desta conta, e podem ser apagadas por quem perguntou ou por um administrador.</p>
               </div>
               <ActionForm action={setAiConsent.bind(null, v.id)} submitLabel="Autorizar e continuar" className="mt-5">
                 <input type="hidden" name="granted" value="1" />

@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: "Frota" };
 const PAGE = 25;
 const QUEUE = 7;
 const STATUS_TEXT: Record<StatusFilter, string> = { attention: "Vencida ou urgente", overdue: "Vencida", urgent: "Urgente", soon: "Próxima", ok: "Em dia", none: "Sem plano ou sem histórico", available: "Disponível", workshop: "Na oficina", blocked: "Parado pelo checklist" };
-const SORT_TEXT: Record<FleetSort, string> = { priority: "Mais urgente", name: "Nome", km: "Maior quilometragem", cost: "Maior custo em 12 meses", cost_km: "Maior custo por km" };
+const SORT_TEXT: Record<FleetSort, string> = { priority: "Mais urgente", name: "Nome", km: "Maior uso (km ou horas)", cost: "Maior custo em 12 meses", cost_km: "Maior custo por km" };
 type Params = { q?: string; status?: string; tipo?: string; motorista?: string; ordem?: string; p?: string; fila?: string };
 
 export default async function FleetPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -116,7 +116,7 @@ export default async function FleetPage({ searchParams }: { searchParams: Promis
       <section id="veiculos" className="scroll-mt-20">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[22px] font-bold">Veículos</h2><span className="text-[15px] text-slate-600"><span className="num">{rows.length}</span>{filtered ? <> de <span className="num">{vehicles.length}</span></> : rows.length === 1 ? " veículo" : " veículos"}</span></div>
         <form action="/app/frota#veiculos" role="search" className="mb-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          <label className="relative col-span-2 lg:col-span-3"><span className="sr-only">Buscar por modelo, placa ou motorista</span><Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" aria-hidden /><Input name="q" defaultValue={sp.q ?? ""} placeholder="Modelo, placa ou motorista" className="pl-10" maxLength={80} /></label>
+          <label className="relative col-span-2 lg:col-span-3"><span className="sr-only">Buscar por modelo, placa, inscrição ou motorista</span><Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" aria-hidden /><Input name="q" defaultValue={sp.q ?? ""} placeholder="Modelo, placa, inscrição ou motorista" className="pl-10" maxLength={80} /></label>
           <Select name="status" className="lg:order-2" defaultValue={status ?? ""} aria-label="Situação"><option value="">Situação</option>{STATUS_FILTERS.map((s) => <option key={s} value={s}>{STATUS_TEXT[s]}</option>)}</Select>
           <Select name="tipo" className="lg:order-2" defaultValue={type ?? ""} aria-label="Tipo de veículo"><option value="">Tipo</option>{types.map((t: VehicleType) => <option key={t} value={t}>{VEHICLE_TYPE_LABEL[t]}</option>)}</Select>
           <Select name="motorista" className="lg:order-2" defaultValue={driver ?? ""} aria-label="Motorista"><option value="">Motorista</option><option value="none">Sem motorista</option>{drivers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select>
@@ -131,7 +131,7 @@ export default async function FleetPage({ searchParams }: { searchParams: Promis
             <span className="flex gap-2">{page > 1 && <Link href={href({ p: String(page - 1) })} className={buttonClass("secondary")}>Anterior</Link>}{page < pages && <Link href={href({ p: String(page + 1) })} className={buttonClass("secondary")}>Próxima</Link>}</span>
           </nav>
         )}
-        <p className="mt-3 text-sm text-slate-600">Custos dos últimos 12 meses. O custo por km só aparece com pelo menos 30 dias e 300 km acompanhados por leituras de quilometragem.</p>
+        <p className="mt-3 text-sm text-slate-600">Custos dos últimos 12 meses. O custo por km só aparece com pelo menos 30 dias e 300 km acompanhados por leituras de quilometragem. Jet skis e lanchas contam horas de motor e ficam fora desse custo.</p>
       </section>
 
       {manage && (withKpis
@@ -142,11 +142,11 @@ export default async function FleetPage({ searchParams }: { searchParams: Promis
 }
 
 function QueueRow({ q }: { q: QueueItem }) {
-  const when = dueText(q.days, q.km);
+  const when = dueText(q.days, q.km, q.vehicle_type);
   return (
     <li>
       <Link href={`/app/veiculos/${q.vehicle_id}?aba=${q.kind === "deadline" ? "prazos" : "manutencoes"}`} className="flex min-h-16 items-center gap-3.5 px-5 py-2.5 transition-colors hover:bg-slate-50 focus-visible:-outline-offset-2 sm:px-6">
-        <Plate plate={q.plate} size="sm" />
+        <Plate plate={q.plate} type={q.vehicle_type} size="sm" />
         <span className="min-w-0 flex-1"><span className="block text-base leading-snug font-semibold">{q.title}</span><span className="block text-[15px] text-slate-600">{when && <span className={`num font-semibold ${STATUS_STYLE[q.status].text}`}>{when}</span>}{when && " · "}{q.vehicle}</span></span>
         <span className="max-sm:hidden"><StatusBadge status={q.status} /></span>
       </Link>

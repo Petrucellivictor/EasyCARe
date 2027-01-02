@@ -88,7 +88,16 @@ Visual "Marinho e verde-água" (DT-012): azul-marinho, azul-claro, verde-água e
 | Pagamento antigo contestado depois de contratar de novo vira aviso no Admin | ✅ (DT-025) |
 | Acessibilidade conferida por teste automático; erros de formulário anunciados pelo leitor de tela | ✅ (falta testar com leitor de tela real) |
 
+## Melhorias de 02/01/2027 ✅
+| Item | Situação |
+|---|---|
+| Jet ski e lancha com horas de motor, inscrição, prazos e checklist próprios | ✅ (DT-035; sem classificados e GPS) |
+| Carros e motos elétricos com catálogo próprio | ✅ (DT-035) |
+| Cadastro com sugestões, CEP e CNPJ | ✅ (DT-036; serviços reais ainda não conferidos no ar) |
+| Tamanho do texto, alto contraste e menos movimento | ✅ (DT-036) |
+
 ## Próximos passos ⏳
+- Oficina: atender cliente que não usa o app, agendar por telefone e link para o cliente aprovar o orçamento. Arquivos na OS.
 - Configurar Supabase na nuvem e credenciais (passo a passo em `docs/PUBLICAR.md`).
 - Conferir Asaas e IA nos serviços reais. Definir com o jurídico os prazos de guarda de dados.
 - Ilustrações de picape e van.

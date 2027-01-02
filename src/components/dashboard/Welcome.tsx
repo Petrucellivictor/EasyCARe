@@ -11,7 +11,7 @@ const STEPS = [
   { title: "Avisos antes de vencer", text: "Troca de óleo, freios, revisões, licenciamento e seguro. O aviso chega por data ou por quilometragem, o que vier primeiro." },
   { title: "A oficina na palma da mão", text: "Agende, receba o orçamento, aprove item por item e converse com a oficina. Tudo fica no histórico do veículo." },
 ] as const;
-const TYPES: VehicleType[] = ["car", "motorcycle", "truck", "bus"];
+const TYPES: VehicleType[] = ["car", "motorcycle", "truck", "jetski"];
 
 /** Boas-vindas em 3 passos para quem ainda não cadastrou veículo. */
 export function Welcome({ canAddVehicle }: { canAddVehicle: boolean }) {

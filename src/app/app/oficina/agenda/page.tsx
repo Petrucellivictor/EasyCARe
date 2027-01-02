@@ -9,7 +9,7 @@ import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input } from "@/components/ui/form";
 import { APPOINTMENT_STATUS_LABEL } from "@/lib/labels";
-import { formatDateTime, formatKm, isoDay, isoToBrasiliaLocal, plural, todayIso, vehicleLabel } from "@/lib/format";
+import { formatDateTime, isoDay, isoToBrasiliaLocal, plural, todayIso, vehicleLabel } from "@/lib/format";
 import type { AppointmentStatus, VehicleType } from "@/lib/types";
 import { Tabs } from "@/components/ui/Tabs";
 import { ScrollNav } from "@/components/ui/ScrollNav";
@@ -25,12 +25,14 @@ import { hasOpeningHours, minutesLabel } from "@/lib/workshop-hours";
 import { respondAppointment } from "../actions";
 import { single } from "@/lib/search-params";
 
+import { formatUsage } from "@/lib/usage";
+
 export const metadata: Metadata = { title: "Agenda da oficina" };
 
 interface Appt {
   id: string; status: AppointmentStatus; requested_start: string; confirmed_start: string | null; description: string | null;
   contact_name: string | null; contact_phone: string | null; response_note: string | null; catalog_ids: string[]; service_ids: string[]; duration_minutes: number; appointment_photos: { path: string }[];
-  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; vehicle_type: VehicleType; current_km: number } | null;
+  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; hull_registration: string | null; vehicle_type: VehicleType; current_km: number } | null;
 }
 
 const PAGE = 100;
@@ -48,7 +50,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const [found, catalogRes, serviceRes] = await Promise.all([
     fetchPage<Appt>(p, PAGE, (from, to) => {
       const q = w.supabase.from("appointments")
-        .select("id, status, requested_start, confirmed_start, description, contact_name, contact_phone, response_note, catalog_ids, service_ids, duration_minutes, appointment_photos(path), vehicles(make_name, model_name, model_year, plate, vehicle_type, current_km)", { count: "exact" })
+        .select("id, status, requested_start, confirmed_start, description, contact_name, contact_phone, response_note, catalog_ids, service_ids, duration_minutes, appointment_photos(path), vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type, current_km)", { count: "exact" })
         .eq("workshop_id", w.workshop.id);
       return q.in("status", past ? ["declined", "canceled", "completed", "no_show"] : ["requested", "reschedule_proposed", "confirmed"])
         .order("requested_start", { ascending: !past }).order("id").range(from, to).returns<Appt[]>();
@@ -99,7 +101,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                     <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                       <div className="min-w-0">
                         <p className="font-display text-lg leading-8 font-semibold">{a.vehicles ? vehicleLabel(a.vehicles) : "Veículo"}</p>
-                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-slate-600"><Plate plate={a.vehicles?.plate} size="sm" /><span className="num">{formatKm(a.vehicles?.current_km)}</span><span>{a.contact_name ?? "Cliente"}</span>
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-slate-600"><Plate plate={a.vehicles?.plate} hull={a.vehicles?.hull_registration} type={a.vehicles?.vehicle_type} size="sm" />{a.vehicles && <span className="num">{formatUsage(a.vehicles.current_km, a.vehicles.vehicle_type)}</span>}<span>{a.contact_name ?? "Cliente"}</span>
                           {a.contact_phone && <a className="num link inline-flex min-h-11 items-center gap-1.5" href={`tel:${a.contact_phone}`}><Phone className="size-4" aria-hidden />{a.contact_phone}</a>}</p>
                       </div>
                       <p className="inline-flex items-center gap-2 text-[15px] leading-8 font-medium"><span aria-hidden className={`size-2.5 rounded-full ${DOT[a.status]}`} />{APPOINTMENT_STATUS_LABEL[a.status]}</p>

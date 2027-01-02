@@ -18,7 +18,7 @@ const STATE_UI = {
 } as const;
 
 /** Histórico para venda: links com validade que mostram as manutenções a um comprador. */
-export function SharePanel({ vehicleId, links, manage }: { vehicleId: string; links: ShareLinkRow[]; manage: boolean }) {
+export function SharePanel({ vehicleId, links, manage, plate }: { plate: boolean; vehicleId: string; links: ShareLinkRow[]; manage: boolean }) {
   return (
     <Card className="mb-5 p-5">
       <div className="flex items-start gap-3">
@@ -31,7 +31,7 @@ export function SharePanel({ vehicleId, links, manage }: { vehicleId: string; li
       {manage && (
         <details className="group mt-4">
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-[10px] bg-brand-600 px-4 text-sm font-bold text-white transition hover:brightness-110 group-open:mb-4">Criar link</summary>
-          <ShareCreateForm action={createShareLink.bind(null, vehicleId)} />
+          <ShareCreateForm action={createShareLink.bind(null, vehicleId)} plate={plate} />
         </details>
       )}
       {links.length > 0 && (
@@ -47,7 +47,7 @@ export function SharePanel({ vehicleId, links, manage }: { vehicleId: string; li
                   </div>
                   <p className="text-[13px] text-slate-500">
                     Criado em <span className="num">{formatDate(l.created_at)}</span> · {st === "revoked" ? <>revogado em <span className="num">{formatDate(l.revoked_at)}</span></> : <>{st === "active" ? "vale até" : "expirou em"} <span className="num">{formatDate(l.expires_at)}</span></>}
-                    {" · "}{l.include_costs ? "com valores" : "sem valores"} · placa {l.show_plate ? "completa" : "parcial"}
+                    {" · "}{l.include_costs ? "com valores" : "sem valores"}{plate && ` · placa ${l.show_plate ? "completa" : "parcial"}`}
                   </p>
                   <p className="mt-0.5 inline-flex items-center gap-1 text-[13px] text-slate-500"><Eye className="size-3.5" aria-hidden /> <span className="num">{l.view_count}</span> {plural(l.view_count, "visualização", "visualizações")}{l.last_viewed_at ? <>, última em <span className="num">{formatDateTime(l.last_viewed_at)}</span></> : ""}</p>
                 </div>

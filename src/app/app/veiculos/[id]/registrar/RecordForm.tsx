@@ -6,14 +6,18 @@ import { Plus, Trash2 } from "lucide-react";
 import { Field, FormError, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
 import { DOC_TYPE_LABEL, PERFORMER_LABEL, SYSTEM_LABEL } from "@/lib/labels";
 import { MAX_UPLOAD_TOTAL_BYTES } from "@/lib/upload-limits";
-import type { CatalogItem, VehicleSystem } from "@/lib/types";
+import type { CatalogItem, VehicleSystem, VehicleType } from "@/lib/types";
+import { formatUsage, isWatercraft, usageCopy } from "@/lib/usage";
 import type { ActionState } from "../../actions";
 
-export function RecordForm({ action, catalog, today, currentKm, preselected }: {
+export function RecordForm({ action, catalog, today, currentKm, type, providers, preselected }: {
   action: (s: ActionState, f: FormData) => Promise<ActionState>;
   catalog: CatalogItem[];
   today: string;
   currentKm: number;
+  type: VehicleType;
+  /** Oficinas e profissionais já usados neste veículo: viram sugestão. */
+  providers: string[];
   preselected?: string;
 }) {
   const { state, pending, upload, props: formProps } = useKeepAction<ActionState>(action, undefined);
@@ -35,7 +39,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
     <form {...formProps} className="space-y-8">
       <section>
         <h2 className="mb-1 text-sm font-bold">Quais itens foram feitos?</h2>
-        <p className="mb-3 text-[13px] text-slate-500">Nos itens com intervalo configurado, a contagem recomeça a partir desta data e quilometragem.</p>
+        <p className="mb-3 text-[13px] text-slate-500">Nos itens com intervalo configurado, a contagem recomeça a partir desta data e {isWatercraft(type) ? "destas horas de motor" : "quilometragem"}.</p>
         <div className="space-y-4">
           {systems.map((sys) => (
             <div key={sys}>
@@ -56,17 +60,17 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="sm:col-span-2 lg:col-span-3">
           <Field label="Título do serviço" htmlFor="title" required error={fe.title}>
-            <Input id="title" name="title" value={ownTitle ?? suggestedTitle} onChange={(e) => setOwnTitle(e.target.value)} required maxLength={160} placeholder="Ex.: Revisão dos 40.000 km" />
+            <Input id="title" name="title" value={ownTitle ?? suggestedTitle} onChange={(e) => setOwnTitle(e.target.value)} required maxLength={160} placeholder={isWatercraft(type) ? "Ex.: Revisão das 100 horas" : "Ex.: Revisão dos 40.000 km"} />
           </Field>
         </div>
         <Field label="Data" htmlFor="performed_at" required error={fe.performed_at}><Input id="performed_at" name="performed_at" type="date" max={today} defaultValue={today} required /></Field>
-        <Field label="Quilometragem no serviço" htmlFor="km" required error={fe.km} hint={`Atual: ${currentKm.toLocaleString("pt-BR")} km`}><Input id="km" name="km" inputMode="numeric" required className="num" defaultValue={currentKm} /></Field>
+        <Field label={usageCopy(type).atService} htmlFor="km" required error={fe.km} hint={`Atual: ${formatUsage(currentKm, type)}`}><Input id="km" name="km" inputMode="numeric" required className="num" defaultValue={currentKm} /></Field>
         <Field label="Quem realizou" htmlFor="performer_type">
           <Select id="performer_type" name="performer_type" value={performer} onChange={(e) => setPerformer(e.target.value)}>
             {Object.entries(PERFORMER_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
         </Field>
-        {performer !== "self" && <Field label="Oficina ou profissional" htmlFor="provider_name"><Input id="provider_name" name="provider_name" maxLength={160} /></Field>}
+        {performer !== "self" && <Field label="Oficina ou profissional" htmlFor="provider_name"><Input id="provider_name" name="provider_name" maxLength={160} list={providers.length ? "provider_options" : undefined} autoComplete="off" />{providers.length > 0 && <datalist id="provider_options">{providers.map((p) => <option key={p} value={p} />)}</datalist>}</Field>}
         <Field label="Mão de obra (R$)" htmlFor="labor_cost" error={fe.labor_cost}><Input id="labor_cost" name="labor_cost" inputMode="decimal" className="num" placeholder="0,00" /></Field>
         <Field label="Peças (R$)" htmlFor="parts_cost" error={fe.parts_cost}><Input id="parts_cost" name="parts_cost" inputMode="decimal" className="num" placeholder="0,00" /></Field>
         <div className="sm:col-span-2 lg:col-span-3"><Field label="Descrição do serviço" htmlFor="description"><Textarea id="description" name="description" maxLength={4000} /></Field></div>

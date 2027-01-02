@@ -1,6 +1,7 @@
 import { CHECKLIST_ITEM_STATUS } from "@/lib/labels";
-import { formatDateTime, formatKm } from "@/lib/format";
-import type { ChecklistKind } from "@/lib/types";
+import { formatDateTime } from "@/lib/format";
+import { formatUsage } from "@/lib/usage";
+import type { ChecklistKind, FuelType, VehicleType } from "@/lib/types";
 import { PhotoStrip } from "./PhotoStrip";
 
 export interface ChecklistItem { section: string; label: string; status: keyof typeof CHECKLIST_ITEM_STATUS; note: string | null; photo_path: string | null }
@@ -20,13 +21,13 @@ const TONE: Record<keyof typeof CHECKLIST_ITEM_STATUS, string> = {
 };
 
 /** Resumo do checklist: avarias, pontos de atenção, fotos e assinatura. */
-export function ChecklistView({ checklist: c, urls }: { checklist: Checklist; urls: Map<string, string> }) {
+export function ChecklistView({ checklist: c, urls, type, fuel }: { checklist: Checklist; urls: Map<string, string>; type: VehicleType; fuel: FuelType | null }) {
   const flagged = c.checklist_items.filter((i) => i.status === "attention" || i.status === "damaged");
   const okPhotos = c.checklist_items.filter((i) => i.photo_path && !flagged.includes(i)).map((i) => i.photo_path as string);
   const signature = c.signature_path ? urls.get(c.signature_path) : null;
   return (
     <div className="text-[15px]">
-      <p className="text-slate-600"><span className="num">{formatDateTime(c.performed_at)}</span>{c.km != null && <>, <span className="num">{formatKm(c.km)}</span></>}{c.fuel_level != null && <>, combustível <span className="num">{c.fuel_level}%</span></>}</p>
+      <p className="text-slate-600"><span className="num">{formatDateTime(c.performed_at)}</span>{c.km != null && <>, <span className="num">{formatUsage(c.km, type)}</span></>}{c.fuel_level != null && <>, {fuel === "electric" ? "bateria" : "combustível"} <span className="num">{c.fuel_level}%</span></>}</p>
       {flagged.length === 0 ? <p className="mt-2 text-slate-600">Nenhuma avaria ou ponto de atenção registrado.</p> : (
         <ul className="mt-3 space-y-2.5">
           {flagged.map((i) => (

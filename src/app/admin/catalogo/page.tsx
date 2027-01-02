@@ -10,7 +10,7 @@ import { saveCatalogItem } from "../actions";
 
 export const metadata: Metadata = { title: "Catálogo de manutenção" };
 
-interface Item { id: string; code: string; system: VehicleSystem; name: string; description: string | null; applies_to: VehicleType[] | null; conditional_note: string | null; is_inspection: boolean; is_active: boolean; sort_order: number }
+interface Item { id: string; code: string; system: VehicleSystem; name: string; description: string | null; applies_to: VehicleType[] | null; energy: "combustion" | "traction_battery" | null; conditional_note: string | null; is_inspection: boolean; is_active: boolean; sort_order: number }
 const TYPES = Object.keys(VEHICLE_TYPE_LABEL) as VehicleType[];
 
 function ItemForm({ i }: { i?: Item }) {
@@ -23,6 +23,7 @@ function ItemForm({ i }: { i?: Item }) {
         <Field label="Código" htmlFor={`c-${k}`} required hint="Não mude códigos em uso."><Input id={`c-${k}`} name="code" defaultValue={i?.code ?? ""} required className="num" /></Field>
         <Field label="Sistema" htmlFor={`s-${k}`}><Select id={`s-${k}`} name="system" defaultValue={i?.system ?? "engine"}>{Object.entries(SYSTEM_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
         <Field label="Ordem" htmlFor={`o-${k}`}><Input id={`o-${k}`} name="sort_order" type="number" min={0} defaultValue={i?.sort_order ?? 0} className="num" /></Field>
+        <div className="sm:col-span-2"><Field label="Energia" htmlFor={`en-${k}`} hint="Óleo e velas não aparecem em elétricos; bateria de tração só em elétricos e híbridos."><Select id={`en-${k}`} name="energy" defaultValue={i?.energy ?? ""}><option value="">Qualquer energia</option><option value="combustion">Só com motor a combustão</option><option value="traction_battery">Só elétricos e híbridos</option></Select></Field></div>
         <div className="sm:col-span-2"><Field label="Observação condicional" htmlFor={`cn-${k}`} hint="Ex.: “quando aplicável”, “veículos com freio a ar”."><Input id={`cn-${k}`} name="conditional_note" defaultValue={i?.conditional_note ?? ""} /></Field></div>
         <div className="sm:col-span-2"><Field label="Descrição" htmlFor={`d-${k}`}><Input id={`d-${k}`} name="description" defaultValue={i?.description ?? ""} /></Field></div>
       </div>

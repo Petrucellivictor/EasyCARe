@@ -32,11 +32,11 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
   const vehicleIds = vehicles.map((v) => v.id);
   const now = new Date().toISOString();
   const [apptRes, orderRes, grantRes, awaitingRes] = await Promise.all([
-    ctx.supabase.from("appointments").select("id, status, vehicle_id, requested_by, requested_start, confirmed_start, response_note, appointment_photos(path), workshops(id, name, status), vehicles(make_name, model_name, model_year, plate)", { count: "exact" })
+    ctx.supabase.from("appointments").select("id, status, vehicle_id, requested_by, requested_start, confirmed_start, response_note, appointment_photos(path), workshops(id, name, status), vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type)", { count: "exact" })
       .eq("org_id", ctx.org.id).order("requested_start", { ascending: false }).limit(50),
-    vehicleIds.length ? ctx.supabase.from("service_orders").select("id, number, status, created_at, workshops(name, status), vehicles(make_name, model_name, model_year, plate)", { count: "exact" })
+    vehicleIds.length ? ctx.supabase.from("service_orders").select("id, number, status, created_at, workshops(name, status), vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type)", { count: "exact" })
       .in("vehicle_id", vehicleIds).order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [], error: null, count: 0 }),
-    vehicleIds.length ? ctx.supabase.from("vehicle_access_grants").select("id, scope, expires_at, created_at, workshops(name), vehicles(make_name, model_name, model_year, plate)")
+    vehicleIds.length ? ctx.supabase.from("vehicle_access_grants").select("id, scope, expires_at, created_at, workshops(name), vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type)")
       .in("vehicle_id", vehicleIds).is("revoked_at", null).or(`expires_at.is.null,expires_at.gt.${now}`).order("created_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
     // À parte: um orçamento antigo não pode sumir do aviso porque há 50 ordens mais novas.
     ctx.supabase.from("service_orders").select("id, number, vehicles!inner(org_id)").eq("vehicles.org_id", ctx.org.id).eq("status", "awaiting_approval").order("created_at", { ascending: false }),

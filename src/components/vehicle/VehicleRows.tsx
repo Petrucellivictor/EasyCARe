@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { VehicleWithStatus } from "@/lib/queries";
-import { formatKm } from "@/lib/format";
+import { formatUsage } from "@/lib/usage";
 import { dueBy } from "@/lib/maintenance/due";
 import { MISSING_LAST, planGap } from "@/components/dashboard/first-steps";
 import { StatusBadge } from "@/components/maintenance/status";
@@ -24,11 +24,11 @@ export function VehicleRows({ vehicles }: { vehicles: VehicleWithStatus[] }) {
                 : <TwinShot type={v.vehicle_type} electric={v.fuel === "electric"} items={twinItems(v.schedules)} className="h-14 w-full" />}
               <span className="min-w-0">
                 <span className="block truncate font-display text-lg leading-tight font-semibold">{v.make_name} {v.model_name}{v.model_year ? ` ${v.model_year}` : ""}</span>
-                <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-slate-600"><Plate plate={v.plate} size="sm" /><span className="num">{formatKm(v.current_km)}</span></span>
+                <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-slate-600"><Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} size="sm" /><span className="num">{formatUsage(v.current_km, v.vehicle_type)}</span></span>
               </span>
               <span className="col-span-2 col-start-2 row-start-2 min-w-0 text-[15px] md:col-span-1 md:col-start-auto md:row-start-auto">
                 {v.next
-                  ? <><span className="text-slate-700">{v.next.maintenance_catalog.name}</span> <span className="num font-semibold whitespace-nowrap">{dueBy(v.next)}</span></>
+                  ? <><span className="text-slate-700">{v.next.maintenance_catalog.name}</span> <span className="num font-semibold whitespace-nowrap">{dueBy(v.next, v.vehicle_type)}</span></>
                   : <span className="text-slate-600">{gap?.missing === "last" ? MISSING_LAST : "Sem previsão ainda"}</span>}
               </span>
               <span className="max-md:row-start-1 max-md:col-start-3"><StatusBadge status={v.worst} /></span>

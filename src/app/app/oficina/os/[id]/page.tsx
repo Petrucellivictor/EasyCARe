@@ -27,8 +27,10 @@ import { TwinShot } from "@/components/twin/TwinShot";
 import { Plate } from "@/components/vehicle/Plate";
 import { quoteTotals, SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_NEXT, SO_STATUS_LABEL, WORKSHOP_ROLE_LABEL } from "@/lib/labels";
-import { formatBRL, formatDate, formatDateTime, formatKm, isoToBrasiliaLocal, todayIso, vehicleLabel } from "@/lib/format";
-import type { QuoteDecision, ServiceOrderItem, ServiceOrderStatus, VehicleType, WorkshopRole } from "@/lib/types";
+import { formatBRL, formatDate, formatDateTime, isoToBrasiliaLocal, todayIso, vehicleLabel } from "@/lib/format";
+import { catalogAppliesTo } from "@/lib/maintenance/service";
+import { formatUsage, usageCopy, usageUnit } from "@/lib/usage";
+import type { CatalogItem, FuelType, QuoteDecision, ServiceOrderItem, ServiceOrderStatus, VehicleType, WorkshopRole } from "@/lib/types";
 import { addSoItem, addWarranty, deliverServiceOrder, setSoStatus, updateSoDetails } from "../../actions";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
@@ -37,7 +39,7 @@ interface So {
   id: string; number: number; status: ServiceOrderStatus; entry_km: number | null; requested_services: string | null; diagnosis: string | null;
   recommended_services: string | null; estimated_completion: string | null; technician_id: string | null; discount_cents: number; created_at: string;
   vehicle_id: string; appointment_id: string | null;
-  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; vehicle_type: VehicleType; current_km: number; fuel: string | null; engine: string | null } | null;
+  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; vehicle_type: VehicleType; hull_registration: string | null; current_km: number; fuel: FuelType | null; engine: string | null } | null;
   workshop_customers: { name: string; phone: string | null; email: string | null } | null;
 }
 
@@ -46,7 +48,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const w = await requireWorkshop();
   const { data } = await w.supabase.from("service_orders")
-    .select("*, vehicles(make_name, model_name, model_year, plate, vehicle_type, current_km, fuel, engine), workshop_customers(name, phone, email)")
+    .select("*, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type, current_km, fuel, engine), workshop_customers(name, phone, email)")
     .eq("id", id).eq("workshop_id", w.workshop.id).maybeSingle();
   const so = data as unknown as So | null;
   if (!so) notFound();
@@ -58,7 +60,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
     w.supabase.from("checklists").select(CHECKLIST_COLUMNS).eq("service_order_id", id),
     w.supabase.from("warranties").select(WARRANTY_COLUMNS).eq("service_order_id", id).order("created_at", { ascending: false }),
     w.supabase.rpc("workshop_team", { p_ws: w.workshop.id }),
-    w.supabase.from("maintenance_catalog").select("id, name, system, applies_to, is_active").order("sort_order"),
+    w.supabase.from("maintenance_catalog").select("id, name, system, applies_to, energy, is_active").order("sort_order"),
     w.supabase.from("maintenance_records").select("id, title, performed_at, km, provider_name").eq("vehicle_id", so.vehicle_id).is("voided_at", null).order("performed_at", { ascending: false }).limit(5),
     so.appointment_id ? w.supabase.from("appointment_photos").select("path").eq("appointment_id", so.appointment_id).order("created_at") : Promise.resolve({ data: [] }),
     loadRequested(w.supabase, w.workshop.id, so.appointment_id),
@@ -66,12 +68,14 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   ]);
   const itemList = mustData(itemsRes, "itens da OS") as ServiceOrderItem[];
   const closed = so.status === "delivered" || so.status === "canceled";
-  const vType = so.vehicles?.vehicle_type;
+  const type = so.vehicles?.vehicle_type ?? "other";
+  const copy = usageCopy(type);
+  const hours = usageUnit(type) === "h";
   const linked = new Set([...requested.map((o) => o.catalogId), ...itemList.map((i) => i.catalog_id), ...(inUse.get(so.vehicle_id) ?? [])]);
   // O que já foi pedido, vinculado ou usado no veículo aparece mesmo que o item tenha saído do catálogo.
-  const catalogRows = mustData(catalogRes, "itens de manutenção") as { id: string; name: string; system: string; applies_to: VehicleType[] | null; is_active: boolean }[];
+  const catalogRows = mustData(catalogRes, "itens de manutenção") as { id: string; name: string; system: string; applies_to: VehicleType[] | null; energy: CatalogItem["energy"]; is_active: boolean }[];
   const catalogList = catalogRows
-    .filter((c) => linked.has(c.id) || (c.is_active && (!c.applies_to || (vType && c.applies_to.includes(vType))))).map(({ id, name }) => ({ id, name }));
+    .filter((c) => linked.has(c.id) || (c.is_active && so.vehicles && catalogAppliesTo(c, so.vehicles))).map(({ id, name }) => ({ id, name }));
   // No retrato, acendem em azul as peças que entram nesta ordem.
   const working = itemList.filter((i) => i.approval_status !== "rejected").flatMap((i) => catalogRows.filter((c) => c.id === i.catalog_id).map((c) => ({ system: c.system, status: "scheduled" as const })));
   const teamList = ((team ?? []) as { user_id: string; full_name: string | null; role: WorkshopRole; is_active: boolean }[]).filter((t) => t.is_active);
@@ -97,7 +101,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
       <Link href="/app/oficina/os" className="-mt-2 inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-slate-600 hover:text-ink"><ChevronLeft className="size-4" aria-hidden /> Ordens de serviço</Link>
       <header className="mb-4 flex animate-fade-up flex-wrap items-center gap-x-5 gap-y-3">
         {so.vehicles && <TwinShot type={so.vehicles.vehicle_type} electric={so.vehicles.fuel === "electric"} items={working} className="h-32 w-full sm:h-36 sm:w-64" />}
-        <Plate plate={so.vehicles?.plate} size="lg" />
+        <Plate plate={so.vehicles?.plate} hull={so.vehicles?.hull_registration} type={type} size="lg" />
         <div className="min-w-0 flex-1 basis-60">
           <h1 className="text-[32px] leading-[1.05] font-bold sm:text-[40px]">OS #{so.number}</h1>
           <p className="mt-1 text-lg leading-snug text-slate-700"><b className="font-semibold text-ink">{name}</b>, {customer?.name ?? "cliente não informado"}</p>
@@ -128,7 +132,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
               </div>
               <ActionForm action={deliverServiceOrder} submitLabel="Confirmar entrega" pendingText="Registrando…">
                 <input type="hidden" name="id" value={so.id} />
-                <Field label="Km de saída" htmlFor="exit_km" required><Input id="exit_km" name="exit_km" inputMode="numeric" className="num" defaultValue={Math.max(so.entry_km ?? 0, so.vehicles?.current_km ?? 0) || ""} required /></Field>
+                <Field label={hours ? copy.exit : "Km de saída"} htmlFor="exit_km" required><Input id="exit_km" name="exit_km" inputMode="numeric" className="num" defaultValue={Math.max(so.entry_km ?? 0, so.vehicles?.current_km ?? 0) || ""} required /></Field>
                 <DeliveryPlan requested={requested} items={itemList.map(({ catalog_id, approval_status, requested_service_id, requested_catalog_id }) => ({ catalog_id, approval_status, requested_service_id, requested_catalog_id }))} catalog={catalogList} />
               </ActionForm>
             </div>
@@ -224,9 +228,9 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
                 <section key={kind} className="px-5 py-4 sm:px-6">
                   <div className="flex flex-wrap items-center justify-between gap-x-4"><h2 className="text-[19px] font-bold">{CHECKLIST_KIND_LABEL[kind]}</h2>
                     <Link href={`/app/oficina/os/${so.id}/documento/${kind === "check_in" ? "recepcao" : "entrega"}`} className="link inline-flex min-h-11 items-center text-[15px]">Documento<span className="sr-only"> de {kind === "check_in" ? "recepção" : "entrega"}</span></Link></div>
-                  {ck ? <ChecklistView checklist={ck} urls={urls} /> : <p className="text-[15px] text-slate-600">{closed ? "Não preenchido." : kind === "check_in" ? "Registre o estado do veículo na chegada, com fotos. O cliente confirma pelo app." : "Registre o estado do veículo antes de devolver."}</p>}
+                  {ck ? <ChecklistView checklist={ck} urls={urls} type={type} fuel={so.vehicles?.fuel ?? null} /> : <p className="text-[15px] text-slate-600">{closed ? "Não preenchido." : kind === "check_in" ? "Registre o estado do veículo na chegada, com fotos. O cliente confirma pelo app." : "Registre o estado do veículo antes de devolver."}</p>}
                   {!closed && !ck?.customer_confirmed_at && (
-                    <Fold label={ck ? "Editar checklist" : "Preencher checklist"} className="mt-1"><div className="pt-3 pb-2"><ChecklistForm soId={so.id} kind={kind} checklist={ck} entryKm={so.entry_km} /></div></Fold>
+                    <Fold label={ck ? "Editar checklist" : "Preencher checklist"} className="mt-1"><div className="pt-3 pb-2"><ChecklistForm soId={so.id} kind={kind} checklist={ck} entryKm={so.entry_km} type={type} fuel={so.vehicles?.fuel ?? null} /></div></Fold>
                   )}
                 </section>
               );
@@ -244,21 +248,21 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
             {customer?.email && <p className="truncate text-slate-600">{customer.email}</p>}
             <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5">
               <dt className="text-slate-600">Aberta em</dt><dd className="num text-right font-medium">{formatDate(so.created_at)}</dd>
-              <dt className="text-slate-600">Km de entrada</dt><dd className="num text-right font-medium">{formatKm(so.entry_km)}</dd>
-              <dt className="text-slate-600">Km atual (app)</dt><dd className="num text-right font-medium">{formatKm(so.vehicles?.current_km)}</dd>
+              <dt className="text-slate-600">{hours ? copy.entry : "Km de entrada"}</dt><dd className="num text-right font-medium">{formatUsage(so.entry_km, type)}</dd>
+              <dt className="text-slate-600">{hours ? copy.current : "Km atual (app)"}</dt><dd className="num text-right font-medium">{formatUsage(so.vehicles?.current_km, type)}</dd>
               {so.vehicles?.engine && <><dt className="text-slate-600">Motor</dt><dd className="text-right font-medium">{so.vehicles.engine}</dd></>}
             </dl>
             {lastServices.length > 0 && (
               <>
                 <h3 className="mt-4 text-[17px] font-bold">Últimos serviços</h3>
                 <p className="text-[13px] text-slate-600">O cliente autorizou ver o histórico.</p>
-                <ul className="mt-1 divide-y divide-slate-200">{lastServices.map((r) => <li key={r.id} className="py-1.5"><span className="block">{r.title}</span><span className="num block text-slate-600">{formatDate(r.performed_at)}, {formatKm(r.km)}</span></li>)}</ul>
+                <ul className="mt-1 divide-y divide-slate-200">{lastServices.map((r) => <li key={r.id} className="py-1.5"><span className="block">{r.title}</span><span className="num block text-slate-600">{formatDate(r.performed_at)}, {formatUsage(r.km, type)}</span></li>)}</ul>
               </>
             )}
           </section>
           <section className="p-5">
             <h2 className="text-[19px] font-bold">Garantias</h2>
-            {warranties.length === 0 ? <p className="mt-1 text-slate-600">Nenhuma garantia registrada.</p> : <div className="mt-3"><WarrantyList rows={warranties} today={todayIso()} /></div>}
+            {warranties.length === 0 ? <p className="mt-1 text-slate-600">Nenhuma garantia registrada.</p> : <div className="mt-3"><WarrantyList rows={warranties} today={todayIso()} type={type} /></div>}
             {so.status !== "canceled" && <Fold label="Registrar garantia" className="mt-1"><div className="pt-2">
               <KeepForm action={addWarranty} submitLabel="Registrar" variant="secondary" resetOnOk>
                     <input type="hidden" name="id" value={so.id} />
@@ -271,7 +275,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
                       <Field label="Lote" htmlFor="lot_number"><Input id="lot_number" name="lot_number" /></Field>
                       <Field label="Instalação" htmlFor="installed_at" required><Input id="installed_at" name="installed_at" type="date" defaultValue={todayIso()} required /></Field>
                       <Field label="Válida até" htmlFor="warranty_until"><Input id="warranty_until" name="warranty_until" type="date" /></Field>
-                      <Field label="Ou até (km)" htmlFor="km_limit"><Input id="km_limit" name="km_limit" inputMode="numeric" className="num" /></Field>
+                      <Field label={hours ? "Ou até (horas de motor)" : "Ou até (km)"} htmlFor="km_limit"><Input id="km_limit" name="km_limit" inputMode="numeric" className="num" /></Field>
                       <Field label="Referência" htmlFor="reference"><Input id="reference" name="reference" /></Field>
                     </div>
                     <Field label="Condições" htmlFor="conditions"><Textarea id="conditions" name="conditions" className="min-h-16" /></Field>

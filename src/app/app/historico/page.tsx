@@ -5,7 +5,7 @@ import { getContext } from "@/lib/auth";
 import { mustData } from "@/lib/db-result";
 import { Card, EmptyState, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { Input, Select } from "@/components/ui/form";
-import { formatBRL, formatDate, formatKm, formatNumber, plural } from "@/lib/format";
+import { formatBRL, formatDate, formatNumber, plural } from "@/lib/format";
 import { PERFORMER_LABEL, SYSTEM_LABEL } from "@/lib/labels";
 import { EXPORT_ERROR } from "@/lib/export-response";
 import { applyHistoryFilters, parseHistoryFilters } from "@/lib/history-filters";
@@ -13,12 +13,14 @@ import { vehicleName, vehicleNames, type NamedVehicle } from "@/lib/vehicle-name
 import { VehicleName } from "@/components/vehicle/VehicleName";
 import { fetchAll, fetchPage } from "@/lib/paginate";
 import { Pager, pageHref } from "@/components/ui/Pager";
-import type { MaintenanceRecord } from "@/lib/types";
+import type { MaintenanceRecord, VehicleType } from "@/lib/types";
 import { single } from "@/lib/search-params";
+
+import { formatUsage } from "@/lib/usage";
 
 export const metadata: Metadata = { title: "Histórico" };
 
-type Row = MaintenanceRecord & { vehicles: { make_name: string; model_name: string; plate: string | null } };
+type Row = MaintenanceRecord & { vehicles: { make_name: string; model_name: string; plate: string | null; hull_registration: string | null; vehicle_type: VehicleType } };
 const PAGE = 50;
 const monthLabel = (m: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T12:00:00Z`));
 
@@ -26,7 +28,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const sp = single(await searchParams);
   const ctx = await getContext();
   const vehicles = await fetchAll<NamedVehicle & { id: string }>((from, to) => ctx.supabase.from("vehicles")
-    .select("id, make_name, model_name, model_year, plate", { count: "exact" }).eq("org_id", ctx.org.id).order("make_name").order("model_name").order("plate").order("id").range(from, to));
+    .select("id, make_name, model_name, model_year, plate, hull_registration, vehicle_type", { count: "exact" }).eq("org_id", ctx.org.id).order("make_name").order("model_name").order("plate").order("id").range(from, to));
   const names = vehicleNames(vehicles);
   const parsed = parseHistoryFilters({ veiculo: sp.veiculo, de: sp.de, ate: sp.ate, sistema: sp.sistema, q: sp.q });
   const filterError = "error" in parsed ? parsed.error : null;
@@ -35,7 +37,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const [list, sums] = filterError ? [{ rows: [], total: 0, page: 1, pages: 1 }, null] : await Promise.all([
     fetchPage<Row>(sp.p, PAGE, (from, to) => {
       const q = ctx.supabase.from("maintenance_records")
-        .select(`*, vehicles(make_name, model_name, plate)${filters.sistema ? ", filtro:maintenance_record_items!inner(maintenance_catalog!inner(system))" : ""}`, { count: "exact" })
+        .select(`*, vehicles(make_name, model_name, plate, hull_registration, vehicle_type)${filters.sistema ? ", filtro:maintenance_record_items!inner(maintenance_catalog!inner(system))" : ""}`, { count: "exact" })
         .eq("org_id", ctx.org.id);
       return applyHistoryFilters(filters.sistema ? q.eq("filtro.maintenance_catalog.system", filters.sistema) : q, filters)
         .order("performed_at", { ascending: false }).order("id").range(from, to).returns<Row[]>();
@@ -87,7 +89,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                         <span className="num text-center leading-none"><span className="sr-only">{formatDate(r.performed_at)}</span><span aria-hidden className="block text-[28px] font-bold">{r.performed_at.slice(8, 10)}</span></span>
                         <span className="min-w-0">
                           <span className={`block text-base font-semibold ${r.voided_at ? "line-through" : ""}`}>{r.title}</span>
-                          <span className="block text-[15px] text-slate-600"><VehicleName name={names.get(r.vehicle_id) ?? vehicleName(r.vehicles)} /> · <span className="num whitespace-nowrap">{formatKm(r.km)}</span> · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}{r.voided_at ? <span className="font-semibold text-status-overdue-ink"> · ANULADO</span> : ""}</span>
+                          <span className="block text-[15px] text-slate-600"><VehicleName name={names.get(r.vehicle_id) ?? vehicleName(r.vehicles)} /> · <span className="num whitespace-nowrap">{formatUsage(r.km, r.vehicles.vehicle_type)}</span> · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}{r.voided_at ? <span className="font-semibold text-status-overdue-ink"> · ANULADO</span> : ""}</span>
                         </span>
                         <span className={`num text-lg font-semibold whitespace-nowrap ${r.voided_at ? "text-slate-500 line-through" : ""}`}>{formatBRL(r.total_cost_cents)}</span>
                       </Link>

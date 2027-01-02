@@ -21,9 +21,9 @@ describe("itens com e sem data", () => {
     }
   });
   it("sem data mostra km e nunca inventa dias", () => {
-    expect(dueIn(list[1])).toBe("em 300 km");
-    expect(dueIn(list[3])).toBe("em 9 dias");
+    expect(dueIn(list[1], "car")).toBe("em 300 km");
+    expect(dueIn(list[3], "car")).toBe("em 9 dias");
     expect(isUndated(item("x"))).toBe(false);
-    expect(dueIn(item("x"))).toBe("—");
+    expect(dueIn(item("x"), "car")).toBe("—");
   });
 });

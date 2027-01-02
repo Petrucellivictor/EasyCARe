@@ -1,3 +1,4 @@
+import { formatUsage, usageCopy, usageUnit } from "@/lib/usage";
 import { BadgeCheck, CalendarRange, Gauge, ShieldCheck, TriangleAlert, Wrench } from "lucide-react";
 import { historyInsights, type SharedReport } from "@/lib/share";
 import { Card } from "@/components/ui/primitives";
@@ -7,7 +8,7 @@ import { Odometer } from "@/components/vehicle/Odometer";
 import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
 import { PrintButton } from "@/app/app/veiculos/[id]/imprimir/PrintButton";
 import { FUEL_LABEL, PERFORMER_LABEL, TRANSMISSION_LABEL, VEHICLE_TYPE_LABEL } from "@/lib/labels";
-import { formatBRL, formatDate, formatKm, plural } from "@/lib/format";
+import { formatBRL, formatDate, plural } from "@/lib/format";
 
 /** Histórico público do veículo (link de venda). Só recebe os campos já filtrados pelo banco. */
 export function SharedHistoryView({ report }: { report: SharedReport }) {
@@ -38,8 +39,8 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
             {[v.version_name, years, v.fuel ? FUEL_LABEL[v.fuel] : null, v.transmission ? TRANSMISSION_LABEL[v.transmission] : null].filter(Boolean).join(" · ")}
           </p>
           <div className="mt-6 sm:max-w-[55%]">
-            <Odometer km={v.current_km} className="text-[30px] sm:text-[38px]" />
-            <div className="mt-2 text-[13px] text-white/55">Quilometragem informada em {formatDate(v.current_km_updated_at)} · <span className="num">{report.odometer_readings}</span> {plural(report.odometer_readings, "leitura registrada", "leituras registradas")}</div>
+            <Odometer km={v.current_km} unit={usageUnit(v.vehicle_type)} className="text-[30px] sm:text-[38px]" />
+            <div className="mt-2 text-[13px] text-white/55">{usageUnit(v.vehicle_type) === "h" ? "Horas de motor informadas em" : "Quilometragem informada em"} {formatDate(v.current_km_updated_at)} · <span className="num">{report.odometer_readings}</span> {plural(report.odometer_readings, "leitura registrada", "leituras registradas")}</div>
           </div>
         </div>
       </section>
@@ -51,15 +52,15 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
         <Insight icon={<CalendarRange className="size-4" />} label="Período" value={ins.firstDate ? `${formatDate(ins.firstDate).slice(-4)}–${formatDate(ins.lastDate).slice(-4)}` : "—"} />
         {ins.totalCents != null
           ? <Insight icon={<Gauge className="size-4" />} label="Investido em manutenção" value={formatBRL(ins.totalCents)} />
-          : <Insight icon={<Gauge className="size-4" />} label="Km na última revisão" value={records[0] ? formatKm(records[0].km) : "—"} />}
+          : <Insight icon={<Gauge className="size-4" />} label={usageUnit(v.vehicle_type) === "h" ? "Horas na última revisão" : "Km na última revisão"} value={records[0] ? formatUsage(records[0].km, v.vehicle_type) : "—"} />}
       </div>
 
       {ins.services > 0 && (
         <div className={`mb-6 flex items-start gap-3 rounded-xl p-4 text-sm ${ins.kmConsistent ? "bg-accent-50 text-accent-700 dark:bg-accent-500/10" : "bg-status-urgent/12 text-status-urgent-ink"}`}>
           {ins.kmConsistent ? <ShieldCheck className="mt-0.5 size-5 shrink-0" /> : <TriangleAlert className="mt-0.5 size-5 shrink-0" />}
           <p>{ins.kmConsistent
-            ? "A quilometragem cresce de forma coerente ao longo das datas dos serviços."
-            : `${ins.kmIssues} ${plural(ins.kmIssues, "registro tem", "registros têm")} quilometragem menor que a de um serviço anterior. Vale perguntar ao proprietário.`}</p>
+            ? `${usageUnit(v.vehicle_type) === "h" ? "As horas de motor crescem" : "A quilometragem cresce"} de forma coerente ao longo das datas dos serviços.`
+            : `${ins.kmIssues} ${plural(ins.kmIssues, "registro tem", "registros têm")} ${usageUnit(v.vehicle_type) === "h" ? "menos horas de motor que um serviço anterior" : "quilometragem menor que a de um serviço anterior"}. Vale perguntar ao proprietário.`}</p>
         </div>
       )}
 
@@ -67,9 +68,9 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
         <div className="mb-6 flex items-start gap-3 rounded-xl bg-status-urgent/12 p-4 text-sm text-status-urgent-ink">
           <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
           <div>
-            <p>O proprietário corrigiu a quilometragem deste veículo {report.km_corrections.length === 1 ? "uma vez" : <><span className="num">{report.km_corrections.length}</span> vezes</>}. Vale perguntar o motivo e conferir o painel.</p>
+            <p>O proprietário corrigiu {usageCopy(v.vehicle_type).the} {usageUnit(v.vehicle_type) === "h" ? "desta embarcação" : "deste veículo"} {report.km_corrections.length === 1 ? "uma vez" : <><span className="num">{report.km_corrections.length}</span> vezes</>}. Vale perguntar o motivo e conferir o painel.</p>
             <ul className="mt-1.5 space-y-0.5">
-              {report.km_corrections.map((c, i) => <li key={i}><span className="num">{formatDate(c.corrected_at)}</span>: {c.from_km != null && <>de <span className="num">{formatKm(c.from_km)}</span> </>}para <span className="num">{formatKm(c.to_km)}</span></li>)}
+              {report.km_corrections.map((c, i) => <li key={i}><span className="num">{formatDate(c.corrected_at)}</span>: {c.from_km != null && <>de <span className="num">{formatUsage(c.from_km, v.vehicle_type)}</span> </>}para <span className="num">{formatUsage(c.to_km, v.vehicle_type)}</span></li>)}
             </ul>
           </div>
         </div>
@@ -86,7 +87,7 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
               <Card className="p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <div className="text-[13px] text-slate-500"><span className="num">{formatDate(r.performed_at)}</span> · <span className="num">{formatKm(r.km)}</span> · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}</div>
+                    <div className="text-[13px] text-slate-500"><span className="num">{formatDate(r.performed_at)}</span> · <span className="num">{formatUsage(r.km, v.vehicle_type)}</span> · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}</div>
                     <h3 className="mt-0.5 font-semibold">{r.title}</h3>
                   </div>
                   <div className="flex items-center gap-2">

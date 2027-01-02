@@ -1,9 +1,11 @@
 import { z } from "zod";
-import { parseKm, parseQuantity, parseWhole, type FieldNumber } from "@/lib/form-numbers";
+import { parseHours, parseKm, parseQuantity, parseWhole, type FieldNumber } from "@/lib/form-numbers";
+import type { VehicleType } from "@/lib/types";
+import { isWatercraft } from "@/lib/usage";
 
 /** Campo numérico de formulário num esquema: usa as regras de form-numbers (vazio é nulo, inválido é erro). */
 const formNumber = (parse: (raw: string) => FieldNumber) =>
-  z.unknown().transform((v, ctx) => {
+  z.unknown().optional().transform((v, ctx) => {
     const n = parse(v == null ? "" : String(v));
     if (n.error) { ctx.addIssue({ code: "custom", message: n.error }); return z.NEVER; }
     return n.value;
@@ -16,7 +18,7 @@ export const optionalInt = (min: number, max: number, msg: string) => formNumber
 const optionalText = (max: number) =>
   z.preprocess((v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null), z.string().max(max).nullable());
 
-export const VEHICLE_TYPES = ["car", "motorcycle", "pickup", "van", "truck", "bus", "other"] as const;
+export const VEHICLE_TYPES = ["car", "motorcycle", "pickup", "van", "truck", "bus", "jetski", "boat", "other"] as const;
 export const FUEL_TYPES = ["gasoline", "ethanol", "flex", "diesel", "cng", "electric", "hybrid", "other"] as const;
 export const TRANSMISSIONS = ["manual", "automatic", "automated", "cvt", "dct", "other"] as const;
 
@@ -27,7 +29,14 @@ export function normalizePlate(v: unknown): string | null {
   return p === "" ? null : p;
 }
 
-export const vehicleSchema = z
+/** Inscrição da embarcação como está no documento: maiúsculas e sem espaços sobrando. */
+export function normalizeHull(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const h = v.toUpperCase().replace(/\s+/g, " ").trim();
+  return h === "" ? null : h;
+}
+
+const vehicleFields = z
   .object({
     vehicle_type: z.enum(VEHICLE_TYPES, { error: "Selecione o tipo de veículo." }),
     make_name: z.string().trim().min(1, "Informe a marca.").max(60),
@@ -40,9 +49,10 @@ export const vehicleSchema = z
     transmission: z.preprocess((v) => (v === "" ? null : v), z.enum(TRANSMISSIONS).nullable()),
     category: optionalText(60),
     plate: z.preprocess(normalizePlate, z.string().regex(/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/, "Placa inválida (use ABC1234 ou ABC1D23).").nullable()),
+    hull_registration: z.preprocess(normalizeHull, z.string().min(3, "A inscrição tem de 3 a 20 caracteres.").max(20, "A inscrição tem de 3 a 20 caracteres.").nullable()),
     color: optionalText(40),
-    current_km: formNumber((v) => parseKm(v, { required: "Informe a quilometragem." })).pipe(z.number()),
-    weekly_km_avg: optionalInt(0, 50_000, "Média semanal inválida."),
+    current_km: z.unknown(),
+    weekly_km_avg: z.unknown(),
     usage_type: z.enum(["urban", "highway", "mixed"]),
     severe_usage: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
     severe_conditions: z.array(z.string().max(120)).max(20),
@@ -51,6 +61,28 @@ export const vehicleSchema = z
   .refine((v) => v.model_year == null || v.manufacture_year == null || (v.model_year >= v.manufacture_year && v.model_year <= v.manufacture_year + 1), {
     message: "O ano/modelo deve ser igual ou um ano após o ano de fabricação.",
     path: ["model_year"],
+  });
+
+const KM_USE = z.object({
+  current_km: formNumber((v) => parseKm(v, { required: "Informe a quilometragem." })).pipe(z.number()),
+  weekly_km_avg: optionalInt(0, 50_000, "Média semanal inválida."),
+});
+const HOUR_USE = z.object({
+  current_km: formNumber((v) => parseHours(v, { required: "Informe as horas de motor." })).pipe(z.number()),
+  weekly_km_avg: optionalInt(0, 168, "Média semanal inválida. Uma semana tem 168 horas."),
+});
+
+/** Placa só em veículo terrestre e inscrição só em embarcação: o campo que não é do tipo é descartado, não vira erro. */
+export const vehicleSchema = z
+  .preprocess((v) => {
+    if (typeof v !== "object" || v === null || !("vehicle_type" in v)) return v;
+    return v.vehicle_type === "jetski" || v.vehicle_type === "boat" ? { ...v, plate: null } : { ...v, hull_registration: null };
+  }, vehicleFields)
+  .transform((v, ctx) => {
+    const use = (isWatercraft(v.vehicle_type) ? HOUR_USE : KM_USE).safeParse(v);
+    if (use.success) return { ...v, ...use.data };
+    for (const i of use.error.issues) ctx.addIssue({ code: "custom", message: i.message, path: i.path });
+    return z.NEVER;
   });
 
 export const specsSchema = z.object({
@@ -66,18 +98,22 @@ export const specsSchema = z.object({
   tire_size_rear: optionalText(40),
   tire_pressure_front: optionalText(40),
   tire_pressure_rear: optionalText(40),
+  battery_capacity_kwh: formNumber((v) => parseQuantity(v, { max: 2000, decimals: 2 })),
+  charge_connector: optionalText(120),
+  electric_range_km: optionalInt(1, 5000, "Autonomia inválida. Informe de 1 a 5.000 km."),
+  propeller_spec: optionalText(160),
   source_reference: optionalText(200),
 });
 
 export const intervalSchema = z
   .object({
-    km_interval: optionalInt(1, 2_000_000, "Intervalo de km inválido."),
+    km_interval: optionalInt(1, 2_000_000, "Intervalo de uso inválido."),
     months_interval: optionalInt(1, 240, "Intervalo em meses inválido."),
-    severe_km_interval: optionalInt(1, 2_000_000, "Intervalo severo de km inválido."),
+    severe_km_interval: optionalInt(1, 2_000_000, "Intervalo severo de uso inválido."),
     severe_months_interval: optionalInt(1, 240, "Intervalo severo em meses inválido."),
     technical_notes: optionalText(1000),
   })
-  .refine((v) => v.km_interval != null || v.months_interval != null, { message: "Informe o intervalo em km, em meses ou ambos." });
+  .refine((v) => v.km_interval != null || v.months_interval != null, { message: "Informe o intervalo por uso (km ou horas de motor), em meses ou ambos." });
 
 export const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"] as const;
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -94,17 +130,35 @@ export function safeFileName(name: string): string {
   return base.slice(-80) || "arquivo";
 }
 
+const ASK_MANAGER_H = "peça ao gestor da conta para corrigir as horas de motor.";
+/** As mesmas recusas de leitura, para jet ski e lancha. `undefined` quando a mensagem não fala da medida. */
+function hoursMessage(m: string, canCorrect?: boolean): string | undefined {
+  const fix = canCorrect === false ? ASK_MANAGER_H : "use Corrigir horas de motor na página do veículo.";
+  if (m.includes("KM_DECREASE")) return canCorrect === undefined ? HOURS_LOWER : `${HOURS_LOWER} Se as últimas é que estão erradas, ${fix}`;
+  if (m.includes("KM_IMPLAUSIBLE_WORKSHOP")) return "Estas horas de motor estão muito acima das últimas registradas. Confira o painel. Se estiverem certas, peça ao cliente para atualizar as horas no app.";
+  if (m.includes("KM_IMPLAUSIBLE")) return `Estas horas de motor estão muito acima das últimas registradas. Confira o número no painel. Se as últimas é que estavam erradas, ${fix}`;
+  if (m.includes("KM_UNCHANGED")) return "Estas já são as horas de motor registradas.";
+  if (m.includes("KM_INVALID")) return "Informe horas de motor válidas.";
+  if (m.includes("KM_TOO_HIGH")) return "As horas de motor podem ter no máximo 100.000 h.";
+  if (m.includes("FUEL_KM_ORDER")) return "As horas de motor não combinam com os outros abastecimentos (devem ser mais que as do abastecimento anterior e menos que as do seguinte).";
+  return undefined;
+}
+const HOURS_LOWER = "As horas informadas são menos que as últimas registradas.";
+
 const KM_LOWER = "A quilometragem informada é menor que a última registrada.";
 const ASK_MANAGER = "peça ao gestor da conta para corrigir a quilometragem.";
 /** Recusa por km menor que a última. `canCorrect` indefinido: não se sabe se a pessoa pode corrigir. */
-export function kmLowerMessage(canCorrect?: boolean): string {
+export function kmLowerMessage(canCorrect?: boolean, type?: VehicleType): string {
+  if (type && isWatercraft(type)) return hoursMessage("KM_DECREASE", canCorrect)!;
   if (canCorrect === undefined) return KM_LOWER;
   return `${KM_LOWER} Se a última é que está errada, ${canCorrect ? "use Corrigir quilometragem na página do veículo." : ASK_MANAGER}`;
 }
 
 /** Traduz erros de regra de negócio vindos do banco. `canCorrectKm` muda a orientação das recusas de quilometragem. */
-export function dbErrorMessage(message: string | undefined, opts: { canCorrectKm?: boolean } = {}): string {
+export function dbErrorMessage(message: string | undefined, opts: { canCorrectKm?: boolean; type?: VehicleType } = {}): string {
   const m = message ?? "";
+  const hours = opts.type && isWatercraft(opts.type) ? hoursMessage(m, opts.canCorrectKm) : undefined;
+  if (hours) return hours;
   if (m.includes("PLAN_VEHICLE_LIMIT")) return "Seu plano atingiu o limite de veículos ativos. Mude de plano em Assinatura ou arquive um veículo.";
   if (m.includes("PLAN_STORAGE_LIMIT")) return "A cota de armazenamento do seu plano foi atingida.";
   if (m.includes("PLAN_DOWNGRADE_BLOCKED")) return "Não é possível mudar para um plano com menos veículos do que os ativos. Arquive veículos antes.";
@@ -114,6 +168,7 @@ export function dbErrorMessage(message: string | undefined, opts: { canCorrectKm
   }
   if (m.includes("FUTURE_DATE")) return "A data do serviço não pode estar no futuro.";
   if (m.includes("uq_vehicles_org_plate") || m.includes("duplicate key") && m.includes("plate")) return "Já existe um veículo ativo com esta placa.";
+  if (m.includes("uq_vehicles_org_hull")) return "Já existe uma embarcação ativa com esta inscrição.";
   const known: [string, string][] = [
     ["UPLOAD_NOT_AVAILABLE", "O envio dos arquivos expirou ou já foi usado. Clique em enviar de novo para mandar os arquivos outra vez."],
     ["UPLOAD_LIMIT", "Você enviou arquivos demais em pouco tempo. Tente de novo em algumas horas ou envie arquivos menores."],
@@ -124,6 +179,11 @@ export function dbErrorMessage(message: string | undefined, opts: { canCorrectKm
     ["MFA_REQUIRED", "Confirme o código da verificação em duas etapas para continuar. Saia e entre de novo."],
     ["KM_IMPLAUSIBLE_WORKSHOP", "Esta quilometragem está muito acima da última registrada. Confira o painel. Se estiver certa, peça ao cliente para atualizar a quilometragem no app."],
     ["KM_IMPLAUSIBLE", "Esta quilometragem está muito acima da última registrada. Confira o número no painel. Se a última é que estava errada, use Corrigir quilometragem na página do veículo."],
+    ["USAGE_UNIT_LOCKED", "Carro conta quilômetros, e jet ski e lancha contam horas de motor, então a leitura já registrada não serve para o outro tipo. Arquive este cadastro e crie outro com o tipo certo."],
+    ["HOURS_TOO_HIGH", "As horas de motor podem ter no máximo 100.000 h."],
+    ["TELEMETRY_WATERCRAFT", "A quilometragem automática não serve para jet ski e lancha, que contam horas de motor."],
+    ["LISTING_WATERCRAFT", "Jet ski e lancha ainda não podem ser anunciados: a verificação do anúncio confere placa, Renavam e chassi."],
+    ["vehicles_identificacao_por_tipo", "Placa é só para veículo terrestre e inscrição, só para jet ski e lancha."],
     ["KM_TOO_HIGH", "A quilometragem pode ter no máximo 5.000.000 km."],
     ["KM_UNCHANGED", "Esta já é a quilometragem registrada."],
     ["KM_INVALID", "Informe uma quilometragem válida."],

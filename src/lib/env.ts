@@ -35,6 +35,9 @@ export const serverEnv = {
   get asaasApiKey() { return opt("ASAAS_API_KEY"); },
   get asaasBaseUrl() { return opt("ASAAS_BASE_URL") ?? "https://api-sandbox.asaas.com/v3"; },
   get asaasWebhookToken() { return opt("ASAAS_WEBHOOK_TOKEN"); },
+  // Consultas públicas e gratuitas, sem chave. O endereço só muda nos testes.
+  get cepBaseUrl() { return opt("CEP_BASE_URL") ?? "https://viacep.com.br/ws"; },
+  get cnpjBaseUrl() { return opt("CNPJ_BASE_URL") ?? "https://brasilapi.com.br/api/cnpj/v1"; },
   get dataEncryptionKey() { return opt("DATA_ENCRYPTION_KEY"); },
   get anthropicApiKey() { return opt("ANTHROPIC_API_KEY"); },
   get anthropicModel() { return opt("ANTHROPIC_MODEL") ?? "claude-opus-5-6"; },

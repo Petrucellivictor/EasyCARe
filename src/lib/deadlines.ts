@@ -5,8 +5,10 @@
  */
 import { diffDays, type IsoDate } from "@/lib/maintenance/dates";
 import type { MaintenanceStatus } from "@/lib/maintenance/engine";
+import type { VehicleType } from "@/lib/types";
+import { isWatercraft } from "@/lib/usage";
 
-export const DEADLINE_KINDS = ["licensing", "ipva", "insurance", "inspection", "tachograph", "antt", "fire_extinguisher", "other"] as const;
+export const DEADLINE_KINDS = ["licensing", "ipva", "insurance", "inspection", "tachograph", "antt", "fire_extinguisher", "vessel_registration", "dpem", "other"] as const;
 export type DeadlineKind = (typeof DEADLINE_KINDS)[number];
 
 export const DEADLINE_KIND_LABEL: Record<DeadlineKind, string> = {
@@ -17,8 +19,18 @@ export const DEADLINE_KIND_LABEL: Record<DeadlineKind, string> = {
   tachograph: "Aferição do tacógrafo",
   antt: "Registro na ANTT",
   fire_extinguisher: "Extintor",
+  vessel_registration: "Título da embarcação (TIE/TIEM)",
+  dpem: "Seguro obrigatório da embarcação (DPEM)",
   other: "Outro prazo",
 };
+
+const ROAD_ONLY: readonly DeadlineKind[] = ["licensing", "inspection", "tachograph", "antt"];
+const WATER_ONLY: readonly DeadlineKind[] = ["vessel_registration", "dpem"];
+/** Prazos que fazem sentido no veículo: embarcação tem título e DPEM; os de trânsito ficam com os terrestres. */
+export function deadlineKindsFor(type: VehicleType): DeadlineKind[] {
+  const out = isWatercraft(type) ? ROAD_ONLY : WATER_ONLY;
+  return DEADLINE_KINDS.filter((k) => !out.includes(k));
+}
 
 export function isDeadlineKind(v: unknown): v is DeadlineKind {
   return typeof v === "string" && (DEADLINE_KINDS as readonly string[]).includes(v);

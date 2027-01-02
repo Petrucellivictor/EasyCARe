@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ViewTransition } from "react";
 import type { VehicleWithStatus } from "@/lib/queries";
-import { formatDate, formatKm } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+import { formatUsage } from "@/lib/usage";
 import { STATUS_STYLE, VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import { HealthGauge } from "@/components/maintenance/status";
 import { StatusLight } from "@/components/maintenance/StatusLight";
@@ -39,7 +40,7 @@ export function VehicleCard({ v, canLog = false, canEdit = false }: { v: Vehicle
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-[22px] leading-tight font-bold">{v.make_name} {v.model_name}</h3>
           <p className="truncate text-[15px] text-slate-600">{[v.version_name, v.model_year].filter(Boolean).join(" · ") || VEHICLE_TYPE_LABEL[v.vehicle_type]}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2.5"><Plate plate={v.plate} size="sm" /><span className="num text-base font-semibold">{formatKm(v.current_km)}</span></div>
+          <div className="mt-2 flex flex-wrap items-center gap-2.5"><Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} size="sm" /><span className="num text-base font-semibold">{formatUsage(v.current_km, v.vehicle_type)}</span></div>
         </div>
       </div>
     </>
@@ -60,7 +61,7 @@ export function VehicleCard({ v, canLog = false, canEdit = false }: { v: Vehicle
     const line = (
       <>
         <StatusLight status={v.next.status} system={v.next.maintenance_catalog.system} size="sm" />
-        <span className="min-w-0 flex-1 font-medium text-ink">{v.next.maintenance_catalog.name} <span className={`num font-semibold whitespace-nowrap ${STATUS_STYLE[v.next.status].text}`}>{dueIn(v.next)}</span>
+        <span className="min-w-0 flex-1 font-medium text-ink">{v.next.maintenance_catalog.name} <span className={`num font-semibold whitespace-nowrap ${STATUS_STYLE[v.next.status].text}`}>{dueIn(v.next, v.vehicle_type)}</span>
           <span className={`block text-[13px] font-normal ${canEdit ? "text-brand-700" : "text-slate-500"}`}>{canEdit ? "Informe a média semanal para estimar a data" : "Sem média semanal, não há data prevista"}</span></span>
       </>
     );
@@ -79,7 +80,7 @@ export function VehicleCard({ v, canLog = false, canEdit = false }: { v: Vehicle
           <>
             <StatusLight status={v.next.status} system={v.next.maintenance_catalog.system} size="sm" />
             <span className="min-w-0 flex-1 truncate font-medium">{v.next.maintenance_catalog.name}</span>
-            <span className={`num shrink-0 font-semibold ${STATUS_STYLE[v.next.status].text}`} title={formatDate(v.next.estimated_due_date)}>{dueIn(v.next)}</span>
+            <span className={`num shrink-0 font-semibold ${STATUS_STYLE[v.next.status].text}`} title={formatDate(v.next.estimated_due_date)}>{dueIn(v.next, v.vehicle_type)}</span>
           </>
         ) : (
           <span className="px-1 text-slate-500">{gap?.missing === "last" ? `${MISSING_LAST}.` : "Configure o plano para ver previsões."}</span>

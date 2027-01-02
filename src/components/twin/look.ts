@@ -17,7 +17,7 @@ const COLOR: Record<MaintenanceStatus, { night: RGB; day: RGB } | null> = {
   not_configured: null,
 };
 /** Nome de cada peça na tela. */
-export const PART_LABEL: Record<Part, string> = { ...SYSTEM_LABEL, high_voltage: "Bateria e recarga", hull: "Casco", propulsion: "Hélice ou turbina" };
+export const PART_LABEL: Record<Part, string> = SYSTEM_LABEL;
 const isPart = (s: string): s is Part => (PARTS as readonly string[]).includes(s);
 
 export const partOf = (system: string): Part | null => (isPart(system) ? system : null);
