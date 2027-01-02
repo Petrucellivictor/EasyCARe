@@ -15,7 +15,7 @@ export function Logo({ className = "", light = false }: { className?: string; li
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <LogoMark />
-      <span className={`text-[19px] font-extrabold tracking-[-0.02em] ${light ? "text-white" : "text-ink"}`}>
+      <span className={`text-[19px] font-bold  ${light ? "text-white" : "text-ink"}`}>
         Easy<span className={light ? "text-[#2ec4b6]" : "text-accent-600"}>CARe</span>
       </span>
     </span>

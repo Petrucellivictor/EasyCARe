@@ -29,7 +29,7 @@ export default async function WorkshopInvitePage({ params, searchParams }: { par
     return (
       <main className="mx-auto max-w-lg px-4 py-16">
         <Card className="p-6">
-          <h1 className="mb-2 text-xl font-extrabold">{error ? "Não foi possível abrir o convite" : "Convite não encontrado"}</h1>
+          <h1 className="mb-2 text-xl font-bold">{error ? "Não foi possível abrir o convite" : "Convite não encontrado"}</h1>
           <p className="text-sm text-slate-600">{error ? "Recarregue a página em alguns instantes." : "O link pode estar incompleto ou o convite foi cancelado. Peça um novo convite a quem enviou."}</p>
         </Card>
       </main>
@@ -40,7 +40,7 @@ export default async function WorkshopInvitePage({ params, searchParams }: { par
   return (
     <main className="mx-auto max-w-lg px-4 py-16">
       <Card className="p-6">
-        <h1 className="mb-2 text-xl font-extrabold">Convite para a equipe da {data.workshop_name}</h1>
+        <h1 className="mb-2 text-xl font-bold">Convite para a equipe da {data.workshop_name}</h1>
         <p className="mb-4 text-sm text-slate-600">{data.inviter_name ?? "O responsável"} convidou <strong>{data.email}</strong> para trabalhar na oficina como <strong>{WORKSHOP_ROLE_LABEL[data.role]}</strong>. Ao aceitar, seu nome e seu e-mail aparecem para a equipe.</p>
         {erro && <div className="mb-4"><Notice tone="error">{ERRORS.has(erro) ? dbErrorMessage(`INVITE_${erro.toUpperCase()}`) : "Não foi possível aceitar o convite. Tente de novo."}</Notice></div>}
         {data.accepted && <Notice tone="info">Este convite já foi aceito. <Link className="underline" href="/app/oficina">Ir para a oficina</Link></Notice>}
@@ -54,7 +54,7 @@ export default async function WorkshopInvitePage({ params, searchParams }: { par
               <Link href={`/entrar?next=${next}`} className={buttonClass("primary", "flex-1")}>Entrar para aceitar</Link>
               <Link href={`/cadastro?next=${next}`} className={buttonClass("secondary", "flex-1")}>Criar conta</Link>
             </div>
-            <p className="mt-3 text-xs text-slate-500">Use o e-mail {data.email}. Depois de criar a conta e confirmar o e-mail, abra este link de novo.</p>
+            <p className="mt-3 text-[13px] text-slate-500">Use o e-mail {data.email}. Depois de criar a conta e confirmar o e-mail, abra este link de novo.</p>
           </>
         )}
       </Card>

@@ -23,15 +23,15 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
         <PrintButton />
       </div>
 
-      <section className="relative mb-6 overflow-hidden rounded-[26px] bg-rail text-white print:rounded-none">
+      <section className="relative mb-6 overflow-hidden rounded-2xl bg-rail text-white print:rounded-none">
         <Silhouette type={v.vehicle_type} tone="night" className="absolute right-[-4%] bottom-[-14px] w-[min(520px,62%)] opacity-90 max-sm:opacity-40" />
         <div className="relative p-6 sm:p-8">
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-white/65">
             <span className="inline-flex items-center gap-1.5"><VehicleTypeIcon type={v.vehicle_type} className="size-4" /> {VEHICLE_TYPE_LABEL[v.vehicle_type]}</span>
-            {report.is_demo && <span className="rounded-md bg-[#2ec4b6] px-1.5 py-0.5 text-xs font-semibold text-[#0e1a2b]">DEMO</span>}
+            {report.is_demo && <span className="rounded-md bg-[#2ec4b6] px-1.5 py-0.5 text-[13px] font-semibold text-[#0e1a2b]">DEMO</span>}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <h1 className="text-[30px] leading-[1.05] font-extrabold tracking-[-0.03em] sm:text-[40px]">{v.make_name} {v.model_name}</h1>
+            <h1 className="text-[30px] leading-[1.05] font-bold  sm:text-[40px]">{v.make_name} {v.model_name}</h1>
             {v.plate && <Plate plate={v.plate} size="lg" />}
           </div>
           <p className="mt-3 text-[15px] text-white/70">
@@ -39,7 +39,7 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
           </p>
           <div className="mt-6 sm:max-w-[55%]">
             <Odometer km={v.current_km} className="text-[30px] sm:text-[38px]" />
-            <div className="mt-2 text-xs text-white/55">Quilometragem informada em {formatDate(v.current_km_updated_at)} · <span className="num">{report.odometer_readings}</span> {plural(report.odometer_readings, "leitura registrada", "leituras registradas")}</div>
+            <div className="mt-2 text-[13px] text-white/55">Quilometragem informada em {formatDate(v.current_km_updated_at)} · <span className="num">{report.odometer_readings}</span> {plural(report.odometer_readings, "leitura registrada", "leituras registradas")}</div>
           </div>
         </div>
       </section>
@@ -55,7 +55,7 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
       </div>
 
       {ins.services > 0 && (
-        <div className={`mb-6 flex items-start gap-3 rounded-[18px] p-4 text-sm ${ins.kmConsistent ? "bg-accent-50 text-accent-700 dark:bg-accent-500/10" : "bg-status-urgent/12 text-status-urgent-ink"}`}>
+        <div className={`mb-6 flex items-start gap-3 rounded-xl p-4 text-sm ${ins.kmConsistent ? "bg-accent-50 text-accent-700 dark:bg-accent-500/10" : "bg-status-urgent/12 text-status-urgent-ink"}`}>
           {ins.kmConsistent ? <ShieldCheck className="mt-0.5 size-5 shrink-0" /> : <TriangleAlert className="mt-0.5 size-5 shrink-0" />}
           <p>{ins.kmConsistent
             ? "A quilometragem cresce de forma coerente ao longo das datas dos serviços."
@@ -64,7 +64,7 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
       )}
 
       {report.km_corrections.length > 0 && (
-        <div className="mb-6 flex items-start gap-3 rounded-[18px] bg-status-urgent/12 p-4 text-sm text-status-urgent-ink">
+        <div className="mb-6 flex items-start gap-3 rounded-xl bg-status-urgent/12 p-4 text-sm text-status-urgent-ink">
           <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
           <div>
             <p>O proprietário corrigiu a quilometragem deste veículo {report.km_corrections.length === 1 ? "uma vez" : <><span className="num">{report.km_corrections.length}</span> vezes</>}. Vale perguntar o motivo e conferir o painel.</p>
@@ -75,7 +75,7 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
         </div>
       )}
 
-      <h2 className="mb-3 text-lg font-extrabold">Linha do tempo</h2>
+      <h2 className="mb-3 text-lg font-bold">Linha do tempo</h2>
       {records.length === 0 ? (
         <Card className="p-6 text-sm text-slate-600">O proprietário ainda não registrou serviços para este veículo.</Card>
       ) : (
@@ -86,7 +86,7 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
               <Card className="p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <div className="text-xs text-slate-500"><span className="num">{formatDate(r.performed_at)}</span> · <span className="num">{formatKm(r.km)}</span> · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}</div>
+                    <div className="text-[13px] text-slate-500"><span className="num">{formatDate(r.performed_at)}</span> · <span className="num">{formatKm(r.km)}</span> · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}</div>
                     <h3 className="mt-0.5 font-semibold">{r.title}</h3>
                   </div>
                   <div className="flex items-center gap-2">
@@ -94,8 +94,8 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
                     {r.total_cost_cents != null && <span className="num font-semibold">{formatBRL(r.total_cost_cents)}</span>}
                   </div>
                 </div>
-                {r.items.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{r.items.map((n) => <span key={n} className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs text-brand-800">{n}</span>)}</div>}
-                {r.parts.length > 0 && <p className="mt-2 text-xs text-slate-600">Peças: {r.parts.map((p) => [p.name, p.brand].filter(Boolean).join(" ")).join("; ")}</p>}
+                {r.items.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{r.items.map((n) => <span key={n} className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[13px] text-brand-800">{n}</span>)}</div>}
+                {r.parts.length > 0 && <p className="mt-2 text-[13px] text-slate-600">Peças: {r.parts.map((p) => [p.name, p.brand].filter(Boolean).join(" ")).join("; ")}</p>}
               </Card>
             </li>
           ))}
@@ -114,7 +114,7 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
 function Insight({ icon, label, value, hint }: { icon: React.ReactNode; label: string; value: string; hint?: string }) {
   return (
     <Card className="p-4">
-      <div className="flex items-center gap-1.5 text-xs text-slate-500">{icon} {label}</div>
+      <div className="flex items-center gap-1.5 text-[13px] text-slate-500">{icon} {label}</div>
       <div className="num mt-1 text-xl font-bold">{value}</div>
       {hint && <div className="mt-1 text-[11px] text-slate-500">{hint}</div>}
     </Card>

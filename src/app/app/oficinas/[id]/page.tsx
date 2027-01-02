@@ -59,7 +59,7 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
       {photos.length > 0 && (
         <ul className="mb-6 flex snap-x gap-3 overflow-x-auto pb-1" aria-label={`Fotos de ${w.name}`}>
           {photos.map((p, i) => urls.has(p) && (
-            <li key={p} className="shrink-0 snap-start"><a href={workshopFileHref(p)} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-[18px]">
+            <li key={p} className="shrink-0 snap-start"><a href={workshopFileHref(p)} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl">
               {/* eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL */}
               <img src={urls.get(p)} alt={`Foto ${i + 1} de ${photos.length} da oficina`} className="h-44 w-auto max-w-[80vw] object-cover sm:h-56" /></a></li>
           ))}
@@ -72,11 +72,11 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
             <h2 className="mb-3 text-lg font-bold">Sobre a oficina</h2>
             {w.description && <p className="mb-3 text-sm whitespace-pre-line">{w.description}</p>}
             <p className="text-sm text-slate-600">Atende {w.vehicle_types.map((t) => VEHICLE_TYPE_LABEL[t].toLowerCase()).join(", ") || "tipos de veículo não informados"}.</p>
-            {w.specialties.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{w.specialties.map((s) => <span key={s} className="rounded-full bg-brand-50 px-2.5 py-1 text-xs text-brand-800">{s}</span>)}</div>}
+            {w.specialties.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{w.specialties.map((s) => <span key={s} className="rounded-full bg-brand-50 px-2.5 py-1 text-[13px] text-brand-800">{s}</span>)}</div>}
             {w.certifications.length > 0 && (
               <div className="mt-4 border-t border-slate-200 pt-4"><h3 className="mb-2 text-sm font-bold">Certificações</h3>
                 <ul className="space-y-1.5 text-sm">{w.certifications.map((c) => <li key={c} className="flex items-start gap-2"><BadgeCheck className="mt-0.5 size-4 shrink-0 text-accent-600" aria-hidden />{c}</li>)}</ul>
-                <p className="mt-2 text-xs text-slate-500">Informadas pela oficina.</p></div>
+                <p className="mt-2 text-[13px] text-slate-500">Informadas pela oficina.</p></div>
             )}
           </Card>
 
@@ -103,8 +103,8 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
             <h2 className="mb-2 text-lg font-bold">Serviços</h2>
             {svc.length === 0 ? <p className="text-sm text-slate-500">A oficina ainda não publicou a lista de serviços.</p> : (
               <ul className="divide-y divide-slate-200 text-sm">
-                {svc.map((s) => <li key={s.id} className="flex justify-between gap-3 py-3"><div><div className="font-semibold">{s.name}</div>{s.description && <div className="text-xs text-slate-500">{s.description}</div>}</div>
-                  <div className="shrink-0 text-right"><div className={s.price_from_cents != null ? "num" : ""}>{s.price_from_cents != null ? `a partir de ${formatBRL(s.price_from_cents)}` : "sob orçamento"}</div>{s.duration_minutes && <div className="num text-xs text-slate-500">{minutesLabel(s.duration_minutes)}</div>}</div></li>)}
+                {svc.map((s) => <li key={s.id} className="flex justify-between gap-3 py-3"><div><div className="font-semibold">{s.name}</div>{s.description && <div className="text-[13px] text-slate-500">{s.description}</div>}</div>
+                  <div className="shrink-0 text-right"><div className={s.price_from_cents != null ? "num" : ""}>{s.price_from_cents != null ? `a partir de ${formatBRL(s.price_from_cents)}` : "sob orçamento"}</div>{s.duration_minutes && <div className="num text-[13px] text-slate-500">{minutesLabel(s.duration_minutes)}</div>}</div></li>)}
               </ul>
             )}
           </Card>
@@ -114,13 +114,13 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
             {rv.length === 0 ? <p className="text-sm text-slate-500">Ainda sem avaliações. Só avalia quem teve o veículo entregue pela oficina.</p> : (
               <>
                 <div className="mb-5 grid gap-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
-                  <div><div className="num text-4xl leading-none font-semibold">{avg?.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</div><p className="mt-1 text-xs text-slate-500">de 5</p></div>
+                  <div><div className="num text-4xl leading-none font-semibold">{avg?.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</div><p className="mt-1 text-[13px] text-slate-500">de 5</p></div>
                   <ul className="space-y-1">{[5, 4, 3, 2, 1].map((n) => { const c = rv.filter((x) => x.rating === n).length; return (
-                    <li key={n} className="grid grid-cols-[1rem_minmax(0,1fr)_2rem] items-center gap-2 text-xs"><span className="num">{n}</span><span className="h-2 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-amber-400" style={{ width: `${(c / rv.length) * 100}%` }} /></span><span className="num text-right text-slate-500">{c}</span></li>); })}</ul>
+                    <li key={n} className="grid grid-cols-[1rem_minmax(0,1fr)_2rem] items-center gap-2 text-[13px]"><span className="num">{n}</span><span className="h-2 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-amber-400" style={{ width: `${(c / rv.length) * 100}%` }} /></span><span className="num text-right text-slate-500">{c}</span></li>); })}</ul>
                 </div>
                 <ul className="divide-y divide-slate-200 text-sm">
                   {rv.slice(0, 20).map((x) => (
-                    <li key={x.id} className="py-3"><span className="flex items-center gap-2"><span role="img" aria-label={`${x.rating} de 5 estrelas`} className="flex">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`size-4 ${n <= x.rating ? "fill-amber-400 text-amber-400" : "text-slate-300"}`} aria-hidden />)}</span><span className="num text-xs text-slate-500">{formatDate(x.created_at)}</span></span>{x.comment && <p className="mt-1">{x.comment}</p>}</li>
+                    <li key={x.id} className="py-3"><span className="flex items-center gap-2"><span role="img" aria-label={`${x.rating} de 5 estrelas`} className="flex">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={`size-4 ${n <= x.rating ? "fill-amber-400 text-amber-400" : "text-slate-300"}`} aria-hidden />)}</span><span className="num text-[13px] text-slate-500">{formatDate(x.created_at)}</span></span>{x.comment && <p className="mt-1">{x.comment}</p>}</li>
                   ))}
                 </ul>
               </>

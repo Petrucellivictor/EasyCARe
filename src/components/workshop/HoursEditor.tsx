@@ -27,20 +27,20 @@ export function HoursEditor({ hours, bays, disabled }: { hours: OpeningHours; ba
             return (
               <li key={id} className="py-2">
                 <div className="flex min-h-11 items-center justify-between gap-2">
-                  <label className="flex min-h-11 items-center gap-2.5 text-sm font-semibold">
+                  <label className="flex min-h-11 items-center gap-2.5 text-[15px] font-semibold">
                     <input type="checkbox" name={`h:${id}:open`} value="1" checked={d.open} className="size-5"
                       onChange={(e) => set(id, { open: e.target.checked, periods: e.target.checked && d.periods.length === 0 ? [["08:00", "18:00"]] : d.periods })} /> {label}
                   </label>
-                  {!d.open ? <span className="text-sm text-slate-500">Fechada</span>
-                    : d.periods.length > 1 ? <button type="button" onClick={() => set(id, { ...d, periods: d.periods.slice(0, 1) })} aria-label={`Tirar o intervalo de ${label}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><X className="size-4" aria-hidden /> Tirar intervalo</button>
-                    : <button type="button" onClick={() => set(id, { ...d, periods: [[d.periods[0][0], "12:00"], ["13:00", d.periods[0][1]]] })} aria-label={`Adicionar intervalo de almoço em ${label}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-brand-700 hover:bg-slate-100"><Plus className="size-4" aria-hidden /> Intervalo</button>}
+                  {!d.open ? <span className="text-[15px] text-slate-600">Fechada</span>
+                    : d.periods.length > 1 ? <button type="button" onClick={() => set(id, { ...d, periods: d.periods.slice(0, 1) })} aria-label={`Tirar o intervalo de ${label}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-[15px] font-semibold text-slate-600 hover:bg-slate-100"><X className="size-4" aria-hidden /> Tirar intervalo</button>
+                    : <button type="button" onClick={() => set(id, { ...d, periods: [[d.periods[0][0], "12:00"], ["13:00", d.periods[0][1]]] })} aria-label={`Adicionar intervalo de almoço em ${label}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-[15px] font-semibold text-brand-700 hover:bg-slate-100"><Plus className="size-4" aria-hidden /> Intervalo</button>}
                 </div>
                 {d.open && (
                   <div className="space-y-2 pb-1.5">
                     {d.periods.map((p, n) => (
-                      <div key={n} className="flex items-center gap-2 text-sm">
+                      <div key={n} className="flex items-center gap-2 text-[15px]">
                         <Input type="time" name={`h:${id}:${n}:a`} aria-label={`${label}, período ${n + 1}, início`} value={p[0]} onChange={(e) => time(id, n, 0, e.target.value)} className="num min-w-0 flex-1 px-2.5" required />
-                        <span className="text-slate-500">às</span>
+                        <span className="text-slate-600">às</span>
                         <Input type="time" name={`h:${id}:${n}:b`} aria-label={`${label}, período ${n + 1}, fim`} value={p[1]} onChange={(e) => time(id, n, 1, e.target.value)} className="num min-w-0 flex-1 px-2.5" required />
                       </div>
                     ))}

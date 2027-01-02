@@ -22,21 +22,20 @@ export interface Viewer { loggedIn: boolean; favorite: boolean; name: string; co
 export function ListingDetail({ l, history, viewer, base, raisedBar }: { l: ListingDetailData; history: HistorySummary | null; viewer: Viewer; base: string; raisedBar: boolean }) {
   const v = l.vehicle;
   const live = l.status === "published";
-  const specs: [string, string][] = [
-    ["Ano", yearsLabel(v)], ["Quilometragem", formatKm(v.current_km)], ["Combustível", v.fuel ? FUEL_LABEL[v.fuel] : ""],
-    ["Câmbio", v.transmission ? TRANSMISSION_LABEL[v.transmission] : ""], ["Motor", v.engine ?? ""], ["Cor", v.color ?? ""], ["Categoria", v.category ?? ""],
-    ["Conservação (pelo vendedor)", l.condition ? CONDITION_LABEL[l.condition] : ""],
+  const main: [string, string][] = [
+    ["Quilometragem", formatKm(v.current_km)], ["Ano", yearsLabel(v)], ["Combustível", v.fuel ? FUEL_LABEL[v.fuel] : "Não informado"], ["Câmbio", v.transmission ? TRANSMISSION_LABEL[v.transmission] : "Não informado"],
   ];
+  const more: [string, string][] = ([["Motor", v.engine ?? ""], ["Cor", v.color ?? ""], ["Categoria", v.category ?? ""], ["Conservação (pelo vendedor)", l.condition ? CONDITION_LABEL[l.condition] : ""]] as [string, string][]).filter(([, x]) => x);
   return (
     <>
       {!live && <div className="mb-5"><Notice tone="warn">Prévia. Situação: {LISTING_STATUS_LABEL[l.status].toLowerCase()}. Só a sua conta e a equipe do EasyCARe veem esta página.</Notice></div>}
       {l.is_demo && <div className="mb-5"><Notice tone="info">Anúncio de demonstração. O veículo não existe e não está à venda.</Notice></div>}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_352px] lg:grid-rows-[auto_1fr]">
         <div className="min-w-0">
           {l.photos.length > 0 ? <Gallery photos={l.photos} title={l.title} /> : (
             <div className="relative">
-              <ListingImage photoId={null} type={v.vehicle_type} alt="" className="aspect-[16/9] rounded-[22px]" />
-              <span className="absolute bottom-3 left-3 rounded-full bg-panel/90 px-3 py-1 text-xs font-semibold text-slate-600">Ilustração. O vendedor não enviou fotos.</span>
+              <ListingImage photoId={null} type={v.vehicle_type} alt="" className="aspect-[16/9] rounded-xl" />
+              <span className="absolute bottom-3 left-3 rounded-lg bg-panel/90 px-3 py-1 text-[13px] font-semibold text-slate-600">Ilustração. O vendedor não enviou fotos.</span>
             </div>
           )}
         </div>
@@ -44,15 +43,20 @@ export function ListingDetail({ l, history, viewer, base, raisedBar }: { l: List
         <div className="min-w-0 space-y-6">
           <Card className="p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="text-lg font-bold">{v.make_name} {v.model_name}</h2><p className="text-sm text-slate-500">{[VEHICLE_TYPE_LABEL[v.vehicle_type], v.version_name].filter(Boolean).join(" · ")}</p></div>
+              <div><h2 className="text-[22px] font-bold">{v.make_name} {v.model_name}</h2><p className="text-[15px] text-slate-600">{[VEHICLE_TYPE_LABEL[v.vehicle_type], v.version_name].filter(Boolean).join(" · ")}</p></div>
               {v.plate && <Plate plate={v.plate} />}
             </div>
-            <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
-              {specs.filter(([, x]) => x).map(([k, x]) => <div key={k}><dt className="text-xs text-slate-500">{k}</dt><dd className={`mt-0.5 text-[15px] font-semibold ${/\d/.test(x) ? "num" : ""}`}>{x}</dd></div>)}
+            <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+              {main.map(([k, x]) => <div key={k}><dt className="text-sm text-slate-600">{k}</dt><dd className={`num mt-0.5 leading-tight font-bold ${x === "Não informado" ? "text-base text-slate-600" : "text-[22px]"}`}>{x}</dd></div>)}
             </dl>
-            <p className="mt-4 text-xs text-slate-500">Quilometragem informada em {formatDay(v.current_km_updated_at)}. A placa aparece parcial por segurança.</p>
+            {more.length > 0 && (
+              <dl className="mt-5 grid gap-x-8 border-t border-slate-200 pt-2 sm:grid-cols-2">
+                {more.map(([k, x]) => <div key={k} className="flex items-baseline justify-between gap-4 py-2 text-[15px]"><dt className="text-slate-600">{k}</dt><dd className={`text-right font-semibold ${/\d/.test(x) ? "num" : ""}`}>{x}</dd></div>)}
+              </dl>
+            )}
+            <p className="mt-3 text-sm text-slate-600">Quilometragem informada em {formatDay(v.current_km_updated_at)}. A placa aparece parcial por segurança.</p>
           </Card>
-          {l.description && <Card className="p-5 sm:p-6"><h2 className="mb-3 text-lg font-bold">Descrição do vendedor</h2><p className="text-[15px] leading-relaxed break-words whitespace-pre-line text-slate-700">{l.description}</p></Card>}
+          {l.description && <Card className="p-5 sm:p-6"><h2 className="mb-3 text-[22px] font-bold">Descrição do vendedor</h2><p className="text-[15px] leading-relaxed break-words whitespace-pre-line text-slate-700">{l.description}</p></Card>}
           {history && <HistoryPanel h={history} />}
           {live && !l.is_own && (viewer.loggedIn ? (
             <details className="group text-sm">
@@ -76,9 +80,10 @@ function Summary({ l, viewer, live }: { l: ListingDetailData; viewer: Viewer; li
   return (
     <div className="space-y-4">
       <Card className="p-5">
-        <div className="num text-[32px] leading-none font-semibold tracking-tight">{formatBRL(l.price_cents).replace(/,00$/, "")}</div>
-        <p className="mt-3 flex items-center gap-1.5 text-sm text-slate-600"><MapPin className="size-4" aria-hidden /> {l.city}, {l.state}</p>
-        {l.published_at && <p className="mt-1 text-xs text-slate-500">Publicado em {formatDay(l.published_at)}</p>}
+        <div className="num text-[40px] leading-none font-bold">{formatBRL(l.price_cents).replace(/,00$/, "")}</div>
+        <p className="num mt-2 text-lg font-semibold">{formatKm(l.vehicle.current_km)} · {yearsLabel(l.vehicle)}</p>
+        <p className="mt-1 flex items-center gap-1.5 text-[15px] text-slate-600"><MapPin className="size-4" aria-hidden /> {l.city}, {l.state}</p>
+        {l.published_at && <p className="mt-1 text-sm text-slate-600">Publicado em {formatDay(l.published_at)}</p>}
         <div className="mt-5">
           {l.is_own ? <Link href={`/app/classificados/meus/${l.id}`} className={buttonClass("primary", "w-full")}><PencilLine className="size-4" aria-hidden /> Gerenciar anúncio</Link>
             : live && <ContactPanel id={l.id} title={l.title} loggedIn={viewer.loggedIn} viewer={{ name: viewer.name, contact: viewer.contact }} />}
@@ -89,12 +94,12 @@ function Summary({ l, viewer, live }: { l: ListingDetailData; viewer: Viewer; li
         </div>}
       </Card>
       {l.is_verified ? (
-        <div className="rounded-[18px] bg-accent-50 p-4 text-sm text-accent-700">
+        <div className="rounded-xl bg-accent-50 p-4 text-sm text-accent-700">
           <p className="flex items-center gap-2 font-bold"><FileCheck2 className="size-5" aria-hidden /> {VERIFIED_SHORT}{l.verified_at ? ` em ${formatDay(l.verified_at)}` : ""}</p>
-          <p className="mt-1.5 text-[13px] leading-relaxed">{VERIFIED_TEXT}</p>
+          <p className="mt-1.5 text-sm leading-relaxed">{VERIFIED_TEXT}</p>
         </div>
-      ) : l.is_demo && <p className="rounded-[18px] bg-slate-100 p-4 text-[13px] text-slate-600">Sem análise de documentos, por ser demonstração.</p>}
-      {!l.is_own && <p className="px-1 text-xs leading-relaxed text-slate-500">Veja o veículo pessoalmente e confira os documentos antes de pagar. O EasyCARe não intermedeia pagamentos.</p>}
+      ) : l.is_demo && <p className="rounded-xl bg-slate-100 p-4 text-[13px] text-slate-600">Sem análise de documentos, por ser demonstração.</p>}
+      {!l.is_own && <p className="px-1 text-sm leading-relaxed text-slate-600">Veja o veículo pessoalmente e confira os documentos antes de pagar. O EasyCARe não intermedeia pagamentos.</p>}
     </div>
   );
 }

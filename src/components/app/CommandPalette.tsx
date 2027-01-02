@@ -73,17 +73,17 @@ export function CommandPalette({ vehicles, hasWorkshop, variant = "bar" }: { veh
   return (
     <>
       {variant === "bar" ? (
-        <button ref={opener} type="button" onClick={show} className="group flex min-h-11 w-full max-w-md items-center gap-2.5 rounded-[14px] bg-panel px-3.5 text-sm text-slate-500 ring-1 ring-slate-200 transition hover:ring-slate-300">
+        <button ref={opener} type="button" onClick={show} className="group flex min-h-11 w-full max-w-md items-center gap-2.5 rounded-[10px] bg-slate-50 px-3.5 text-[15px] text-slate-600 ring-1 ring-slate-200 ring-inset transition hover:ring-slate-400">
           <Search className="size-4" aria-hidden />
           <span className="flex-1 text-left">Buscar placa, tela ou ação</span>
           <kbd className="num rounded-md px-1.5 py-0.5 text-[11px] ring-1 ring-slate-200">Ctrl K</kbd>
         </button>
       ) : (
-        <button ref={opener} type="button" onClick={show} aria-label="Buscar" className="grid size-11 place-items-center rounded-[14px] border border-slate-200 bg-panel text-ink"><Search className="size-5" aria-hidden /></button>
+        <button ref={opener} type="button" onClick={show} aria-label="Buscar" className="grid size-11 place-items-center rounded-[10px] text-ink hover:bg-slate-100"><Search className="size-[22px]" aria-hidden /></button>
       )}
       {open && createPortal(
         <div className="fixed inset-0 z-50 bg-black/50 px-4 pt-[12vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-          <div ref={dialog} role="dialog" aria-modal="true" aria-label="Busca rápida" className="mx-auto w-full max-w-xl animate-pop overflow-hidden rounded-[20px] bg-panel shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)] ring-1 ring-slate-200">
+          <div ref={dialog} role="dialog" aria-modal="true" aria-label="Busca rápida" className="mx-auto w-full max-w-xl animate-pop overflow-hidden rounded-xl bg-panel shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)] ring-1 ring-slate-200">
             <div className="flex items-center gap-3 border-b border-slate-200 pr-1.5 pl-4">
               <Search className="size-5 text-slate-400" aria-hidden />
               <input ref={input} value={q} aria-label="Buscar" placeholder="Buscar placa, tela ou ação"
@@ -104,7 +104,7 @@ export function CommandPalette({ vehicles, hasWorkshop, variant = "bar" }: { veh
                   <button type="button" tabIndex={-1} onMouseEnter={() => setSel(i)} onClick={() => run(c)}
                     className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm transition-colors ${i === sel ? "bg-slate-100" : ""}`}>
                     <span className="flex-1 font-medium">{c.label}</span>
-                    <span className={`text-xs text-slate-500 ${c.id.startsWith("v-") ? "num" : ""}`}>{c.hint}</span>
+                    <span className={`text-[13px] text-slate-500 ${c.id.startsWith("v-") ? "num" : ""}`}>{c.hint}</span>
                     {i === sel && <CornerDownLeft className="size-3.5 text-slate-400" aria-hidden />}
                   </button>
                 </li>

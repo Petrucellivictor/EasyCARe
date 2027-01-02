@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChevronDown } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
@@ -26,11 +27,11 @@ function ItemForm({ i }: { i?: Item }) {
         <div className="sm:col-span-2"><Field label="Descrição" htmlFor={`d-${k}`}><Input id={`d-${k}`} name="description" defaultValue={i?.description ?? ""} /></Field></div>
       </div>
       <fieldset className="text-sm"><legend className="mb-1 font-medium">Aplica-se a (nenhum marcado = todos)</legend>
-        <div className="flex flex-wrap gap-3">{TYPES.map((t) => <label key={t} className="flex items-center gap-1.5"><input type="checkbox" name="applies_to" value={t} defaultChecked={i?.applies_to?.includes(t)} className="size-4" />{VEHICLE_TYPE_LABEL[t]}</label>)}</div>
+        <div className="flex flex-wrap gap-x-4">{TYPES.map((t) => <label key={t} className="flex min-h-11 items-center gap-2"><input type="checkbox" name="applies_to" value={t} defaultChecked={i?.applies_to?.includes(t)} className="size-5 accent-brand-500" />{VEHICLE_TYPE_LABEL[t]}</label>)}</div>
       </fieldset>
       <div className="flex flex-wrap gap-4 text-sm">
-        <label className="flex items-center gap-2"><input type="checkbox" name="is_inspection" defaultChecked={i?.is_inspection} className="size-4" /> É uma inspeção</label>
-        <label className="flex items-center gap-2"><input type="checkbox" name="is_active" defaultChecked={i?.is_active ?? true} className="size-4" /> Ativo</label>
+        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="is_inspection" defaultChecked={i?.is_inspection} className="size-5 accent-brand-500" /> É uma inspeção</label>
+        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="is_active" defaultChecked={i?.is_active ?? true} className="size-5 accent-brand-500" /> Ativo</label>
       </div>
     </ActionForm>
   );
@@ -44,18 +45,18 @@ export default async function CatalogAdmin() {
     <>
       <PageHeader title="Catálogo de manutenção" description="Itens de manutenção sem intervalos. Intervalos só entram com fonte técnica, em Intervalos técnicos." />
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="divide-y divide-slate-200 lg:col-span-2">
+        <Card className="h-fit divide-y divide-slate-200 overflow-hidden lg:col-span-2">
           {list.map((i) => (
-            <details key={i.id} className={`p-4 ${i.is_active ? "" : "opacity-60"}`}>
-              <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-sm">
-                <span><strong>{i.name}</strong> <span className="text-slate-500">· {SYSTEM_LABEL[i.system]}</span>{!i.is_active && " · inativo"}</span>
-                <span className="text-xs text-slate-500">{i.applies_to ? i.applies_to.map((t) => VEHICLE_TYPE_LABEL[t]).join(", ") : "Todos os tipos"}</span>
+            <details key={i.id} className={`group ${i.is_active ? "" : "bg-slate-50"}`}>
+              <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-5 py-3 text-[15px] hover:bg-slate-50 focus-visible:-outline-offset-2 sm:px-6 [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0"><strong className="font-semibold">{i.name}</strong><span className="block text-sm text-slate-600">{SYSTEM_LABEL[i.system]}{!i.is_active && ", inativo"}</span></span>
+                <span className="inline-flex items-center gap-2 text-sm text-slate-600">{i.applies_to ? i.applies_to.map((t) => VEHICLE_TYPE_LABEL[t]).join(", ") : "Todos os tipos"}<ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden /></span>
               </summary>
-              <div className="mt-3"><ItemForm i={i} /></div>
+              <div className="border-t border-slate-200 p-5 sm:px-6"><ItemForm i={i} /></div>
             </details>
           ))}
         </Card>
-        <Card className="h-fit p-5"><h2 className="mb-3 font-bold">Novo item</h2><ItemForm /></Card>
+        <Card className="h-fit p-5"><h2 className="mb-3 text-[19px] font-bold">Novo item</h2><ItemForm /></Card>
       </div>
     </>
   );

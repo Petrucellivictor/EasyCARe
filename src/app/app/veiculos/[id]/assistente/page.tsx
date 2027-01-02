@@ -66,7 +66,7 @@ export default async function AssistantPage({ params }: { params: Promise<{ id: 
                   const d = diagnosisSchema.safeParse(h.answer);
                   return (
                     <li key={h.id}><Card className="px-5 py-2"><details>
-                      <summary className="flex min-h-14 cursor-pointer flex-col justify-center py-2"><span className="line-clamp-2 font-semibold">{h.symptom}</span><span className="mt-0.5 text-xs text-slate-500">{formatDateTime(h.created_at)}{h.profiles?.full_name ? ` · ${h.profiles.full_name}` : ""}{d.success ? ` · ${URGENCY_LABEL[d.data.urgency]}` : ""}</span></summary>
+                      <summary className="flex min-h-14 cursor-pointer flex-col justify-center py-2"><span className="line-clamp-2 font-semibold">{h.symptom}</span><span className="mt-0.5 text-[13px] text-slate-500">{formatDateTime(h.created_at)}{h.profiles?.full_name ? ` · ${h.profiles.full_name}` : ""}{d.success ? ` · ${URGENCY_LABEL[d.data.urgency]}` : ""}</span></summary>
                       <div className="space-y-5 border-t border-slate-200 py-4">
                         <SafetyNotice alerts={h.alerts.map(alertByKey).filter((a) => a !== null)} />
                         {d.success ? <DiagnosisView d={d.data} /> : <p className="text-sm text-slate-500">Resposta em formato antigo.</p>}

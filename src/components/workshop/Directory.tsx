@@ -77,18 +77,18 @@ export function Directory({ filters, initial, now }: { filters: WorkshopFilters;
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" aria-pressed={filters.abertas} onClick={() => go({ ...f, abertas: !filters.abertas })}
-            className={`min-h-11 rounded-full px-4 text-sm font-semibold ring-1 transition-colors ring-inset ${filters.abertas ? "bg-accent-500 text-brand-950 ring-accent-500" : "text-slate-700 ring-slate-200 hover:ring-brand-500"}`}>Abertas agora</button>
+            className={`min-h-11 rounded-full px-4 text-[15px] font-semibold ring-1 transition-colors ring-inset ${filters.abertas ? "bg-accent-500 text-brand-950 ring-accent-500" : "text-slate-700 ring-slate-200 hover:ring-brand-500"}`}>Abertas agora</button>
           <button type="button" aria-pressed={pos != null} disabled={geo.busy} onClick={() => { if (pos) { setPos(null); setNear(null); setGeo({}); } else void locate(); }}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold ring-1 transition-colors ring-inset ${pos ? "bg-accent-500 text-brand-950 ring-accent-500" : "text-slate-700 ring-slate-200 hover:ring-brand-500"}`}>
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold ring-1 transition-colors ring-inset ${pos ? "bg-accent-500 text-brand-950 ring-accent-500" : "text-slate-700 ring-slate-200 hover:ring-brand-500"}`}>
             {geo.busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Crosshair className="size-4" aria-hidden />} {pos ? "Mais perto primeiro" : "Ordenar por distância"}
           </button>
-          {filtered && <button type="button" onClick={() => go({ q: "", cidade: "", uf: "", tipo: "", nota: "", abertas: false })} className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-slate-600 hover:text-ink"><X className="size-4" aria-hidden /> Limpar filtros</button>}
+          {filtered && <button type="button" onClick={() => go({ q: "", cidade: "", uf: "", tipo: "", nota: "", abertas: false })} className="inline-flex min-h-11 items-center gap-1.5 px-2 text-[15px] font-semibold text-slate-600 hover:text-ink"><X className="size-4" aria-hidden /> Limpar filtros</button>}
         </div>
-        {pos && <p className="text-xs text-slate-500">Sua posição é usada só para calcular a distância agora. Ela não fica guardada.</p>}
+        {pos && <p className="text-[13px] text-slate-600">Sua posição é usada só para calcular a distância agora. Ela não fica guardada.</p>}
         {geo.error && <Notice tone="error">{geo.error}</Notice>}
       </form>
 
-      <p role="status" className="mb-3 text-sm text-slate-600">{loading ? "Buscando…" : `${list.length} ${list.length === 1 ? "oficina" : "oficinas"}`}</p>
+      <p role="status" className="mb-3 text-[15px] text-slate-600">{loading ? "Buscando…" : `${list.length} ${list.length === 1 ? "oficina" : "oficinas"}`}</p>
       {list.length === 0 ? <EmptyState icon={<MapPin className="size-6" />} title="Nenhuma oficina com esses filtros" description={filters.abertas ? "Só aparecem como abertas as oficinas que publicaram o horário. Tente sem esse filtro." : "Tente outra cidade ou remova algum filtro. Novas oficinas entram depois da análise da equipe EasyCARe."} /> : (
         <ul className={`grid gap-4 md:grid-cols-2 ${loading ? "opacity-60" : ""}`}>
           {list.map((w) => {
@@ -104,11 +104,11 @@ export function Directory({ filters, initial, now }: { filters: WorkshopFilters;
                   </div>
                   <div className="min-w-0 flex-1 p-4">
                     <div className="flex items-start justify-between gap-2"><h2 className="font-bold">{w.name}</h2>
-                      <span className="num flex shrink-0 items-center gap-1 text-sm font-semibold">{w.avg_rating != null ? <><Star className="size-4 fill-amber-400 text-amber-400" aria-hidden />{Number(w.avg_rating).toLocaleString("pt-BR")} <span className="font-normal text-slate-500">({w.review_count})</span></> : <span className="font-sans text-xs font-normal text-slate-500">Sem avaliações</span>}</span></div>
-                    <p className="mt-0.5 text-sm text-slate-600">{[w.district, w.city, w.state].filter(Boolean).join(", ")}{dist && <>, a <span className="num font-semibold text-ink">{dist}</span></>}{pos && !dist && <span className="text-slate-500"> (sem ponto no mapa)</span>}</p>
-                    {st && <p className={`mt-1 text-sm font-semibold ${st.open ? "text-status-ok-ink" : "text-slate-500"}`}>{st.label}</p>}
-                    <p className="mt-1 text-xs text-slate-500">{w.vehicle_types.map((t) => VEHICLE_TYPE_LABEL[t]).join(", ")}</p>
-                    {w.specialties.length > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5">{w.specialties.slice(0, 4).map((s) => <span key={s} className="rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-800">{s}</span>)}</div>}
+                      <span className="num flex shrink-0 items-center gap-1 text-[15px] font-semibold">{w.avg_rating != null ? <><Star className="size-4 fill-amber-400 text-amber-400" aria-hidden />{Number(w.avg_rating).toLocaleString("pt-BR")} <span className="font-normal text-slate-600">({w.review_count})</span></> : <span className="font-sans text-[13px] font-normal text-slate-600">Sem avaliações</span>}</span></div>
+                    <p className="mt-0.5 text-[15px] text-slate-600">{[w.district, w.city, w.state].filter(Boolean).join(", ")}{dist && <>, a <span className="num font-semibold text-ink">{dist}</span></>}{pos && !dist && <span className="text-slate-600"> (sem ponto no mapa)</span>}</p>
+                    {st && <p className={`mt-1 text-[15px] font-semibold ${st.open ? "text-status-ok-ink" : "text-slate-600"}`}>{st.label}</p>}
+                    <p className="mt-1 text-[13px] text-slate-600">{w.vehicle_types.map((t) => VEHICLE_TYPE_LABEL[t]).join(", ")}</p>
+                    {w.specialties.length > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5">{w.specialties.slice(0, 4).map((s) => <span key={s} className="rounded-full bg-brand-50 px-2 py-0.5 text-[13px] text-brand-800">{s}</span>)}</div>}
                   </div>
                 </Link>
               </li>

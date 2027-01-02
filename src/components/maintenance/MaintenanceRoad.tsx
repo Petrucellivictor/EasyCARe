@@ -46,7 +46,7 @@ export function MaintenanceRoad({ currentKm, weeklyKm, stops, tone = "auto" }: {
             <span className="grid w-7 shrink-0 place-items-center"><span className={`rounded-full border-[3px] border-[#0e1a2b] ${r.today ? "h-5 w-3.5 border-white" : "size-4"}`} style={{ background: r.color }} /></span>
             <span className={`min-w-0 flex-1 text-sm font-semibold ${r.today ? (night ? "text-[#2ec4b6]" : "text-brand-700") : night ? "text-white" : "text-ink"}`}>{r.label}</span>
             <span className={`num shrink-0 text-right text-sm ${night ? "text-white/70" : "text-slate-600"}`}>{fmt(r.km)} km
-              {!r.today && <span className={`block text-xs ${night ? "text-white/55" : "text-slate-500"}`}>{r.km >= currentKm ? `em ${fmt(r.km - currentKm)} km` : `há ${fmt(currentKm - r.km)} km`}</span>}</span>
+              {!r.today && <span className={`block text-[13px] ${night ? "text-white/55" : "text-slate-500"}`}>{r.km >= currentKm ? `em ${fmt(r.km - currentKm)} km` : `há ${fmt(currentKm - r.km)} km`}</span>}</span>
           </div>
         ))}
       </div>

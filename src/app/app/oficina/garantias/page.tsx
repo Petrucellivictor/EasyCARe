@@ -1,14 +1,16 @@
-import { ScrollNav } from "@/components/ui/ScrollNav";
+import { Tabs } from "@/components/ui/Tabs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { requireWorkshop } from "@/lib/workshop";
 import { attachWarrantyFile } from "../actions";
-import { Card, EmptyState, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { EmptyState, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { Field, Input, Select } from "@/components/ui/form";
+import { Plate } from "@/components/vehicle/Plate";
+import { Fold } from "@/components/workshop/Fold";
 import { KeepForm } from "@/components/workshop/KeepForm";
 import { WarrantyBadge, WarrantyFiles, warrantyLimit, type WarrantyFile } from "@/components/workshop/WarrantyList";
-import { formatDate, formatPlate, todayIso } from "@/lib/format";
+import { formatDate, todayIso } from "@/lib/format";
 import { fetchAll } from "@/lib/paginate";
 import { Pager, pageHref } from "@/components/ui/Pager";
 import { diffDays } from "@/lib/maintenance/dates";
@@ -54,42 +56,47 @@ export default async function WorkshopWarrantiesPage({ searchParams }: { searchP
         <input type="hidden" name="aba" value={tab.id} />
         <label htmlFor="q" className="sr-only">Buscar garantia</label>
         <Input id="q" name="q" defaultValue={q} placeholder="Peça, cliente, placa, lote ou número da OS" />
-        <button className={buttonClass("primary", "min-h-12")}>Buscar</button>
+        <button className={buttonClass("secondary", "min-h-12!")}>Buscar</button>
       </form>
-      <ScrollNav label="Situação das garantias" activeKey={tab.id} className="mb-5 flex gap-1.5 p-px pb-1">
-        {TABS.map((t) => (
-          <Link key={t.id} href={href(t.id)} aria-current={t.id === tab.id ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${t.id === tab.id ? "bg-brand-600 text-white" : "bg-panel text-slate-600 ring-1 ring-slate-200 hover:text-ink"}`}>
-            {t.label} <span className={`num rounded-full px-1.5 text-xs ${t.id === tab.id ? "bg-white/20" : "bg-slate-100"}`}>{count(t.state)}</span></Link>
-        ))}
-      </ScrollNav>
+      <Tabs label="Situação das garantias" active={tab.id} items={TABS.map((t) => ({ key: t.id, href: href(t.id), label: t.label, count: count(t.state) }))} />
       {!loaded ? <Notice tone="error">Não foi possível carregar as garantias agora. Atualize a página.</Notice>
-        : rows.length === 0 ? <EmptyState icon={<ShieldCheck className="size-6" />} title={q ? "Nada encontrado nesta situação" : tab.id === "vigentes" ? "Nenhuma garantia vigente" : tab.id === "vencendo" ? "Nada vence nos próximos 30 dias" : "Nenhuma garantia vencida"} description={q ? "Confira as outras abas ou busque por outro termo." : "As garantias registradas nas ordens de serviço aparecem aqui."} /> : (
-        <ul className="grid gap-4 lg:grid-cols-2">
+        : rows.length === 0 ? <EmptyState icon={<ShieldCheck />} title={q ? "Nada encontrado nesta situação" : tab.id === "vigentes" ? "Nenhuma garantia vigente" : tab.id === "vencendo" ? "Nada vence nos próximos 30 dias" : "Nenhuma garantia vencida"} description={q ? "Confira as outras abas ou busque por outro termo." : "As garantias registradas nas ordens de serviço aparecem aqui."} /> : (
+        <ul className="card divide-y divide-slate-200">
           {rows.map((r) => {
             const days = r.warranty_until ? diffDays(today, r.warranty_until) : null;
             const mine = files.filter((f) => f.warranty_id === r.id);
             return (
-              <li key={r.id}><Card className="h-full p-5 text-sm">
-                <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="text-base font-bold">{r.part_name}</h2><p className="text-xs text-slate-500">{[r.manufacturer, r.reference && `ref. ${r.reference}`, r.lot_number && `lote ${r.lot_number}`].filter(Boolean).join(", ")}</p></div><WarrantyBadge state={r.state} /></div>
-                <p className="mt-2">Válida <span className="num font-semibold">{warrantyLimit(r)}</span>{r.state === "expiring" && days != null && <> ({days === 0 ? "vence hoje" : `faltam ${days} ${days === 1 ? "dia" : "dias"}`})</>}{r.km_reached && " (limite de km atingido)"}</p>
-                <p className="text-slate-600">Instalada em <span className="num">{formatDate(r.installed_at)}</span></p>
-                <p className="mt-2 text-slate-600">{r.customer_name ?? "Cliente"}, {r.make_name} {r.model_name} <span className="num">{formatPlate(r.plate)}</span></p>
-                {r.conditions && <p className="mt-1 text-xs text-slate-500">{r.conditions}</p>}
-                <div className="flex flex-wrap items-center gap-x-4">
-                  {r.service_order_id && <Link href={`/app/oficina/os/${r.service_order_id}`} className="mt-1 inline-flex min-h-11 items-center font-semibold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">OS&nbsp;<span className="num">{r.so_number}</span></Link>}
-                  <WarrantyFiles files={mine} />
+              <li key={r.id} className="px-5 py-4 text-[15px] sm:px-6">
+                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
+                  <div className="min-w-0 flex-1 basis-64">
+                    <h2 className="text-lg leading-snug font-semibold">{r.part_name}</h2>
+                    <p className="text-slate-600">{[r.manufacturer, r.reference && `ref. ${r.reference}`, r.lot_number && `lote ${r.lot_number}`].filter(Boolean).join(", ")}</p>
+                    <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1"><Plate plate={r.plate} size="sm" /><span>{r.make_name} {r.model_name}</span><span className="text-slate-600">{r.customer_name ?? "Cliente"}</span></p>
+                  </div>
+                  <div className="sm:text-right">
+                    <WarrantyBadge state={r.state} />
+                    <p className="mt-1">Válida <span className="num font-semibold">{warrantyLimit(r)}</span></p>
+                    {r.state === "expiring" && days != null && <p className="font-semibold text-status-soon-ink">{days === 0 ? "vence hoje" : `faltam ${days} ${days === 1 ? "dia" : "dias"}`}</p>}
+                    {r.km_reached && <p>limite de km atingido</p>}
+                    <p className="text-slate-600">Instalada em <span className="num">{formatDate(r.installed_at)}</span></p>
+                  </div>
                 </div>
+                {r.conditions && <p className="mt-1 max-w-2xl text-slate-600">{r.conditions}</p>}
+                <div className="flex flex-wrap items-center gap-x-4">
+                  {r.service_order_id && <Link href={`/app/oficina/os/${r.service_order_id}`} className="link inline-flex min-h-11 items-center">OS&nbsp;<span className="num">{r.so_number}</span></Link>}
+                  <WarrantyFiles files={mine} />
                 {mine.length < 6 && (
-                  <details className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center font-semibold text-brand-700">Anexar nota ou foto</summary>
-                    <KeepForm action={attachWarrantyFile} submitLabel="Anexar" pendingText="Enviando…" variant="secondary" resetOnOk className="pt-2">
+                  <Fold label="Anexar nota ou foto" className="open:basis-full">
+                    <KeepForm action={attachWarrantyFile} submitLabel="Anexar" pendingText="Enviando…" variant="secondary" resetOnOk className="max-w-2xl pt-2 pb-2">
                       <input type="hidden" name="id" value={r.id} />
                       <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
                         <Field label="Tipo" htmlFor={`k-${r.id}`}><Select id={`k-${r.id}`} name="kind"><option value="invoice">Nota fiscal</option><option value="photo">Foto da peça</option></Select></Field>
                         <Field label="Arquivo" htmlFor={`f-${r.id}`}><Input id={`f-${r.id}`} name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required /></Field>
                       </div>
-                    </KeepForm></details>
+                    </KeepForm></Fold>
                 )}
-              </Card></li>
+                </div>
+              </li>
             );
           })}
         </ul>

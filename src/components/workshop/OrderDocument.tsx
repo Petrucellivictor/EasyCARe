@@ -56,10 +56,10 @@ export async function OrderDocument({ supabase, id, kind, back, customerName }: 
         <PrintButton />
       </div>
       {!ck && <div className="no-print mb-4"><Notice tone="warn">O checklist de {kind === "recepcao" ? "entrada" : "saída"} ainda não foi preenchido. O documento sai sem a vistoria.</Notice></div>}
-      <article className="rounded-[18px] bg-white p-6 text-[13px] leading-relaxed text-[#0b1220] ring-1 ring-slate-200 sm:p-9 print:rounded-none print:text-[12px] print:leading-snug print:p-0 print:ring-0" style={{ colorScheme: "light" }}>
+      <article className="rounded-xl bg-white p-6 text-[13px] leading-relaxed text-[#0b1220] ring-1 ring-slate-200 sm:p-9 print:rounded-none print:text-[12px] print:leading-snug print:p-0 print:ring-0" style={{ colorScheme: "light" }}>
         <header className="flex items-start justify-between gap-6 border-b-2 border-[#0e1a2b] pb-4">
           <div>
-            <h1 className="text-xl font-extrabold">{kind === "recepcao" ? "Recepção do veículo" : "Entrega do veículo"}</h1>
+            <h1 className="text-xl font-bold">{kind === "recepcao" ? "Recepção do veículo" : "Entrega do veículo"}</h1>
             <p className="mt-1">Ordem de serviço <span className="num font-semibold">{so.number}</span>, {SO_STATUS_LABEL[so.status].toLowerCase()}</p>
             <p>{kind === "recepcao" ? <>Aberta em <span className="num">{formatDateTime(so.created_at)}</span></> : delivered ? <>Entregue em <span className="num">{formatDateTime(delivered.created_at as string)}</span></> : "Entrega ainda não registrada"}</p>
           </div>
@@ -86,7 +86,7 @@ export async function OrderDocument({ supabase, id, kind, back, customerName }: 
               <table className="w-full border-collapse">
                 <thead><tr className="border-b border-[#8a93a1] text-left"><th className="py-1.5 pr-2">Item</th><th className="py-1.5 pr-2">Situação</th><th className="py-1.5 pr-2 text-right">Qtd.</th><th className="py-1.5 text-right">Total</th></tr></thead>
                 <tbody>{list.map((i) => (
-                  <tr key={i.id} className="border-b border-[#e3effa] align-top"><td className="py-1.5 pr-2">{i.description}{(i.part_brand || i.part_reference) && <span className="block text-xs text-[#4a5361]">{[i.part_brand, i.part_reference && `ref. ${i.part_reference}`].filter(Boolean).join(", ")}</span>}</td>
+                  <tr key={i.id} className="border-b border-[#e3effa] align-top"><td className="py-1.5 pr-2">{i.description}{(i.part_brand || i.part_reference) && <span className="block text-[13px] print:text-[11px] text-[#4a5361]">{[i.part_brand, i.part_reference && `ref. ${i.part_reference}`].filter(Boolean).join(", ")}</span>}</td>
                     <td className="py-1.5 pr-2">{APPROVAL_LABEL[i.approval_status]}</td><td className="num py-1.5 pr-2 text-right">{Number(i.quantity).toLocaleString("pt-BR")}</td><td className="num py-1.5 text-right">{i.approval_status === "approved" ? formatBRL(itemTotalCents(i)) : ""}</td></tr>
                 ))}</tbody>
                 <tfoot>{so.discount_cents > 0 && <tr><td colSpan={3} className="py-1 text-right">Desconto</td><td className="num py-1 text-right">{formatBRL(so.discount_cents)}</td></tr>}
@@ -110,7 +110,7 @@ export async function OrderDocument({ supabase, id, kind, back, customerName }: 
               {sections.map((s) => (
                 <div key={s} className="break-inside-avoid"><h3 className="font-semibold">{s}</h3>
                   <ul>{ck.checklist_items.filter((i) => i.section === s).map((i) => (
-                    <li key={i.label} className="flex justify-between gap-3 border-b border-dotted border-[#c3d5e8] py-0.5"><span>{i.label}{i.note && <span className="block text-xs text-[#4a5361]">{i.note}</span>}</span><span className={i.status === "damaged" || i.status === "attention" ? "font-bold" : ""}>{CHECKLIST_ITEM_STATUS[i.status]}</span></li>
+                    <li key={i.label} className="flex justify-between gap-3 border-b border-dotted border-[#c3d5e8] py-0.5"><span>{i.label}{i.note && <span className="block text-[13px] print:text-[11px] text-[#4a5361]">{i.note}</span>}</span><span className={i.status === "damaged" || i.status === "attention" ? "font-bold" : ""}>{CHECKLIST_ITEM_STATUS[i.status]}</span></li>
                   ))}</ul></div>
               ))}
             </div>
@@ -120,7 +120,7 @@ export async function OrderDocument({ supabase, id, kind, back, customerName }: 
                 {photos.map((p) => urls.has(p.path) && (
                   <figure key={p.path} className="break-inside-avoid">
                     {/* eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL */}
-                    <img src={urls.get(p.path)} alt={p.label} className="aspect-[4/3] w-full rounded object-cover" /><figcaption className="text-[11px] text-[#4a5361]">{p.label}</figcaption>
+                    <img src={urls.get(p.path)} alt={p.label} className="aspect-[4/3] w-full rounded object-cover" /><figcaption className="text-[13px] print:text-[11px] text-[#4a5361]">{p.label}</figcaption>
                   </figure>
                 ))}
               </div>
@@ -134,11 +134,11 @@ export async function OrderDocument({ supabase, id, kind, back, customerName }: 
               // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
               <img src={signature} alt={`Assinatura de ${ck?.signer_name ?? "cliente"}`} className="mx-auto h-full object-contain" />
             )}</div>
-            <div className="border-t border-[#0b1220] pt-1"><p className="font-semibold">{ck?.signer_name || customer}</p><p className="text-[11px] text-[#4a5361]">{ck?.customer_confirmed_at ? `${signature ? "Assinado" : "Confirmado"} no EasyCARe em ${formatDateTime(ck.customer_confirmed_at)}` : "Assinatura do cliente"}</p></div>
+            <div className="border-t border-[#0b1220] pt-1"><p className="font-semibold">{ck?.signer_name || customer}</p><p className="text-[13px] print:text-[11px] text-[#4a5361]">{ck?.customer_confirmed_at ? `${signature ? "Assinado" : "Confirmado"} no EasyCARe em ${formatDateTime(ck.customer_confirmed_at)}` : "Assinatura do cliente"}</p></div>
           </div>
-          <div className="flex flex-col justify-end text-center"><div className="h-20 print:h-14" /><div className="border-t border-[#0b1220] pt-1"><p className="font-semibold">{w?.name}</p><p className="text-[11px] text-[#4a5361]">Responsável pela oficina</p></div></div>
+          <div className="flex flex-col justify-end text-center"><div className="h-20 print:h-14" /><div className="border-t border-[#0b1220] pt-1"><p className="font-semibold">{w?.name}</p><p className="text-[13px] print:text-[11px] text-[#4a5361]">Responsável pela oficina</p></div></div>
         </section>
-        <p className="mt-6 text-[11px] print:mt-3 text-[#4a5361]">Emitido em <span className="num">{formatDate(todayIso())}</span> pelo EasyCARe com os dados registrados na OS. Não substitui a nota fiscal.</p>
+        <p className="mt-6 text-[13px] print:text-[11px] print:mt-3 text-[#4a5361]">Emitido em <span className="num">{formatDate(todayIso())}</span> pelo EasyCARe com os dados registrados na OS. Não substitui a nota fiscal.</p>
       </article>
     </div>
   );

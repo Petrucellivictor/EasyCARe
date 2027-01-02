@@ -29,7 +29,7 @@ export function DeadlinesPanel({ vehicleId, deadlines, documents, manage }: {
           </div>
           <p className="mb-4 text-sm text-slate-500">Licenciamento, IPVA, seguro, inspeção e outros. Você recebe aviso 30, 15, 7 e 1 dia antes, no dia e a cada 7 dias se vencer.</p>
           {open.length === 0 ? (
-            <div className="rounded-[14px] border border-dashed border-slate-300 p-6 text-center">
+            <div className="rounded-[10px] border border-dashed border-slate-300 p-6 text-center">
               <CalendarClock className="mx-auto size-6 text-slate-400" aria-hidden />
               <p className="mt-2 font-semibold">Nenhum prazo cadastrado</p>
               <p className="text-sm text-slate-500">{manage ? "Cadastre a data do licenciamento ou do seguro para não ser pego de surpresa." : "Quem gerencia a conta pode cadastrar os prazos deste veículo."}</p>
@@ -39,7 +39,7 @@ export function DeadlinesPanel({ vehicleId, deadlines, documents, manage }: {
               {open.map((d) => {
                 const { status, days } = deadlineStatus(d.due_on, today);
                 return (
-                  <li key={d.id} className="rounded-[16px] border border-slate-200 p-4">
+                  <li key={d.id} className="rounded-[10px] border border-slate-200 p-4">
                     <div className="flex flex-wrap items-start gap-3">
                       <span aria-hidden className={`mt-1.5 size-2.5 shrink-0 rounded-full ${STATUS_STYLE[status].dot}`} />
                       <div className="min-w-0 flex-1">

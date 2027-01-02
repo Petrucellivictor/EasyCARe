@@ -44,7 +44,7 @@ export function IntervalForm({ action, defaults }: { action: Act; defaults?: { k
   const id = useId(); // o plano tem um formulário por item: id repetido ligaria o rótulo ao campo errado
   return (
     <ActionForm action={action} submitLabel="Salvar intervalo" variant="secondary">
-      <p className="text-xs text-slate-600">Use os valores do manual do seu veículo. O EasyCARe considera o que ocorrer primeiro: km ou tempo.</p>
+      <p className="text-[13px] text-slate-600">Use os valores do manual do seu veículo. O EasyCARe considera o que ocorrer primeiro: km ou tempo.</p>
       <div className="grid grid-cols-2 gap-3">
         <Field label="A cada (km)" htmlFor={`${id}-km_interval`}><Input id={`${id}-km_interval`} name="km_interval" inputMode="numeric" defaultValue={defaults?.km ?? ""} className="num" /></Field>
         <Field label="Ou a cada (meses)" htmlFor={`${id}-months_interval`}><Input id={`${id}-months_interval`} name="months_interval" inputMode="numeric" defaultValue={defaults?.months ?? ""} className="num" /></Field>
@@ -58,7 +58,7 @@ export function IntervalForm({ action, defaults }: { action: Act; defaults?: { k
 
 export function VoidForm({ action }: { action: Act }) {
   const [open, setOpen] = useState(false);
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="-my-2 inline-flex min-h-11 items-center text-xs text-slate-500 hover:text-status-overdue-ink hover:underline">Anular registro</button>;
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="-my-2 inline-flex min-h-11 items-center text-[13px] text-slate-500 hover:text-status-overdue-ink hover:underline">Anular registro</button>;
   return (
     <ActionForm action={action} submitLabel="Confirmar anulação" variant="danger" className="mt-3 rounded-xl bg-red-50/50 p-3">
       <Field label="Motivo da anulação" htmlFor="reason" hint="O registro continuará no histórico, marcado como anulado."><Input id="reason" name="reason" required minLength={3} /></Field>
@@ -186,7 +186,7 @@ export function DeadlineForm({ action, documents }: { action: Act; documents: { 
 
 export function DeadlineActions({ complete, reschedule, cancel, dueOn }: { complete: Act; reschedule: Act; cancel: Act; dueOn: string }) {
   const [mode, setMode] = useState<"none" | "done" | "date" | "cancel">("none");
-  const btn = "inline-flex min-h-11 items-center rounded-[12px] px-3 text-sm font-semibold transition-colors";
+  const btn = "inline-flex min-h-11 items-center rounded-[10px] px-3 text-sm font-semibold transition-colors";
   return (
     <div className="w-full">
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ações do prazo">
@@ -195,19 +195,19 @@ export function DeadlineActions({ complete, reschedule, cancel, dueOn }: { compl
         <button type="button" aria-expanded={mode === "cancel"} onClick={() => setMode(mode === "cancel" ? "none" : "cancel")} className={`${btn} text-slate-600 hover:bg-slate-100`}>Cancelar</button>
       </div>
       {mode === "done" && (
-        <ActionForm action={complete} submitLabel="Confirmar conclusão" variant="accent" className="mt-3 rounded-[14px] bg-slate-50 p-3">
+        <ActionForm action={complete} submitLabel="Confirmar conclusão" variant="accent" className="mt-3 rounded-[10px] bg-slate-50 p-3">
           <Field label="Próximo vencimento (opcional)" htmlFor="next_due" hint="Informe para já criar o prazo do próximo período.">
             <Input id="next_due" name="next_due" type="date" min={dueOn} />
           </Field>
         </ActionForm>
       )}
       {mode === "date" && (
-        <ActionForm action={reschedule} submitLabel="Salvar data" variant="secondary" className="mt-3 rounded-[14px] bg-slate-50 p-3">
+        <ActionForm action={reschedule} submitLabel="Salvar data" variant="secondary" className="mt-3 rounded-[10px] bg-slate-50 p-3">
           <Field label="Nova data" htmlFor="due_fix"><Input id="due_fix" name="due_on" type="date" required defaultValue={dueOn} /></Field>
         </ActionForm>
       )}
       {mode === "cancel" && (
-        <ActionForm action={cancel} submitLabel="Cancelar prazo" variant="danger" className="mt-3 rounded-[14px] bg-red-50/50 p-3">
+        <ActionForm action={cancel} submitLabel="Cancelar prazo" variant="danger" className="mt-3 rounded-[10px] bg-red-50/50 p-3">
           <Field label="Motivo" htmlFor="dl_reason" hint="O prazo continua no histórico, marcado como cancelado."><Input id="dl_reason" name="reason" required minLength={5} /></Field>
         </ActionForm>
       )}
@@ -236,7 +236,7 @@ export function FuelForm({ action, currentKm, today }: { action: Act; currentKm:
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
         <input type="checkbox" name="full_tank" defaultChecked className="size-5 accent-[var(--color-accent-500)]" /> Completei o tanque
       </label>
-      <p className="-mt-2 text-xs text-slate-500">O consumo é calculado entre dois tanques completos. Abastecimentos parciais entram na conta do trecho.</p>
+      <p className="-mt-2 text-[13px] text-slate-500">O consumo é calculado entre dois tanques completos. Abastecimentos parciais entram na conta do trecho.</p>
       <Field label="Posto (opcional)" htmlFor="f_station"><Input id="f_station" name="station" maxLength={120} /></Field>
     </ActionForm>
   );

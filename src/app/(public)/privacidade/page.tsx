@@ -8,8 +8,8 @@ export default async function PrivacyPage() {
   await connection(); // página gerada na visita, para receber o nonce da política de conteúdo
   return (
     <article className="mx-auto max-w-3xl space-y-4 px-4 py-12 text-sm text-slate-700 sm:px-6">
-      <h1 className="text-3xl font-extrabold text-ink">Política de Privacidade</h1>
-      <p className="text-xs text-slate-500">Versão {LEGAL_VERSION}. Minuta alinhada à LGPD (Lei 13.709/2018), sujeita a revisão jurídica. O controlador e o encarregado (DPO) devem ser identificados antes do lançamento.</p>
+      <h1 className="text-3xl font-bold text-ink">Política de Privacidade</h1>
+      <p className="text-[13px] text-slate-500">Versão {LEGAL_VERSION}. Minuta alinhada à LGPD (Lei 13.709/2018), sujeita a revisão jurídica. O controlador e o encarregado (DPO) devem ser identificados antes do lançamento.</p>
       <h2 className="pt-4 text-lg font-bold text-ink">Dados tratados</h2>
       <p>Cadastro (nome, e-mail, telefone), dados dos veículos (marca, modelo, placa, quilometragem, uso), histórico de manutenção, documentos enviados, preferências de notificação e registros de acesso. RENAVAM e chassi, quando informados para anúncios, são cifrados e nunca exibidos publicamente.</p>
       <h2 className="pt-4 text-lg font-bold text-ink">Finalidades e bases legais</h2>

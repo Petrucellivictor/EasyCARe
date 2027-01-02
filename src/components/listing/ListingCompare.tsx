@@ -25,7 +25,7 @@ const ROWS: Row[] = [
   { label: "Local", value: (i) => `${i.detail.city}, ${i.detail.state}` },
   { label: "Documentos", value: (i) => (i.detail.is_verified ? VERIFIED_SHORT : "Sem análise") },
   { label: "Serviços registrados", value: (i) => (i.history ? String(i.history.services) : "Não compartilhado") },
-  { label: "Último serviço", value: (i) => (i.history ? formatDate(i.history.last_date) : "Não compartilhado") },
+  { label: "Último serviço", value: (i) => (i.history ? i.history.last_date ? formatDate(i.history.last_date) : "Sem registros" : "Não compartilhado") },
   { label: "Regularidade", value: (i) => (i.history ? historyIndicator(i.history).regularityLabel : "Não compartilhado") },
   { label: "Serviços preventivos", value: (i) => { const s = i.history && historyIndicator(i.history).preventiveShare; return s == null ? "Não compartilhado" : `${s}%`; } },
 ];
@@ -38,19 +38,19 @@ export function ListingCompare({ items, base }: { items: Item[]; base: string })
   return (
     <>
       <Card className="overflow-x-auto" role="region" aria-label="Comparação de anúncios" tabIndex={0}>
-        <table className="w-full table-fixed border-separate border-spacing-0 text-left text-sm" style={{ minWidth: 112 + items.length * 172 }}>
+        <table className="w-full table-fixed border-separate border-spacing-0 text-left text-[15px]" style={{ minWidth: 128 + items.length * 176 }}>
           <caption className="sr-only">Comparação de {items.length} anúncios</caption>
           <thead>
             <tr>
-              <th scope="col" className="sticky left-0 z-10 w-28 bg-panel p-3 align-bottom sm:w-48 sm:p-4"><span className="sr-only">Característica</span></th>
+              <th scope="col" className="sticky left-0 z-10 w-32 bg-panel p-3 align-bottom sm:w-48 sm:p-4"><span className="sr-only">Característica</span></th>
               {items.map(({ detail: d }) => (
                 <th key={d.id} scope="col" className="p-3 align-top font-normal sm:p-4">
-                  <ListingImage photoId={d.photos[0]} type={d.vehicle.vehicle_type} alt="" className="aspect-[4/3] rounded-[14px]" />
+                  <ListingImage photoId={d.photos[0]} type={d.vehicle.vehicle_type} alt="" className="aspect-[4/3] rounded-[10px]" />
                   <div className="mt-2 flex items-start gap-1">
-                    <Link href={`${base}/${d.id}`} className="min-w-0 flex-1 py-2 leading-snug font-bold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">{d.title}</Link>
+                    <Link href={`${base}/${d.id}`} className="min-w-0 flex-1 py-2 leading-snug font-semibold link">{d.title}</Link>
                     <RemoveFromCompare id={d.id} base={base} shown={ids} title={d.title} />
                   </div>
-                  {d.is_demo && <span className="rounded-full bg-accent-500 px-2 py-0.5 text-[11px] font-bold text-brand-950">DEMO</span>}
+                  {d.is_demo && <span className="rounded-full bg-accent-500 px-2 py-0.5 text-[13px] font-bold text-brand-950">DEMO</span>}
                 </th>
               ))}
             </tr>
@@ -62,14 +62,14 @@ export function ListingCompare({ items, base }: { items: Item[]; base: string })
               const best = nums.length > 1 && new Set(nums).size > 1 ? Math.min(...nums) : null;
               return (
                 <tr key={r.label}>
-                  <th scope="row" className="sticky left-0 z-10 border-t border-slate-200 bg-panel p-3 align-top text-[13px] font-semibold text-slate-500 sm:p-4">{r.label}</th>
+                  <th scope="row" className="sticky left-0 z-10 border-t border-slate-200 bg-panel p-3 align-top text-sm font-medium text-slate-600 sm:p-4">{r.label}</th>
                   {items.map((i, k) => {
                     const text = r.value(i);
                     const muted = text === DASH || text === "Não compartilhado" || text === "Sem análise";
                     const win = best !== null && scores[k] === best;
                     return (
-                      <td key={i.detail.id} className={`border-t border-slate-200 p-3 align-top sm:p-4 ${/\d/.test(text) ? "num" : ""} ${muted ? "text-slate-500" : "font-semibold"}`}>
-                        {text}{win && <span className="mt-1 block w-fit rounded-full bg-accent-50 px-2 py-0.5 font-sans text-[11px] font-bold text-accent-700">{r.bestLabel}</span>}
+                      <td key={i.detail.id} className={`border-t border-slate-200 p-3 align-top sm:p-4 ${/\d/.test(text) ? "num" : ""} ${muted ? "text-slate-600" : r.best ? "text-xl font-bold" : "font-semibold"}`}>
+                        {text}{win && <span className="mt-0.5 block font-sans text-sm font-semibold text-accent-700">{r.bestLabel}</span>}
                       </td>
                     );
                   })}

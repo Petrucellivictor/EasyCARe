@@ -54,24 +54,26 @@ export default async function OrgAuditPage({ searchParams }: { searchParams: Pro
       {error ? <Notice tone="error">Não foi possível carregar a auditoria.</Notice> : rows.length === 0 ? (
         <EmptyState icon={<ScrollText className="size-6" />} title={before ? "Não há registros mais antigos" : filtered ? "Nada encontrado com esses filtros" : "Nenhuma atividade ainda"} />
       ) : (
-        <div className="space-y-7">
+        <div className="space-y-5">
+          <Card className="divide-y divide-slate-200 overflow-hidden">
           {[...days].map(([day, list]) => (
             <section key={day}>
-              <h2 className="mb-2.5 text-sm font-semibold text-slate-600 first-letter:uppercase">{day}</h2>
-              <Card><ol className="divide-y divide-slate-200">
+              <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[17px] font-semibold first-letter:uppercase sm:px-6">{day}</h2>
+              <ol className="divide-y divide-slate-200">
                 {list.map((r) => {
                   const changes = r.action === "update" ? auditChanges(r.metadata) : [];
                   return (
-                    <li key={r.id} className="flex gap-4 px-4 py-3.5 sm:px-5">
-                      <time dateTime={r.created_at} className="num w-11 shrink-0 pt-0.5 text-xs text-slate-500">{timeFmt.format(new Date(r.created_at))}</time>
+                    <li key={r.id} className="flex gap-4 px-4 py-3.5 sm:px-6">
+                      <time dateTime={r.created_at} className="num w-11 shrink-0 pt-0.5 text-sm text-slate-600">{timeFmt.format(new Date(r.created_at))}</time>
                       <div className="min-w-0"><p className="text-[15px]">{describeAudit(r)}</p>
-                        <p className="mt-0.5 text-sm text-slate-500">{r.actor_name ?? (r.actor_id ? "Pessoa sem nome" : "Sistema")}{changes.length > 0 ? ` · ${changes.join(", ")}` : ""}</p></div>
+                        <p className="mt-0.5 text-sm text-slate-600">{r.actor_name ?? (r.actor_id ? "Pessoa sem nome" : "Sistema")}{changes.length > 0 ? ` · ${changes.join(", ")}` : ""}</p></div>
                     </li>
                   );
                 })}
-              </ol></Card>
+              </ol>
             </section>
           ))}
+          </Card>
           <div className="flex gap-2">
             {before && <Link href={`/app/frota/auditoria?${new URLSearchParams(base)}`} className={buttonClass("ghost")}>Voltar ao início</Link>}
             {all.length > PAGE && <Link href={`/app/frota/auditoria?${new URLSearchParams([...base, ["antes", String(rows[rows.length - 1].id)]])}`} className={buttonClass("secondary")}>Ver mais antigos</Link>}

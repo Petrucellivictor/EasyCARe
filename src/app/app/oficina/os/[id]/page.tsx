@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChevronLeft, Phone } from "lucide-react";
 import { requireWorkshop } from "@/lib/workshop";
-import { Card, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Card, LinkButton, Notice } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { ChatPanel } from "@/components/chat/ChatPanel";
@@ -18,9 +19,14 @@ import { RequestedLink } from "@/components/workshop/RequestedLink";
 import { catalogInUse } from "@/lib/maintenance/service";
 import { mustData } from "@/lib/db-result";
 import { loadRequested } from "@/lib/workshop-requested-server";
-import { SoItemsTable } from "@/components/workshop/SoItemsTable";
+import { Fold } from "@/components/workshop/Fold";
+import { nextStep } from "@/components/workshop/next-step";
+import { SoStatus, SoTrail } from "@/components/workshop/SoStatus";
+import { dueLabel } from "@/components/workshop/order-stage";
+import { Plate } from "@/components/vehicle/Plate";
+import { quoteTotals, SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_NEXT, SO_STATUS_LABEL, WORKSHOP_ROLE_LABEL } from "@/lib/labels";
-import { formatBRL, formatDate, formatDateTime, formatKm, formatPlate, isoToBrasiliaLocal, todayIso, vehicleLabel } from "@/lib/format";
+import { formatBRL, formatDate, formatDateTime, formatKm, isoToBrasiliaLocal, todayIso, vehicleLabel } from "@/lib/format";
 import type { QuoteDecision, ServiceOrderItem, ServiceOrderStatus, VehicleType, WorkshopRole } from "@/lib/types";
 import { addSoItem, addWarranty, deliverServiceOrder, setSoStatus, updateSoDetails } from "../../actions";
 
@@ -44,7 +50,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   const so = data as unknown as So | null;
   if (!so) notFound();
 
-  const [itemsRes, { data: quotes }, { data: history }, { data: checklists }, { data: warranties }, { data: team }, catalogRes, { data: records }, { data: photos }, requested, inUse] = await Promise.all([
+  const [itemsRes, quoteRes, historyRes, checklistRes, warrantyRes, { data: team }, catalogRes, { data: records }, { data: photos }, requested, inUse] = await Promise.all([
     w.supabase.from("service_order_items").select("*").eq("service_order_id", id).order("created_at"),
     w.supabase.from("quote_approvals").select("id, decision, note, decided_at").eq("service_order_id", id).order("decided_at", { ascending: false }),
     w.supabase.from("service_order_status_history").select("id, to_status, created_at").eq("service_order_id", id).order("created_at", { ascending: false }),
@@ -65,72 +71,140 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   const catalogList = (mustData(catalogRes, "itens de manutenção") as { id: string; name: string; applies_to: VehicleType[] | null; is_active: boolean }[])
     .filter((c) => linked.has(c.id) || (c.is_active && (!c.applies_to || (vType && c.applies_to.includes(vType))))).map(({ id, name }) => ({ id, name }));
   const teamList = ((team ?? []) as { user_id: string; full_name: string | null; role: WorkshopRole; is_active: boolean }[]).filter((t) => t.is_active);
-  const ckList = (checklists ?? []) as unknown as Checklist[];
+  const ckList = mustData(checklistRes, "checklists") as unknown as Checklist[];
   const approvedItems = itemList.filter((i) => i.approval_status === "approved");
   const problemPhotos = ((photos ?? []) as { path: string }[]).map((x) => x.path);
   const urls = await workshopFileLinks(w.supabase, [...problemPhotos, ...checklistPaths(ckList)]);
 
-  return (
-    <>
-      <PageHeader eyebrow={<Link href="/app/oficina/os" className="inline-flex min-h-11 items-center hover:underline">Ordens de serviço</Link>} title={`OS #${so.number}`}
-        description={<>{so.vehicles ? vehicleLabel(so.vehicles) : "Veículo"} · <span className="num">{formatPlate(so.vehicles?.plate)}</span> · aberta em {formatDate(so.created_at)}</>}
-        actions={<span className="rounded-full bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-800 ring-1 ring-brand-200">{SO_STATUS_LABEL[so.status]}</span>} />
+  const quoteList = mustData(quoteRes, "respostas do cliente") as { id: string; decision: QuoteDecision; note: string | null; decided_at: string }[];
+  const steps = mustData(historyRes, "histórico da OS") as { id: number; to_status: ServiceOrderStatus; created_at: string }[];
+  const lastServices = (records ?? []) as { id: string; title: string; performed_at: string; km: number; provider_name: string | null }[];
+  const warranties = mustData(warrantyRes, "garantias da OS") as unknown as WarrantyRow[];
+  const totals = quoteTotals(itemList, so.discount_cents);
+  const due = dueLabel(so.estimated_completion, so.status);
+  const step = nextStep(so.status, itemList, quoteList[0]?.decision ?? null);
+  const delivering = so.status === "completed" || so.status === "ready_for_pickup";
+  const name = so.vehicles ? vehicleLabel(so.vehicles) : "Veículo";
+  const customer = so.workshop_customers;
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <Card className="p-5">
-            <h2 className="mb-3 font-bold">Orçamento</h2>
-            <SoItemsTable items={itemList} discountCents={so.discount_cents} soId={so.id} editable={!closed} planNames={Object.fromEntries(catalogList.map((c) => [c.id, c.name]))} />
+  return (
+    // O alvo do Tab não fica sob o cabeçalho nem sob a faixa do total.
+    <div className="[&_:is(a,button,summary,input,select,textarea)]:scroll-mt-32">
+      <Link href="/app/oficina/os" className="-mt-2 inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-slate-600 hover:text-ink"><ChevronLeft className="size-4" aria-hidden /> Ordens de serviço</Link>
+      <header className="mb-4 flex animate-fade-up flex-wrap items-center gap-x-5 gap-y-3">
+        <Plate plate={so.vehicles?.plate} size="lg" />
+        <div className="min-w-0 flex-1 basis-60">
+          <h1 className="text-[32px] leading-[1.05] font-bold sm:text-[40px]">OS #{so.number}</h1>
+          <p className="mt-1 text-lg leading-snug text-slate-700"><b className="font-semibold text-ink">{name}</b>, {customer?.name ?? "cliente não informado"}</p>
+        </div>
+        <div className="sm:text-right">
+          <SoStatus status={so.status} className="font-display text-[19px] font-semibold" />
+          <p className={`num text-[15px] ${due?.late ? "font-semibold text-status-overdue-ink" : "text-slate-600"}`}>{due ? due.text : `Aberta em ${formatDate(so.created_at)}`}</p>
+        </div>
+      </header>
+
+      <div className="no-print sticky top-16 z-10 -mx-4 mb-5 flex min-h-12 items-center justify-between gap-3 border-y border-slate-200 bg-panel px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-b-xl lg:border-x lg:px-5">
+        <a href="#orcamento" className="flex min-h-11 items-center text-[15px] font-semibold whitespace-nowrap text-brand-700">Ver orçamento</a>
+        <p className="num flex flex-wrap items-baseline justify-end gap-x-4 text-right text-[15px] text-slate-600">
+          {totals.pending > 0 && <span>{formatBRL(totals.pending)} sem resposta</span>}
+          <span>Total <b className="ml-1 text-[20px] leading-none font-bold text-ink">{formatBRL(totals.total)}</b></span>
+        </p>
+      </div>
+
+      <SoTrail status={so.status} reached={[...steps].reverse()} />
+
+      {closed ? <div className="mb-6"><Notice tone="info">OS encerrada. Alterações não são mais permitidas.</Notice></div> : (
+        <Card className="mb-6 overflow-hidden border-brand-400!">
+          {delivering ? (
+            <div className="grid gap-x-8 gap-y-4 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+              <div>
+                <h2 className="text-[22px] font-bold">Entregar veículo</h2>
+                <p className="mt-1 text-[15px] text-slate-600">Registra os itens aprovados (<span className="num font-semibold text-ink">{formatBRL(totals.total)}</span>) no histórico do cliente e atualiza o plano de manutenção.</p>
+              </div>
+              <ActionForm action={deliverServiceOrder} submitLabel="Confirmar entrega" pendingText="Registrando…">
+                <input type="hidden" name="id" value={so.id} />
+                <Field label="Km de saída" htmlFor="exit_km" required><Input id="exit_km" name="exit_km" inputMode="numeric" className="num" defaultValue={Math.max(so.entry_km ?? 0, so.vehicles?.current_km ?? 0) || ""} required /></Field>
+                <DeliveryPlan requested={requested} items={itemList.map(({ catalog_id, approval_status, requested_service_id, requested_catalog_id }) => ({ catalog_id, approval_status, requested_service_id, requested_catalog_id }))} catalog={catalogList} />
+              </ActionForm>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 p-5 sm:p-6">
+              <div className="min-w-0 flex-1 basis-72"><h2 className="text-[22px] font-bold">{step.title}</h2><p className="mt-1 text-[15px] text-slate-600">{step.text}</p></div>
+              {step.go ? (
+                <ActionForm action={setSoStatus} submitLabel={step.go.label} pendingText="Atualizando…" className="w-full sm:w-auto" submitClassName="w-full min-h-12! sm:w-auto">
+                  <input type="hidden" name="id" value={so.id} /><input type="hidden" name="status" value={step.go.status} />
+                </ActionForm>
+              ) : step.link && <LinkButton href={step.link.href} variant="secondary" className="w-full sm:w-auto">{step.link.label}</LinkButton>}
+            </div>
+          )}
+          {SO_NEXT[so.status].length > 0 && (
+            <div className="border-t border-slate-200 bg-slate-50 px-5 py-4 sm:px-6">
+              <ActionForm action={setSoStatus} submitLabel="Atualizar status" variant="secondary" className="flex flex-wrap items-end gap-3 space-y-0! [&>[role=alert]]:basis-full [&>[role=status]]:basis-full" submitClassName="min-h-12! max-sm:w-full">
+                <input type="hidden" name="id" value={so.id} />
+                <div className="min-w-0 max-sm:w-full sm:w-72"><Field label="Próximo status" htmlFor="status">
+                  <Select id="status" name="status">{SO_NEXT[so.status].map((s) => <option key={s} value={s}>{SO_STATUS_LABEL[s]}</option>)}</Select>
+                </Field></div>
+              </ActionForm>
+              {SO_NEXT[so.status].includes("awaiting_approval") && <p className="mt-2 text-[13px] text-slate-600">“Aguardando aprovação” avisa o cliente. A execução só avança quando não houver itens pendentes.</p>}
+            </div>
+          )}
+        </Card>
+      )}
+
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-6">
+          <Card id="orcamento" className="scroll-mt-32">
+            <div className="p-5 sm:p-6">
+              <h2 className="mb-3 text-[22px] font-bold">Orçamento</h2>
+              <SoItemsTable items={itemList} discountCents={so.discount_cents} soId={so.id} editable={!closed} planNames={Object.fromEntries(catalogList.map((c) => [c.id, c.name]))} />
+            </div>
             {!closed && (
-              <details className="mt-4 rounded-xl ring-1 ring-slate-200">
-                <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium text-brand-700">Adicionar item</summary>
-                <div className="border-t border-slate-200 p-4">
+              <Fold label="Adicionar item" className="border-t border-slate-200" summaryClassName="flex! min-h-12! justify-between px-5 sm:px-6 hover:bg-slate-50">
+                <div className="px-5 pt-2 pb-5 sm:px-6">
                   <ActionForm action={addSoItem} submitLabel="Adicionar ao orçamento">
-                    <input type="hidden" name="id" value={so.id} />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field label="Tipo" htmlFor="kind"><Select id="kind" name="kind"><option value="labor">Serviço / mão de obra</option><option value="part">Peça</option></Select></Field>
-                      <RequestedLink requested={requested} catalog={catalogList} />
-                      <Field label="Marca (peça)" htmlFor="part_brand"><Input id="part_brand" name="part_brand" /></Field>
-                      <Field label="Referência / código (peça)" htmlFor="part_reference"><Input id="part_reference" name="part_reference" /></Field>
-                      <Field label="Quantidade" htmlFor="quantity"><Input id="quantity" name="quantity" defaultValue="1" inputMode="decimal" className="num" /></Field>
-                      <Field label="Valor unitário (R$)" htmlFor="unit_price"><Input id="unit_price" name="unit_price" inputMode="decimal" placeholder="0,00" className="num" required /></Field>
-                    </div>
-                  </ActionForm>
+                <input type="hidden" name="id" value={so.id} />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Tipo" htmlFor="kind"><Select id="kind" name="kind"><option value="labor">Serviço / mão de obra</option><option value="part">Peça</option></Select></Field>
+                  <RequestedLink requested={requested} catalog={catalogList} />
+                  <Field label="Marca (peça)" htmlFor="part_brand"><Input id="part_brand" name="part_brand" /></Field>
+                  <Field label="Referência / código (peça)" htmlFor="part_reference"><Input id="part_reference" name="part_reference" /></Field>
+                  <Field label="Quantidade" htmlFor="quantity"><Input id="quantity" name="quantity" defaultValue="1" inputMode="decimal" className="num" /></Field>
+                  <Field label="Valor unitário (R$)" htmlFor="unit_price"><Input id="unit_price" name="unit_price" inputMode="decimal" placeholder="0,00" className="num" required /></Field>
                 </div>
-              </details>
+              </ActionForm>
+                </div>
+              </Fold>
             )}
-            {(quotes ?? []).length > 0 && (
-              <div className="mt-5 border-t border-slate-200 pt-4">
-                <h3 className="mb-2 text-sm font-medium">Respostas do cliente</h3>
-                <ul className="space-y-1.5 text-sm">
-                  {((quotes ?? []) as { id: string; decision: QuoteDecision; note: string | null; decided_at: string }[]).map((q) => (
-                    <li key={q.id}><span className="num text-slate-500">{formatDateTime(q.decided_at)}</span> · <strong>{QUOTE_DECISION_LABEL[q.decision]}</strong>{q.note && <> · “{q.note}”</>}</li>
-                  ))}
+            {quoteList.length > 0 && (
+              <div className="border-t border-slate-200 px-5 py-4 sm:px-6">
+                <h3 className="text-[17px] font-bold">Respostas do cliente</h3>
+                <ul className="mt-1 space-y-1.5 text-[15px]">
+                  {quoteList.map((q) => <li key={q.id}><strong>{QUOTE_DECISION_LABEL[q.decision]}</strong>{q.note && <>: “{q.note}”</>} <span className="num text-slate-600">{formatDateTime(q.decided_at)}</span></li>)}
                 </ul>
               </div>
             )}
           </Card>
 
-          <Card className="p-5">
-            <h2 className="mb-3 font-bold">Diagnóstico e prazo</h2>
-            {requested.length > 0 && <p className="mb-2 text-sm"><span className="text-slate-500">Pedido no agendamento:</span> {requested.map((o) => o.label).join(", ")}</p>}
-            {so.requested_services && <p className="mb-3 text-sm"><span className="text-slate-500">{requested.length > 0 ? "Relato do cliente:" : "Solicitado pelo cliente:"}</span> {so.requested_services}</p>}
+          <Card className="p-5 sm:p-6">
+            <h2 className="mb-3 text-[22px] font-bold">Diagnóstico e prazo</h2>
+            {requested.length > 0 && <p className="mb-2 text-[15px]"><span className="text-slate-600">Pedido no agendamento:</span> {requested.map((o) => o.label).join(", ")}</p>}
+            {so.requested_services && <p className="mb-4 text-[15px]"><span className="text-slate-600">{requested.length > 0 ? "Relato do cliente:" : "Solicitado pelo cliente:"}</span> {so.requested_services}</p>}
             {problemPhotos.length > 0 && <div className="mb-4"><PhotoStrip photos={problemPhotos} urls={urls} label="Foto enviada pelo cliente" /></div>}
             {closed ? (
-              <dl className="space-y-2 text-sm">
-                <div><dt className="text-slate-500">Diagnóstico</dt><dd className="whitespace-pre-line">{so.diagnosis ?? "Não registrado."}</dd></div>
-                {so.recommended_services && <div><dt className="text-slate-500">Recomendado para o futuro</dt><dd className="whitespace-pre-line">{so.recommended_services}</dd></div>}
-                <div><dt className="text-slate-500">Técnico responsável</dt><dd>{teamList.find((t) => t.user_id === so.technician_id)?.full_name ?? "Não definido"}</dd></div>
+              <dl className="space-y-3 text-[15px]">
+                <div><dt className="text-slate-600">Diagnóstico</dt><dd className="whitespace-pre-line">{so.diagnosis ?? "Não registrado."}</dd></div>
+                {so.recommended_services && <div><dt className="text-slate-600">Recomendado para o futuro</dt><dd className="whitespace-pre-line">{so.recommended_services}</dd></div>}
+                <div><dt className="text-slate-600">Técnico responsável</dt><dd>{teamList.find((t) => t.user_id === so.technician_id)?.full_name ?? "Não definido"}</dd></div>
               </dl>
             ) : <ActionForm action={updateSoDetails} submitLabel="Salvar" variant="secondary">
               <input type="hidden" name="id" value={so.id} />
               <fieldset className="min-w-0 space-y-4">
                 <Field label="Diagnóstico" htmlFor="diagnosis"><Textarea id="diagnosis" name="diagnosis" defaultValue={so.diagnosis ?? ""} /></Field>
                 <Field label="Serviços recomendados para o futuro" htmlFor="recommended_services"><Textarea id="recommended_services" name="recommended_services" defaultValue={so.recommended_services ?? ""} className="min-h-16" /></Field>
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Previsão de conclusão" htmlFor="estimated_completion"><Input id="estimated_completion" name="estimated_completion" type="datetime-local" defaultValue={so.estimated_completion ? isoToBrasiliaLocal(so.estimated_completion) : ""} /></Field>
                   <Field label="Técnico responsável" htmlFor="technician_id">
-                    <Select id="technician_id" name="technician_id" defaultValue={so.technician_id ?? ""}><option value="">—</option>{teamList.map((t) => <option key={t.user_id} value={t.user_id}>{t.full_name ?? "Sem nome"} ({WORKSHOP_ROLE_LABEL[t.role]})</option>)}</Select>
+                    <Select id="technician_id" name="technician_id" defaultValue={so.technician_id ?? ""}><option value="">Não definido</option>{teamList.map((t) => <option key={t.user_id} value={t.user_id}>{t.full_name ?? "Sem nome"} ({WORKSHOP_ROLE_LABEL[t.role]})</option>)}</Select>
                   </Field>
                   <Field label="Desconto (R$)" htmlFor="discount"><Input id="discount" name="discount" inputMode="decimal" defaultValue={so.discount_cents ? (so.discount_cents / 100).toFixed(2).replace(".", ",") : ""} className="num" /></Field>
                 </div>
@@ -138,90 +212,53 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
             </ActionForm>}
           </Card>
 
-          <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 ${closed ? "md:grid-cols-2" : ""}`}>
+          <Card className={`grid grid-cols-[minmax(0,1fr)] divide-y divide-slate-200 ${closed ? "md:grid-cols-2 md:divide-x md:divide-y-0" : ""}`}>
             {(["check_in", "check_out"] as const).map((kind) => {
               const ck = ckList.find((c) => c.kind === kind);
               return (
-                <Card key={kind} className="p-5">
-                  <div className="mb-3 flex items-center justify-between gap-2"><h2 className="font-bold">{CHECKLIST_KIND_LABEL[kind]}</h2>
-                    <Link href={`/app/oficina/os/${so.id}/documento/${kind === "check_in" ? "recepcao" : "entrega"}`} className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">Documento</Link></div>
-                  {ck && <ChecklistView checklist={ck} urls={urls} />}
+                <section key={kind} className="px-5 py-4 sm:px-6">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4"><h2 className="text-[19px] font-bold">{CHECKLIST_KIND_LABEL[kind]}</h2>
+                    <Link href={`/app/oficina/os/${so.id}/documento/${kind === "check_in" ? "recepcao" : "entrega"}`} className="link inline-flex min-h-11 items-center text-[15px]">Documento<span className="sr-only"> de {kind === "check_in" ? "recepção" : "entrega"}</span></Link></div>
+                  {ck ? <ChecklistView checklist={ck} urls={urls} /> : <p className="text-[15px] text-slate-600">{closed ? "Não preenchido." : kind === "check_in" ? "Registre o estado do veículo na chegada, com fotos. O cliente confirma pelo app." : "Registre o estado do veículo antes de devolver."}</p>}
                   {!closed && !ck?.customer_confirmed_at && (
-                    <details className="mt-3 rounded-xl ring-1 ring-slate-200">
-                      <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold text-brand-700">{ck ? "Editar checklist" : "Preencher checklist"}</summary>
-                      <div className="border-t border-slate-200 p-4"><ChecklistForm soId={so.id} kind={kind} checklist={ck} entryKm={so.entry_km} /></div>
-                    </details>
+                    <Fold label={ck ? "Editar checklist" : "Preencher checklist"} className="mt-1"><div className="pt-3 pb-2"><ChecklistForm soId={so.id} kind={kind} checklist={ck} entryKm={so.entry_km} /></div></Fold>
                   )}
-                  {!ck && closed && <p className="text-sm text-slate-500">Não preenchido.</p>}
-                </Card>
+                </section>
               );
             })}
-          </div>
-
-          <ChatPanel supabase={w.supabase} serviceOrderId={so.id} userId={w.user.id} side="workshop" otherLabel={so.workshop_customers?.name ?? "Cliente"} canceled={so.status === "canceled"} hasItems={!closed && itemList.some((i) => i.approval_status !== "rejected")} />
-        </div>
-
-        <div className="space-y-6">
-          <Card className="p-5 text-sm">
-            <h2 className="mb-3 font-bold">Cliente e veículo</h2>
-            <p className="font-medium">{so.workshop_customers?.name ?? "—"}</p>
-            {so.workshop_customers?.phone && <p><a className="num inline-flex min-h-11 items-center text-brand-700 underline" href={`tel:${so.workshop_customers.phone}`}>{so.workshop_customers.phone}</a></p>}
-            {so.workshop_customers?.email && <p className="truncate text-slate-600">{so.workshop_customers.email}</p>}
-            <dl className="mt-3 grid grid-cols-2 gap-y-1.5">
-              <dt className="text-slate-500">Km de entrada</dt><dd className="num">{formatKm(so.entry_km)}</dd>
-              <dt className="text-slate-500">Km atual (app)</dt><dd className="num">{formatKm(so.vehicles?.current_km)}</dd>
-              {so.vehicles?.engine && <><dt className="text-slate-500">Motor</dt><dd>{so.vehicles.engine}</dd></>}
-            </dl>
-            {(records ?? []).length > 0 && (
-              <>
-                <h3 className="mt-4 mb-1.5 font-medium">Últimos serviços (autorizado pelo cliente)</h3>
-                <ul className="space-y-1 text-xs text-slate-600">
-                  {((records ?? []) as { id: string; title: string; performed_at: string; km: number; provider_name: string | null }[]).map((r) => (
-                    <li key={r.id}><span className="num">{formatDate(r.performed_at)} · {formatKm(r.km)}</span> · {r.title}</li>
-                  ))}
-                </ul>
-              </>
-            )}
           </Card>
 
-          {!closed && SO_NEXT[so.status].length > 0 && (
-            <Card className="p-5">
-              <h2 className="mb-3 font-bold">Andamento</h2>
-              <ActionForm action={setSoStatus} submitLabel="Atualizar status" variant="secondary">
-                <input type="hidden" name="id" value={so.id} />
-                <Field label="Próximo status" htmlFor="status">
-                  <Select id="status" name="status">{SO_NEXT[so.status].map((s) => <option key={s} value={s}>{SO_STATUS_LABEL[s]}</option>)}</Select>
-                </Field>
-                <p className="text-xs text-slate-500">“Aguardando aprovação” avisa o cliente. A execução só avança quando não houver itens pendentes.</p>
-              </ActionForm>
-            </Card>
-          )}
+          <ChatPanel supabase={w.supabase} serviceOrderId={so.id} userId={w.user.id} side="workshop" otherLabel={customer?.name ?? "Cliente"} canceled={so.status === "canceled"} hasItems={!closed && itemList.some((i) => i.approval_status !== "rejected")} />
+        </div>
 
-          {(so.status === "completed" || so.status === "ready_for_pickup") && (
-            <Card className="p-5 ring-2 ring-brand-200">
-              <h2 className="mb-1 font-bold">Entregar veículo</h2>
-              <p className="mb-3 text-sm text-slate-600">Registra os itens aprovados ({formatBRL(approvedItems.reduce((s, i) => s + Math.round(Number(i.quantity) * i.unit_price_cents), 0) - so.discount_cents)}) no histórico do cliente e atualiza o plano de manutenção.</p>
-              <ActionForm action={deliverServiceOrder} submitLabel="Confirmar entrega" pendingText="Registrando…">
-                <input type="hidden" name="id" value={so.id} />
-                <Field label="Km de saída" htmlFor="exit_km" required><Input id="exit_km" name="exit_km" inputMode="numeric" className="num" defaultValue={Math.max(so.entry_km ?? 0, so.vehicles?.current_km ?? 0) || ""} required /></Field>
-                <DeliveryPlan requested={requested} items={itemList.map(({ catalog_id, approval_status, requested_service_id, requested_catalog_id }) => ({ catalog_id, approval_status, requested_service_id, requested_catalog_id }))} catalog={catalogList} />
-              </ActionForm>
-            </Card>
-          )}
-
-          <Card className="p-5">
-            <h2 className="mb-3 font-bold">Garantias</h2>
-            {(warranties ?? []).length === 0 ? <p className="mb-3 text-sm text-slate-500">Nenhuma garantia registrada.</p> : (
-              <div className="mb-4"><WarrantyList rows={(warranties ?? []) as unknown as WarrantyRow[]} today={todayIso()} /></div>
+        <Card className="divide-y divide-slate-200 text-[15px]">
+          <section className="p-5">
+            <h2 className="text-[19px] font-bold">Cliente e veículo</h2>
+            <p className="mt-1 font-semibold">{customer?.name ?? "Cliente não informado"}</p>
+            {customer?.phone && <p><a className="num link inline-flex min-h-11 items-center gap-2" href={`tel:${customer.phone}`}><Phone className="size-4" aria-hidden />{customer.phone}</a></p>}
+            {customer?.email && <p className="truncate text-slate-600">{customer.email}</p>}
+            <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5">
+              <dt className="text-slate-600">Aberta em</dt><dd className="num text-right font-medium">{formatDate(so.created_at)}</dd>
+              <dt className="text-slate-600">Km de entrada</dt><dd className="num text-right font-medium">{formatKm(so.entry_km)}</dd>
+              <dt className="text-slate-600">Km atual (app)</dt><dd className="num text-right font-medium">{formatKm(so.vehicles?.current_km)}</dd>
+              {so.vehicles?.engine && <><dt className="text-slate-600">Motor</dt><dd className="text-right font-medium">{so.vehicles.engine}</dd></>}
+            </dl>
+            {lastServices.length > 0 && (
+              <>
+                <h3 className="mt-4 text-[17px] font-bold">Últimos serviços</h3>
+                <p className="text-[13px] text-slate-600">O cliente autorizou ver o histórico.</p>
+                <ul className="mt-1 divide-y divide-slate-200">{lastServices.map((r) => <li key={r.id} className="py-1.5"><span className="block">{r.title}</span><span className="num block text-slate-600">{formatDate(r.performed_at)}, {formatKm(r.km)}</span></li>)}</ul>
+              </>
             )}
-            {so.status !== "canceled" && (
-              <details className="rounded-xl ring-1 ring-slate-200">
-                <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium text-brand-700">Registrar garantia</summary>
-                <div className="border-t border-slate-200 p-4">
-                  <KeepForm action={addWarranty} submitLabel="Registrar" variant="secondary" resetOnOk>
+          </section>
+          <section className="p-5">
+            <h2 className="text-[19px] font-bold">Garantias</h2>
+            {warranties.length === 0 ? <p className="mt-1 text-slate-600">Nenhuma garantia registrada.</p> : <div className="mt-3"><WarrantyList rows={warranties} today={todayIso()} /></div>}
+            {so.status !== "canceled" && <Fold label="Registrar garantia" className="mt-1"><div className="pt-2">
+              <KeepForm action={addWarranty} submitLabel="Registrar" variant="secondary" resetOnOk>
                     <input type="hidden" name="id" value={so.id} />
                     <Field label="Item vinculado" htmlFor="service_order_item_id">
-                      <Select id="service_order_item_id" name="service_order_item_id" defaultValue=""><option value="">—</option>{approvedItems.map((i) => <option key={i.id} value={i.id}>{i.description}</option>)}</Select>
+                      <Select id="service_order_item_id" name="service_order_item_id" defaultValue=""><option value="">Nenhum</option>{approvedItems.map((i) => <option key={i.id} value={i.id}>{i.description}</option>)}</Select>
                     </Field>
                     <Field label="Peça ou serviço" htmlFor="part_name" required><Input id="part_name" name="part_name" required /></Field>
                     <div className="grid grid-cols-2 gap-3">
@@ -236,23 +273,16 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
                     <Field label="Nota fiscal (PDF ou foto)" htmlFor="invoice"><Input id="invoice" name="invoice" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" /></Field>
                     <PhotoInput name="photo" max={1} label="Foto da peça instalada" hint="Ajuda se o cliente precisar acionar a garantia." />
                   </KeepForm>
-                </div>
-              </details>
-            )}
-          </Card>
-
-          <Card className="p-5">
-            <h2 className="mb-3 font-bold">Histórico de status</h2>
-            <ol className="space-y-1.5 text-sm">
-              {((history ?? []) as { id: number; to_status: ServiceOrderStatus; created_at: string }[]).map((h) => (
-                <li key={h.id} className="flex justify-between gap-2"><span>{SO_STATUS_LABEL[h.to_status]}</span><span className="num text-slate-500">{formatDateTime(h.created_at)}</span></li>
-              ))}
+            </div></Fold>}
+          </section>
+          <section className="p-5">
+            <h2 className="text-[19px] font-bold">Histórico de status</h2>
+            <ol className="mt-1 divide-y divide-slate-200">
+              {steps.map((h) => <li key={h.id} className="py-1.5"><span className="block">{SO_STATUS_LABEL[h.to_status]}</span><span className="num block text-slate-600">{formatDateTime(h.created_at)}</span></li>)}
             </ol>
-          </Card>
-          {closed && <Notice tone="info">OS encerrada. Alterações não são mais permitidas.</Notice>}
-          <Link href="/app/oficina/os" className={buttonClass("ghost")}>Voltar para a lista</Link>
-        </div>
+          </section>
+        </Card>
       </div>
-    </>
+    </div>
   );
 }

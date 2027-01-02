@@ -76,16 +76,16 @@ export function PhotoManager({ listingId, photos, editable }: { listingId: strin
       {photos.length > 0 && (
         <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {photos.map((p, i) => (
-            <li key={p} className="overflow-hidden rounded-[16px] bg-slate-50 ring-1 ring-slate-200">
+            <li key={p} className="overflow-hidden rounded-[10px] bg-slate-50 ring-1 ring-slate-200">
               <div className="relative aspect-[4/3]">
                 {/* eslint-disable-next-line @next/next/no-img-element -- rota que assina a URL do bucket privado */}
                 <img src={photoUrl(p)} alt={`Foto ${i + 1}${i === 0 ? ", capa do anúncio" : ""}`} loading="lazy" className="size-full object-cover" />
-                {i === 0 && <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-accent-500 px-2 py-0.5 text-xs font-bold text-brand-950"><Star className="size-3 fill-current" aria-hidden /> Capa</span>}
+                {i === 0 && <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-accent-500 px-2 py-0.5 text-[13px] font-bold text-brand-950"><Star className="size-3 fill-current" aria-hidden /> Capa</span>}
               </div>
               {editable && (confirming === p ? (
                 <div className="flex gap-1 p-1.5">
-                  <button type="button" disabled={pending} onClick={() => run(() => deletePhoto(listingId, p))} className={buttonClass("danger", "flex-1 px-2 text-xs")}>Excluir</button>
-                  <button type="button" onClick={() => setConfirming(null)} className={buttonClass("ghost", "px-2 text-xs")}>Voltar</button>
+                  <button type="button" disabled={pending} onClick={() => run(() => deletePhoto(listingId, p))} className={buttonClass("danger", "flex-1 px-2 text-[13px]")}>Excluir</button>
+                  <button type="button" onClick={() => setConfirming(null)} className={buttonClass("ghost", "px-2 text-[13px]")}>Voltar</button>
                 </div>
               ) : (
                 <div className="flex justify-between p-0.5">
@@ -100,16 +100,16 @@ export function PhotoManager({ listingId, photos, editable }: { listingId: strin
         </ol>
       )}
       {editable && room > 0 && (
-        <label className={`flex min-h-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[18px] border border-dashed border-slate-300 p-5 text-center transition-colors hover:border-accent-500 hover:bg-accent-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-500 ${photos.length ? "mt-3" : ""} ${pending ? "pointer-events-none opacity-70" : ""}`}
+        <label className={`flex min-h-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 p-5 text-center transition-colors hover:border-accent-500 hover:bg-accent-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-500 ${photos.length ? "mt-3" : ""} ${pending ? "pointer-events-none opacity-70" : ""}`}
           onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!pending) upload([...e.dataTransfer.files]); }}>
           <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={pending} className="sr-only" onChange={(e) => upload([...(e.target.files ?? [])])} />
           {progress ? <Loader2 className="size-6 animate-spin text-brand-700" aria-hidden /> : <ImagePlus className="size-6 text-brand-700" aria-hidden />}
           <span className="text-sm font-bold" aria-live="polite">{progress ?? (photos.length ? "Adicionar fotos" : "Escolher fotos")}</span>
-          <span className="text-xs text-slate-500">JPG, PNG ou WEBP. Cabem mais <span className="num">{room}</span>.</span>
+          <span className="text-[13px] text-slate-600">JPG, PNG ou WEBP. Cabem mais <span className="num">{room}</span>.</span>
         </label>
       )}
       <div className="mt-3 empty:hidden"><FormError message={error} /></div>
-      {editable && <p className="mt-3 text-xs text-slate-500">Retiramos a localização e outros dados gravados na foto. Evite mostrar a placa inteira e documentos.</p>}
+      {editable && <p className="mt-3 text-[13px] text-slate-600">Retiramos a localização e outros dados gravados na foto. Evite mostrar a placa inteira e documentos.</p>}
     </div>
   );
 }

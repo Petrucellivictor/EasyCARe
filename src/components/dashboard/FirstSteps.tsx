@@ -23,7 +23,7 @@ export function FirstSteps({ state, vehicleName }: { state: FirstStepsState; veh
   return (
     <Card className="p-5 sm:p-6" role="region" aria-labelledby="primeiros-passos">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="primeiros-passos" className="text-lg font-extrabold">Primeiros passos</h2>
+        <h2 id="primeiros-passos" className="text-lg font-bold">Primeiros passos</h2>
         <span className="text-sm text-slate-500"><span className="num">{done}</span> de <span className="num">{steps.length}</span> feitos</span>
       </div>
       <ol className="mt-3 grid gap-2 md:grid-cols-3">
@@ -39,7 +39,7 @@ export function FirstSteps({ state, vehicleName }: { state: FirstStepsState; veh
               </span>
             </>
           );
-          const box = "flex h-full min-h-11 items-center gap-3 rounded-[14px] p-3 ring-1 ring-inset";
+          const box = "flex h-full min-h-11 items-center gap-3 rounded-[10px] p-3 ring-1 ring-inset";
           return (
             <li key={s.title}>
               {s.done || !s.href

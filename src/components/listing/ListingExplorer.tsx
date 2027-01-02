@@ -41,7 +41,7 @@ export function ListingExplorer({ base, filters: f, cards, total, favorites, log
             return (
               <li key={t ?? "todos"}>
                 <Link href={`${base}${filtersToQuery(f, { tipo: t, pagina: 1 })}`} aria-current={on ? "true" : undefined} scroll={false}
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors ${on ? "bg-brand-600 text-white" : "bg-panel text-slate-700 ring-1 ring-slate-200 ring-inset hover:ring-slate-300"}`}>
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold transition-colors ${on ? "bg-brand-600 text-white" : "bg-panel text-slate-700 ring-1 ring-slate-200 ring-inset hover:ring-slate-300"}`}>
                   {t && <VehicleTypeIcon type={t} className="size-4" />}{t ? VEHICLE_TYPE_LABEL[t] : "Todos"}
                 </Link>
               </li>
@@ -62,15 +62,15 @@ export function ListingExplorer({ base, filters: f, cards, total, favorites, log
             <button className={buttonClass("primary", "min-h-12")}>Buscar</button>
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <p className="text-sm text-slate-600" role="status"><span className="num font-semibold text-ink">{formatNumber(total)}</span> {total === 1 ? "anúncio" : "anúncios"}</p>
+            <p className="text-[17px] text-slate-700" role="status"><span className="num text-[22px] font-bold text-ink">{formatNumber(total)}</span> {total === 1 ? "anúncio" : "anúncios"}</p>
             <SortLinks base={base} f={f} />
           </div>
           {chips.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-x-2" aria-label="Filtros ativos">
               {chips.map(([label, change]) => (
-                <li key={label}><Link href={`${base}${filtersToQuery(f, { ...change, pagina: 1 })}`} className="group inline-flex min-h-11 min-w-11 items-center rounded-full text-[13px] font-semibold text-brand-800"><span className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-50 pr-2.5 pl-3.5 group-hover:bg-brand-100">{label}<X className="size-3.5" aria-hidden /></span><span className="sr-only">(remover filtro)</span></Link></li>
+                <li key={label}><Link href={`${base}${filtersToQuery(f, { ...change, pagina: 1 })}`} className="group inline-flex min-h-11 min-w-11 items-center rounded-lg text-sm font-semibold text-brand-800"><span className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-brand-100 pr-2.5 pl-3.5 group-hover:bg-brand-200">{label}<X className="size-3.5" aria-hidden /></span><span className="sr-only">(remover filtro)</span></Link></li>
               ))}
-              <li><Link href={base} className="inline-flex min-h-11 items-center px-2 text-[13px] font-semibold text-slate-500 underline underline-offset-4 hover:text-ink">Limpar tudo</Link></li>
+              <li><Link href={base} className="inline-flex min-h-11 items-center px-2 text-[13px] font-semibold text-slate-600 underline underline-offset-4 hover:text-ink">Limpar tudo</Link></li>
             </ul>
           )}
         </div>
@@ -100,7 +100,7 @@ export function ListingExplorer({ base, filters: f, cards, total, favorites, log
               description={count > 0 ? "Tente ampliar o preço, o ano ou a região." : "Os anúncios aparecem aqui depois que a equipe analisa os documentos do veículo."}
               action={count > 0 ? <Link href={base} className={buttonClass("secondary")}>Limpar filtros</Link> : <Link href="/app/classificados/novo" className={buttonClass("secondary")}>Anunciar meu veículo</Link>} />
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,248px),1fr))] gap-4">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-5">
               {cards.map((l) => <ListingCard key={l.id} l={l} base={base} favorite={favorites.has(l.id)} loggedIn={loggedIn} />)}
             </div>
           )}
@@ -121,13 +121,13 @@ export function ListingExplorer({ base, filters: f, cards, total, favorites, log
 function SortLinks({ base, f }: { base: string; f: ListingFilters }) {
   return (
     <details className="group relative">
-      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-700 hover:text-ink [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl px-2 text-[15px] font-semibold text-slate-700 hover:text-ink [&::-webkit-details-marker]:hidden">
         Ordenar: {SORT_LABEL[f.ordem]} <ChevronRight className="size-4 rotate-90 transition-transform group-open:-rotate-90" aria-hidden />
       </summary>
       <ul className="card absolute right-0 z-20 mt-1 w-52 p-1.5 shadow-xl">
         {SORTS.map((s) => (
           <li key={s}><Link href={`${base}${filtersToQuery(f, { ordem: s, pagina: 1 })}`} aria-current={f.ordem === s ? "true" : undefined}
-            className={`flex min-h-11 items-center rounded-xl px-3 text-sm ${f.ordem === s ? "bg-brand-50 font-bold text-brand-800" : "hover:bg-slate-50"}`}>{SORT_LABEL[s]}</Link></li>
+            className={`flex min-h-11 items-center rounded-lg px-3 text-[15px] ${f.ordem === s ? "bg-brand-50 font-bold text-brand-800" : "hover:bg-slate-50"}`}>{SORT_LABEL[s]}</Link></li>
         ))}
       </ul>
     </details>

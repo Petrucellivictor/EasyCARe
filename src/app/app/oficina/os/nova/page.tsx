@@ -36,7 +36,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
       {w.workshop.status !== "approved" ? <Notice tone="warn">Sua oficina precisa estar aprovada para abrir ordens de serviço.</Notice>
         : vehicles.length === 0 ? <EmptyState title="Nenhum veículo autorizado"
             description="O proprietário autoriza o acesso da sua oficina ao veículo quando agenda pelo EasyCARe. Peça ao cliente para fazer o agendamento pelo app." /> : (
-        <Card className="max-w-2xl p-5">
+        <Card className="max-w-2xl p-5 sm:p-6">
           <ActionForm action={openServiceOrder} submitLabel="Abrir OS" pendingText="Abrindo…">
             {preset && <input type="hidden" name="appointment_id" value={preset.id} />}
             <Field label="Veículo" htmlFor="vehicle_id" required>
@@ -47,10 +47,10 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
             </Field>
             <Field label="Quilometragem de entrada" htmlFor="entry_km" hint="Conforme o painel do veículo."><Input id="entry_km" name="entry_km" inputMode="numeric" className="num" /></Field>
             {requested.length > 0 && (
-              <div className="rounded-xl p-4 text-sm ring-1 ring-slate-200">
-                <h2 className="font-semibold">Pedido no agendamento</h2>
+              <div className="rounded-xl p-4 text-[15px] ring-1 ring-slate-200">
+                <h2 className="text-[17px] font-bold">Pedido no agendamento</h2>
                 <ul className="mt-1 list-disc pl-5">{requested.map((o) => <li key={o.key}>{o.label}</li>)}</ul>
-                <p className="mt-1 text-slate-500">Os pedidos acompanham a OS e aparecem ao montar o orçamento.</p>
+                <p className="mt-1 text-slate-600">Os pedidos acompanham a OS e aparecem ao montar o orçamento.</p>
               </div>
             )}
             <Field label="Serviços solicitados / relato do cliente" htmlFor="requested"><Textarea id="requested" name="requested" defaultValue={preset?.description ?? ""} /></Field>

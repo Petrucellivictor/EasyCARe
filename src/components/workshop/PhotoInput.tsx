@@ -55,7 +55,7 @@ export function PhotoInput({ name, max = 1, label, hint, compact = false }: { na
     </>
   );
   const thumb = (it: Item, i: number, size: string) => (
-    <span key={it.url} className={`relative block overflow-hidden rounded-xl ring-1 ring-slate-200 ${size}`}>
+    <span key={it.url} className={`relative block overflow-hidden rounded-[10px] ring-1 ring-slate-200 ${size}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- prévia local */}
       <img src={it.url} alt={`Prévia da foto ${i + 1}`} className="size-full object-cover" />
       <button type="button" onClick={() => remove(i)} aria-label={`Remover foto ${i + 1}`} className="absolute inset-0 flex items-start justify-end p-1"><span className="grid size-6 place-items-center rounded-full bg-brand-950/80 text-white"><X className="size-3.5" /></span></button>
@@ -67,7 +67,7 @@ export function PhotoInput({ name, max = 1, label, hint, compact = false }: { na
       <span className="flex shrink-0 items-center">
         {inputs}
         {items[0] ? thumb(items[0], 0, "size-11") : (
-          <button type="button" onClick={() => picker.current?.click()} aria-label={label} title={problem ?? label} className={`grid size-11 place-items-center rounded-xl ring-1 ring-inset hover:bg-slate-50 ${problem ? "text-status-overdue-ink ring-red-200" : "text-slate-600 ring-slate-200"}`}>
+          <button type="button" onClick={() => picker.current?.click()} aria-label={label} title={problem ?? label} className={`grid size-11 place-items-center rounded-[10px] ring-1 ring-inset hover:bg-slate-50 ${problem ? "text-status-overdue-ink ring-red-200" : "text-slate-600 ring-slate-200"}`}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Camera className="size-4" />}
           </button>
         )}
@@ -78,16 +78,16 @@ export function PhotoInput({ name, max = 1, label, hint, compact = false }: { na
   return (
     <div>
       {inputs}
-      <span className="mb-1.5 block text-sm font-semibold text-slate-800">{label}</span>
+      <span className="mb-1.5 block text-[15px] font-semibold text-slate-800">{label}</span>
       <div className="flex flex-wrap gap-2">
         {items.map((it, i) => thumb(it, i, "size-20"))}
         {items.length < max && (
-          <button type="button" onClick={() => picker.current?.click()} disabled={busy} className="grid size-20 place-items-center rounded-xl border border-dashed border-slate-300 text-slate-600 transition-colors hover:border-brand-500 hover:text-brand-700">
-            <span className="flex flex-col items-center gap-1 text-xs font-semibold">{busy ? <Loader2 className="size-5 animate-spin" /> : <ImagePlus className="size-5" />} {busy ? "Lendo" : "Adicionar"}</span>
+          <button type="button" onClick={() => picker.current?.click()} disabled={busy} className="grid size-20 place-items-center rounded-[10px] border border-dashed border-slate-300 text-slate-600 transition-colors hover:border-brand-500 hover:text-brand-700">
+            <span className="flex flex-col items-center gap-1 text-[13px] font-semibold">{busy ? <Loader2 className="size-5 animate-spin" /> : <ImagePlus className="size-5" />} {busy ? "Lendo" : "Adicionar"}</span>
           </button>
         )}
       </div>
-      <p className={`mt-1.5 text-xs ${problem ? "text-status-overdue-ink" : "text-slate-500"}`} role={problem ? "alert" : undefined}>{problem ?? hint ?? `Até ${max} fotos.`}</p>
+      <p className={`mt-1.5 text-[13px] ${problem ? "text-status-overdue-ink" : "text-slate-600"}`} role={problem ? "alert" : undefined}>{problem ?? hint ?? `Até ${max} fotos.`}</p>
     </div>
   );
 }

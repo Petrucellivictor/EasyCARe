@@ -44,12 +44,12 @@ export default async function IntervalsAdmin() {
           {list.length === 0 ? <EmptyState title="Nenhum intervalo técnico publicado" description="Cadastre marca e modelo em Base de veículos e depois publique aqui o intervalo com a referência da fonte." /> : (
             <Card className="divide-y divide-slate-200">
               {list.map((r) => (
-                <div key={r.id} className="flex flex-wrap items-start justify-between gap-3 p-4 text-sm">
+                <div key={r.id} className="flex flex-wrap items-start justify-between gap-3 p-5 text-[15px] sm:px-6">
                   <div className="min-w-0">
-                    <div><strong>{r.maintenance_catalog?.name}</strong> · {target(r)}{r.year_from ? <span className="num text-slate-500"> · {r.year_from}–{r.year_to ?? "atual"}</span> : null}</div>
+                    <div><strong>{r.maintenance_catalog?.name}</strong> · {target(r)}{r.year_from ? <span className="num text-slate-600"> · {r.year_from} a {r.year_to ?? "atual"}</span> : null}</div>
                     <div className="num">{[r.km_interval && formatKm(r.km_interval), r.months_interval && `${r.months_interval} meses`].filter(Boolean).join(" ou ")}
-                      {(r.severe_km_interval || r.severe_months_interval) && <span className="text-slate-500"> · severo: {[r.severe_km_interval && formatKm(r.severe_km_interval), r.severe_months_interval && `${r.severe_months_interval} meses`].filter(Boolean).join(" ou ")}</span>}</div>
-                    <div className="text-xs text-slate-500">{SOURCE_LABEL[r.source_type]} · confiança {CONFIDENCE_LABEL[r.confidence].toLowerCase()} · {r.source_reference} · {formatDate(r.created_at)}</div>
+                      {(r.severe_km_interval || r.severe_months_interval) && <span className="text-slate-600"> · severo: {[r.severe_km_interval && formatKm(r.severe_km_interval), r.severe_months_interval && `${r.severe_months_interval} meses`].filter(Boolean).join(" ou ")}</span>}</div>
+                    <div className="text-[13px] text-slate-600">{SOURCE_LABEL[r.source_type]} · confiança {CONFIDENCE_LABEL[r.confidence].toLowerCase()} · {r.source_reference} · {formatDate(r.created_at)}</div>
                   </div>
                   <ConfirmForm action={deactivateInterval} fields={{ id: r.id }} label="Desativar" confirm="Desativar intervalo" question="Os veículos deixam de receber este intervalo. Para voltar, é preciso publicar o intervalo de novo." />
                 </div>
@@ -58,13 +58,13 @@ export default async function IntervalsAdmin() {
           )}
         </div>
         <Card className="h-fit p-5">
-          <h2 className="mb-3 font-bold">Publicar intervalo</h2>
+          <h2 className="mb-3 text-[19px] font-bold">Publicar intervalo</h2>
           {ml.length === 0 ? <Notice tone="info">Cadastre ao menos um modelo em Base de veículos.</Notice> : (
             <ActionForm action={saveInterval} submitLabel="Publicar" pendingText="Publicando…">
               <Field label="Item de manutenção" htmlFor="catalog_id" required><Select id="catalog_id" name="catalog_id" required defaultValue=""><option value="" disabled>Selecione</option>{((catalog ?? []) as { id: string; name: string }[]).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
               <Field label="Aplicar a" htmlFor="scope"><Select id="scope" name="scope" defaultValue="model"><option value="model">Modelo (todas as versões)</option><option value="version">Versão específica</option></Select></Field>
-              <Field label="Modelo" htmlFor="model_id" hint="Usado quando “Aplicar a” = Modelo."><Select id="model_id" name="model_id" defaultValue=""><option value="">—</option>{ml.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</Select></Field>
-              <Field label="Versão" htmlFor="version_id" hint="Usado quando “Aplicar a” = Versão."><Select id="version_id" name="version_id" defaultValue=""><option value="">—</option>{vl.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</Select></Field>
+              <Field label="Modelo" htmlFor="model_id" hint="Usado quando “Aplicar a” = Modelo."><Select id="model_id" name="model_id" defaultValue=""><option value="">Não definido</option>{ml.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</Select></Field>
+              <Field label="Versão" htmlFor="version_id" hint="Usado quando “Aplicar a” = Versão."><Select id="version_id" name="version_id" defaultValue=""><option value="">Não definido</option>{vl.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</Select></Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="A cada (km)" htmlFor="km_interval"><Input id="km_interval" name="km_interval" inputMode="numeric" className="num" /></Field>
                 <Field label="Ou a cada (meses)" htmlFor="months_interval"><Input id="months_interval" name="months_interval" type="number" min={1} max={240} className="num" /></Field>

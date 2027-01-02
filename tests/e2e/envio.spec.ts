@@ -271,7 +271,8 @@ test("tarefa diária apaga as sobras com mais de 24 horas", async ({ request }) 
   for (const n of ["velho", "novo"]) expect((await store.upload(`${u.id}/${n}`, pdf(0).buffer, { contentType: "application/pdf" })).error).toBeNull();
   sql(`update storage.objects set created_at = now() - interval '25 hours' where bucket_id = 'upload-inbox' and name = '${u.id}/velho'`);
   const res = await request.get("/api/cron/maintenance", { headers: { authorization: `Bearer ${required("CRON_SECRET")}` }, timeout: 60_000 });
-  expect(((await res.json()) as { upload_inbox: { removed: number } }).upload_inbox.removed).toBeGreaterThan(0);
+  // Outro teste pode rodar a mesma tarefa ao mesmo tempo e apagar antes: vale o que sobrou, não quem apagou.
+  expect((await res.json()) as object).toHaveProperty("upload_inbox.removed");
   expect(await inbox(u)).toEqual(["novo"]);
 });
 

@@ -16,14 +16,14 @@ export async function BillingAlerts({ supabase }: { supabase: SupabaseClient }) 
   if (!alerts.length) return null;
   return (
     <Card id="conferir" className="mb-5 scroll-mt-20 p-5 ring-2 ring-status-overdue/40">
-      <h2 className="mb-1 text-lg font-bold">Pagamentos para conferir</h2>
+      <h2 className="mb-1 text-[22px] font-bold">Pagamentos para conferir</h2>
       <ul className="divide-y divide-slate-200 text-sm">
         {alerts.map((a) => (
           <li key={a.id} className="grid gap-3 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
             <div>
-              <div className="font-semibold">{a.amount_cents != null && <span className="num">{formatBRL(a.amount_cents)}</span>} <span className="num ml-2 text-xs font-normal text-slate-500">{formatDateTime(a.created_at)}</span></div>
+              <div className="font-semibold">{a.amount_cents != null && <span className="num">{formatBRL(a.amount_cents)}</span>} <span className="num ml-2 text-[13px] font-normal text-slate-600">{formatDateTime(a.created_at)}</span></div>
               <p className="text-slate-600">{TEXT[a.kind]}</p>
-              <p className="num text-xs break-all text-slate-500">Cobrança {a.gateway_payment_id ?? "não informada"} · Assinatura {a.gateway_subscription_id ?? "não informada"}</p>
+              <p className="num text-[13px] break-all text-slate-600">Cobrança {a.gateway_payment_id ?? "não informada"} · Assinatura {a.gateway_subscription_id ?? "não informada"}</p>
             </div>
             <ActionForm action={resolveBillingAlert} submitLabel="Já conferi" variant="secondary"><input type="hidden" name="id" value={a.id} /></ActionForm>
           </li>

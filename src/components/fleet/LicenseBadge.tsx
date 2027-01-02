@@ -8,5 +8,5 @@ const STYLE: Record<LicenseState, string> = {
 export function LicenseBadge({ expiresOn, today }: { expiresOn: string; today: string }) {
   const { state, days } = licenseState(expiresOn, today);
   const text = state === "expired" ? `Vencida em ${formatDate(expiresOn)}` : days === 0 ? "Vence hoje" : state === "ok" ? `Válida até ${formatDate(expiresOn)}` : `Vence em ${days} ${days === 1 ? "dia" : "dias"}`;
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${STYLE[state]}`} title={formatDate(expiresOn)}>{text}</span>;
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap ${STYLE[state]}`} title={formatDate(expiresOn)}>{text}</span>;
 }

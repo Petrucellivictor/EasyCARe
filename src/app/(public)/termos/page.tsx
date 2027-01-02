@@ -8,8 +8,8 @@ export default async function TermsPage() {
   await connection(); // página gerada na visita, para receber o nonce da política de conteúdo
   return (
     <article className="prose-sm mx-auto max-w-3xl space-y-4 px-4 py-12 text-slate-700 sm:px-6">
-      <h1 className="text-3xl font-extrabold text-ink">Termos de Uso</h1>
-      <p className="text-xs text-slate-500">Versão {LEGAL_VERSION}. Minuta sujeita a revisão jurídica antes da operação comercial.</p>
+      <h1 className="text-3xl font-bold text-ink">Termos de Uso</h1>
+      <p className="text-[13px] text-slate-500">Versão {LEGAL_VERSION}. Minuta sujeita a revisão jurídica antes da operação comercial.</p>
       <h2 className="pt-4 text-lg font-bold text-ink">1. O serviço</h2>
       <p>O EasyCARe é uma plataforma de gestão de manutenção de veículos que organiza informações fornecidas pelo usuário, pelo fabricante e por oficinas, e calcula previsões de manutenção preventiva.</p>
       <h2 className="pt-4 text-lg font-bold text-ink">2. Natureza das previsões</h2>

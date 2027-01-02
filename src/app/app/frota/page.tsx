@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Ban, CircleAlert, CircleCheck, Download, Search, Truck, Wrench } from "lucide-react";
+import { CircleCheck, Download, Search, Truck } from "lucide-react";
 import { canManage, getContext } from "@/lib/auth";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { Input, Select } from "@/components/ui/form";
 import { UpgradeHint, UpgradePanel } from "@/components/fleet/Upgrade";
 import { DriverView } from "@/components/fleet/DriverView";
-import { FleetTable } from "@/components/fleet/FleetTable";
+import { FleetStatus } from "@/components/fleet/FleetStatus";
+import { FleetTable, dueText } from "@/components/fleet/FleetTable";
 import { KpiStrip } from "@/components/fleet/KpiStrip";
 import { MonthColumns } from "@/components/fleet/charts";
 import { SERIES_COLORS } from "@/lib/fleet/chart-colors";
@@ -14,9 +15,8 @@ import { Plate } from "@/components/vehicle/Plate";
 import { StatusBadge } from "@/components/maintenance/status";
 import { hasFeature } from "@/lib/fleet/features";
 import { monthLabels } from "@/lib/fleet/months";
-import { SORTS, STATUS_FILTERS, availability, dashboardSchema, filterFleet, kpiSchema, matchesStatus, type FleetSort, type QueueItem, type StatusFilter } from "@/lib/fleet/dashboard";
-import { formatKm, relativeDays } from "@/lib/format";
-import { VEHICLE_TYPE_LABEL } from "@/lib/labels";
+import { SORTS, STATUS_FILTERS, dashboardSchema, filterFleet, kpiSchema, type FleetSort, type QueueItem, type StatusFilter } from "@/lib/fleet/dashboard";
+import { STATUS_STYLE, VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import type { VehicleType } from "@/lib/types";
 import { single } from "@/lib/search-params";
 
@@ -81,51 +81,40 @@ export default async function FleetPage({ searchParams }: { searchParams: Promis
     return `/app/frota${qs.size ? `?${qs}` : ""}${hash}`;
   };
 
-  const attention = vehicles.filter((v) => matchesStatus(v, "attention")).length;
-  const count = (a: ReturnType<typeof availability>) => vehicles.filter((v) => availability(v) === a).length;
   const allQueue = sp.fila === "tudo";
   const hasCosts = months.some((m) => m.labor_cents + m.parts_cents + m.fuel_cents > 0);
 
   return (
     <>
-      <PageHeader eyebrow={ctx.org.name} title="Frota" description={<><span className="num">{vehicles.length}</span> {vehicles.length === 1 ? "veículo ativo" : "veículos ativos"}. O que está vencido aparece primeiro.</>}
+      <PageHeader eyebrow={ctx.org.name} title="Frota" description={<><span className="num">{vehicles.length}</span> {vehicles.length === 1 ? "veículo ativo" : "veículos ativos"}.</>}
         actions={manage && hasFeature(ctx.plan, "report_export") ? <a href="/app/frota/exportar" download className={buttonClass("secondary")}><Download className="size-4" aria-hidden /> Exportar planilha</a> : undefined} />
 
-      <section aria-label="Resumo" className="stagger mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile href={href({ status: "attention", p: undefined })} label="Precisam de atenção" value={attention} hint="com item vencido ou urgente" icon={<CircleAlert className="size-5" />} tone={attention ? "text-status-overdue-ink bg-status-overdue/12" : "text-status-ok-ink bg-status-ok/12"} />
-        <Tile href={href({ status: "available", p: undefined })} label="Disponíveis" value={count("available")} hint={`de ${vehicles.length} no total`} icon={<CircleCheck className="size-5" />} tone="text-status-ok-ink bg-status-ok/12" />
-        <Tile href={href({ status: "workshop", p: undefined })} label="Na oficina" value={count("workshop")} hint="com ordem de serviço aberta" icon={<Wrench className="size-5" />} tone="text-brand-700 bg-brand-50" />
-        <Tile href={href({ status: "blocked", p: undefined })} label="Parados" value={count("blocked")} hint="último checklist reprovado" icon={<Ban className="size-5" />} tone={count("blocked") ? "text-status-urgent-ink bg-status-urgent/12" : "text-slate-600 bg-slate-100"} />
-      </section>
+      <FleetStatus vehicles={vehicles} href={(s) => href({ status: s, p: undefined })} />
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-2">
-        <Card className="flex min-w-0 flex-col p-5 sm:p-6" id="fila">
-          <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="text-lg font-bold">Resolver primeiro</h2>{queue.length > 0 && <span className="num text-sm text-slate-500">{queue.length === 300 ? "300 ou mais" : queue.length}</span>}</div>
+      <div className="mb-8 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <Card className="min-w-0 scroll-mt-20 overflow-hidden" id="fila">
+          <div className="flex items-baseline justify-between gap-3 px-5 pt-5 pb-3 sm:px-6"><h2 className="text-[22px] font-bold">Resolver primeiro</h2>{queue.length > 0 && <span className="text-[15px] text-slate-600"><span className="num">{queue.length === 300 ? "300 ou mais" : queue.length}</span> {queue.length === 1 ? "item" : "itens"}</span>}</div>
           {queue.length === 0 ? (
-            <div className="grid flex-1 place-items-center py-8 text-center"><div><CircleCheck className="mx-auto mb-3 size-8 text-status-ok-ink" aria-hidden /><p className="font-semibold">Nada vencido ou urgente</p><p className="mt-1 text-sm text-slate-500">Manutenções e prazos aparecem aqui quando chegar a hora.</p></div></div>
+            <p className="flex items-start gap-3 border-t border-slate-200 px-5 py-6 text-[15px] sm:px-6"><CircleCheck className="mt-0.5 size-5 shrink-0 text-status-ok-ink" aria-hidden /><span><b className="font-semibold">Nada vencido ou urgente.</b> <span className="text-slate-600">Manutenções e prazos aparecem aqui quando chegar a hora.</span></span></p>
           ) : (
             <>
-              <ul className="divide-y divide-slate-200">{(allQueue ? queue : queue.slice(0, QUEUE)).map((q) => <QueueRow key={`${q.kind}-${q.id}`} q={q} />)}</ul>
-              {queue.length > QUEUE && <Link href={href({ fila: allQueue ? undefined : "tudo" }, "#fila")} scroll={false} className="mt-2 inline-flex min-h-11 items-center self-start text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">{allQueue ? "Mostrar menos" : `Ver todos os ${queue.length}`}</Link>}
+              <ul className="divide-y divide-slate-200 border-t border-slate-200">{(allQueue ? queue : queue.slice(0, QUEUE)).map((q) => <QueueRow key={`${q.kind}-${q.id}`} q={q} />)}</ul>
+              {queue.length > QUEUE && <div className="border-t border-slate-200 px-5 py-1 sm:px-6"><Link href={href({ fila: allQueue ? undefined : "tudo" }, "#fila")} scroll={false} className="link inline-flex min-h-11 items-center text-[15px]">{allQueue ? "Mostrar menos" : `Ver todos os ${queue.length}`}</Link></div>}
             </>
           )}
         </Card>
-        <Card className="min-w-0 p-5 sm:p-6">
-          <h2 className="mb-3 text-lg font-bold">Custo por mês</h2>
+        <Card className="min-w-0 p-5">
+          <h2 className="mb-3 text-[19px] font-bold">Custo por mês</h2>
           {hasCosts ? (
-            <MonthColumns unit="brl" caption="Custo da frota por mês, últimos 12 meses"
+            <MonthColumns unit="brl" height={190} caption="Custo da frota por mês, últimos 12 meses"
               series={[{ key: "labor", label: "Mão de obra", color: SERIES_COLORS[0] }, { key: "parts", label: "Peças", color: SERIES_COLORS[1] }, { key: "fuel", label: "Combustível", color: SERIES_COLORS[2] }]}
               points={months.map((m) => ({ ...monthLabels(m.month), values: [m.labor_cents, m.parts_cents, m.fuel_cents] }))} />
-          ) : <p className="py-8 text-center text-sm text-slate-500">Registre serviços ou abastecimentos para ver a evolução dos custos.</p>}
+          ) : <p className="text-[15px] text-slate-600">Registre serviços ou abastecimentos para ver a evolução dos custos.</p>}
         </Card>
       </div>
 
-      {manage && (withKpis
-        ? kpis?.success ? <KpiStrip kpis={kpis.data} total={vehicles.length} /> : <div className="mb-6"><Notice tone="error">Não foi possível calcular os indicadores.</Notice></div>
-        : <div className="mb-6"><UpgradeHint feature="kpis" /></div>)}
-
       <section id="veiculos" className="scroll-mt-20">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-bold">Veículos</h2><span className="text-sm text-slate-500"><span className="num">{rows.length}</span> {filtered ? `de ${vehicles.length}` : ""}</span></div>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[22px] font-bold">Veículos</h2><span className="text-[15px] text-slate-600"><span className="num">{rows.length}</span>{filtered ? <> de <span className="num">{vehicles.length}</span></> : rows.length === 1 ? " veículo" : " veículos"}</span></div>
         <form action="/app/frota#veiculos" role="search" className="mb-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           <label className="relative col-span-2 lg:col-span-3"><span className="sr-only">Buscar por modelo, placa ou motorista</span><Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" aria-hidden /><Input name="q" defaultValue={sp.q ?? ""} placeholder="Modelo, placa ou motorista" className="pl-10" maxLength={80} /></label>
           <Select name="status" className="lg:order-2" defaultValue={status ?? ""} aria-label="Situação"><option value="">Situação</option>{STATUS_FILTERS.map((s) => <option key={s} value={s}>{STATUS_TEXT[s]}</option>)}</Select>
@@ -137,35 +126,29 @@ export default async function FleetPage({ searchParams }: { searchParams: Promis
         {rows.length === 0 ? <EmptyState icon={<Search className="size-6" />} title="Nenhum veículo com esses filtros" action={<LinkButton href="/app/frota#veiculos" variant="secondary">Limpar filtros</LinkButton>} />
           : <FleetTable rows={rows.slice((page - 1) * PAGE, page * PAGE)} />}
         {pages > 1 && (
-          <nav className="mt-4 flex items-center justify-between text-sm text-slate-500" aria-label="Páginas">
+          <nav className="mt-4 flex items-center justify-between text-sm text-slate-600" aria-label="Páginas">
             <span>Página <span className="num">{page}</span> de <span className="num">{pages}</span></span>
             <span className="flex gap-2">{page > 1 && <Link href={href({ p: String(page - 1) })} className={buttonClass("secondary")}>Anterior</Link>}{page < pages && <Link href={href({ p: String(page + 1) })} className={buttonClass("secondary")}>Próxima</Link>}</span>
           </nav>
         )}
-        <p className="mt-4 text-xs text-slate-500">Custos dos últimos 12 meses. O custo por km só aparece com pelo menos 30 dias e 300 km acompanhados por leituras de quilometragem.</p>
+        <p className="mt-3 text-sm text-slate-600">Custos dos últimos 12 meses. O custo por km só aparece com pelo menos 30 dias e 300 km acompanhados por leituras de quilometragem.</p>
       </section>
+
+      {manage && (withKpis
+        ? kpis?.success ? <KpiStrip kpis={kpis.data} total={vehicles.length} /> : <div className="mt-8"><Notice tone="error">Não foi possível calcular os indicadores.</Notice></div>
+        : <div className="mt-8"><UpgradeHint feature="kpis" /></div>)}
     </>
   );
 }
 
-function Tile({ href, label, value, hint, icon, tone }: { href: string; label: string; value: number; hint: string; icon: React.ReactNode; tone: string }) {
-  return (
-    <Link href={href} className="card card-hover block p-4 sm:p-5">
-      <span className="flex items-start justify-between gap-2 text-sm text-slate-600"><span className="leading-snug">{label}</span><span className={`grid size-9 shrink-0 place-items-center rounded-xl ${tone}`} aria-hidden>{icon}</span></span>
-      <span className="num mt-2 block text-[30px] leading-none font-semibold tracking-tight">{value}</span>
-      <span className="mt-2 block text-xs text-slate-500">{hint}</span>
-    </Link>
-  );
-}
-
 function QueueRow({ q }: { q: QueueItem }) {
-  const when = q.days != null ? relativeDays(q.days) : q.km != null ? (q.km < 0 ? `${formatKm(-q.km)} além do limite` : `faltam ${formatKm(q.km)}`) : "";
+  const when = dueText(q.days, q.km);
   return (
     <li>
-      <Link href={`/app/veiculos/${q.vehicle_id}?aba=${q.kind === "deadline" ? "prazos" : "manutencoes"}`} className="-mx-2 flex min-h-14 items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-slate-50">
-        <Plate plate={q.plate} size="sm" className="max-sm:hidden" />
-        <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{q.title}</span><span className="block truncate text-xs text-slate-500">{q.vehicle}{q.plate ? <span className="num sm:hidden"> · {q.plate}</span> : null}{when ? ` · ${when}` : ""}</span></span>
-        <StatusBadge status={q.status} />
+      <Link href={`/app/veiculos/${q.vehicle_id}?aba=${q.kind === "deadline" ? "prazos" : "manutencoes"}`} className="flex min-h-16 items-center gap-3.5 px-5 py-2.5 transition-colors hover:bg-slate-50 focus-visible:-outline-offset-2 sm:px-6">
+        <Plate plate={q.plate} size="sm" />
+        <span className="min-w-0 flex-1"><span className="block text-base leading-snug font-semibold">{q.title}</span><span className="block text-[15px] text-slate-600">{when && <span className={`num font-semibold ${STATUS_STYLE[q.status].text}`}>{when}</span>}{when && " · "}{q.vehicle}</span></span>
+        <span className="max-sm:hidden"><StatusBadge status={q.status} /></span>
       </Link>
     </li>
   );

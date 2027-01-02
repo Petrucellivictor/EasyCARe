@@ -35,11 +35,11 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
     <form {...formProps} className="space-y-8">
       <section>
         <h2 className="mb-1 text-sm font-bold">Quais itens foram feitos?</h2>
-        <p className="mb-3 text-xs text-slate-500">Nos itens com intervalo configurado, a contagem recomeça a partir desta data e quilometragem.</p>
+        <p className="mb-3 text-[13px] text-slate-500">Nos itens com intervalo configurado, a contagem recomeça a partir desta data e quilometragem.</p>
         <div className="space-y-4">
           {systems.map((sys) => (
             <div key={sys}>
-              <div className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-500">{SYSTEM_LABEL[sys]}</div>
+              <div className="mb-2 text-[13px] font-semibold text-slate-700">{SYSTEM_LABEL[sys]}</div>
               <div className="flex flex-wrap gap-2">
                 {catalog.filter((c) => c.system === sys).map((c) => (
                   <label key={c.id} className={`relative inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-sm ring-1 ring-inset transition has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-500 ${selected.has(c.id) ? "bg-brand-600 text-white ring-brand-600" : "bg-panel text-slate-700 ring-slate-200 hover:ring-slate-300"}`}>
@@ -77,7 +77,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
           <h2 className="text-sm font-bold">Peças utilizadas</h2>
           <button type="button" onClick={() => setParts((p) => [...p, Date.now()])} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm text-brand-700 hover:bg-brand-50"><Plus className="size-4" /> Adicionar peça</button>
         </div>
-        {parts.length === 0 && <p className="text-xs text-slate-500">Opcional: marca, referência e garantia ajudam no controle de garantias.</p>}
+        {parts.length === 0 && <p className="text-[13px] text-slate-500">Opcional: marca, referência e garantia ajudam no controle de garantias.</p>}
         <div className="space-y-3" data-invalid={(!pending && fe.parts) || undefined}>
           {parts.map((key) => (
             <div key={key} className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-[2fr_1fr_1fr_80px_100px_auto]">
@@ -90,7 +90,7 @@ export function RecordForm({ action, catalog, today, currentKm, preselected }: {
             </div>
           ))}
         </div>
-        {!pending && fe.parts && <p role="alert" className="mt-2 text-xs text-status-overdue-ink">{fe.parts}</p>}
+        {!pending && fe.parts && <p role="alert" className="mt-2 text-[13px] text-status-overdue-ink">{fe.parts}</p>}
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">

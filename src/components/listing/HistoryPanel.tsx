@@ -11,8 +11,8 @@ export function HistoryPanel({ h }: { h: HistorySummary }) {
   return (
     <Card className="p-5 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-bold">Histórico de manutenção</h2>
-        <span className="text-xs text-slate-500">Autorizado pelo vendedor</span>
+        <h2 className="text-[22px] font-bold">Histórico de manutenção</h2>
+        <span className="text-[13px] text-slate-600">Autorizado pelo vendedor</span>
       </div>
       {i.level === "none" ? <p className="mt-3 text-sm text-slate-600">{i.regularityText}</p> : (
         <>
@@ -27,9 +27,9 @@ export function HistoryPanel({ h }: { h: HistorySummary }) {
           </div>
         </>
       )}
-      {h.km_issues > 0 && <p className="mt-4 flex items-start gap-2 rounded-[14px] bg-status-urgent/12 p-3 text-sm text-status-urgent-ink"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {h.km_issues} {h.km_issues === 1 ? "registro tem" : "registros têm"} quilometragem menor que a de um serviço anterior. Vale perguntar ao vendedor.</p>}
+      {h.km_issues > 0 && <p className="mt-4 flex items-start gap-2 rounded-[10px] bg-status-urgent/12 p-3 text-sm text-status-urgent-ink"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {h.km_issues} {h.km_issues === 1 ? "registro tem" : "registros têm"} quilometragem menor que a de um serviço anterior. Vale perguntar ao vendedor.</p>}
       {h.km_corrections.length > 0 && (
-        <div className="mt-4 flex items-start gap-2 rounded-[14px] bg-status-urgent/12 p-3 text-sm text-status-urgent-ink">
+        <div className="mt-4 flex items-start gap-2 rounded-[10px] bg-status-urgent/12 p-3 text-sm text-status-urgent-ink">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <div>
             <p>O vendedor corrigiu a quilometragem deste veículo {h.km_corrections.length === 1 ? "uma vez" : <><span className="num">{h.km_corrections.length}</span> vezes</>}. Vale perguntar o motivo e conferir o painel.</p>
@@ -39,7 +39,7 @@ export function HistoryPanel({ h }: { h: HistorySummary }) {
           </div>
         </div>
       )}
-      <p className="mt-4 text-xs leading-relaxed text-slate-500">
+      <p className="mt-4 text-[13px] leading-relaxed text-slate-600">
         {h.via_platform > 0 ? `${h.via_platform} ${h.via_platform === 1 ? "serviço foi lançado" : "serviços foram lançados"} pela própria oficina no EasyCARe; os demais foram informados pelo vendedor.` : "Serviços informados pelo vendedor."}{" "}
         Regular significa no máximo 12 meses seguidos sem serviço registrado. Não substitui vistoria.
       </p>
@@ -49,9 +49,9 @@ export function HistoryPanel({ h }: { h: HistorySummary }) {
 function Item({ label, value, hint, mono, dot }: { label: string; value: string; hint: string; mono?: boolean; dot?: string }) {
   return (
     <div>
-      <dt className="text-xs text-slate-500">{label}</dt>
+      <dt className="text-[13px] text-slate-600">{label}</dt>
       <dd className={`mt-1 flex items-center gap-2 text-lg leading-tight font-bold ${mono ? "num" : ""}`}>{dot && <span className={`size-2.5 shrink-0 rounded-full ${dot}`} aria-hidden />}{value}</dd>
-      <dd className="mt-1 text-xs text-slate-500">{hint}</dd>
+      <dd className="mt-1 text-[13px] text-slate-600">{hint}</dd>
     </div>
   );
 }

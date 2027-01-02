@@ -53,7 +53,7 @@ export function MfaSection({ isStaff = false }: { isStaff?: boolean }) {
       ) : verified.length > 0 ? (
         <ul className="space-y-2">{verified.map((f) => (
           <li key={f.id} className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-green-50 py-0.5 pr-1 pl-3 text-green-900"><span>✓ {f.friendly_name ?? "Autenticador"}</span>
-            <ConfirmForm action={async () => { await remove(f.id); return undefined; }} label="Remover" openerClassName="inline-flex min-h-11 items-center px-2 text-xs underline" className="py-2"
+            <ConfirmForm action={async () => { await remove(f.id); return undefined; }} label="Remover" openerClassName="inline-flex min-h-11 items-center px-2 text-[13px] underline" className="py-2"
               question="Sua conta fica só com a senha. Para voltar a usar duas etapas, será preciso ler um novo QR code." confirm="Remover autenticador" /></li>
         ))}</ul>
       ) : !enroll && <Button variant="secondary" onClick={start}>Ativar verificação em duas etapas</Button>}
@@ -62,7 +62,7 @@ export function MfaSection({ isStaff = false }: { isStaff?: boolean }) {
           <p>Escaneie o QR code no seu aplicativo autenticador e digite o código gerado.</p>
           {/* eslint-disable-next-line @next/next/no-img-element -- SVG data URL gerado pelo Supabase */}
           <img src={enroll.qr} alt="QR code para o autenticador" className="size-40 rounded-lg bg-panel p-2" />
-          <p className="num text-xs break-all text-slate-500">Chave manual: {enroll.secret}</p>
+          <p className="num text-[13px] break-all text-slate-500">Chave manual: {enroll.secret}</p>
           <div className="flex gap-2"><Input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={6} placeholder="000000" className="num max-w-36" aria-label="Código" /><Button onClick={verify}>Confirmar</Button></div>
         </div>
       )}
@@ -100,7 +100,7 @@ export function PushSection({ vapidKey }: { vapidKey: string | null }) {
   }
   return state === "on" ? <p className="text-sm text-green-800">✓ Este dispositivo recebe notificações.</p> : (
     <div className="space-y-2"><Button variant="secondary" onClick={subscribe}>Ativar notificações</Button>
-      {state === "denied" && <p className="text-xs text-slate-600">O navegador está bloqueando as notificações. Libere nas configurações do site e tente de novo.</p>}
-      {state === "error" && <p className="text-xs text-red-700">Não foi possível ativar.</p>}</div>
+      {state === "denied" && <p className="text-[13px] text-slate-600">O navegador está bloqueando as notificações. Libere nas configurações do site e tente de novo.</p>}
+      {state === "error" && <p className="text-[13px] text-red-700">Não foi possível ativar.</p>}</div>
   );
 }

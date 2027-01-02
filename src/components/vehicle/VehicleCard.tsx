@@ -11,7 +11,7 @@ import { ChevronRight } from "lucide-react";
 import { Plate } from "./Plate";
 import { Silhouette } from "./Silhouette";
 
-const FOOT = "mx-4 mb-4 flex items-center gap-3 rounded-[14px] bg-slate-50 p-2.5 pr-3.5 text-sm";
+const FOOT = "flex min-h-14 items-center gap-3 border-t border-slate-200 px-4 py-2.5 text-[15px] transition-colors";
 
 /** `canLog`: a pessoa registra serviços neste veículo. `canEdit`: altera o cadastro. Sem isso, o cartão só diz o que falta. */
 export function VehicleCard({ v, canLog = false, canEdit = false }: { v: VehicleWithStatus; canLog?: boolean; canEdit?: boolean }) {
@@ -21,24 +21,24 @@ export function VehicleCard({ v, canLog = false, canEdit = false }: { v: Vehicle
   const body = (
     <>
       <ViewTransition name={`vehicle-${v.id}`} share="morph" default="none">
-        <div className="studio relative h-36 overflow-hidden">
+        <div className="studio relative h-44 overflow-hidden">
           {v.photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
             <img src={v.photoUrl} alt="" className="size-full object-cover transition duration-500 group-hover:scale-[1.03]" />
           ) : (
             <Silhouette type={v.vehicle_type} className="absolute bottom-1 left-1/2 w-[76%] -translate-x-1/2 transition duration-500 ease-out-soft group-hover:-translate-x-[52%]" />
           )}
-          <div className="absolute top-3 left-3 rounded-full bg-panel/90 px-2.5 py-1 text-xs font-bold text-ink shadow-sm backdrop-blur">{VEHICLE_TYPE_LABEL[v.vehicle_type]}</div>
-          {v.is_demo && <div className="absolute top-3 right-3 rounded-full bg-accent-500 px-2.5 py-1 text-xs font-bold text-brand-950">DEMO</div>}
+          <div className="absolute top-3 left-3 rounded-md bg-panel/90 px-2 py-0.5 text-[13px] font-semibold text-ink">{VEHICLE_TYPE_LABEL[v.vehicle_type]}</div>
+          {v.is_demo && <div className="absolute top-3 right-3 rounded-md bg-accent-500 px-2 py-0.5 text-[13px] font-semibold text-brand-950">DEMO</div>}
           <div className={`absolute inset-x-0 bottom-0 h-1 ${STATUS_STYLE[v.worst].dot}`} aria-hidden />
         </div>
       </ViewTransition>
       <div className="flex items-center gap-4 p-4">
         <HealthGauge score={v.health} statuses={enabled.map((s) => s.status)} size={68} />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[17px] font-bold">{v.make_name} {v.model_name}</h3>
-          <p className="truncate text-sm text-slate-500">{[v.version_name, v.model_year].filter(Boolean).join(" · ") || VEHICLE_TYPE_LABEL[v.vehicle_type]}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2.5"><Plate plate={v.plate} size="sm" /><span className="num text-sm">{formatKm(v.current_km)}</span></div>
+          <h3 className="truncate text-[22px] leading-tight font-bold">{v.make_name} {v.model_name}</h3>
+          <p className="truncate text-[15px] text-slate-600">{[v.version_name, v.model_year].filter(Boolean).join(" · ") || VEHICLE_TYPE_LABEL[v.vehicle_type]}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2.5"><Plate plate={v.plate} size="sm" /><span className="num text-base font-semibold">{formatKm(v.current_km)}</span></div>
         </div>
       </div>
     </>
@@ -49,7 +49,7 @@ export function VehicleCard({ v, canLog = false, canEdit = false }: { v: Vehicle
       <div className="card card-hover group overflow-hidden">
         <Link href={href} className="block rounded-t-[inherit] focus-visible:-outline-offset-2">{body}</Link>
         <Link href={planGapHref(v.id, gap)} className={`${FOOT} min-h-11 font-medium text-brand-700 hover:bg-slate-100`}>
-          <span className="min-w-0 flex-1 px-1">{MISSING_LAST}<span className="block text-xs font-normal text-slate-500">{gap.itemName}</span></span>
+          <span className="min-w-0 flex-1 px-1">{MISSING_LAST}<span className="block text-[13px] font-normal text-slate-500">{gap.itemName}</span></span>
           <ChevronRight className="size-4 shrink-0" aria-hidden />
         </Link>
       </div>
@@ -60,7 +60,7 @@ export function VehicleCard({ v, canLog = false, canEdit = false }: { v: Vehicle
       <>
         <StatusLight status={v.next.status} system={v.next.maintenance_catalog.system} size="sm" />
         <span className="min-w-0 flex-1 font-medium text-ink">{v.next.maintenance_catalog.name} <span className={`num font-semibold whitespace-nowrap ${STATUS_STYLE[v.next.status].text}`}>{dueIn(v.next)}</span>
-          <span className={`block text-xs font-normal ${canEdit ? "text-brand-700" : "text-slate-500"}`}>{canEdit ? "Informe a média semanal para estimar a data" : "Sem média semanal, não há data prevista"}</span></span>
+          <span className={`block text-[13px] font-normal ${canEdit ? "text-brand-700" : "text-slate-500"}`}>{canEdit ? "Informe a média semanal para estimar a data" : "Sem média semanal, não há data prevista"}</span></span>
       </>
     );
     return (
@@ -78,7 +78,7 @@ export function VehicleCard({ v, canLog = false, canEdit = false }: { v: Vehicle
           <>
             <StatusLight status={v.next.status} system={v.next.maintenance_catalog.system} size="sm" />
             <span className="min-w-0 flex-1 truncate font-medium">{v.next.maintenance_catalog.name}</span>
-            <span className={`num shrink-0 text-xs font-semibold ${STATUS_STYLE[v.next.status].text}`} title={formatDate(v.next.estimated_due_date)}>{dueIn(v.next)}</span>
+            <span className={`num shrink-0 font-semibold ${STATUS_STYLE[v.next.status].text}`} title={formatDate(v.next.estimated_due_date)}>{dueIn(v.next)}</span>
           </>
         ) : (
           <span className="px-1 text-slate-500">{gap?.missing === "last" ? `${MISSING_LAST}.` : "Configure o plano para ver previsões."}</span>

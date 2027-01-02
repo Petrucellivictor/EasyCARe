@@ -73,6 +73,7 @@ for (const mode of ["aparelho sem rede", "rede ligada, mas sem internet"] as con
     await box.fill("Não pode ficar aqui");
     await expect.poll(saved).toBe(1);
     await page.setViewportSize({ width: 1280, height: 900 });
+    await page.getByRole("button", { name: /Menu da conta/ }).click();
     await page.getByRole("button", { name: "Sair", exact: true }).click();
     await expect(page).toHaveURL(/\/entrar/);
     expect(await saved()).toBe(0);

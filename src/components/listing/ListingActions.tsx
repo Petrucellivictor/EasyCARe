@@ -22,7 +22,7 @@ export function ListingActions({ id, status }: { id: string; status: ListingStat
   return (
     <div className="space-y-3">
       {confirm ? (
-        <div className="space-y-3 rounded-[16px] bg-slate-50 p-4 text-sm" role="alertdialog" aria-label="Confirmar">
+        <div className="space-y-3 rounded-[10px] bg-slate-50 p-4 text-sm" role="alertdialog" aria-label="Confirmar">
           <p>{confirm.text}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={pending} onClick={() => run(ask)} className={buttonClass(ask === "sold" ? "accent" : "danger")}>{pending && <Loader2 className="size-4 animate-spin" aria-hidden />}{confirm.yes}</button>

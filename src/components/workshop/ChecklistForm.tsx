@@ -19,14 +19,14 @@ export function ChecklistForm({ soId, kind, checklist: ck, entryKm }: { soId: st
       </div>
       {CHECKLIST_TEMPLATE.map(({ section, items }) => (
         <fieldset key={section} className="min-w-0">
-          <legend className="mb-1 text-sm font-bold">{section}</legend>
+          <legend className="mb-1 text-[15px] font-bold">{section}</legend>
           <div className="divide-y divide-slate-200">
             {items.map((label, idx) => {
               const prev = ck?.checklist_items.find((i) => i.section === section && i.label === label);
               const key = `${section}::${idx}`;
               return (
-                <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2.5 text-sm">
-                  <label htmlFor={`s-${kind}-${key}`} className="font-medium">{label}{prev?.photo_path && <span className="block text-xs font-normal text-slate-500">com foto; envie outra para trocar</span>}</label>
+                <div key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2.5 text-[15px]">
+                  <label htmlFor={`s-${kind}-${key}`} className="font-medium">{label}{prev?.photo_path && <span className="block text-[13px] font-normal text-slate-600">com foto; envie outra para trocar</span>}</label>
                   <Select id={`s-${kind}-${key}`} name={`s:${key}`} defaultValue={prev?.status ?? "ok"} className="w-38">
                     {Object.entries(CHECKLIST_ITEM_STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </Select>

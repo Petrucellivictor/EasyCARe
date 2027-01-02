@@ -38,21 +38,21 @@ function ChecklistFields({ state, pending, formProps, items, currentKm }: { stat
       {state?.ok && <Notice tone="success">{state.ok}</Notice>}
       {groups.map((g) => (
         <fieldset key={g} className="space-y-3">
-          <legend className="mb-2 text-xs font-bold tracking-[0.08em] text-slate-500 uppercase">{g}</legend>
+          <legend className="mb-2 text-[17px] font-semibold">{g}</legend>
           {items.filter((i) => i.group === g).map((i) => {
             const a = answers[i.key];
             return (
-              <div key={i.key} className="rounded-[18px] border border-slate-200 bg-panel p-4">
+              <div key={i.key} className="rounded-xl border border-slate-200 bg-panel p-4">
                 <div className="mb-3">
                   <div id={`lbl_${i.key}`} className="font-semibold">{i.label}</div>
-                  {i.hint && <p className="mt-0.5 text-xs text-slate-500">{i.hint}</p>}
+                  {i.hint && <p className="mt-0.5 text-[13px] text-slate-500">{i.hint}</p>}
                 </div>
                 <div role="radiogroup" aria-labelledby={`lbl_${i.key}`} className="grid grid-cols-4 gap-1.5">
                   {(["ok", "attention", "fail", "na"] as const).map((s) => (
                     <label key={s} className="relative">
                       <input type="radio" name={`status_${i.key}`} value={s} required className="peer sr-only"
                         onChange={() => setAnswers((prev) => ({ ...prev, [i.key]: s }))} />
-                      <span className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[12px] bg-slate-100 px-1 text-center text-xs font-bold text-slate-600 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-700 ${OPTION_CLS[s]}`}>
+                      <span className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] bg-slate-100 px-1 text-center text-[13px] font-bold text-slate-600 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-700 ${OPTION_CLS[s]}`}>
                         {s === "na" ? "N/A" : CHECK_STATUS_LABEL[s]}
                       </span>
                     </label>
@@ -77,7 +77,7 @@ function ChecklistFields({ state, pending, formProps, items, currentKm }: { stat
         <Field label="Observações (opcional)" htmlFor="ck_notes"><Textarea id="ck_notes" name="notes" rows={2} maxLength={1000} /></Field>
       </div>
 
-      <div className="sticky bottom-24 z-10 rounded-[20px] bg-rail p-3 text-white shadow-lg sm:bottom-4">
+      <div className="sticky bottom-24 z-10 rounded-xl bg-rail p-3 text-white shadow-lg sm:bottom-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div aria-live="polite" className="text-sm">
             {result ? (() => { const R = RESULT_UI[result]; return <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-bold bg-white ${R.ink}`}><R.icon className="size-4" /> {CHECK_RESULT_LABEL[result]}</span>; })()

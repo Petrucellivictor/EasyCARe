@@ -5,7 +5,7 @@ import { FormError } from "./form";
 import { useKeepAction } from "./useKeepAction";
 
 type State = { error?: string; ok?: string } | undefined;
-const NIGHT = "inline-flex min-h-11 items-center rounded-[14px] px-4 text-sm font-semibold text-white/75 ring-1 ring-white/15 transition hover:bg-white/10 hover:text-white";
+const NIGHT = "inline-flex min-h-11 items-center rounded-[10px] px-4 text-sm font-semibold text-white/75 ring-1 ring-white/15 transition hover:bg-white/10 hover:text-white";
 
 /**
  * Ação em dois toques, para o que não dá para desfazer. O primeiro toque só mostra a pergunta, com o foco em

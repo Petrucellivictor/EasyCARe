@@ -27,7 +27,7 @@ export function FavoriteButton({ id, title, initial, loggedIn, variant = "card" 
           const r = await orSessionError(setFavorite(id, next));
           if (r?.error) setError(r.error); else setSaved(next);
         })}>{icon}{variant === "button" && (on ? " Salvo" : " Salvar")}</button>
-      {error && <span role="alert" className="relative z-10 text-xs text-status-overdue-ink"><ErrorText message={error} /></span>}
+      {error && <span role="alert" className="relative z-10 text-[13px] text-status-overdue-ink"><ErrorText message={error} /></span>}
     </>
   );
 }

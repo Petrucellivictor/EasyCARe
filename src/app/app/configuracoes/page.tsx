@@ -40,7 +40,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <ActionForm action={saveProfile} submitLabel="Salvar perfil">
             <Field label="Nome" htmlFor="full_name"><Input id="full_name" name="full_name" defaultValue={ctx.profile?.full_name ?? ""} required /></Field>
             <Field label="Telefone" htmlFor="phone"><Input id="phone" name="phone" defaultValue={ctx.profile?.phone ?? ""} /></Field>
-            <p className="text-xs text-slate-500">E-mail: {ctx.user.email} · Conta: {ctx.org.name} ({ROLE_LABEL[ctx.role]})</p>
+            <p className="text-[13px] text-slate-500">E-mail: {ctx.user.email} · Conta: {ctx.org.name} ({ROLE_LABEL[ctx.role]})</p>
           </ActionForm>
         </Card>
 
@@ -50,8 +50,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <fieldset className="text-sm">
               <legend className="mb-1 font-medium">Canais</legend>
               <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked disabled className="size-4" /> No aplicativo (sempre ativo)</label>
-              <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="email" defaultChecked={prefs?.email} className="size-4 shrink-0" /> <span>E-mail{!integrations.email && <span className="block text-xs text-slate-500">Ainda não disponível. Os avisos ficam no aplicativo.</span>}</span></label>
-              <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="push" defaultChecked={prefs?.push} className="size-4 shrink-0" /> <span>Notificação no celular ou computador{!integrations.push && <span className="block text-xs text-slate-500">Ainda não disponível.</span>}</span></label>
+              <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="email" defaultChecked={prefs?.email} className="size-4 shrink-0" /> <span>E-mail{!integrations.email && <span className="block text-[13px] text-slate-500">Ainda não disponível. Os avisos ficam no aplicativo.</span>}</span></label>
+              <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="push" defaultChecked={prefs?.push} className="size-4 shrink-0" /> <span>Notificação no celular ou computador{!integrations.push && <span className="block text-[13px] text-slate-500">Ainda não disponível.</span>}</span></label>
               <label className="flex min-h-11 items-center gap-3 text-slate-500"><input type="checkbox" disabled className="size-4" /> WhatsApp (ainda não disponível)</label>
             </fieldset>
             <Field label="Avisar com quantos dias de antecedência" htmlFor="days_before" hint="Separe por vírgula. Padrão: 30, 20, 15, 7, 1, 0 (no dia).">
@@ -72,7 +72,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <ActionForm action={signOutOthers} submitLabel="Encerrar outras sessões" variant="secondary" />
             <ClearDrafts><ActionForm action={signOutEverywhere} submitLabel="Sair de todos os dispositivos" variant="danger" /></ClearDrafts>
           </div>
-          <p className="mt-1 text-sm"><a href="/redefinir-senha" className="inline-flex min-h-11 items-center text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Alterar senha</a></p>
+          <p className="mt-1 text-sm"><a href="/redefinir-senha" className="inline-flex min-h-11 items-center link">Alterar senha</a></p>
         </Card>
 
         <Card className="p-5">
@@ -86,12 +86,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <Field label="Detalhes" htmlFor="details"><Textarea id="details" name="details" maxLength={2000} className="min-h-16" /></Field>
             </ActionForm>
             {requests.length > 0 && (
-              <ul className="mt-4 space-y-3 text-xs text-slate-600">
+              <ul className="mt-4 space-y-3 text-[13px] text-slate-600">
                 {requests.map((r) => (
                   <li key={r.id}>
                     <p>{formatDate(r.created_at)} · {isKey(DSR_KIND_LABEL, r.kind) ? DSR_KIND_LABEL[r.kind] : "Solicitação"} · {isKey(DSR_STATUS_LABEL, r.status) ? DSR_STATUS_LABEL[r.status] : "Em análise"}</p>
                     {r.response && (r.status === "completed" || r.status === "rejected") && (
-                      <div className="mt-1.5 rounded-[12px] bg-slate-50 p-3 text-sm text-slate-700">
+                      <div className="mt-1.5 rounded-[10px] bg-slate-50 p-3 text-sm text-slate-700">
                         <p className="font-semibold">Resposta{r.resolved_at && <> em <span className="num">{formatDate(r.resolved_at)}</span></>}</p>
                         <p className="mt-1 break-words whitespace-pre-line">{r.response}</p>
                       </div>
@@ -103,7 +103,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </div>
           <div className="mt-5 border-t border-slate-200 pt-4">
             <h3 className="mb-2 text-sm font-medium">Consentimentos</h3>
-            <ul className="space-y-1 text-xs text-slate-600">{(consents ?? []).map((c: { kind: string; version: string; granted: boolean; created_at: string }, i: number) => <li key={i}>{CONSENT_LABEL[c.kind] ?? "Outro consentimento"} · versão {c.version} · {c.granted ? "aceito" : "revogado"} em {formatDate(c.created_at)}</li>)}</ul>
+            <ul className="space-y-1 text-[13px] text-slate-600">{(consents ?? []).map((c: { kind: string; version: string; granted: boolean; created_at: string }, i: number) => <li key={i}>{CONSENT_LABEL[c.kind] ?? "Outro consentimento"} · versão {c.version} · {c.granted ? "aceito" : "revogado"} em {formatDate(c.created_at)}</li>)}</ul>
           </div>
         </Card>
       </div>

@@ -6,7 +6,7 @@ import { requireWorkshop } from "@/lib/workshop";
 import { Card, LinkButton, Notice, PageHeader } from "@/components/ui/primitives";
 import { Plate } from "@/components/vehicle/Plate";
 import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "@/components/workshop/WarrantyList";
-import { SO_STATUS_LABEL } from "@/lib/labels";
+import { SoStatus } from "@/components/workshop/SoStatus";
 import { formatBRL, formatDate, formatKm, itemTotalCents, todayIso, vehicleLabel } from "@/lib/format";
 import type { ServiceOrderStatus } from "@/lib/types";
 import type { WorkshopVehicle } from "@/lib/workshop-vehicles";
@@ -30,20 +30,20 @@ export default async function WorkshopVehiclePage({ params }: { params: Promise<
   const guard = (warranties ?? []) as unknown as WarrantyRow[];
   return (
     <>
-      <PageHeader eyebrow={<Link href="/app/oficina/veiculos" className="hover:underline">Veículos atendidos</Link>} title={vehicleLabel(v)}
-        description={<span className="flex flex-wrap items-center gap-3"><Plate plate={v.plate} size="sm" />{v.customer_name ?? "Cliente"}{v.customer_phone && <a className="num text-brand-700 underline" href={`tel:${v.customer_phone}`}>{v.customer_phone}</a>}</span>}
+      <PageHeader eyebrow={<Link href="/app/oficina/veiculos" className="inline-flex min-h-11 items-center hover:underline">Veículos atendidos</Link>} title={vehicleLabel(v)}
+        description={<span className="flex flex-wrap items-center gap-3"><Plate plate={v.plate} size="sm" />{v.customer_name ?? "Cliente"}{v.customer_phone && <a className="num link inline-flex min-h-11 items-center" href={`tel:${v.customer_phone}`}>{v.customer_phone}</a>}</span>}
         actions={v.has_access ? <LinkButton href="/app/oficina/os/nova">Abrir ordem de serviço</LinkButton> : undefined} />
       {!v.has_access && <div className="mb-5"><Notice tone="info">O cliente não tem autorização ativa para a sua oficina. Você continua vendo o que foi feito aqui; para um novo serviço, ele precisa agendar.</Notice></div>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Card className="p-5 sm:p-6">
-          <h2 className="mb-4 text-lg font-bold">Serviços feitos aqui</h2>
-          <ol className="space-y-5">
+        <Card className="overflow-hidden">
+          <h2 className="px-5 pt-5 pb-3 text-[22px] font-bold sm:px-6">Serviços feitos aqui</h2>
+          <ol className="divide-y divide-slate-200 border-t border-slate-200">
             {list.map((o) => {
               const ok = o.service_order_items.filter((i) => i.approval_status === "approved");
               const total = Math.max(0, ok.reduce((n, i) => n + itemTotalCents(i), 0) - o.discount_cents);
               return (
-                <li key={o.id} className="border-l-2 border-accent-500 pl-4 text-sm">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2"><Link href={`/app/oficina/os/${o.id}`} className="inline-flex min-h-11 items-center font-bold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">OS&nbsp;<span className="num">{o.number}</span></Link><span className="text-slate-500">{SO_STATUS_LABEL[o.status]}</span></div>
+                <li key={o.id} className="px-5 py-3 text-[15px] sm:px-6">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2"><Link href={`/app/oficina/os/${o.id}`} className="inline-flex min-h-11 items-center link">OS&nbsp;<span className="num">{o.number}</span></Link><SoStatus status={o.status} /></div>
                   <p className="text-slate-600"><span className="num">{formatDate(o.created_at)}</span>, entrada com <span className="num">{formatKm(o.entry_km)}</span></p>
                   {ok.length > 0 && <p className="mt-1">{ok.map((i) => i.description).join(", ")}. <span className="num font-semibold">{formatBRL(total)}</span></p>}
                   {o.diagnosis && <p className="mt-1 text-slate-600">Diagnóstico: {o.diagnosis}</p>}
@@ -53,7 +53,7 @@ export default async function WorkshopVehiclePage({ params }: { params: Promise<
             })}
           </ol>
         </Card>
-        <Card className="p-5 sm:p-6"><h2 className="mb-4 text-lg font-bold">Garantias</h2>{guard.length === 0 ? <p className="text-sm text-slate-500">Nenhuma garantia registrada para este veículo.</p> : <WarrantyList rows={guard} today={todayIso()} />}</Card>
+        <Card className="p-5 sm:p-6"><h2 className="mb-3 text-[19px] font-bold">Garantias</h2>{guard.length === 0 ? <p className="text-[15px] text-slate-600">Nenhuma garantia registrada para este veículo.</p> : <WarrantyList rows={guard} today={todayIso()} />}</Card>
       </div>
     </>
   );

@@ -284,3 +284,12 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Leitura só consulta.** `driver_blocked` e `my_blocked_vehicles` passam a incluir o papel, em todos os veículos. Ele não abre nem escreve em conversa, não anexa, não avalia e não responde agendamento, nem o que pediu quando tinha outro papel. A recusa é `READ_ONLY_ROLE`. Continua lendo tudo e cuidando do próprio perfil. Matriz por papel em `1O_rodada7_test.sql`.
 - **Catálogo por tipo:** só sai o que claramente não existe no tipo. Dos 51 itens, saíram três, todos da moto: ar-condicionado, filtro de cabine e direção hidráulica. Na dúvida, o item fica (rodízio, pivôs e terminais existem em algumas motos). A migration só muda linha com o `applies_to` da instalação.
 - **O que o veículo já usa continua visível.** `catalog_in_use` devolve os itens fora do tipo com intervalo, registro, agendamento, OS ou previsão calculada. Previsão vazia, que toda moto já tinha, não conta como uso: fica no banco e sai da tela.
+
+## DT-034 — Redesenho "Estrada e placa" (substitui a DT-011 e a parte visual da DT-012)
+- **Por quê:** Victor pediu interfaces mais autênticas, com interações mais profissionais. O visual anterior tinha o mesmo cartão em toda tela, letra de programador nos números e um menu de 27 itens.
+- **Letra:** Barlow e Barlow Semi Condensed, inspiradas em placas de carro e sinalização. Os números usam algarismos de largura fixa no lugar da fonte mono.
+- **Cores:** continuam marinho, azul-claro, verde-água e branco em detalhe. As cores de estado não mudaram e coincidem com as das placas de estrada.
+- **Início:** a estrada mostra o veículo e uma placa por manutenção, na ordem em que vence. A distância entre placas não é escala, e a escala real continua na página do veículo.
+- **Menu:** separado em Garagem e Oficina, com conta, assinatura e tema em um menu próprio. No celular, a barra de baixo tem o registro rápido no meio.
+- **Registro rápido:** atualiza a quilometragem de qualquer tela. A regra continua no banco e na mesma ação do servidor. Some para o papel Leitura.
+- Guia para telas novas: `docs/DESIGN.md`.

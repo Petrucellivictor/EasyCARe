@@ -22,7 +22,7 @@ export default async function MfaPage({ searchParams }: { searchParams: Promise<
   if (!auth.needsMfa) redirect(next);
   return (
     <>
-      <h1 className="text-[32px] leading-[1.05] font-extrabold tracking-[-0.03em]">Verificação em duas etapas</h1>
+      <h1 className="text-[32px] leading-[1.05] font-bold ">Verificação em duas etapas</h1>
       <p className="mt-1 mb-6 text-sm text-slate-600">Digite o código exibido no seu aplicativo autenticador.</p>
       <MfaForm next={next} />
       <ClearDrafts><form action={leave} className="mt-4"><SubmitButton variant="secondary" className="w-full" pendingText="Saindo…">Sair e usar outra conta</SubmitButton></form></ClearDrafts>

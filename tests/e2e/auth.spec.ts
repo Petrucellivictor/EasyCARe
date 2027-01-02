@@ -53,6 +53,7 @@ test("login, senha errada e rota protegida", async ({ page }) => {
   await page.locator("#password").fill(PASSWORD);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/garagem$/);
+  await page.getByRole("button", { name: /Menu da conta/ }).click();
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page).toHaveURL(/\/entrar/);
   await page.goto("/app");

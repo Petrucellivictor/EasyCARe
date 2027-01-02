@@ -6,9 +6,10 @@ import { mustData } from "@/lib/db-result";
 import { fetchPage } from "@/lib/paginate";
 import { adminWorkshopFilter } from "@/lib/admin-workshop-search";
 import { Pager, pageHref } from "@/components/ui/Pager";
+import { Tabs } from "@/components/ui/Tabs";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Textarea } from "@/components/ui/form";
-import { Card, EmptyState, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { EmptyState, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { VEHICLE_TYPE_LABEL, WORKSHOP_STATUS_LABEL } from "@/lib/labels";
 import { formatDate, formatNumber, plural } from "@/lib/format";
 import type { Workshop, WorkshopStatus } from "@/lib/types";
@@ -57,26 +58,24 @@ export default async function AdminWorkshops({ searchParams }: { searchParams: P
         <button className={buttonClass("secondary", "min-h-12")}>Buscar</button>
         {search && <Link href={pageHref("/admin/oficinas", { status: current }, 1)} className={buttonClass("ghost", "min-h-12")}>Limpar</Link>}
       </form>
-      <nav className="mb-4 flex flex-wrap gap-2" aria-label="Filtrar por situação">
-        {FILTERS.map((f, i) => <Link key={f} href={pageHref("/admin/oficinas", { status: f, q: search }, 1)} aria-current={f === current ? "page" : undefined} className={buttonClass(f === current ? "primary" : "secondary")}>{WORKSHOP_STATUS_LABEL[f]}{counts && <span className="num"> ({formatNumber(counts[i])})</span>}</Link>)}
-      </nav>
+      <Tabs label="Filtrar por situação" active={current} items={FILTERS.map((s, i) => ({ key: s, label: `${WORKSHOP_STATUS_LABEL[s]}${counts ? ` (${formatNumber(counts[i])})` : ""}`, href: pageHref("/admin/oficinas", { status: s, q: search }, 1) }))} />
       {list.length === 0 ? <EmptyState title={search ? "Nenhuma oficina encontrada nesta situação" : "Nenhuma oficina nesta situação"} description={!search ? undefined : elsewhere ? "Há resultados em outra situação. Veja os números acima." : "Confira o nome ou o CNPJ."} /> : (
-        <div className="space-y-3">
+        <ul className="card divide-y divide-slate-200">
           {list.map((w) => (
-            <Card key={w.id} className="flex flex-wrap items-start justify-between gap-4 p-5 text-sm">
+            <li key={w.id} className="flex flex-wrap items-start justify-between gap-4 p-5 text-[15px] sm:px-6">
               <div className="min-w-0">
-                <h2 className="font-bold">{w.name} {w.legal_name && <span className="font-normal text-slate-500">· {w.legal_name}</span>}</h2>
+                <h2 className="text-lg leading-snug font-semibold">{w.name} {w.legal_name && <span className="font-normal text-slate-600">· {w.legal_name}</span>}</h2>
                 <p className="num text-slate-600">CNPJ {w.cnpj ? w.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : "não informado"}</p>
                 <p className="text-slate-600">{[w.street, w.number, w.district, w.city, w.state].filter(Boolean).join(", ")} · {w.phone ?? "sem telefone"} · {w.email ?? "sem e-mail"}</p>
-                <p className="text-xs text-slate-500">Atende: {w.vehicle_types.map((t) => VEHICLE_TYPE_LABEL[t]).join(", ")} · cadastrada em {formatDate(w.created_at)}</p>
+                <p className="text-[13px] text-slate-600">Atende: {w.vehicle_types.map((t) => VEHICLE_TYPE_LABEL[t]).join(", ")} · cadastrada em {formatDate(w.created_at)}</p>
               </div>
-              <div className="flex w-full flex-col gap-3 sm:w-80">
+              <div className="flex w-full flex-wrap items-start gap-2 *:min-w-36 *:flex-1 sm:w-[22rem]">
                 {current !== "approved" && <Move id={w.id} from={current} to="approved" label={current === "suspended" ? "Reativar" : "Aprovar"} variant="primary" back={back} />}
                 {current === "suspended" && <Move id={w.id} from={current} to="pending" label="Voltar para análise" variant="secondary" back={back} />}
                 {current !== "suspended" && (
-                  <details className="group">
+                  <details className="group open:basis-full">
                     <summary className={buttonClass("danger", "w-full cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>Suspender <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden /></summary>
-                    <ActionForm action={setWorkshopStatus} submitLabel="Confirmar suspensão" pendingText="Suspendendo…" variant="danger" className="mt-3 rounded-[16px] bg-slate-50 p-4" submitClassName="w-full">
+                    <ActionForm action={setWorkshopStatus} submitLabel="Confirmar suspensão" pendingText="Suspendendo…" variant="danger" className="mt-3 rounded-[10px] bg-slate-50 p-4" submitClassName="w-full">
                       <input type="hidden" name="id" value={w.id} /><input type="hidden" name="from" value={current} /><input type="hidden" name="status" value="suspended" /><Back {...back} />
                       <Field label="Motivo" name="reason" htmlFor={`reason-${w.id}`} hint="Fica só na auditoria. A oficina e os clientes não recebem este texto." required><Textarea id={`reason-${w.id}`} name="reason" required minLength={5} maxLength={500} /></Field>
                       <label className="flex min-h-11 items-start gap-3 text-slate-700"><input type="checkbox" name="confirm" className="mt-0.5 size-5 shrink-0" /><span>Confirmo: a oficina sai da busca. Ela e os clientes com horário futuro ou OS aberta são avisados. Nenhum horário é cancelado.</span></label>
@@ -84,9 +83,9 @@ export default async function AdminWorkshops({ searchParams }: { searchParams: P
                   </details>
                 )}
               </div>
-            </Card>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
       <Pager {...found} size={PAGE} href={(n) => pageHref("/admin/oficinas", { status: current, q: search }, n)} />
     </>

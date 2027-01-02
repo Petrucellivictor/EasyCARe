@@ -30,34 +30,34 @@ export default async function WorkshopProfilePage() {
       <PageHeader eyebrow={w.workshop.name} title="Dados da oficina" description={<>Situação: <strong>{WORKSHOP_STATUS_LABEL[w.workshop.status]}</strong>. É o que os clientes veem no perfil público.</>}
         actions={w.workshop.status === "approved" ? <LinkButton variant="secondary" href={`/app/oficinas/${w.workshop.id}`}>Ver como cliente</LinkButton> : undefined} />
       {!manage && <div className="mb-5"><Notice tone="info">Somente responsável ou gerente pode alterar estes dados.</Notice></div>}
-      <ScrollNav label="Seções dos dados da oficina" className="mb-5 flex gap-1.5 p-px pb-1">
-        {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-panel px-4 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 hover:text-ink">{label}</a>)}
+      <ScrollNav label="Seções dos dados da oficina" className="-mx-4 mb-6 border-b border-slate-300 px-4 sm:mx-0 sm:px-0">
+        <ul className="flex min-w-max gap-5 sm:gap-6">{SECTIONS.map(([id, label]) => <li key={id}><a href={`#${id}`} className="inline-flex min-h-12 min-w-11 items-center text-[15px] font-medium text-slate-600 hover:text-ink focus-visible:-outline-offset-2">{label}</a></li>)}</ul>
       </ScrollNav>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <Card id="dados" className="scroll-mt-24 p-5 sm:p-6">
-            <h2 className="mb-4 text-lg font-bold">Dados e contato</h2>
+            <h2 className="mb-4 text-[22px] font-bold">Dados e contato</h2>
             {manage && w.workshop.status === "approved" && <div className="mb-4"><Notice tone="info">Mudar o nome, a razão social ou o CNPJ manda a oficina de volta para análise. Os outros dados podem mudar a qualquer momento.</Notice></div>}
             <KeepForm action={updateWorkshop} submitLabel="Salvar dados" submitDisabled={!manage}>
               <fieldset disabled={!manage} className="min-w-0 space-y-4"><WorkshopFields w={w.workshop} /></fieldset>
             </KeepForm>
           </Card>
           <Card id="certificacoes" className="scroll-mt-24 p-5 sm:p-6">
-            <h2 className="mb-4 text-lg font-bold">Certificações</h2>
+            <h2 className="mb-4 text-[22px] font-bold">Certificações</h2>
             <KeepForm action={saveCertifications} submitLabel="Salvar certificações" submitDisabled={!manage}>
               <Field label="Cursos e selos da equipe" htmlFor="certifications" hint="Separe por vírgula. Informadas pela própria oficina, sem verificação do EasyCARe."><Input id="certifications" name="certifications" defaultValue={w.workshop.certifications.join(", ")} disabled={!manage} /></Field>
             </KeepForm>
           </Card>
           <Card id="localizacao" className="scroll-mt-24 p-5 sm:p-6">
-            <h2 className="mb-1 text-lg font-bold">Localização no mapa</h2>
-            <p className="mb-4 text-sm text-slate-600">Usada na rota até a oficina e na busca por distância.</p>
+            <h2 className="mb-1 text-[22px] font-bold">Localização no mapa</h2>
+            <p className="mb-4 text-[15px] text-slate-600">Usada na rota até a oficina e na busca por distância.</p>
             <LocationForm latitude={w.workshop.latitude} longitude={w.workshop.longitude} disabled={!manage} />
           </Card>
         </div>
         <div className="space-y-6">
           <Card id="fotos" className="scroll-mt-24 p-5 sm:p-6">
-            <h2 className="mb-1 text-lg font-bold">Fotos</h2>
-            <p className="mb-4 text-sm text-slate-600">Fachada, boxes e equipe. A primeira foto aparece na busca.</p>
+            <h2 className="mb-1 text-[22px] font-bold">Fotos</h2>
+            <p className="mb-4 text-[15px] text-slate-600">Fachada, boxes e equipe. A primeira foto aparece na busca.</p>
             {photos.length > 0 && (
               <ul className="mb-4 grid grid-cols-3 gap-2">
                 {photos.map((p, i) => (
@@ -71,11 +71,11 @@ export default async function WorkshopProfilePage() {
               </ul>
             )}
             {!manage ? null : left > 0 ? <KeepForm action={addWorkshopPhotos} submitLabel="Enviar fotos" pendingText="Enviando…" variant="secondary" resetOnOk><PhotoInput name="photos" max={Math.min(6, left)} label={photos.length ? "Adicionar mais fotos" : "Adicionar fotos"} hint={`Cabem mais ${left}. Envie até ${Math.min(6, left)} por vez.`} /></KeepForm>
-              : <p className="text-sm text-slate-600">A galeria está cheia (12 fotos). Exclua uma para enviar outra.</p>}
+              : <p className="text-[15px] text-slate-600">A galeria está cheia (12 fotos). Exclua uma para enviar outra.</p>}
           </Card>
           <Card id="horarios" className="scroll-mt-24 p-5 sm:p-6">
-            <h2 className="mb-1 text-lg font-bold">Horário de funcionamento</h2>
-            <p className="mb-3 text-sm text-slate-600">Com os horários preenchidos, o cliente só escolhe horários com vaga. Horário de Brasília.</p>
+            <h2 className="mb-1 text-[22px] font-bold">Horário de funcionamento</h2>
+            <p className="mb-3 text-[15px] text-slate-600">Com os horários preenchidos, o cliente só escolhe horários com vaga. Horário de Brasília.</p>
             <HoursEditor hours={w.workshop.opening_hours} bays={w.workshop.bays} disabled={!manage} />
           </Card>
         </div>

@@ -51,7 +51,7 @@ export function ThemeSwitch() {
         style={{ left: `calc(4px + ${idx} * (100% - 8px) / 3)` }} />
       {OPTIONS.map(({ value, label, Icon }) => (
         <button key={value} type="button" role="radio" aria-checked={theme === value} onClick={() => write(value)}
-          className={`relative flex min-h-11 items-center justify-center gap-1.5 rounded-[9px] text-xs font-medium transition-colors ${theme === value ? "text-white" : "text-white/60 hover:text-white"}`}>
+          className={`relative flex min-h-11 items-center justify-center gap-1.5 rounded-[9px] text-[13px] font-medium transition-colors ${theme === value ? "text-white" : "text-white/60 hover:text-white"}`}>
           <Icon className="size-3.5" aria-hidden /> {label}
         </button>
       ))}

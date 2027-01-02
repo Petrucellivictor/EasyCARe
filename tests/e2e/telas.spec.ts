@@ -28,10 +28,10 @@ test("aba ativa do veículo aparece inteira e o carro não cobre os botões", as
     }
     const car = (await page.locator('img[src*="/vehicles/car"]').first().boundingBox())!;
     for (const name of ["Atualizar km", "Registrar manutenção", "Checklist", "Km automática", "Sintomas", "Editar"]) {
-      const b = (await page.getByRole("link", { name, exact: true }).first().boundingBox())!;
+      const b = (await page.getByRole(name === "Atualizar km" ? "button" : "link", { name, exact: true }).first().boundingBox())!;
       const overlap = b.x < car.x + car.width && car.x < b.x + b.width && b.y < car.y + car.height && car.y < b.y + b.height;
       expect.soft(overlap, `${name} em ${width}px`).toBe(false);
-      expect.soft(b.height, `altura de ${name}`).toBeGreaterThanOrEqual(44);
+      expect.soft(Math.round(b.height * 100) / 100, `altura de ${name}`).toBeGreaterThanOrEqual(44);
     }
   }
   await context.close();
@@ -40,13 +40,43 @@ test("aba ativa do veículo aparece inteira e o carro não cobre os botões", as
 test("menu lateral mostra o item ativo mesmo no fim da lista", async ({ browser }) => {
   const { owner } = await createWorkshop("lateral");
   const { page, context } = await login(browser, owner, { viewport: { width: 1280, height: 844 } });
-  for (const path of ["/app/configuracoes", "/app/oficina/perfil"]) {
+  for (const path of ["/app/classificados", "/app/oficina/perfil"]) {
     await page.goto(path);
     const box = (await page.getByRole("navigation", { name: "Menu principal" }).locator("[aria-current=page]").boundingBox())!;
-    const footer = (await page.getByRole("radiogroup", { name: "Tema" }).boundingBox())!;
+    const footer = (await page.getByRole("button", { name: /Menu da conta/ }).boundingBox())!;
     expect.soft(box.y + box.height, path).toBeLessThanOrEqual(footer.y);
   }
   await context.close();
+});
+
+test("registro rápido atualiza a km sem sair da tela e some para quem só lê", async ({ browser }) => {
+  const [owner, viewer] = await Promise.all([createUser("rapido", { plan: "family" }), createUser("rapido-leitor")]);
+  const id = await createVehicle(owner);
+  const { current_km } = await must(admin().from("vehicles").select("current_km").eq("id", id).single<{ current_km: number }>());
+  const { page, context } = await login(browser, owner, PHONE);
+  await page.goto("/app/historico");
+  const plus = page.getByRole("button", { name: "Novo registro" });
+  await plus.click();
+  const sheet = page.getByRole("dialog", { name: "Novo registro" });
+  await expect(sheet.getByLabel(/Quilometragem no painel/)).toBeFocused();
+  await sheet.getByLabel(/Quilometragem no painel/).fill(String(current_km + 320));
+  await sheet.getByRole("button", { name: "Salvar quilometragem" }).click();
+  await expect.poll(async () => (await must(admin().from("vehicles").select("current_km").eq("id", id).single<{ current_km: number }>())).current_km).toBe(current_km + 320);
+  await expect(page).toHaveURL(/\/app\/historico$/);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(plus).toBeFocused();
+  await context.close();
+
+  await addMember(owner.orgId, viewer, "viewer");
+  const r = await login(browser, viewer);
+  await r.page.goto("/app/conta");
+  await r.page.getByRole("button", { name: /Usar/ }).click();
+  await expect(r.page.getByRole("heading", { name: "Nome da conta" })).toHaveCount(0);
+  await r.page.goto("/app");
+  await expect(r.page.getByRole("link", { name: "Abrir veículo" })).toBeVisible();
+  await expect(r.page.getByRole("button", { name: /Novo registro|Atualizar km/ })).toHaveCount(0);
+  await r.context.close();
 });
 
 test("quem só lê vê as especificações em português, sem código", async ({ browser }) => {
@@ -103,7 +133,8 @@ test("veículo sem plano aparece como não configurado, nunca em dia", async ({ 
   await createVehicle(u);
   const { page, context } = await login(browser, u, PHONE);
   await page.goto("/app");
-  await expect(page.getByText("Plano não configurado")).toHaveCount(2);
+  await expect(page.getByText("Plano não configurado")).toHaveCount(1);
+  await expect(page.getByText("Configure o plano de manutenção para ver a próxima parada.")).toBeVisible();
   await expect(page.getByText(/Plano em dia|Nada pede atenção|Nada pendente/)).toHaveCount(0);
   await context.close();
 });
@@ -132,9 +163,8 @@ test("início separa falta da última realização e leva ao registro do item", 
 test("estrada da página inicial cabe no celular", async ({ page }) => {
   await page.setViewportSize(PHONE.viewport);
   await page.goto("/");
-  await expect(page.getByText("Alinhamento", { exact: true }).first()).toBeVisible();
-  const road = page.getByRole("img", { name: /Alinhamento aos 50.000 km/ });
-  expect(await road.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(page.getByText("Óleo e filtro", { exact: true })).toBeInViewport({ ratio: 0.99 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   for (const name of ["Anúncios", "Termos de Uso", "Privacidade"]) {
     expect((await page.getByRole("navigation", { name: "Rodapé" }).getByRole("link", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
   }

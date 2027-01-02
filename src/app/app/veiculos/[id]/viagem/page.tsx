@@ -42,17 +42,17 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
       {!v.archived_at && !log && <div className="mb-6"><Notice>Você pode ver os envios, mas não registrar quilometragem neste veículo.</Notice></div>}
 
       {log && (
-        <section className="mb-6 animate-fade-up overflow-hidden rounded-[26px] bg-rail p-6 text-white sm:p-9">
+        <section className="mb-6 animate-fade-up overflow-hidden rounded-2xl bg-rail p-6 text-white sm:p-9">
           {phone ? (
             <TripRecorder save={saveTrip.bind(null, v.id)} storageKey={`ec-viagem:${ctx.user.id}:${v.id}`} />
           ) : (
             <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
               <div>
                 <span className="grid size-12 place-items-center rounded-2xl bg-white/10 text-[#7cc4f5]"><Smartphone className="size-6" aria-hidden /></span>
-                <h2 className="mt-4 text-[26px] leading-tight font-extrabold tracking-[-0.02em]">Medir viagens com o celular</h2>
+                <h2 className="mt-4 text-[26px] leading-tight font-bold ">Medir viagens com o celular</h2>
                 <p className="mt-2 text-[15px] text-white/70">Antes da primeira viagem, precisamos da sua autorização para usar a localização.</p>
               </div>
-              <div className="rounded-[20px] bg-panel p-5 text-ink">
+              <div className="rounded-xl bg-panel p-5 text-ink">
                 <ul className="mb-4 space-y-2.5 text-sm text-slate-600">
                   <li className="flex gap-2.5"><MapPinOff className="mt-0.5 size-4 shrink-0 text-accent-600" aria-hidden /> A posição é usada só neste aparelho, para medir a distância. Ela nunca é enviada nem guardada.</li>
                   <li className="flex gap-2.5"><Radio className="mt-0.5 size-4 shrink-0 text-accent-600" aria-hidden /> Enviamos a distância e os horários de início e fim, visíveis para as pessoas da conta.</li>
@@ -79,10 +79,10 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
                   const title = s.kind === "phone_gps" ? own ? "Seu celular" : `Celular de ${s.profiles?.full_name ?? "outra pessoa"}` : s.name ?? SOURCE_KIND_LABEL[s.kind];
                   return (
                     <li key={s.id} className="flex flex-wrap items-start justify-between gap-3 py-4">
-                      <div className="min-w-0"><p className="flex flex-wrap items-center gap-2 font-semibold">{title}<span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.enabled ? "bg-status-ok/12 text-status-ok-ink" : "bg-slate-100 text-slate-600"}`}>{s.enabled ? "Ligada" : "Desligada"}</span></p>
+                      <div className="min-w-0"><p className="flex flex-wrap items-center gap-2 font-semibold">{title}<span className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${s.enabled ? "bg-status-ok/12 text-status-ok-ink" : "bg-slate-100 text-slate-600"}`}>{s.enabled ? "Ligada" : "Desligada"}</span></p>
                         <p className="mt-1 text-sm text-slate-500">{SOURCE_KIND_LABEL[s.kind]} · {s.last_event_at ? `último envio ${formatDateTime(s.last_event_at)}` : "sem envios"}</p>
-                        {s.token_prefix && <p className="num mt-0.5 text-xs text-slate-500">{s.token_prefix}…</p>}
-                        {!s.enabled && s.disabled_at && <p className="mt-0.5 text-xs text-slate-500">Desligada em {formatDate(s.disabled_at)}</p>}</div>
+                        {s.token_prefix && <p className="num mt-0.5 text-[13px] text-slate-500">{s.token_prefix}…</p>}
+                        {!s.enabled && s.disabled_at && <p className="mt-0.5 text-[13px] text-slate-500">Desligada em {formatDate(s.disabled_at)}</p>}</div>
                       {canSwitch && s.enabled && <ConfirmForm action={setSource.bind(null, v.id)} fields={{ id: s.id, on: "0" }} label="Desligar" question={s.kind === "phone_gps" ? (own ? "Isso também retira a sua autorização de localização neste veículo." : "Esta pessoa não poderá medir viagens até autorizar de novo.") : "O aparelho deixa de ser aceito na hora."} confirm="Desligar" />}
                       {!s.enabled && manage && s.kind !== "phone_gps" && (
                         <details className="text-sm"><summary className="inline-flex min-h-11 cursor-pointer items-center px-3 font-bold text-slate-700">Ligar de novo</summary>
@@ -107,7 +107,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
                       <div className="min-w-0"><p className="font-semibold">{e.distance_km != null ? `Trajeto de ${Number(e.distance_km).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km` : `Painel em ${formatKm(Math.floor(Number(e.odometer_km)))}`}</p>
                         <p className="text-slate-500">{s ? (s.kind === "phone_gps" ? `Celular de ${s.profiles?.full_name ?? "uma pessoa"}` : s.name) : "Fonte"} · {formatDateTime(e.ended_at)}</p>
                         {!ok && <p className="mt-1 text-status-overdue-ink">Recusado. {telemetryError(e.code)}</p>}</div>
-                      {ok && <div className="num shrink-0 text-right"><div className="font-semibold">+{formatKm(e.added_km)}</div><div className="text-xs text-slate-500">{formatKm(e.km_after)}</div></div>}
+                      {ok && <div className="num shrink-0 text-right"><div className="font-semibold">+{formatKm(e.added_km)}</div><div className="text-[13px] text-slate-500">{formatKm(e.km_after)}</div></div>}
                     </li>
                   );
                 })}

@@ -482,6 +482,7 @@ test("oficina troca e cancela o horário proposto, com aviso fora do expediente,
 
   // Primeira proposta: o aviso aparece antes do envio e não impede.
   await w.page.goto("/app/oficina/agenda");
+  await w.page.locator("summary", { hasText: "Propor outro horário" }).click();
   const start = w.page.getByLabel("Novo horário");
   await start.fill(`${day(4)}T21:00`);
   await expect(w.page.getByText(/Atenção: o horário está fora do expediente/)).toBeVisible();

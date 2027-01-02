@@ -26,7 +26,7 @@ export function ContactPanel({ id, title, loggedIn, viewer }: { id: string; titl
   return (
     <div className="space-y-3">
       {contact ? (
-        <div className="animate-fade-up space-y-2 rounded-[16px] bg-slate-50 p-3">
+        <div className="animate-fade-up space-y-2 rounded-[10px] bg-slate-50 p-3">
           {contact.name && <p className="px-1 text-sm">Falar com <span className="font-bold">{contact.name}</span></p>}
           {contact.phone && contact.whatsapp && <a href={whatsappUrl(contact.phone, title)} target="_blank" rel="noopener noreferrer" className={buttonClass("accent", "w-full")}><MessageCircle className="size-4" aria-hidden /> Chamar no WhatsApp</a>}
           {contact.phone && <a href={`tel:+55${contact.phone}`} className={buttonClass("secondary", "num w-full")}><Phone className="size-4" aria-hidden /> {formatPhone(contact.phone)}</a>}

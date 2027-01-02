@@ -44,7 +44,7 @@ export default async function GaragePage({ searchParams }: { searchParams: Promi
       )}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <StatusLegend />
-        <Link href={archived ? "/app/garagem" : "/app/garagem?arquivados=1"} className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">
+        <Link href={archived ? "/app/garagem" : "/app/garagem?arquivados=1"} className="inline-flex min-h-11 items-center text-sm link">
           {archived ? "Ver veículos ativos" : "Ver arquivados"}
         </Link>
       </div>
@@ -53,7 +53,7 @@ export default async function GaragePage({ searchParams }: { searchParams: Promi
           description={archived ? undefined : "Cadastre seu primeiro veículo para receber o planejamento de manutenção preventiva."}
           action={!archived && canManage(ctx.role) ? <LinkButton href="/app/veiculos/novo"><Plus className="size-4" /> Cadastrar veículo</LinkButton> : undefined} />
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className={`grid gap-5 sm:grid-cols-2 ${vehicles.length > 2 ? "xl:grid-cols-3" : ""}`}>
           {vehicles.map((v) => <VehicleCard key={v.id} v={v} canLog={!archived && (logsAll || mine.has(v.id))} canEdit={!archived && canManage(ctx.role)} />)}
         </div>
       )}

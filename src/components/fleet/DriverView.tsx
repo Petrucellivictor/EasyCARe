@@ -23,8 +23,8 @@ export async function DriverView({ ctx }: { ctx: Awaited<ReturnType<typeof getCo
       <PageHeader eyebrow={ctx.org.name} title="Meus veículos" description="Os veículos que estão com você hoje." actions={<LinkButton href="/app/garagem" variant="secondary">Ver todos da conta</LinkButton>} />
       {cnh && (
         <Card className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-5">
-          <span className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-700"><IdCard className="size-5" aria-hidden /></span>
-          <div className="min-w-40 flex-1"><div className="font-semibold">Sua CNH, categoria {cnh.category}</div><p className="text-sm text-slate-500">Data informada pelo gestor da conta.</p></div>
+          <IdCard className="size-6 text-brand-700" aria-hidden />
+          <div className="min-w-40 flex-1"><div className="font-semibold">Sua CNH, categoria {cnh.category}</div><p className="text-sm text-slate-600">Data informada pelo gestor da conta.</p></div>
           <LicenseBadge expiresOn={cnh.expires_on} today={todayIso()} />
         </Card>
       )}
