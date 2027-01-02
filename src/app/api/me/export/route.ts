@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { requireApiUser } from "@/lib/auth";
+import { isMissingObject } from "@/lib/db-result";
 import { exportFailed, fileResponse } from "@/lib/export-response";
 import { chunks, fetchAll } from "@/lib/paginate";
 import { createClient } from "@/lib/supabase/server";
@@ -24,6 +25,12 @@ export async function GET(request: NextRequest) {
     }
     return parts;
   };
+
+  /** Banco que ainda não tem a tabela não tem pedido nenhum. Qualquer outro erro interrompe a exportação. */
+  const vehicleClaims = () => fetchAll<Row>(async (from, to) => {
+    const r = await supabase.from("walk_in_claims").select("id, status, created_at, decided_at", { count: "exact" }).eq("user_id", user.id).order("id").range(from, to).returns<Row[]>();
+    return isMissingObject(r.error) ? { data: [], error: null, count: 0 } : r;
+  });
 
   try {
     const me = [user.id];
@@ -55,6 +62,7 @@ export async function GET(request: NextRequest) {
       warranties: await all("warranties", "*", "vehicle_id", v),
       messages_sent: await all("chat_messages", "conversation_id, kind, body, created_at", "sender_id", me),
       reviews: await all("reviews", "workshop_id, rating, comment, created_at", "author_id", me),
+      vehicle_claims: await vehicleClaims(),
       listings: await all("vehicle_listings", "*", "org_id", orgs),
       listing_favorites: await all("listing_favorites", "listing_id, created_at", "user_id", me, "listing_id"),
       listing_messages: await all("listing_messages", "*", "sender_id", me),

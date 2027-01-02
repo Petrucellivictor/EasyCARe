@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Camera, FileCheck2, ScrollText } from "lucide-react";
 import { VERIFIED_SHORT, yearsLabel, type ListingCardData } from "@/lib/listings";
 import { FUEL_LABEL } from "@/lib/labels";
-import { formatBRL, formatKm } from "@/lib/format";
+import { formatBRL } from "@/lib/format";
+import { formatUsage } from "@/lib/usage";
 import { CompareToggle } from "./CompareControls";
 import { FavoriteButton } from "./FavoriteButton";
 import { ListingImage } from "./ListingImage";
@@ -22,7 +23,7 @@ export function ListingCard({ l, base, favorite, loggedIn }: { l: ListingCardDat
         </h3>
         <p className="num mt-2 flex flex-wrap items-baseline justify-between gap-x-3">
           <span className="text-[28px] leading-none font-bold">{formatBRL(l.price_cents).replace(/,00$/, "")}</span>
-          <span className="text-lg leading-none font-semibold">{formatKm(l.current_km)}</span>
+          <span className="text-lg leading-none font-semibold">{formatUsage(l.current_km, l.vehicle_type)}</span>
         </p>
         <p className="mt-2 text-[15px] text-slate-600"><span className="num">{yearsLabel(l)}</span>{l.fuel ? ` · ${FUEL_LABEL[l.fuel]}` : ""} · {l.city}, {l.state}</p>
         {(l.is_verified || l.has_history) && (

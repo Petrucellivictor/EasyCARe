@@ -94,3 +94,52 @@ test("rascunho, documentos, moderação, anúncio público sem dados sensíveis,
   await expect(anon.getByRole("heading", { name: title })).toHaveCount(0);
   for (const x of [s.context, m.context, b.context, anonCtx]) await x.close();
 });
+
+test("jet ski: análise pela inscrição e pelo título, uso em horas, sem RENAVAM nem Detran", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const [seller, mod] = await Promise.all([createUser("jetvende", { name: "Nádia Náutica" }), createUser("jetmodera", { staff: "moderator" })]);
+  const vehicle = await createVehicle(seller, { vehicle_type: "jetski", make_name: "Sea-Doo", model_name: "GTI", plate: null, current_km: 120 });
+  const title = `Jet ski e2e ${seller.id.slice(0, 8)}`;
+  const s = await login(browser, seller);
+  await s.page.goto("/app/classificados/novo");
+  await expect(s.page.getByText("Sem inscrição · 120 h")).toBeVisible();
+  await s.page.locator("#title").fill(title);
+  await s.page.locator("#price").fill("62.000,00");
+  await s.page.locator("#condition").selectOption("good");
+  await s.page.locator("#city").fill("Santos");
+  await s.page.locator("#state").selectOption("SP");
+  await s.page.getByRole("button", { name: "Criar rascunho e enviar fotos" }).click();
+  await expect(s.page.getByText("Rascunho criado.")).toBeVisible();
+  const id = new URL(s.page.url()).pathname.split("/").pop()!;
+  await expect(s.page.getByText("Cadastre a inscrição em")).toBeVisible();
+  await must(admin().from("vehicles").update({ hull_registration: "401-ABC12" }).eq("id", vehicle).select("id"));
+  await s.page.reload();
+  await expect(s.page.locator("#renavam, #chassis")).toHaveCount(0);
+  await s.page.locator("#hull_number").fill("br-abc 1234");
+  await s.page.locator("#document").setInputFiles(PDF);
+  await s.page.getByRole("checkbox", { name: /vender esta embarcação/ }).check();
+  await s.page.getByRole("button", { name: "Enviar para análise" }).click();
+  await expect(s.page.getByRole("heading", { name: "Em análise" })).toBeVisible();
+
+  const m = await login(browser, mod);
+  await m.page.goto("/admin/classificados");
+  const card = m.page.locator(".card").filter({ hasText: title });
+  await expect(card.getByText("401-ABC12")).toBeVisible();
+  await card.getByRole("button", { name: "Abrir título e número do casco" }).click();
+  await expect(card.getByText("BRABC1234")).toBeVisible();
+  await expect(card.getByText("RENAVAM", { exact: true })).toHaveCount(0);
+  await card.getByRole("button", { name: "Aprovar e publicar" }).click();
+  await expect(card).toHaveCount(0);
+
+  const anonCtx = await browser.newContext();
+  const anon = await anonCtx.newPage();
+  await anon.goto("/anuncios?tipo=jetski&kmMax=150");
+  await expect(anon.getByText("até 150 h")).toBeVisible();
+  await anon.getByRole("heading", { name: title }).getByRole("link").click();
+  await expect(anon.getByText("Horas de motor", { exact: true })).toBeVisible();
+  await expect(anon.getByText("40••••2")).toBeVisible();
+  await expect(anon.getByText(/consulta oficial à Marinha/)).toBeVisible();
+  const html = await anon.content();
+  for (const secret of ["401-ABC12", "BRABC1234", "120 km"]) expect.soft(html, `não devia aparecer: ${secret}`).not.toContain(secret);
+  for (const x of [s.context, m.context, anonCtx]) await x.close();
+});

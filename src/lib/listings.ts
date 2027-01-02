@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { FUEL_TYPES, TRANSMISSIONS, VEHICLE_TYPES } from "@/lib/validation";
 import { parseMoney } from "@/lib/form-numbers";
+import { isWatercraft } from "@/lib/usage";
 import type { FuelType, VehicleType } from "@/lib/types";
 
 /** Regras puras dos classificados: identificação do veículo, filtros, contato e indicador do histórico. */
@@ -15,7 +16,7 @@ export const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", 
 export const CONDITIONS = ["new", "excellent", "good", "fair", "needs_repair"] as const;
 export type ListingCondition = (typeof CONDITIONS)[number];
 export const CONDITION_LABEL: Record<ListingCondition, string> = {
-  new: "Zero km", excellent: "Excelente", good: "Bom", fair: "Com marcas de uso", needs_repair: "Precisa de reparos",
+  new: "Novo, sem uso", excellent: "Excelente", good: "Bom", fair: "Com marcas de uso", needs_repair: "Precisa de reparos",
 };
 export const LISTING_STATUSES = ["draft", "pending_verification", "published", "paused", "sold", "removed"] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
@@ -33,10 +34,20 @@ export type ListingSort = (typeof SORTS)[number];
 export const SORT_LABEL: Record<ListingSort, string> = {
   recent: "Mais recentes", price_asc: "Menor preço", price_desc: "Maior preço", km_asc: "Menor km", year_desc: "Mais novos (ano)",
 };
+/** Nome da ordenação na unidade do tipo escolhido: embarcação conta horas de motor. */
+export const sortLabel = (s: ListingSort, tipo: VehicleType | null): string => (s === "km_asc" && tipo && isWatercraft(tipo) ? "Menos horas" : SORT_LABEL[s]);
+/** Troca de tipo: o limite de uso digitado em km não vale para horas de motor, nem o contrário. */
+export const changeType = (f: ListingFilters, tipo: VehicleType | null): Partial<ListingFilters> => {
+  const water = (t: VehicleType | null) => t !== null && isWatercraft(t);
+  return { tipo, pagina: 1, ...(water(tipo) === water(f.tipo) ? {} : { kmMax: null }) };
+};
 /** Texto do selo. Precisa deixar claro que não é vistoria nem consulta oficial. */
 export const VERIFIED_SHORT = "Documentos analisados";
 export const VERIFIED_TEXT =
   "A equipe do EasyCARe analisou o documento, o RENAVAM, o chassi e a placa enviados pelo vendedor. Não é uma consulta oficial ao Detran, não substitui vistoria e não é garantia mecânica.";
+export const verifiedText = (type: VehicleType): string => (isWatercraft(type)
+  ? "A equipe do EasyCARe analisou o título de inscrição da embarcação (TIE ou TIEM) e a inscrição enviados pelo vendedor. Não é uma consulta oficial à Marinha, não substitui vistoria e não é garantia mecânica."
+  : VERIFIED_TEXT);
 
 // ---------- RENAVAM e chassi ----------
 
@@ -65,6 +76,11 @@ export function isValidVin(v: unknown): boolean {
 export const verificationSchema = z.object({
   renavam: z.unknown().refine(isValidRenavam, "RENAVAM inválido. Confira os 11 números do documento.").transform(normalizeRenavam),
   chassis: z.unknown().refine(isValidVin, "Chassi inválido. São 17 letras e números, sem I, O ou Q.").transform(normalizeVin),
+});
+
+/** Número do casco: o formato varia, então só a limpeza e o tamanho são conferidos aqui. Quem analisa compara com o documento. */
+export const watercraftVerificationSchema = z.object({
+  hull_number: z.unknown().transform((v) => String(v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "")).refine((s) => s === "" || (s.length >= 4 && s.length <= 30), "Número do casco inválido. Copie como está no documento ou deixe em branco."),
 });
 
 // ---------- Formulário do anúncio ----------
@@ -204,7 +220,7 @@ const detailSchema = z.object({
   vehicle: z.object({
     vehicle_type: vehicleType, make_name: z.string(), model_name: z.string(), version_name: z.string().nullable(), manufacture_year: z.number().nullable(),
     model_year: z.number().nullable(), engine: z.string().nullable(), fuel, transmission, category: z.string().nullable(), color: z.string().nullable(),
-    current_km: z.number(), current_km_updated_at: z.string(), plate: z.string().nullable(),
+    current_km: z.number(), current_km_updated_at: z.string(), plate: z.string().nullable(), hull_registration: z.string().nullish(),
   }),
 });
 export type ListingDetailData = z.infer<typeof detailSchema>;

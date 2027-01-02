@@ -219,7 +219,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
           <Card className="p-5 sm:p-6">
             <h2 className="mb-3 text-[22px] font-bold">Diagnóstico e prazo</h2>
             {requested.length > 0 && <p className="mb-2 text-[15px]"><span className="text-slate-600">Pedido no agendamento:</span> {requested.map((o) => o.label).join(", ")}</p>}
-            {so.requested_services && <p className="mb-4 text-[15px]"><span className="text-slate-600">{requested.length > 0 ? "Relato do cliente:" : "Solicitado pelo cliente:"}</span> {so.requested_services}</p>}
+            {so.requested_services && <p className="mb-4 text-[15px]"><span className="text-slate-600">{requested.length > 0 ? "Relato:" : "Solicitado pelo cliente:"}</span> {so.requested_services}</p>}
             {problemPhotos.length > 0 && <div className="mb-4"><PhotoStrip photos={problemPhotos} urls={urls} label="Foto enviada pelo cliente" /></div>}
             {closed ? (
               <dl className="space-y-3 text-[15px]">

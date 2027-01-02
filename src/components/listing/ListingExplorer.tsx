@@ -6,7 +6,7 @@ import { Input, Select } from "@/components/ui/form";
 import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
 import { FUEL_LABEL, VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import { formatNumber } from "@/lib/format";
-import { activeFilterCount, filtersToQuery, PAGE_SIZE, SORT_LABEL, SORTS, UFS, type ListingCardData, type ListingFilters } from "@/lib/listings";
+import { activeFilterCount, changeType, filtersToQuery, PAGE_SIZE, sortLabel, SORTS, UFS, type ListingCardData, type ListingFilters } from "@/lib/listings";
 import { isWatercraft } from "@/lib/usage";
 import { FUEL_TYPES, VEHICLE_TYPES } from "@/lib/validation";
 import { CompareBar } from "./CompareControls";
@@ -21,14 +21,15 @@ export function ListingExplorer({ base, filters: f, cards, total, favorites, log
 }) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const count = activeFilterCount(f);
+  const water = f.tipo !== null && isWatercraft(f.tipo);
   const chips: [string, Partial<ListingFilters>][] = [];
   if (f.q) chips.push([`“${f.q}”`, { q: "" }]);
-  if (f.tipo) chips.push([VEHICLE_TYPE_LABEL[f.tipo], { tipo: null }]);
+  if (f.tipo) chips.push([VEHICLE_TYPE_LABEL[f.tipo], changeType(f, null)]);
   if (f.precoMin !== null) chips.push([`a partir de R$ ${thousands(f.precoMin)}`, { precoMin: null }]);
   if (f.precoMax !== null) chips.push([`até R$ ${thousands(f.precoMax)}`, { precoMax: null }]);
   if (f.anoMin !== null) chips.push([`de ${f.anoMin}`, { anoMin: null }]);
   if (f.anoMax !== null) chips.push([`até ${f.anoMax}`, { anoMax: null }]);
-  if (f.kmMax !== null) chips.push([`até ${thousands(f.kmMax)} km`, { kmMax: null }]);
+  if (f.kmMax !== null) chips.push([`até ${thousands(f.kmMax)} ${water ? "h" : "km"}`, { kmMax: null }]);
   if (f.combustivel) chips.push([FUEL_LABEL[f.combustivel], { combustivel: null }]);
   if (f.uf) chips.push([f.uf, { uf: "" }]);
   if (f.cidade) chips.push([f.cidade, { cidade: "" }]);
@@ -37,11 +38,11 @@ export function ListingExplorer({ base, filters: f, cards, total, favorites, log
     <>
       <ScrollNav label="Tipo de veículo" activeKey={f.tipo ?? "todos"} className="-mx-4 mb-4 px-4 sm:mx-0 sm:px-0">
         <ul className="flex min-w-max gap-2">
-          {[null, ...VEHICLE_TYPES.filter((t) => !isWatercraft(t))].map((t) => {
+          {[null, ...VEHICLE_TYPES].map((t) => {
             const on = f.tipo === t;
             return (
               <li key={t ?? "todos"}>
-                <Link href={`${base}${filtersToQuery(f, { tipo: t, pagina: 1 })}`} aria-current={on ? "true" : undefined} scroll={false}
+                <Link href={`${base}${filtersToQuery(f, changeType(f, t))}`} aria-current={on ? "true" : undefined} scroll={false}
                   className={`inline-flex min-h-11 items-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold transition-colors ${on ? "bg-brand-600 text-white" : "bg-panel text-slate-700 ring-1 ring-slate-200 ring-inset hover:ring-slate-300"}`}>
                   {t && <VehicleTypeIcon type={t} className="size-4" />}{t ? VEHICLE_TYPE_LABEL[t] : "Todos"}
                 </Link>
@@ -81,7 +82,7 @@ export function ListingExplorer({ base, filters: f, cards, total, favorites, log
             <div className="card space-y-5 p-4">
               <Range legend="Preço (R$)" min={["precoMin", "Preço mínimo", thousands(f.precoMin)]} max={["precoMax", "Preço máximo", thousands(f.precoMax)]} />
               <Range legend="Ano" min={["anoMin", "Ano mínimo", f.anoMin?.toString() ?? ""]} max={["anoMax", "Ano máximo", f.anoMax?.toString() ?? ""]} />
-              <Labeled label="Km até" id="kmMax"><Input id="kmMax" name="kmMax" inputMode="numeric" defaultValue={thousands(f.kmMax)} placeholder="Ex.: 80.000" className="num" /></Labeled>
+              <Labeled label={water ? "Horas de motor até" : "Km até"} id="kmMax"><Input id="kmMax" name="kmMax" inputMode="numeric" defaultValue={thousands(f.kmMax)} placeholder={water ? "Ex.: 150" : "Ex.: 80.000"} className="num" /></Labeled>
               <Labeled label="Combustível" id="combustivel">
                 <Select id="combustivel" name="combustivel" defaultValue={f.combustivel ?? ""}><option value="">Todos</option>{FUEL_TYPES.map((t) => <option key={t} value={t}>{FUEL_LABEL[t]}</option>)}</Select>
               </Labeled>
@@ -123,12 +124,12 @@ function SortLinks({ base, f }: { base: string; f: ListingFilters }) {
   return (
     <details className="group relative">
       <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl px-2 text-[15px] font-semibold text-slate-700 hover:text-ink [&::-webkit-details-marker]:hidden">
-        Ordenar: {SORT_LABEL[f.ordem]} <ChevronRight className="size-4 rotate-90 transition-transform group-open:-rotate-90" aria-hidden />
+        Ordenar: {sortLabel(f.ordem, f.tipo)} <ChevronRight className="size-4 rotate-90 transition-transform group-open:-rotate-90" aria-hidden />
       </summary>
       <ul className="card absolute right-0 z-20 mt-1 w-52 p-1.5 shadow-xl">
         {SORTS.map((s) => (
           <li key={s}><Link href={`${base}${filtersToQuery(f, { ordem: s, pagina: 1 })}`} aria-current={f.ordem === s ? "true" : undefined}
-            className={`flex min-h-11 items-center rounded-lg px-3 text-[15px] ${f.ordem === s ? "bg-brand-50 font-bold text-brand-800" : "hover:bg-slate-50"}`}>{SORT_LABEL[s]}</Link></li>
+            className={`flex min-h-11 items-center rounded-lg px-3 text-[15px] ${f.ordem === s ? "bg-brand-50 font-bold text-brand-800" : "hover:bg-slate-50"}`}>{sortLabel(s, f.tipo)}</Link></li>
         ))}
       </ul>
     </details>

@@ -8,8 +8,10 @@ import { encryptField } from "@/lib/crypto";
 import { dbErrorMessage } from "@/lib/validation";
 import { IMAGE_EXT, isPdf, sniffImage, stripImageMetadata } from "@/lib/listings-images";
 import {
-  isUuid, listingSchema, MAX_PHOTO_BYTES, MAX_VERIFICATION_DOC_BYTES, messageSchema, parseContact, reportSchema, verificationSchema, type ListingContact,
+  isUuid, listingSchema, MAX_PHOTO_BYTES, MAX_VERIFICATION_DOC_BYTES, messageSchema, parseContact, reportSchema, verificationSchema, watercraftVerificationSchema, type ListingContact,
 } from "@/lib/listings";
+import { isWatercraft } from "@/lib/usage";
+import type { VehicleType } from "@/lib/types";
 import { receiveUploads } from "@/lib/uploads";
 import { listingFilePath, notifyListingTeam, PHOTO_BUCKET, VERIFICATION_BUCKET, verificationAvailable } from "@/lib/listings-server";
 
@@ -122,13 +124,25 @@ export async function submitVerification(id: string, _: ListingState, form: Form
   const ctx = await getContext();
   if (!isUuid(id)) return { error: LOST };
   if (!verificationAvailable()) return { error: "A verificação está indisponível neste ambiente: falta configurar a chave de criptografia." };
-  const p = verificationSchema.safeParse({ renavam: form.get("renavam"), chassis: form.get("chassis") });
-  if (!p.success) return { error: firstIssue(p.error) };
+  const { data: row } = await ctx.supabase.from("vehicle_listings").select("vehicles(vehicle_type)").eq("id", id).maybeSingle<{ vehicles: { vehicle_type: VehicleType } | null }>();
+  if (!row?.vehicles) return { error: LOST };
+  const water = isWatercraft(row.vehicles.vehicle_type);
+  // Embarcação não tem RENAVAM; o banco repete esta regra.
+  let ids: { renavam: string; chassis: string };
+  if (water) {
+    const p = watercraftVerificationSchema.safeParse({ hull_number: form.get("hull_number") });
+    if (!p.success) return { error: firstIssue(p.error) };
+    ids = { renavam: "", chassis: p.data.hull_number };
+  } else {
+    const p = verificationSchema.safeParse({ renavam: form.get("renavam"), chassis: form.get("chassis") });
+    if (!p.success) return { error: firstIssue(p.error) };
+    ids = p.data;
+  }
   if (form.get("declaration") !== "on") return { error: "Confirme a declaração para enviar." };
   const up = await receiveUploads(form);
   if (up.error) return { error: up.error };
   const file = form.get("document");
-  if (!(file instanceof File) || file.size === 0) return { error: "Envie o documento do veículo (CRLV-e ou CRV)." };
+  if (!(file instanceof File) || file.size === 0) return { error: water ? "Envie o título de inscrição da embarcação (TIE ou TIEM)." : "Envie o documento do veículo (CRLV-e ou CRV)." };
   if (file.size > MAX_VERIFICATION_DOC_BYTES) return { error: "Documento acima de 10 MB." };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mime = isPdf(bytes) ? "application/pdf" : sniffImage(bytes);
@@ -142,7 +156,7 @@ export async function submitVerification(id: string, _: ListingState, form: Form
   const { error: upErr } = await store.upload(path, new Blob([bytes], { type: mime }), { contentType: mime, upsert: false });
   if (upErr) { await up.keep(); return { error: "Falha ao enviar o documento. Tente novamente." }; }
   const { error } = await ctx.supabase.rpc("submit_listing_verification", {
-    p_listing: id, p_renavam_cipher: encryptField(p.data.renavam), p_chassis_cipher: encryptField(p.data.chassis), p_document_path: path,
+    p_listing: id, p_renavam_cipher: ids.renavam && encryptField(ids.renavam), p_chassis_cipher: ids.chassis && encryptField(ids.chassis), p_document_path: path,
   });
   if (error) {
     await Promise.all([store.remove([path]), up.keep()]);

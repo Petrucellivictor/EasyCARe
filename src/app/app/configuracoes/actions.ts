@@ -1,10 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getContext } from "@/lib/auth";
 import { dbErrorMessage } from "@/lib/validation";
 import { numberErrors, parseWhole } from "@/lib/form-numbers";
+import { CLAIM_COOKIE_KEY } from "@/lib/walk-in";
 
 type State = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
 
@@ -67,5 +69,6 @@ export async function signOutEverywhere(): Promise<State> {
   const { supabase } = await getContext();
   const { error } = await supabase.auth.signOut({ scope: "global" });
   if (error) return { error: "Não foi possível sair de todos os dispositivos. Tente de novo." };
+  (await cookies()).delete(CLAIM_COOKIE_KEY);
   redirect("/entrar");
 }

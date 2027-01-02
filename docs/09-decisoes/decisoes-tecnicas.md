@@ -298,7 +298,7 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Embarcação conta horas de motor.** `current_km` e as colunas `km` guardam horas quando o tipo é `jetski` ou `boat`. Uma coluna nova duplicaria o motor de previsões, o histórico e os relatórios. Quem mostra o número usa `formatUsage` e `usageUnit` (`src/lib/usage.ts`); a API e as planilhas dizem a unidade.
 - **Identificação:** inscrição na Marinha (`hull_registration`) no lugar da placa. Uma regra do banco impede as duas juntas.
 - **Trocar carro por embarcação** só antes da primeira leitura (`USAGE_UNIT_LOCKED`): 45.000 km virariam 45.000 horas.
-- **Fora da embarcação por enquanto:** anúncio nos classificados e quilometragem por GPS, que medem estrada. O banco recusa.
+- **Fora da embarcação:** quilometragem por GPS, que mede distância e não horas. O banco recusa. Os classificados entraram na DT-042.
 - **Prazos próprios:** documento da embarcação (TIE ou TIEM) e seguro obrigatório DPEM. A data é sempre a do documento da pessoa.
 - **Energia:** o catálogo ganhou itens de alta tensão, casco e propulsão. Elétrico não recebe óleo do motor, vela e afins. Nenhum item veio com intervalo: sem fonte do fabricante, fica "não configurado".
 
@@ -329,7 +329,7 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Resposta por telefone** é registrada pela oficina com justificativa, no nome de quem registrou, e aparece assim também para o cliente.
 - **Agendamento pela oficina** nasce confirmado e disputa as mesmas vagas do app.
 - **LGPD:** responsável ou gerente remove os dados do cliente, depois de encerrar OS e horários. Saem nome, contato, placa, fotos, arquivos, avisos e todo texto livre (observação, diagnóstico, condição de garantia); ficam itens, peças, datas e valores. O cadastro removido não volta a ser usado. O cadastro também não muda de oficina: isso passaria o controle dele para outra equipe.
-- **Adiado:** o cliente assumir depois, na conta dele, o veículo cadastrado pela oficina.
+- O cliente assumir o veículo na própria conta veio na DT-041.
 
 ## DT-039 — Arquivos da OS (migration 20270102000300)
 - Fotos de antes, durante e depois, nota fiscal, laudo e outros, até 60 por OS. Cada arquivo é visível ao cliente ou interno.
@@ -340,3 +340,20 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Página pública da OS:** mostra as etapas e o veículo em 3D com as peças do orçamento acesas. Desmarcar um item apaga a peça. Para isso `order_by_link` passou a informar o sistema de cada item e se o veículo é elétrico; nenhum dado pessoal a mais.
 - Item sem vínculo com o catálogo não tem peça para acender. A legenda fala só do desenho, e a lista continua sendo o que vale.
 - **Aparelho lento:** depois de alguns quadros acima de 80 ms a cena baixa a nitidez; se continuar lenta, mostra o resultado em um quadro só, como em "reduzir movimento". Vale até a página ser aberta de novo.
+
+## DT-041 — O cliente assume o veículo cadastrado pela oficina (migration 20270102000500)
+- **O link não prova quem é.** Quem abre o link da OS e entra na conta só pede. O responsável ou o gerente vê nome e e-mail e confirma ou recusa, o mesmo papel que remove os dados do cliente: entregar o histórico à pessoa errada não tem volta. O resto da equipe vê apenas que há um pedido.
+- **Um pedido pendente por cadastro**, até 3 por conta no mesmo link, 10 por link e 10 por conta em 24 horas. Sem resposta em 7 dias, deixa de bloquear outro. Quem pediu pode desistir. Quem trabalha na oficina não pede.
+- **Ao confirmar, tudo muda junto:** veículos, agendamentos, histórico e trilha de auditoria vão para a garagem pessoal. O cadastro vira cliente do app, unido ao que já existir. Horário em aberto passa a ser do cliente, como se ele tivesse marcado; o concluído guarda quem marcou, e a auditoria registra a troca. A conta de balcão é apagada só depois de conferir que nada ficou nela.
+- **Histórico não é reescrito:** só durante a confirmação os gatilhos deixam trocar o dono da linha e, no horário em aberto, quem o pediu.
+- **Sem vaga no plano ou com a mesma placa ativa na conta, nada muda.** Os dois lados são avisados. Não há mesclagem de veículos.
+- **OS e acesso:** as OS continuam na oficina, e os links são encerrados. A oficina mantém o acesso ao veículo até o cliente retirar.
+- **O link não passa pelo login:** fica em cookie HttpOnly por 24 horas, apagado ao concluir o pedido ou sair da conta, e o `next` leva só `/os/voltar`. O cookie vale para o site todo porque o Next monta o destino dentro do pedido de `/entrar`.
+- **LGPD:** o pedido sai com a remoção do cadastro ou a exclusão da conta, que também limpa as respostas dadas antes pelo link ou no balcão.
+
+## DT-042 — Jet ski e lancha nos classificados (migration 20270102000600)
+- **A análise confere o título de inscrição (TIE ou TIEM) e a inscrição cadastrada.** Não há placa, RENAVAM nem Detran, e os textos dizem Marinha. Não é consulta oficial.
+- **Número do casco é opcional e sem formato fixo.** Não achamos fonte oficial de que ele conste em todo título. Quando informado, é cifrado como o chassi.
+- **A verificação reaproveita as colunas:** `plate` guarda a inscrição e `chassis_cipher`, o número do casco. O banco recusa RENAVAM em embarcação e continua exigindo os dois no carro.
+- **Inscrição parcial no anúncio**, como a placa, e travada enquanto ele estiver em análise ou no ar.
+- **Km e horas não se comparam.** Com todos os tipos na busca, limite e ordem por km valem só para quem roda em km. Ao trocar entre os dois grupos, o limite digitado sai do filtro. Na comparação misturada, ninguém ganha destaque em uso.

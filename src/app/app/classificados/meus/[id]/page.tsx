@@ -13,7 +13,9 @@ import { ListingStatusChip } from "@/components/listing/ListingStatusChip";
 import { PhotoManager } from "@/components/listing/PhotoManager";
 import { StableForm } from "@/components/listing/StableForm";
 import { formatDateTime, formatDay, vehicleLabel } from "@/lib/format";
-import { isUuid, replyLink, VERIFIED_SHORT, VERIFIED_TEXT, type ListingStatus } from "@/lib/listings";
+import { isUuid, replyLink, VERIFIED_SHORT, verifiedText, type ListingStatus } from "@/lib/listings";
+import type { VehicleType } from "@/lib/types";
+import { isWatercraft } from "@/lib/usage";
 import { verificationAvailable } from "@/lib/listings-server";
 import { markMessagesRead, submitVerification, updateListing } from "../../actions";
 import { single } from "@/lib/search-params";
@@ -22,7 +24,7 @@ export const metadata: Metadata = { title: "Gerenciar anúncio" };
 
 type Row = ListingValues & {
   id: string; org_id: string; vehicle_id: string; status: ListingStatus; is_demo: boolean; is_verified: boolean; verified_at: string | null; removal_reason: string | null;
-  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null } | null;
+  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; hull_registration: string | null; vehicle_type: VehicleType } | null;
   listing_photos: { id: string; position: number }[];
   listing_verifications: { id: string; status: "pending" | "approved" | "rejected"; created_at: string; reviewed_at: string | null; review_notes: string | null }[];
 };
@@ -34,7 +36,7 @@ export default async function ManageListingPage({ params, searchParams }: { para
   const ctx = await getContext();
   const res = await ctx.supabase.from("vehicle_listings").select(
     `id, org_id, vehicle_id, title, price_cents, description, condition, city, state, contact_name, contact_phone, contact_email, contact_whatsapp, show_maintenance_history,
-     status, is_demo, is_verified, verified_at, removal_reason, vehicles(make_name, model_name, model_year, plate), listing_photos(id, position),
+     status, is_demo, is_verified, verified_at, removal_reason, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type), listing_photos(id, position),
      listing_verifications(id, status, created_at, reviewed_at, review_notes)`).eq("id", id).maybeSingle();
   const l = mustData(res, "anúncio") as unknown as Row | null;
   // A moderação também lê a tabela pelo RLS; esta tela é só da conta dona.
@@ -128,30 +130,36 @@ function Steps({ step }: { step: number }) {
 function Verification({ l, last, manage, available }: { l: Row; last: Row["listing_verifications"][number] | undefined; manage: boolean; available: boolean }) {
   if (l.is_verified) {
     return (<><h2 className="flex items-center gap-2 font-bold text-accent-700"><FileCheck2 className="size-5" aria-hidden /> {VERIFIED_SHORT}</h2>
-      <p className="mt-2 text-sm text-slate-600">Aprovado em <span className="num">{formatDay(l.verified_at)}</span>. {VERIFIED_TEXT}</p></>);
+      <p className="mt-2 text-sm text-slate-600">Aprovado em <span className="num">{formatDay(l.verified_at)}</span>. {verifiedText(l.vehicles?.vehicle_type ?? "car")}</p></>);
   }
   if (l.status === "pending_verification") {
     return (<><h2 className="text-[19px] font-bold">Em análise</h2>
       <p className="mt-2 text-sm text-slate-600">Enviado em <span className="num">{formatDateTime(last?.created_at)}</span>. Se for aprovado, o anúncio vai ao ar na hora e você recebe um aviso. Enquanto isso, ainda dá para melhorar fotos e texto.</p></>);
   }
   if (l.status !== "draft") return (<><h2 className="text-[19px] font-bold">Análise dos documentos</h2><p className="mt-2 text-sm text-slate-600">Este anúncio foi encerrado sem análise aprovada.</p></>);
-  const plate = l.vehicles?.plate ?? null;
+  const water = l.vehicles ? isWatercraft(l.vehicles.vehicle_type) : false;
+  const ident = (water ? l.vehicles?.hull_registration : l.vehicles?.plate) ?? null;
+  const edit = `/app/veiculos/${l.vehicle_id}/editar`;
   return (
     <>
       <h2 className="text-[19px] font-bold">Análise dos documentos</h2>
-      <p className="mt-1.5 text-sm text-slate-600">A equipe confere o documento antes de publicar. Não é uma consulta oficial ao Detran.</p>
+      <p className="mt-1.5 text-sm text-slate-600">A equipe confere o documento antes de publicar. Não é uma consulta oficial {water ? "à Marinha" : "ao Detran"}.</p>
       {last?.status === "rejected" && <div className="mt-4"><Notice tone="error"><span className="font-bold">Análise recusada em {formatDay(last.reviewed_at)}.</span> {last.review_notes}</Notice></div>}
       <div className="mt-4">
-        {!available ? <Notice tone="warn"><span className="font-bold">Verificação indisponível.</span> A chave que protege RENAVAM e chassi não está configurada neste ambiente, então o anúncio não pode ser enviado agora. O rascunho fica salvo.</Notice>
+        {!available ? <Notice tone="warn"><span className="font-bold">Verificação indisponível.</span> A chave que protege os dados do documento não está configurada neste ambiente, então o anúncio não pode ser enviado agora. O rascunho fica salvo.</Notice>
           : !manage ? <Notice tone="info">Peça a um titular, administrador ou gestor da conta para enviar os documentos.</Notice>
-          : !plate ? <Notice tone="warn">Cadastre a placa em <Link href={`/app/veiculos/${l.vehicle_id}/editar`} className="font-bold underline">dados do veículo</Link> para pedir a análise.</Notice> : (
+          : !ident ? <Notice tone="warn">Cadastre {water ? "a inscrição" : "a placa"} em <Link href={edit} className="font-bold underline">dados do veículo</Link> para pedir a análise.</Notice> : (
           <StableForm action={submitVerification.bind(null, l.id)} submitLabel="Enviar para análise" variant="accent" submitClassName="w-full">
-            <div className="flex items-center justify-between gap-3 rounded-[10px] bg-slate-50 p-3"><span className="text-sm text-slate-600">Placa da garagem<Link href={`/app/veiculos/${l.vehicle_id}/editar`} className="block text-[13px] font-semibold text-brand-700 underline underline-offset-2">Corrigir</Link></span><Plate plate={plate} /></div>
+            <div className="flex items-center justify-between gap-3 rounded-[10px] bg-slate-50 p-3"><span className="text-sm text-slate-600">{water ? "Inscrição na garagem" : "Placa da garagem"}<Link href={edit} className="block text-[13px] font-semibold text-brand-700 underline underline-offset-2">Corrigir</Link></span>{water ? <b className="num text-right break-all">{ident}</b> : <Plate plate={ident} />}</div>
+            {water ? (
+              <Field label="Número do casco" htmlFor="hull_number" hint="Opcional. Preencha quando constar no título ou estiver gravado no casco."><Input id="hull_number" name="hull_number" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} className="num uppercase" /></Field>
+            ) : <>
             <Field label="RENAVAM" htmlFor="renavam" hint="11 números." required><Input id="renavam" name="renavam" inputMode="numeric" autoComplete="off" required maxLength={14} className="num" /></Field>
             <Field label="Chassi" htmlFor="chassis" hint="17 letras e números." required><Input id="chassis" name="chassis" autoComplete="off" autoCapitalize="characters" spellCheck={false} required maxLength={24} className="num uppercase" /></Field>
-            <Field label="Documento do veículo" htmlFor="document" hint="CRLV-e ou CRV em PDF ou foto, até 10 MB." required><Input id="document" name="document" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required className="file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-[13px] file:font-bold file:text-brand-800" /></Field>
-            <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="declaration" required className="mt-0.5 size-5 shrink-0 accent-brand-500" /> Declaro que os dados são verdadeiros e que posso vender este veículo.</label>
-            <p className="flex items-start gap-2 text-[13px] text-slate-600"><LockKeyhole className="mt-0.5 size-3.5 shrink-0" aria-hidden /> RENAVAM e chassi são guardados cifrados. Nunca aparecem no anúncio, e cada consulta da equipe fica registrada.</p>
+            </>}
+            <Field label={water ? "Título de inscrição" : "Documento do veículo"} htmlFor="document" hint={water ? "TIE ou TIEM em PDF ou foto, até 10 MB." : "CRLV-e ou CRV em PDF ou foto, até 10 MB."} required><Input id="document" name="document" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required className="file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-[13px] file:font-bold file:text-brand-800" /></Field>
+            <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="declaration" required className="mt-0.5 size-5 shrink-0 accent-brand-500" /> Declaro que os dados são verdadeiros e que posso vender {water ? "esta embarcação" : "este veículo"}.</label>
+            <p className="flex items-start gap-2 text-[13px] text-slate-600"><LockKeyhole className="mt-0.5 size-3.5 shrink-0" aria-hidden /> {water ? "O número do casco é guardado cifrado. Ele e o título nunca aparecem" : "RENAVAM e chassi são guardados cifrados. Nunca aparecem"} no anúncio, e cada consulta da equipe fica registrada.</p>
           </StableForm>
         )}
       </div>

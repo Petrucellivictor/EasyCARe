@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Phone } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getSessionAuth } from "@/lib/auth";
 import { mustData } from "@/lib/db-result";
 import { formatBRL, formatDate, formatDateTime, itemTotalCents, vehicleLabel } from "@/lib/format";
 import { QUOTE_DECISION_LABEL } from "@/lib/labels";
@@ -9,13 +10,14 @@ import { hashToken } from "@/lib/tokens";
 import { answerOrigin, LINK_TOKEN, parsePublicOrder } from "@/lib/walk-in";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select } from "@/components/ui/form";
-import { Card, Notice, buttonClass } from "@/components/ui/primitives";
+import { Card, LinkButton, Notice, buttonClass } from "@/components/ui/primitives";
 import { Plate } from "@/components/vehicle/Plate";
 import { OrderFiles } from "@/components/workshop/OrderFiles";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { QuoteTwin } from "@/components/workshop/QuoteTwin";
 import { SoStatus, SoTrail } from "@/components/workshop/SoStatus";
 import { warrantyLimit } from "@/components/workshop/WarrantyList";
+import { ClaimCard, type ClaimSession } from "./ClaimCard";
 import { answerOrder } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -23,15 +25,30 @@ export const metadata: Metadata = { title: "Sua ordem de serviço", robots: { in
 
 const CLOSED = {
   not_found: { title: "Ordem de serviço não encontrada", text: "O endereço pode estar incompleto. Peça um novo link à oficina." },
-  revoked: { title: "Este link foi encerrado", text: "A oficina encerrou este endereço. Se ainda precisar, peça um novo link." },
+  revoked: { title: "Este link foi encerrado", text: "Se o veículo já está na sua conta, entre para ver a OS em Agendamentos. Se não, peça um novo link à oficina." },
   expired: { title: "Este link expirou", text: "O prazo deste endereço terminou. Peça um novo link à oficina." },
 } as const;
+
+/** Serviço de login fora do ar não derruba a OS: só o cartão da garagem espera. */
+async function claimSession(): Promise<ClaimSession> {
+  try {
+    const auth = await getSessionAuth();
+    return !auth ? "none" : auth.needsMfa ? "mfa" : "ok";
+  } catch { return "down"; }
+}
 
 /** OS vista e respondida por quem recebeu o link, sem conta. Só chegam aqui os campos filtrados pelo banco. */
 export default async function PublicOrderPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const data: unknown = LINK_TOKEN.test(token) ? mustData(await (await createClient()).rpc("order_by_link", { p_token_hash: hashToken(token) }), "ordem de serviço") : { status: "not_found" };
   const o = parsePublicOrder(data);
+  if (o.status === "claimed") {
+    return (
+      <main className="mx-auto max-w-lg px-4 py-16">
+        <Card className="p-6"><h1 className="mb-2 text-xl font-bold">O veículo está na sua garagem</h1><p className="text-[15px] text-slate-600">Este link foi encerrado. Você acompanha esta ordem de serviço e responde à oficina pela sua conta.</p><LinkButton href={`/app/agendamentos/os/${o.order_id}`} className="mt-5">Abrir a ordem de serviço</LinkButton></Card>
+      </main>
+    );
+  }
   if (o.status !== "ok") {
     const c = CLOSED[o.status];
     return (
@@ -41,6 +58,7 @@ export default async function PublicOrderPage({ params }: { params: Promise<{ to
     );
   }
   const { order, vehicle, workshop } = o;
+  const session = o.staff ? "down" : await claimSession();
   const closed = order.status === "delivered" || order.status === "canceled";
   const pending = o.items.filter((i) => i.approval_status === "pending");
   const answering = pending.length > 0 && !closed;
@@ -98,6 +116,8 @@ export default async function PublicOrderPage({ params }: { params: Promise<{ to
           </div>
         )}
       </Card>
+
+      {session !== "down" && o.claim && <ClaimCard token={token} state={o.claim} session={session} workshop={workshop} />}
 
       {(order.requested_services || order.diagnosis || order.recommended_services) && (
         <Card className="p-5 sm:p-6"><dl className="space-y-3 text-[15px]">

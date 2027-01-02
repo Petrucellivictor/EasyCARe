@@ -1,12 +1,15 @@
 import { TriangleAlert } from "lucide-react";
 import { Card } from "@/components/ui/primitives";
 import { historyIndicator, type HistorySummary } from "@/lib/listings";
-import { formatDate, formatKm } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+import type { VehicleType } from "@/lib/types";
+import { formatUsage, isWatercraft } from "@/lib/usage";
 
 const TONE = { none: "bg-slate-300", few: "bg-slate-400", regular: "bg-status-ok", gaps: "bg-status-soon" } as const;
 
 /** Indicador do histórico preventivo: só números agregados, autorizados pelo vendedor. */
-export function HistoryPanel({ h }: { h: HistorySummary }) {
+export function HistoryPanel({ h, type }: { h: HistorySummary; type: VehicleType }) {
+  const water = isWatercraft(type);
   const i = historyIndicator(h);
   return (
     <Card className="p-5 sm:p-6">
@@ -27,14 +30,14 @@ export function HistoryPanel({ h }: { h: HistorySummary }) {
           </div>
         </>
       )}
-      {h.km_issues > 0 && <p className="mt-4 flex items-start gap-2 rounded-[10px] bg-status-urgent/12 p-3 text-sm text-status-urgent-ink"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {h.km_issues} {h.km_issues === 1 ? "registro tem" : "registros têm"} quilometragem menor que a de um serviço anterior. Vale perguntar ao vendedor.</p>}
+      {h.km_issues > 0 && <p className="mt-4 flex items-start gap-2 rounded-[10px] bg-status-urgent/12 p-3 text-sm text-status-urgent-ink"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {h.km_issues} {h.km_issues === 1 ? "registro tem" : "registros têm"} {water ? "menos horas de motor que" : "quilometragem menor que a de"} um serviço anterior. Vale perguntar ao vendedor.</p>}
       {h.km_corrections.length > 0 && (
         <div className="mt-4 flex items-start gap-2 rounded-[10px] bg-status-urgent/12 p-3 text-sm text-status-urgent-ink">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <div>
-            <p>O vendedor corrigiu a quilometragem deste veículo {h.km_corrections.length === 1 ? "uma vez" : <><span className="num">{h.km_corrections.length}</span> vezes</>}. Vale perguntar o motivo e conferir o painel.</p>
+            <p>O vendedor corrigiu {water ? "as horas de motor desta embarcação" : "a quilometragem deste veículo"} {h.km_corrections.length === 1 ? "uma vez" : <><span className="num">{h.km_corrections.length}</span> vezes</>}. Vale perguntar o motivo e conferir o painel.</p>
             <ul className="mt-1 space-y-0.5">
-              {h.km_corrections.map((c, k) => <li key={k}><span className="num">{formatDate(c.corrected_at)}</span>: {c.from_km != null && <>de <span className="num">{formatKm(c.from_km)}</span> </>}para <span className="num">{formatKm(c.to_km)}</span></li>)}
+              {h.km_corrections.map((c, k) => <li key={k}><span className="num">{formatDate(c.corrected_at)}</span>: {c.from_km != null && <>de <span className="num">{formatUsage(c.from_km, type)}</span> </>}para <span className="num">{formatUsage(c.to_km, type)}</span></li>)}
             </ul>
           </div>
         </div>

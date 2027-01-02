@@ -81,7 +81,7 @@ export default async function Home() {
               <Tag className="size-7 text-accent-600" aria-hidden />
               <h3 className="mt-5 text-2xl font-bold ">Classificados com histórico</h3>
               <p className="mt-3 text-slate-700">Cada anúncio só vai ao ar depois que a equipe analisa os documentos do veículo. Quando o dono autoriza, você vê quantas manutenções foram feitas e com que regularidade.</p>
-              <p className="mt-3 text-sm text-slate-600">A análise é documental. Não é uma consulta oficial ao Detran e não substitui a vistoria.</p>
+              <p className="mt-3 text-sm text-slate-600">A análise é documental. Não é uma consulta oficial ao Detran ou à Marinha e não substitui a vistoria.</p>
               <div className="mt-auto pt-7"><Link href="/anuncios" className={buttonClass("primary")}>Ver anúncios</Link></div>
             </article>
           </div>

@@ -70,7 +70,6 @@ update public.vehicles set vehicle_type = 'jetski' where id = :'jet';
 -- ===== 4. Recursos só em km =====
 select pg_temp.expect_error(format($q$select public.enable_phone_gps(%L, 'v1')$q$, :'jet'), 'TELEMETRY_WATERCRAFT');
 select pg_temp.expect_error(format($q$select public.create_telemetry_source(%L, 'tracker', 'R', 'ec_tel_nau', repeat('a', 64), 'v1')$q$, :'lancha'), 'TELEMETRY_WATERCRAFT');
-select pg_temp.expect_error(format($q$insert into public.vehicle_listings(vehicle_id, org_id, seller_id, title, price_cents, city, state) values (%L, %L, auth.uid(), 'Jet ski à venda', 100, 'Santos', 'SP')$q$, :'jet', :'org'), 'LISTING_WATERCRAFT');
 insert into public.vehicle_deadlines(vehicle_id, org_id, kind, title, due_on) values (:'jet', :'org', 'vessel_registration', 'Título da embarcação', current_date + 60), (:'jet', :'org', 'dpem', 'Seguro DPEM', current_date + 60);
 
 -- ===== 5. Oficina: entrada e saída em horas =====

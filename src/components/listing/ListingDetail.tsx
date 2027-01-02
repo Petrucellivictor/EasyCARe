@@ -4,9 +4,10 @@ import { Card, Notice, buttonClass } from "@/components/ui/primitives";
 import { Field, Select, Textarea } from "@/components/ui/form";
 import { Plate } from "@/components/vehicle/Plate";
 import { FUEL_LABEL, TRANSMISSION_LABEL, VEHICLE_TYPE_LABEL } from "@/lib/labels";
-import { formatBRL, formatDay, formatKm } from "@/lib/format";
+import { formatBRL, formatDay } from "@/lib/format";
+import { formatUsage, isWatercraft, usageCopy } from "@/lib/usage";
 import {
-  CONDITION_LABEL, LISTING_STATUS_LABEL, REPORT_KIND_LABEL, REPORT_KINDS, VERIFIED_SHORT, VERIFIED_TEXT, yearsLabel, type HistorySummary, type ListingDetailData,
+  CONDITION_LABEL, LISTING_STATUS_LABEL, REPORT_KIND_LABEL, REPORT_KINDS, verifiedText, VERIFIED_SHORT, yearsLabel, type HistorySummary, type ListingDetailData,
 } from "@/lib/listings";
 import { reportListing } from "@/app/app/classificados/actions";
 import { CompareBar, CompareToggle } from "./CompareControls";
@@ -21,9 +22,10 @@ export interface Viewer { loggedIn: boolean; favorite: boolean; name: string; co
 
 export function ListingDetail({ l, history, viewer, base, raisedBar }: { l: ListingDetailData; history: HistorySummary | null; viewer: Viewer; base: string; raisedBar: boolean }) {
   const v = l.vehicle;
+  const water = isWatercraft(v.vehicle_type);
   const live = l.status === "published";
   const main: [string, string][] = [
-    ["Quilometragem", formatKm(v.current_km)], ["Ano", yearsLabel(v)], ["Combustível", v.fuel ? FUEL_LABEL[v.fuel] : "Não informado"], ["Câmbio", v.transmission ? TRANSMISSION_LABEL[v.transmission] : "Não informado"],
+    [usageCopy(v.vehicle_type).noun, formatUsage(v.current_km, v.vehicle_type)], ["Ano", yearsLabel(v)], ["Combustível", v.fuel ? FUEL_LABEL[v.fuel] : "Não informado"], ...(water && !v.transmission ? [] : [["Câmbio", v.transmission ? TRANSMISSION_LABEL[v.transmission] : "Não informado"] as [string, string]]),
   ];
   const more: [string, string][] = ([["Motor", v.engine ?? ""], ["Cor", v.color ?? ""], ["Categoria", v.category ?? ""], ["Conservação (pelo vendedor)", l.condition ? CONDITION_LABEL[l.condition] : ""]] as [string, string][]).filter(([, x]) => x);
   return (
@@ -44,7 +46,7 @@ export function ListingDetail({ l, history, viewer, base, raisedBar }: { l: List
           <Card className="p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h2 className="text-[22px] font-bold">{v.make_name} {v.model_name}</h2><p className="text-[15px] text-slate-600">{[VEHICLE_TYPE_LABEL[v.vehicle_type], v.version_name].filter(Boolean).join(" · ")}</p></div>
-              {v.plate && <Plate plate={v.plate} />}
+              {(v.plate || v.hull_registration) && <Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} />}
             </div>
             <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
               {main.map(([k, x]) => <div key={k}><dt className="text-sm text-slate-600">{k}</dt><dd className={`num mt-0.5 leading-tight font-bold ${x === "Não informado" ? "text-base text-slate-600" : "text-[22px]"}`}>{x}</dd></div>)}
@@ -54,10 +56,10 @@ export function ListingDetail({ l, history, viewer, base, raisedBar }: { l: List
                 {more.map(([k, x]) => <div key={k} className="flex items-baseline justify-between gap-4 py-2 text-[15px]"><dt className="text-slate-600">{k}</dt><dd className={`text-right font-semibold ${/\d/.test(x) ? "num" : ""}`}>{x}</dd></div>)}
               </dl>
             )}
-            <p className="mt-3 text-sm text-slate-600">Quilometragem informada em {formatDay(v.current_km_updated_at)}. A placa aparece parcial por segurança.</p>
+            <p className="mt-3 text-sm text-slate-600">{water ? "Horas de motor informadas" : "Quilometragem informada"} em {formatDay(v.current_km_updated_at)}. {water ? "A inscrição" : "A placa"} aparece parcial por segurança.</p>
           </Card>
           {l.description && <Card className="p-5 sm:p-6"><h2 className="mb-3 text-[22px] font-bold">Descrição do vendedor</h2><p className="text-[15px] leading-relaxed break-words whitespace-pre-line text-slate-700">{l.description}</p></Card>}
-          {history && <HistoryPanel h={history} />}
+          {history && <HistoryPanel h={history} type={v.vehicle_type} />}
           {live && !l.is_own && (viewer.loggedIn ? (
             <details className="group text-sm">
               <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-slate-600 hover:text-ink [&::-webkit-details-marker]:hidden"><Flag className="size-4" aria-hidden /> Denunciar anúncio</summary>
@@ -81,7 +83,7 @@ function Summary({ l, viewer, live }: { l: ListingDetailData; viewer: Viewer; li
     <div className="space-y-4">
       <Card className="p-5">
         <div className="num text-[40px] leading-none font-bold">{formatBRL(l.price_cents).replace(/,00$/, "")}</div>
-        <p className="num mt-2 text-lg font-semibold">{formatKm(l.vehicle.current_km)} · {yearsLabel(l.vehicle)}</p>
+        <p className="num mt-2 text-lg font-semibold">{formatUsage(l.vehicle.current_km, l.vehicle.vehicle_type)} · {yearsLabel(l.vehicle)}</p>
         <p className="mt-1 flex items-center gap-1.5 text-[15px] text-slate-600"><MapPin className="size-4" aria-hidden /> {l.city}, {l.state}</p>
         {l.published_at && <p className="mt-1 text-sm text-slate-600">Publicado em {formatDay(l.published_at)}</p>}
         <div className="mt-5">
@@ -96,7 +98,7 @@ function Summary({ l, viewer, live }: { l: ListingDetailData; viewer: Viewer; li
       {l.is_verified ? (
         <div className="rounded-xl bg-accent-50 p-4 text-sm text-accent-700">
           <p className="flex items-center gap-2 font-bold"><FileCheck2 className="size-5" aria-hidden /> {VERIFIED_SHORT}{l.verified_at ? ` em ${formatDay(l.verified_at)}` : ""}</p>
-          <p className="mt-1.5 text-sm leading-relaxed">{VERIFIED_TEXT}</p>
+          <p className="mt-1.5 text-sm leading-relaxed">{verifiedText(l.vehicle.vehicle_type)}</p>
         </div>
       ) : l.is_demo && <p className="rounded-xl bg-slate-100 p-4 text-[13px] text-slate-600">Sem análise de documentos, por ser demonstração.</p>}
       {!l.is_own && <p className="px-1 text-sm leading-relaxed text-slate-600">Veja o veículo pessoalmente e confira os documentos antes de pagar. O EasyCARe não intermedeia pagamentos.</p>}

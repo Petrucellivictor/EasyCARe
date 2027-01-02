@@ -2,12 +2,18 @@
 
 Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 
+## Rodada 13 (02/01/2027)
+✅ 3 acordos prontos: [abertura](../reunioes/2027-01-02-rodada-13-abertura.md) e [encerramento](../reunioes/2027-01-02-rodada-13-encerramento.md).
+
+## Rodada 12 (02/01/2027)
+✅ Orçamento no veículo 3D pelo link da OS: [ata](../reunioes/2027-01-02-rodada-12.md).
+
 ## Rodada 11: oficina, cadastros e tipos de veículo (02/01/2027)
 Ata: [abertura](../reunioes/2027-01-02-rodada-11-abertura.md). A rodada 10 é o redesenho futurista, em paralelo.
 - ✅ Jet ski, lancha e elétricos; cadastro rápido; opções de leitura
 - ✅ Oficina atende cliente que não usa o app, com link para aprovar o orçamento
 - ✅ Arquivos na ordem de serviço
-- ⬜ Cliente assumir na conta dele o veículo que a oficina cadastrou
+- ✅ Cliente assumir na própria conta o veículo que a oficina cadastrou (rodada 13)
 
 ## Rodada 10 (02/01/2027)
 ✅ 4 acordos prontos: [abertura](../reunioes/2027-01-02-rodada-10-abertura.md) e [encerramento](../reunioes/2027-01-02-rodada-10-encerramento.md).
