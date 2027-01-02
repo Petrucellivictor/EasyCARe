@@ -3,6 +3,8 @@ import { TwinRenderer, type PartColors } from "./renderer";
 import { DAY, NIGHT } from "./stage";
 
 interface Order { target: HTMLCanvasElement; type: TwinType; electric: boolean; colors: PartColors; light: boolean; yaw: number;
+  /** Carroceria fechada, sem raio-X. */
+  solid?: boolean;
   /** Só esta peça, no lugar do veículo inteiro. */
   part?: Part; done: (ok: boolean) => void }
 let studio: TwinRenderer | null | undefined, loaded = "";
@@ -29,7 +31,7 @@ function work() {
     const key = o.part ?? `${o.type}:${o.electric}`, ratio = Math.min(window.devicePixelRatio || 1, 2);
     r.fixed = [w, h];
     if (loaded !== key || o.part) { if (o.part) r.loadKit(o.part); else r.load(o.type, o.electric); loaded = key; }
-    r.theme = o.light ? DAY : NIGHT; r.colors = o.colors; if (!o.part) { r.frame(null); r.goal.yaw = o.yaw; } r.step(1, true); r.draw(ratio);
+    r.xray = o.solid ? 0 : 1; r.theme = o.light ? DAY : NIGHT; r.colors = o.colors; if (!o.part) { r.frame(null); r.goal.yaw = o.yaw; } r.step(1, true); r.draw(ratio);
     o.target.width = Math.round(w * ratio); o.target.height = Math.round(h * ratio);
     ctx.drawImage(r.canvas, 0, 0);
   }

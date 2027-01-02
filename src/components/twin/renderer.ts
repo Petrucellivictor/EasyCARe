@@ -213,7 +213,7 @@ export class TwinRenderer {
     for (const part of PARTS) paint(part, this.shown.get(part) ?? theme.line, 1, { solid: true, glow: this.glow.get(part), rubber: part === "tires" });
     paint("head", theme.head, 1, { solid: true, glow: 0.7 }); paint("tail", [0.86, 0.2, 0.2], 1, { solid: true, glow: 0.45 });
     // Casca: primeiro só a profundidade, depois a cor. Assim ela não se soma por dentro.
-    const shell = mix(1, 0.3, clamp(this.xray)) * (this.focus ? 0.55 : 1);
+    const shell = mix(3.4, 0.3, clamp(this.xray)) * (this.focus ? 0.55 : 1);
     for (const key of ["body", "cabin"]) {
       gl.colorMask(false, false, false, false); paint(key, theme.paint, 1, { arch: model.arch });
       gl.colorMask(true, true, true, true); gl.depthFunc(gl.LEQUAL); gl.depthMask(false);

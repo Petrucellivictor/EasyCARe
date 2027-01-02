@@ -153,20 +153,6 @@
   &:hover { text-decoration-color: var(--color-accent-500); }
 }
 
-/* Cena da estrada: céu marinho que clareia no horizonte, morro, pista e faixa tracejada. */
-@utility road-sky {
-  background: linear-gradient(to bottom, #0a1424 0%, #11223c 46%, #1b4f8a 100%);
-}
-@utility road-lane {
-  background: repeating-linear-gradient(90deg, #ffffff 0 34px, transparent 34px 74px);
-}
-/* Placa de sinalização: filete branco por dentro, como na estrada. */
-@utility sign {
-  border-radius: 8px;
-  box-shadow: inset 0 0 0 2px currentColor, 0 0 0 3px var(--sign, #1b4f8a);
-  background: var(--sign, #1b4f8a);
-}
-
 /* Folha de ações: sobe do rodapé no celular e abre no centro em telas largas. */
 @utility sheet-in {
   animation: sheet-up 0.32s var(--ease-out-soft) both;
@@ -206,6 +192,13 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 .twin-tape i { position: absolute; top: 2px; width: 12px; height: 11px; margin-left: -6px; background: var(--color-status-soon); clip-path: polygon(50% 100%, 0 0, 100% 0); }
 @keyframes panel-in { from { opacity: 0; transform: translateX(60px); } }
 
+/* Cabeçalho transparente no topo; ganha fundo quando a página rola por baixo dele. */
+.app-head { background: color-mix(in srgb, var(--color-surface) 92%, transparent); }
+@supports (animation-timeline: scroll()) {
+  .app-head { background: transparent; animation: head-in linear both; animation-timeline: scroll(root); animation-range: 0 90px; }
+  @keyframes head-in { to { background: color-mix(in srgb, var(--color-surface) 92%, transparent); backdrop-filter: blur(14px); } }
+}
+
 /* Menu flutuante: a marca do item atual desliza de uma tela para a outra. */
 .dock { box-shadow: inset 0 1px #7cc4f533, 0 18px 50px -12px light-dark(#0e1a2b66, #000c); }
 .dock-on { view-transition-name: dock-on; }
@@ -231,9 +224,6 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 
 @keyframes bar-rise { from { transform: scaleY(0); } }
 @keyframes bar-grow { from { transform: scaleX(0); } }
-@keyframes drive-in { from { opacity: 0; transform: translateX(-90px); } }
-@keyframes lane-run { from { background-position-x: 296px; } }
 @keyframes sheet-up { from { opacity: 0; transform: translateY(40px); } }
 @keyframes drawer-in { from { transform: translateX(-100%); } }
-@keyframes road-car { from { opacity: 0; transform: translateX(-140px); } }
 ::view-transition-group(.morph) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }

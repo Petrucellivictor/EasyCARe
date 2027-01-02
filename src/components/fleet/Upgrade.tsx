@@ -1,5 +1,6 @@
 import { Check, LockKeyhole } from "lucide-react";
 import { FEATURE_INFO, type FleetFeature } from "@/lib/fleet/features";
+import { TwinShot } from "@/components/twin/TwinShot";
 import { LinkButton } from "@/components/ui/primitives";
 import type { OrgRole } from "@/lib/types";
 
@@ -20,11 +21,16 @@ export function UpgradePanel({ feature, planName, role }: { feature: FleetFeatur
             <span className="text-sm text-white/60">Plano atual: {planName ?? "Gratuito"}</span>
           </div>
         </div>
+        <div>
+        <div aria-hidden className="mb-3 flex items-end">
+          {(["pickup", "truck", "van"] as const).map((t, k) => <TwinShot key={t} type={t} tone="night" solid={k !== 1} className={k === 1 ? "h-36 min-w-0 flex-[1.5]" : "h-24 min-w-0 flex-1"} />)}
+        </div>
         <ul className="space-y-3 rounded-xl bg-white/[0.05] p-5 ring-1 ring-white/10">
           {f.points.map((p) => (
             <li key={p} className="flex gap-3 text-[15px] text-white/85"><Check className="mt-0.5 size-5 shrink-0 text-[#2ec4b6]" aria-hidden /> {p}</li>
           ))}
         </ul>
+        </div>
       </div>
     </section>
   );

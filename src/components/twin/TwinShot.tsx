@@ -6,8 +6,8 @@ import { Silhouette } from "@/components/vehicle/Silhouette";
 import { partColors, useLight } from "./look";
 
 /** Retrato parado do veículo em raio-X, com as peças na cor da situação. Enfeite: a situação está escrita ao lado. */
-export function TwinShot({ type, electric = false, items = [], yaw = 0.62, tone, className = "" }: {
-  type: VehicleType; electric?: boolean; items?: { system: string; status: MaintenanceStatus }[]; yaw?: number; tone?: "night"; className?: string;
+export function TwinShot({ type, electric = false, items = [], yaw = 0.62, solid = false, tone, className = "" }: {
+  type: VehicleType; electric?: boolean; items?: { system: string; status: MaintenanceStatus }[]; yaw?: number; solid?: boolean; tone?: "night"; className?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<"wait" | "ok" | "off">("wait");
@@ -22,11 +22,11 @@ export function TwinShot({ type, electric = false, items = [], yaw = 0.62, tone,
     const seen = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       seen.disconnect();
-      void import("./shot").then(({ shoot }) => { if (!gone) cancel = shoot({ target: el, type, electric, colors, light, yaw, done: (ok) => { if (!gone) setState(ok ? "ok" : "off"); } }); }, () => setState("off"));
+      void import("./shot").then(({ shoot }) => { if (!gone) cancel = shoot({ target: el, type, electric, colors, light, yaw, solid, done: (ok) => { if (!gone) setState(ok ? "ok" : "off"); } }); }, () => setState("off"));
     }, { rootMargin: "200px" });
     seen.observe(el);
     return () => { gone = true; seen.disconnect(); cancel(); };
-  }, [type, electric, light, yaw, key]);
+  }, [type, electric, light, yaw, solid, key]);
   if (state === "off") return <Silhouette type={type} tone={tone} className={className} />;
   return <canvas ref={ref} aria-hidden className={`block transition-opacity duration-500 ${state === "ok" ? "opacity-100" : "opacity-0"} ${className}`} />;
 }

@@ -112,7 +112,7 @@ export function AppNav({ orgName, planName, unread, isStaff, workshopName, signO
 
   return (
     <>
-      <header className="no-print sticky top-0 z-30 bg-[linear-gradient(var(--color-surface)_55%,transparent)]">
+      <header className="no-print app-head sticky top-0 z-30">
         <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-1 px-4 sm:px-6 lg:gap-3 lg:px-8">
           <Link href="/app" className="mr-auto inline-flex min-h-11 items-center"><Logo /></Link>
           <div className="max-lg:hidden"><CommandPalette vehicles={vehicles} hasWorkshop={!!workshopName} /></div>

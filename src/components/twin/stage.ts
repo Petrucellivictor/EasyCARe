@@ -5,7 +5,7 @@ import { TwinRenderer, type Look, type PartColors, type Pin } from "./renderer";
 export const NIGHT: Look = { line: [0.27, 0.36, 0.47], rim: [0.62, 0.85, 1], paint: [0.13, 0.25, 0.4], ground: [0.49, 0.77, 0.96], head: [0.85, 0.95, 1], light: false };
 export const DAY: Look = { line: [0.45, 0.55, 0.66], rim: [0.1, 0.33, 0.52], paint: [0.62, 0.76, 0.88], ground: [0.16, 0.34, 0.52], head: [0.95, 0.98, 1], light: true };
 
-export interface StageOptions { type: TwinType; electric: boolean; look: Look; still: boolean; inset?: number; onPins: (pins: Pin[]) => void }
+export interface StageOptions { type: TwinType; electric: boolean; look: Look; still: boolean; /** Gira devagar sozinho até a pessoa tocar. */ sway?: boolean; inset?: number; onPins: (pins: Pin[]) => void }
 
 /** Cuida do tempo e do gesto: arrastar para girar, câmera que voa até a parte, varredura e pausa fora da tela. */
 export class TwinStage {
@@ -21,7 +21,7 @@ export class TwinStage {
     this.renderer = new TwinRenderer(canvas, o.type, o.electric, o.look);
     this.renderer.inset = o.inset ?? 56; this.renderer.frame(null); this.renderer.step(1, true);
     const on = <K extends keyof HTMLElementEventMap>(k: K, f: (e: HTMLElementEventMap[K]) => void) => { canvas.addEventListener(k, f); this.offs.push(() => canvas.removeEventListener(k, f)); };
-    on("pointerdown", (e) => { this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+    on("pointerdown", (e) => { this.o.sway = false; this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
     on("pointermove", (e) => {
       if (this.drag?.id !== e.pointerId) return;
       const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
@@ -65,6 +65,7 @@ export class TwinStage {
     const x = this.xray ? 1 : 0;
     if (Math.abs(x - r.xray) > 0.002) { r.xray += (x - r.xray) * k; moving = true; } else r.xray = x;
     if (this.sweep > 0) { this.sweep -= dt / 1.5; r.scan = this.sweepFrom * (this.sweep * 2 - 1); moving = true; if (this.sweep <= 0) r.scan = 99; }
+    if (this.o.sway && !still && !this.drag) { r.goal.yaw += dt * 0.16; moving = true; }
     // A água continua se mexendo; no chão, sem movimento nada é redesenhado.
     if (r.model.water != null && !still) { r.time += dt; moving = true; }
     if (moving || this.dirty || this.drag) { this.dirty = false; r.draw(this.ratio); this.o.onPins(r.pins()); }

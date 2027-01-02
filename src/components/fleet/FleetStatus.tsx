@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Ban, CircleCheck, Wrench } from "lucide-react";
+import { TwinShot } from "@/components/twin/TwinShot";
 import { Card } from "@/components/ui/primitives";
-import { availability, matchesStatus, type Availability, type FleetRow, type StatusFilter } from "@/lib/fleet/dashboard";
+import { Plate } from "@/components/vehicle/Plate";
+import { availability, filterFleet, matchesStatus, type Availability, type FleetRow, type StatusFilter } from "@/lib/fleet/dashboard";
 import { plural } from "@/lib/format";
 
 const STATES: { key: StatusFilter; label: string; color: string }[] = [
@@ -14,12 +16,14 @@ const PLACES: { key: Availability; label: string; hint: string; Icon: typeof Ban
   { key: "blocked", label: "Parados", hint: "último checklist reprovado", Icon: Ban },
 ];
 
+const LINE = 10;
 /** A frota em uma barra só, proporcional ao número de veículos em cada estado. Cada parte leva à lista filtrada. */
 export function FleetStatus({ vehicles, href }: { vehicles: FleetRow[]; href: (status: StatusFilter) => string }) {
   const total = vehicles.length;
   const states = STATES.map((s) => ({ ...s, n: vehicles.filter((v) => matchesStatus(v, s.key)).length })).filter((s) => s.n > 0);
   const attention = vehicles.filter((v) => matchesStatus(v, "attention")).length;
   const planned = vehicles.filter((v) => !matchesStatus(v, "none")).length;
+  const line = filterFleet(vehicles, { sort: "priority" }).slice(0, LINE);
   return (
     <Card className="mb-5 overflow-hidden" role="region" aria-label="Resumo">
       <div className="p-5 sm:p-6">
@@ -30,6 +34,22 @@ export function FleetStatus({ vehicles, href }: { vehicles: FleetRow[]; href: (s
           </h2>
           {attention > 0 && <Link href={href("attention")} className="link inline-flex min-h-11 items-center text-[15px]">Ver só estes</Link>}
         </div>
+        {/* A frota estacionada, quem pede atenção na frente. O chão de cada vaga tem a cor da situação. */}
+        <ul aria-label="Veículos que vêm primeiro" className="-mx-5 mt-2 flex snap-x gap-1 overflow-x-auto px-5 pb-1 [scrollbar-width:thin] sm:-mx-6 sm:px-6">
+          {line.map((v) => {
+            const s = STATES.find((x) => matchesStatus(v, x.key));
+            return (
+              <li key={v.id} className="w-48 shrink-0 snap-start">
+                <Link href={`/app/veiculos/${v.id}`} className="group block rounded-[10px] px-2 pb-2 hover:bg-slate-50">
+                  <TwinShot type={v.vehicle_type} solid className="h-24 w-full transition-transform duration-500 group-hover:-translate-y-1" />
+                  <span aria-hidden className={`-mt-2 block h-1 rounded-full blur-[1px] ${s?.color ?? "bg-status-none"}`} />
+                  <span className="mt-2.5 block truncate text-[15px] font-semibold">{v.make_name} {v.model_name}</span>
+                  <span className="mt-1 flex items-center justify-between gap-2"><Plate plate={v.plate} size="sm" /><span className="truncate text-[14px] text-slate-600">{!s || s.key === "none" ? "Sem previsão" : s.label}</span></span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
         <div aria-hidden className="mt-4 flex h-7 gap-[3px] overflow-hidden rounded-lg">
           {states.map((s) => <span key={s.key} className={`min-w-2 origin-left animate-[bar-grow_.6s_var(--ease-out-soft)_both] ${s.color}`} style={{ flexGrow: s.n, flexBasis: 0 }} />)}
         </div>

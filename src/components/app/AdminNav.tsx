@@ -58,7 +58,7 @@ export function AdminNav({ groups, person, role }: { groups: AdminNavGroup[]; pe
                 return (
                   <li key={href}>
                     <Link href={href} onClick={() => setOpen(false)} aria-current={on ? "page" : undefined}
-                      className={`flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-[15px] transition-colors lg:pointer-fine:min-h-9 ${on ? "bg-white font-semibold text-[#0e1a2b]" : "text-white/75 hover:bg-white/[0.08] hover:text-white"}`}>
+                      className={`flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-[15px] transition-colors lg:pointer-fine:min-h-9 ${on ? "bg-[#7cc4f5]/20 font-semibold text-white" : "text-white/75 hover:bg-white/[0.08] hover:text-white"}`}>
                       <Icon className="size-[18px] shrink-0" aria-hidden /> {label}
                     </Link>
                   </li>

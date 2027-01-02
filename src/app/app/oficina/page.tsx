@@ -19,7 +19,7 @@ import { single } from "@/lib/search-params";
 export const metadata: Metadata = { title: "Painel da oficina" };
 
 const REQUESTS = 4, ORDERS = 60;
-const V = "vehicles(make_name, model_name, model_year, plate)";
+const V = "vehicles(make_name, model_name, model_year, plate, vehicle_type, fuel)";
 interface Request { id: string; created_at: string; requested_start: string; contact_name: string | null; description: string | null; catalog_ids: string[]; service_ids: string[]; vehicles: DaySlot["vehicles"] }
 interface Month { month: string; delivered: number; revenue_cents: number }
 

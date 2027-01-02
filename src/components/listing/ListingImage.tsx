@@ -1,4 +1,4 @@
-import { Silhouette } from "@/components/vehicle/Silhouette";
+import { TwinShot } from "@/components/twin/TwinShot";
 import type { VehicleType } from "@/lib/types";
 
 export const photoUrl = (id: string) => `/api/anuncios/fotos/${id}`;
@@ -10,7 +10,7 @@ export function ListingImage({ photoId, type, alt, className = "", eager = false
       {photoId
         // eslint-disable-next-line @next/next/no-img-element -- rota que assina a URL do bucket privado
         ? <img src={photoUrl(photoId)} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" className="size-full object-cover" />
-        : <Silhouette type={type} className="absolute bottom-[8%] left-1/2 w-[78%] -translate-x-1/2" />}
+        : <TwinShot type={type} solid className="absolute inset-0 size-full" />}
     </div>
   );
 }
