@@ -13,7 +13,7 @@ export function TwinIdle({ type = "car", className = "" }: { type?: VehicleType;
     let gone = false, stop = () => {};
     void import("./stage").then(({ TwinStage, NIGHT }) => {
       if (gone) return;
-      const s = new TwinStage(el, { type, electric: false, look: NIGHT, still: window.matchMedia("(prefers-reduced-motion: reduce)").matches, sway: true, inset: 40, onPins: () => {} });
+      const s = new TwinStage(el, { type, electric: false, look: NIGHT, still: window.matchMedia("(prefers-reduced-motion: reduce)").matches, sway: true, inset: 40, onPins: () => {}, onLost: () => setOn(false) });
       s.paint(partColors([{ system: "engine", status: "soon" }, { system: "brakes", status: "ok" }, { system: "cooling", status: "ok" }, { system: "transmission", status: "scheduled" }], false));
       stop = () => s.dispose(); setOn(true);
     }).catch(() => {});

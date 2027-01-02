@@ -134,16 +134,15 @@ export function AppNav({ orgName, planName, unread, isStaff, workshopName, signO
 
       <nav aria-label="Atalhos" className={`dock no-print fixed bottom-[max(10px,env(safe-area-inset-bottom))] left-1/2 z-30 grid w-[calc(100%-20px)] max-w-md -translate-x-1/2 rounded-[20px] bg-[#12243c] p-1 lg:flex lg:w-max lg:max-w-none ${inWorkshop || canLog ? "grid-cols-[1fr_1fr_auto_1fr_1fr]" : "grid-cols-4"}`}>
         {dock.slice(0, 2).map(tab)}
-        {/* No computador o registro vai para o fim da fila, logo antes de "Mais". */}
-        <span className="contents lg:order-2">
+        <>
           {inWorkshop
-            ? <Link href="/app/oficina/os/nova" aria-label="Nova OS" className={`${plus} lg:order-2`}><Plus className="size-6 lg:size-[18px]" aria-hidden /><span aria-hidden className="max-lg:hidden">Nova OS</span></Link>
-            : canLog && <button type="button" onClick={() => openQuick()} aria-haspopup="dialog" aria-label="Novo registro" className={`${plus} lg:order-2`}><Plus className="size-6 lg:size-[18px]" aria-hidden /><span aria-hidden className="max-lg:hidden">Novo registro</span></button>}
-        </span>
+            ? <Link href="/app/oficina/os/nova" aria-label="Nova OS" className={plus}><Plus className="size-6 lg:size-[18px]" aria-hidden /><span aria-hidden className="max-lg:hidden">Nova OS</span></Link>
+            : canLog && <button type="button" onClick={() => openQuick()} aria-haspopup="dialog" aria-label="Novo registro" className={plus}><Plus className="size-6 lg:size-[18px]" aria-hidden /><span aria-hidden className="max-lg:hidden">Novo registro</span></button>}
+        </>
         {dock.slice(2).map((i, n) => tab(i, n + 2))}
         {!inWorkshop && <Link href="/app/notificacoes" aria-current={pathname === "/app/notificacoes" ? "page" : undefined} className={`${cell} ${tone(pathname === "/app/notificacoes")} lg:hidden`}>
           {pathname === "/app/notificacoes" && mark}<Bell className="relative size-[21px]" aria-hidden /><span className="relative">Alertas</span></Link>}
-        <button ref={more} type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-haspopup="dialog" className={`${cell} ${tone(inMore && pathname !== "/app/notificacoes")} lg:order-3`}>
+        <button ref={more} type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-haspopup="dialog" className={`${cell} ${tone(inMore && pathname !== "/app/notificacoes")}`}>
           {inMore && pathname !== "/app/notificacoes" && mark}<LayoutGrid className="relative size-[21px] lg:size-[18px]" aria-hidden /><span className="relative">Mais</span>
         </button>
       </nav>

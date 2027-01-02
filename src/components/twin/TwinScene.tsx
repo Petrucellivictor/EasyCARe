@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ScanLine, X } from "lucide-react";
 import { STATUS_SEVERITY, type MaintenanceStatus } from "@/lib/maintenance/engine";
-import { remainingAfter, statusAfter, travelDays, type TravelItem } from "@/lib/maintenance/travel";
+import { leadingAfter, statusAfter, travelDays, type TravelItem } from "@/lib/maintenance/travel";
 import { STATUS_STYLE } from "@/lib/labels";
 import type { VehicleType } from "@/lib/types";
 import { Silhouette } from "@/components/vehicle/Silhouette";
@@ -14,8 +14,8 @@ import type { Part } from "./models";
 import type { Pin } from "./renderer";
 import { DAY, NIGHT, type TwinStage } from "./stage";
 
-export interface TwinItem extends TravelItem { id: string; system: string; name: string; due: string; href: string; logHref: string | null }
-export interface TwinVehicle { id: string; type: VehicleType; electric: boolean; km: number | null; weekly: number | null; items: TwinItem[] }
+export interface TwinItem extends TravelItem { id: string; system: string; name: string; due: string; /** Quilometragem do vencimento. */ at: number | null; href: string; logHref: string | null }
+export interface TwinVehicle { id: string; type: VehicleType; electric: boolean; km: number | null; /** Estimada para hoje; a viagem parte dela. */ today: number | null; weekly: number | null; items: TwinItem[] }
 
 const SPAN = 15000, PX = 0.062; // a fita mostra 15 mil km (ou 150 h), 62 px a cada mil
 const DATED: MaintenanceStatus[] = ["ok", "scheduled", "soon", "urgent", "overdue"];
@@ -25,9 +25,10 @@ const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matche
 /** "em 500 km" ou "passou 3 dias", no ponto da viagem em que a pessoa está. */
 function dueAfter(i: TwinItem, ahead: number, weekly: number | null, type: VehicleType) {
   if (!ahead || !DATED.includes(i.status)) return i.due;
-  const { km, days } = remainingAfter(i, ahead, weekly);
-  if (km != null && (days == null || km < 0 || days >= 0)) return km < 0 ? `passou ${amount(-km, type)}` : `em ${amount(km, type)}`;
-  if (days == null) return i.due;
+  const lead = leadingAfter(i, ahead, weekly);
+  if (!lead) return i.due;
+  if (lead.by === "km") return lead.left < 0 ? `passou ${amount(-lead.left, type)}` : `em ${amount(lead.left, type)}`;
+  const days = lead.left;
   return days < 0 ? `passou ${-days} ${days === -1 ? "dia" : "dias"}` : days === 0 ? "hoje" : `em ${days} ${days === 1 ? "dia" : "dias"}`;
 }
 
@@ -43,6 +44,7 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
   const stage = useRef<TwinStage | null>(null), panel = useRef<HTMLDivElement>(null);
   const last = useRef<Pin[]>([]);
   const [state, setState] = useState<"wait" | "on" | "off">("wait");
+  const [life, setLife] = useState(0);
   const [ahead, setAhead] = useState(0);
   const [part, setPart] = useState<Part | null>(null);
   const [xray, setXray] = useState(true);
@@ -58,6 +60,8 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
     last.current = pins;
     const box = root.current, top0 = head.current;
     if (!box || !top0) return;
+    // Todas as medidas antes de qualquer escrita: um cálculo de layout por quadro.
+    const tall0 = new Map([...box.querySelectorAll<HTMLElement>("[data-call]")].map((el) => [el.dataset.call, el.offsetHeight || 42]));
     const W = box.clientWidth, small = W < 700, w = small ? Math.min(118, (W - 48) / 3) : 176;
     const on = part ? [] : pins.filter((p) => alerts.slice(0, small ? 3 : 5).includes(p.part)).sort((a, b) => a.x - b.x);
     const span = Math.min(W - 32, 1180), x0 = (W - span) / 2, top = top0.offsetTop + top0.offsetHeight + (small ? 8 : 14);
@@ -75,7 +79,7 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
       call.hidden = a < 0; lead.style.opacity = a < 0 ? "0" : "1";
       if (a < 0 || !q) continue;
       call.style.width = `${w}px`; call.style.transform = `translate(${xs[a]}px,${top}px)`;
-      const fx = clamp(q.x, xs[a] + 10, xs[a] + w - 10), y = top + call.offsetHeight;
+      const fx = clamp(q.x, xs[a] + 10, xs[a] + w - 10), y = top + (tall0.get(p) ?? 42);
       lead.setAttribute("d", `M${fx} ${y}V${Math.max(y + 8, q.y - Math.abs(q.x - fx) - 10)}L${q.x} ${q.y - 9}`);
     }
   }, [alerts, part]);
@@ -90,12 +94,14 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
     void import("./stage").then(({ TwinStage: Stage }) => {
       if (gone) return;
       const day = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "light" : window.matchMedia("(prefers-color-scheme: light)").matches;
-      stage.current = new Stage(el, { type: v.type, electric: v.electric, look: day ? DAY : NIGHT, still: still(), onPins: (p) => placeRef.current(p) });
+      stage.current = new Stage(el, { type: v.type, electric: v.electric, look: day ? DAY : NIGHT, still: still(), onPins: (p) => placeRef.current(p),
+        // O celular pode derrubar o desenho em segundo plano. Recomeça em um canvas novo e, se insistir, fica a ilustração.
+        onLost: () => { if (gone) return; if (life < 2) { setState("wait"); setLife(life + 1); } else setState("off"); } });
       setState("on");
     }).catch(() => { if (!gone) setState("off"); });
     return () => { gone = true; stage.current?.dispose(); stage.current = null; };
     // Trocar de veículo remonta a cena pela `key` de quem a usa.
-  }, [v.type, v.electric]);
+  }, [v.type, v.electric, life]);
   useEffect(() => { stage.current?.setLook(light ? DAY : NIGHT); }, [light, state]);
   useEffect(() => { stage.current?.paint(partColors([...parts].map(([system, i]) => ({ system, status: i.status })), light)); }, [key, light, state]); // eslint-disable-line react-hooks/exhaustive-deps -- `key` resume `parts`
   useEffect(() => { stage.current?.drive((ahead / step) * 0.012); }, [ahead, step]);
@@ -107,8 +113,14 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
   }, [part, state]);
   useEffect(() => { const s = stage.current; if (s) { s.xray = xray; s.turn(0); } }, [xray, state]);
 
-  useEffect(() => { if (part) panel.current?.focus({ preventScroll: true }); }, [part]);
-  const close = () => { root.current?.querySelector<HTMLElement>(`[data-pin=${part}]`)?.focus({ preventScroll: true }); setPart(null); };
+  // O foco entra no painel da peça e, ao fechar, volta para ela.
+  const was = useRef<Part | null>(null);
+  useEffect(() => {
+    if (part) panel.current?.focus({ preventScroll: true });
+    else if (was.current) root.current?.querySelector<HTMLElement>(`[data-pin=${was.current}], [data-part=${was.current}]`)?.focus({ preventScroll: true });
+    was.current = part;
+  }, [part]);
+  const close = () => setPart(null);
 
   /* Fita: arrastar, soltar com impulso e teclado. */
   const grab = useRef<{ x: number; at: number; last: number; v: number } | null>(null), glide = useRef(0);
@@ -132,15 +144,15 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
   const marks = v.items.filter((i) => DATED.includes(i.status)).map((i) => {
     const byDay = i.remaining_days != null && v.weekly ? (i.remaining_days / 7) * v.weekly : null;
     const at = Math.min(i.remaining_km ?? Infinity, byDay ?? Infinity);
-    return { id: i.id, at: at / step };
+    return { id: i.id, at: at / step, status: i.status };
   }).filter((m) => m.at >= 0 && m.at <= SPAN);
 
   return (
     <section aria-label="Raio-X do veículo" className="twin full-bleed">
       <div ref={root} className={`relative overflow-hidden ${tall ? "h-[min(720px,calc(100svh-262px))] min-h-[430px]" : "h-[min(600px,calc(100svh-340px))] min-h-[430px]"}`}>
         {state === "off"
-          ? <div className="absolute inset-0 grid place-items-center pt-24"><Silhouette type={v.type} className="w-[min(560px,80%)]" /></div>
-          : <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Veículo em 3D. Use as setas para girar. ${late ? `${late} ${late === 1 ? "item vencido" : "itens vencidos"}.` : ""}`}
+          ? <div className="absolute inset-0 grid place-items-center pt-16 pb-36"><Silhouette type={v.type} className="w-[min(480px,70%)]" /></div>
+          : <canvas key={life} ref={canvas} tabIndex={0} role="img" aria-label={`Veículo em 3D. Use as setas para girar. ${late ? `${late} ${late === 1 ? "item vencido" : "itens vencidos"}.` : ""}`}
               onKeyDown={(e) => { const t: Record<string, [number, number]> = { ArrowLeft: [-0.25, 0], ArrowRight: [0.25, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }; if (t[e.key]) { e.preventDefault(); stage.current?.turn(...t[e.key]); } }}
               className={`absolute inset-0 size-full cursor-grab touch-pan-y [mask-image:linear-gradient(#000_84%,transparent)] transition-opacity duration-700 active:cursor-grabbing focus-visible:-outline-offset-4 ${state === "on" ? "opacity-100" : "opacity-0"}`} />}
         <svg aria-hidden className="pointer-events-none absolute inset-0 size-full" fill="none" strokeWidth="1.25">
@@ -159,6 +171,12 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
             </div>
           );
         })}
+        {state === "off" && !part && (
+          <ul className="absolute inset-x-0 bottom-5 mx-auto flex max-w-[1240px] flex-wrap justify-center gap-1 px-4">
+            {[...parts].map(([p, i]) => <li key={p}><button data-part={p} type="button" onClick={() => setPart(p)} className="min-h-11 rounded-xl px-3 py-1.5 text-left text-[15px] hover:bg-slate-100">
+              <b className="block font-semibold">{PART_LABEL[p]}</b><span className={`num block ${STATUS_STYLE[i.status].text}`}>{STATUS_STYLE[i.status].label}{DATED.includes(i.status) && `, ${dueAfter(i, ahead, v.weekly, v.type)}`}</span></button></li>)}
+          </ul>
+        )}
         {state === "on" && !part && <button type="button" aria-pressed={xray} onClick={() => setXray(!xray)} className="absolute bottom-7 left-4 inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-[15px] font-semibold text-slate-600 transition-colors hover:bg-slate-100 aria-pressed:text-brand-700 sm:left-6 lg:left-[max(20px,calc(50%-600px))]"><ScanLine className="size-[18px]" aria-hidden /> Raio-X</button>}
         {part && (
           <div ref={panel} role="group" aria-label={PART_LABEL[part]} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") close(); }} className="twin-panel">
@@ -168,7 +186,8 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
               {open0.map((i) => (
                 <li key={i.id} className="flex items-center gap-3 border-t border-slate-200 py-3">
                   <Link href={i.href} className="min-w-0 flex-1 rounded-md"><span className="block font-semibold">{i.name}</span>
-                    <span className={`num block text-[15px] font-semibold ${STATUS_STYLE[i.status].text}`}>{STATUS_STYLE[i.status].label}{DATED.includes(i.status) && `, ${dueAfter(i, ahead, v.weekly, v.type)}`}</span></Link>
+                    <span className={`num block text-[15px] font-semibold ${STATUS_STYLE[i.status].text}`}>{STATUS_STYLE[i.status].label}{DATED.includes(i.status) && `, ${dueAfter(i, ahead, v.weekly, v.type)}`}</span>
+                    {i.at != null && DATED.includes(i.status) && <span className="num block text-[15px] text-slate-600">vence aos {amount(i.at, v.type)}</span>}</Link>
                   {i.logHref && <Link href={i.logHref} aria-label={`Registrar ${i.name}`} className="inline-flex min-h-11 items-center rounded-[10px] bg-slate-100 px-3.5 text-[15px] font-semibold hover:bg-accent-500 hover:text-brand-950">Registrar</Link>}
                 </li>
               ))}
@@ -179,10 +198,10 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
 
       <div className="relative -mt-4">
         <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-3 px-4">
-          <Odometer km={v.km == null ? null : v.km + ahead} digits={hours ? 4 : 6} unit={hours ? "h" : "km"} className="text-[22px] sm:text-[26px]" />
+          <Odometer km={ahead > 0 && v.today != null ? v.today + ahead : v.km} digits={hours ? 4 : 6} unit={hours ? "h" : "km"} className="text-[22px] sm:text-[26px]" />
           {ahead > 0
-            ? <><span className="num text-brand-700">{date ? `cerca de ${date}` : `mais ${amount(ahead, v.type)}`}</span><button type="button" onClick={back} className="min-h-11 px-1 font-semibold text-accent-600">Voltar</button></>
-            : <span className="text-slate-600">hoje</span>}
+            ? <><span className="num text-brand-700">{date ? `cerca de ${date}` : `mais ${amount(ahead, v.type)}, sem prever a data`}</span><button type="button" onClick={back} className="min-h-11 px-1 font-semibold text-accent-600">Voltar</button></>
+            : <span className="text-slate-600">{v.today !== v.km && v.today != null ? <>última leitura, hoje cerca de <span className="num">{amount(v.today, v.type)}</span></> : "hoje"}</span>}
         </div>
         <div id={`${uid}-fita`} role="slider" tabIndex={0} aria-label="Viagem no tempo" aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(ahead)}
           aria-valuetext={ahead ? `Mais ${amount(ahead, v.type)}${date ? `, cerca de ${date}` : ""}. ${late} ${late === 1 ? "item vencido" : "itens vencidos"}` : "Hoje"}
@@ -193,7 +212,7 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
           className="twin-ruler">
           <div className="twin-tape" style={{ width: SPAN * PX, transform: `translateX(${(-ahead / step) * PX}px)` }}>
             {Array.from({ length: SPAN / 1000 + 1 }, (_, k) => <span key={k} className="num" style={{ left: k * 1000 * PX }}>{k ? `+${(k * 1000 * step).toLocaleString("pt-BR")}` : "hoje"}</span>)}
-            {marks.map((m) => <i key={m.id} style={{ left: m.at * PX }} />)}
+            {marks.map((m) => <i key={m.id} style={{ left: m.at * PX, background: `var(--color-status-${TONE[m.status]})` }} />)}
           </div>
         </div>
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-center gap-x-6 gap-y-3 px-4 pt-3 sm:px-6 lg:px-8">

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { addMember, admin, catalogId, createUser, createVehicle, login, must } from "./support/db";
 import { createWorkshop } from "./support/workshop";
-import { hydrated } from "./support/page";
+import { expectNoOverflow, hydrated } from "./support/page";
 
 const PHONE = { viewport: { width: 390, height: 844 } };
 
@@ -180,4 +180,31 @@ test("veículo da página inicial cabe no celular e responde ao toque e ao tecla
   for (const name of ["Anúncios", "Termos de Uso", "Privacidade"]) {
     expect((await page.getByRole("navigation", { name: "Rodapé" }).getByRole("link", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
   }
+});
+
+test("cena 3D: desenho derrubado volta sozinho, e sem WebGL tudo continua em texto", async ({ browser }) => {
+  const context = await browser.newContext({ ...PHONE, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  await page.goto("/");
+  const scene = page.getByRole("region", { name: "Raio-X do veículo" }), motor = scene.getByRole("button", { name: /^Motor/ }).first();
+  await expect(motor).toBeVisible();
+  await scene.locator("canvas").evaluate((c: HTMLCanvasElement) => { c.dataset.velho = "1"; c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext(); });
+  await expect(scene.locator("canvas:not([data-velho])")).toHaveClass(/opacity-100/);
+  await expect(motor).toBeVisible();
+
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind.startsWith("webgl") ? null : Reflect.apply(real, this, [kind, ...rest]); } as typeof real;
+  });
+  await page.reload();
+  await expect(scene.locator("canvas")).toHaveCount(0);
+  await expect(motor).toContainText("Próxima, em 700 km");
+  await scene.getByRole("slider", { name: "Viagem no tempo" }).press("PageUp");
+  await expect(motor).toContainText("Vencida, passou 300 km");
+  await motor.press("Enter");
+  await expect(scene.getByText("vence aos 49.200 km")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(motor).toBeFocused();
+  await expectNoOverflow(page);
+  await context.close();
 });

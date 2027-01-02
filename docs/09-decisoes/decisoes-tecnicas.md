@@ -300,7 +300,8 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **WebGL2 próprio, sem three.js.** Geometria gerada em código, sem arquivo de modelo para baixar nem licença de terceiro. Custa manter os desenhos à mão em `models.ts`. O código só é carregado quando a cena aparece.
 - **Um contexto por cena e um estúdio para todos os retratos**, porque o navegador limita contextos WebGL por página.
 - **Viagem no tempo** repete a regra de situação do banco na tela, só para mostrar o futuro. O que vale hoje continua vindo do banco.
+- **Desenho derrubado pelo navegador** recomeça até duas vezes; depois disso, fica a silhueta com as situações em texto.
 - **Sem WebGL ou com "reduzir movimento"** tudo continua em texto e botões.
 - **Menu flutuante** no lugar da barra lateral e da barra do topo. Mesma navegação no computador e no celular.
-- **Tema escuro por padrão.** Quem já escolheu um tema continua com ele. "Do aparelho" agora é uma escolha gravada.
+- **Tema escuro por padrão.** Quem escolheu claro ou escuro continua com ele. "Do aparelho" antes não deixava registro, então quem usava essa opção também abre no escuro e precisa escolhê-la de novo; agora ela é gravada.
 - **Saira** no lugar da Barlow, com uma fonte variável só.

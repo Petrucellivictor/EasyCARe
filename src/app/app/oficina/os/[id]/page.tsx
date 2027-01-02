@@ -73,7 +73,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   const catalogList = catalogRows
     .filter((c) => linked.has(c.id) || (c.is_active && (!c.applies_to || (vType && c.applies_to.includes(vType))))).map(({ id, name }) => ({ id, name }));
   // No retrato, acendem em azul as peças que entram nesta ordem.
-  const working = itemList.flatMap((i) => catalogRows.filter((c) => c.id === i.catalog_id).map((c) => ({ system: c.system, status: "scheduled" as const })));
+  const working = itemList.filter((i) => i.approval_status !== "rejected").flatMap((i) => catalogRows.filter((c) => c.id === i.catalog_id).map((c) => ({ system: c.system, status: "scheduled" as const })));
   const teamList = ((team ?? []) as { user_id: string; full_name: string | null; role: WorkshopRole; is_active: boolean }[]).filter((t) => t.is_active);
   const ckList = mustData(checklistRes, "checklists") as unknown as Checklist[];
   const approvedItems = itemList.filter((i) => i.approval_status === "approved");

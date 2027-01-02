@@ -15,10 +15,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#e6f0fa" },
-    { media: "(prefers-color-scheme: dark)", color: "#07111f" },
-  ],
+  themeColor: "#07111f", // o app abre no escuro, qualquer que seja o tema do aparelho
 };
 
 /** Aplica o tema salvo antes da primeira pintura (evita piscar). Sem escolha, abre no escuro; "system" segue o aparelho. */

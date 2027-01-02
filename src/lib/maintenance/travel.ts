@@ -6,6 +6,8 @@ export interface TravelItem {
   remaining_days: number | null;
   /** Intervalo por uso em vigor: define a faixa de "próxima" e "urgente". */
   interval: number | null;
+  /** O limite que vence antes, pela previsão. */
+  due_by: "km" | "time" | null;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
@@ -17,6 +19,13 @@ export const travelDays = (ahead: number, weekly: number | null) => (weekly && w
 export function remainingAfter(i: TravelItem, ahead: number, weekly: number | null) {
   const days = travelDays(ahead, weekly);
   return { km: i.remaining_km == null ? null : i.remaining_km - ahead, days: i.remaining_days == null ? null : Math.round(i.remaining_days - (days ?? 0)) };
+}
+
+/** O limite que manda depois de andar `ahead`: o da previsão ou, se o outro já passou e ele não, o que passou. */
+export function leadingAfter(i: TravelItem, ahead: number, weekly: number | null): { by: "km" | "time"; left: number } | null {
+  const { km, days } = remainingAfter(i, ahead, weekly);
+  if (km != null && (days == null || (i.due_by === "km" ? !(days < 0 && km >= 0) : km < 0 && days >= 0))) return { by: "km", left: km };
+  return days == null ? null : { by: "time", left: days };
 }
 
 /**

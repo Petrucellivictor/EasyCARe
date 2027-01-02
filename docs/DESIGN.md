@@ -10,7 +10,7 @@ O veículo é a interface. Ele aparece em 3D, com a lataria transparente, e cada
 - O desenho é genérico por tipo de veículo. Não representa a marca nem o modelo, e a tela não promete isso.
 - **A cena nunca é o único caminho.** Toda informação dela também está em texto ou em botão fora do desenho. Sem WebGL, entra a silhueta.
 - Uma peça só muda de cor pela situação real. Sem plano, fica cinza.
-- A "Viagem no tempo" usa a média semanal e os intervalos do plano (`lib/maintenance/travel.ts`). Sem média, não projeta quilometragem.
+- A "Viagem no tempo" usa a média semanal e os intervalos do plano (`lib/maintenance/travel.ts`). Sem média, anda só em quilômetros: a data e os limites por tempo ficam parados, e a tela avisa. A conta parte da quilometragem estimada de hoje.
 
 ## Letra
 - **Saira**, com largura variável. Títulos (h1 a h3, `font-display`) mais estreitos, texto normal.

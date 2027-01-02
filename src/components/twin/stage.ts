@@ -5,12 +5,12 @@ import { TwinRenderer, type Look, type PartColors, type Pin } from "./renderer";
 export const NIGHT: Look = { line: [0.27, 0.36, 0.47], rim: [0.62, 0.85, 1], paint: [0.13, 0.25, 0.4], ground: [0.49, 0.77, 0.96], head: [0.85, 0.95, 1], light: false };
 export const DAY: Look = { line: [0.45, 0.55, 0.66], rim: [0.1, 0.33, 0.52], paint: [0.62, 0.76, 0.88], ground: [0.16, 0.34, 0.52], head: [0.95, 0.98, 1], light: true };
 
-export interface StageOptions { type: TwinType; electric: boolean; look: Look; still: boolean; /** Gira devagar sozinho até a pessoa tocar. */ sway?: boolean; inset?: number; onPins: (pins: Pin[]) => void }
+export interface StageOptions { type: TwinType; electric: boolean; look: Look; still: boolean; /** Gira devagar sozinho até a pessoa tocar. */ sway?: boolean; inset?: number; onPins: (pins: Pin[]) => void; /** O navegador tirou a placa de vídeo da página: este palco acabou. */ onLost?: () => void }
 
 /** Cuida do tempo e do gesto: arrastar para girar, câmera que voa até a parte, varredura e pausa fora da tela. */
 export class TwinStage {
   readonly renderer: TwinRenderer;
-  private raf = 0; private last = 0; private visible = true; private dirty = true;
+  private raf = 0; private last = 0; private drawn = 0; private visible = true; private dirty = true;
   private drag: { id: number; x: number; y: number } | null = null; private speed = 0;
   private sweep = 0; private sweepFrom = 0; private gone = false; private travelTo = 0;
   private offs: (() => void)[] = [];
@@ -30,7 +30,7 @@ export class TwinStage {
     });
     const end = () => { this.drag = null; if (!this.o.still) this.renderer.goal.yaw += this.speed * 9; this.speed = 0; this.wake(); };
     on("pointerup", end); on("pointercancel", end);
-    const lost = (e: Event) => { e.preventDefault(); this.gone = true; };
+    const lost = (e: Event) => { e.preventDefault(); this.gone = true; this.o.onLost?.(); };
     canvas.addEventListener("webglcontextlost", lost); this.offs.push(() => canvas.removeEventListener("webglcontextlost", lost));
     const size = new ResizeObserver(() => { this.renderer.frame(this.renderer.focus); this.wake(); });
     const seen = new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; this.wake(); });
@@ -67,9 +67,11 @@ export class TwinStage {
     if (this.sweep > 0) { this.sweep -= dt / 1.5; r.scan = this.sweepFrom * (this.sweep * 2 - 1); moving = true; if (this.sweep <= 0) r.scan = 99; }
     if (this.o.sway && !still && !this.drag) { r.goal.yaw += dt * 0.16; moving = true; }
     // A água continua se mexendo; no chão, sem movimento nada é redesenhado.
-    if (r.model.water != null && !still) { r.time += dt; moving = true; }
-    if (moving || this.dirty || this.drag) { this.dirty = false; r.draw(this.ratio); this.o.onPins(r.pins()); }
-    if (moving || this.drag) this.raf = requestAnimationFrame(this.tick);
+    const water = r.model.water != null && !still;
+    if (water) r.time += dt;
+    // Só a água: metade dos quadros basta e poupa bateria.
+    if (moving || this.dirty || this.drag || (water && now - this.drawn > 32)) { this.dirty = false; this.drawn = now; r.draw(this.ratio); this.o.onPins(r.pins()); }
+    if (moving || water || this.drag) this.raf = requestAnimationFrame(this.tick);
   };
   dispose() { cancelAnimationFrame(this.raf); this.gone = true; this.offs.forEach((f) => f()); this.renderer.dispose(); }
 }
