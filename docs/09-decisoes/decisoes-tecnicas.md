@@ -308,3 +308,15 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **CNPJ com letras** (emitido desde julho de 2026) é aceito. Na contratação do plano ele passa pela nossa conferência; se o Asaas o aceita ainda não foi verificado.
 - **Marcas e modelos** são sugestões de digitação, nunca uma lista fechada, e não trazem dado técnico.
 - **Leitura:** tamanho do texto, alto contraste e menos movimento, guardados no aparelho e aplicados antes da primeira pintura (`src/app/accessibility.css`). Animação em JavaScript consulta `prefersLessMotion()`.
+
+## DT-037 — Interface "Raio-X": o veículo em 3D (substitui a DT-034)
+- **Por quê:** Victor achou a DT-034 genérica, com cara de IA, e pediu algo autêntico e mais futurista, com animações e efeitos. A paleta ficou.
+- **O que muda:** o veículo em 3D com a lataria transparente vira o centro do Início, da página do veículo, da garagem, da oficina e da frota. Cada sistema acende na cor da situação calculada pelo motor de manutenção.
+- **WebGL2 próprio, sem three.js.** Geometria gerada em código, sem arquivo de modelo para baixar nem licença de terceiro. Custa manter os desenhos à mão em `models.ts`. O código só é carregado quando a cena aparece.
+- **Um contexto por cena e um estúdio para todos os retratos**, porque o navegador limita contextos WebGL por página.
+- **Viagem no tempo** repete a regra de situação do banco na tela, só para mostrar o futuro. O que vale hoje continua vindo do banco.
+- **Desenho derrubado pelo navegador** recomeça até duas vezes; depois disso, fica a silhueta com as situações em texto.
+- **Sem WebGL ou com "reduzir movimento"** tudo continua em texto e botões.
+- **Menu flutuante** no lugar da barra lateral e da barra do topo. Mesma navegação no computador e no celular.
+- **Tema escuro por padrão.** Quem escolheu claro ou escuro continua com ele. "Do aparelho" antes não deixava registro, então quem usava essa opção também abre no escuro e precisa escolhê-la de novo; agora ela é gravada.
+- **Saira** no lugar da Barlow, com uma fonte variável só.

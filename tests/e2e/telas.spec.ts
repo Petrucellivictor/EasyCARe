@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { addMember, admin, catalogId, createUser, createVehicle, login, must } from "./support/db";
 import { createWorkshop } from "./support/workshop";
+import { expectNoOverflow, hydrated } from "./support/page";
 
 const PHONE = { viewport: { width: 390, height: 844 } };
 
@@ -9,7 +10,7 @@ test("menu do celular não confunde a busca de oficinas com o painel da oficina"
   const { page, context } = await login(browser, owner, PHONE);
   const bar = page.getByRole("navigation", { name: "Atalhos" });
   await page.goto("/app/oficinas");
-  await expect(bar.getByRole("link", { name: "Veículos" })).toBeVisible();
+  await expect(bar.getByRole("link", { name: "Garagem" })).toBeVisible();
   await expect(bar.locator("[aria-current=page]")).toHaveCount(0);
   await page.goto("/app/oficina/agenda");
   await expect(bar.getByRole("link", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
@@ -24,12 +25,15 @@ test("aba ativa do veículo aparece inteira e o carro não cobre os botões", as
     await page.setViewportSize({ width, height: 844 });
     for (const aba of ["visao", "historico", "especificacoes"]) {
       await page.goto(`/app/veiculos/${id}?aba=${aba}`);
-      await expect(page.getByRole("navigation", { name: "Seções do veículo" }).locator("[aria-current=page]")).toBeInViewport({ ratio: 0.99 });
+      const tabs = page.getByRole("navigation", { name: "Seções do veículo" });
+      await tabs.scrollIntoViewIfNeeded(); // na visão geral, as abas vêm depois da cena
+      await expect(tabs.locator("[aria-current=page]")).toBeInViewport({ ratio: 0.99 });
     }
-    const car = (await page.locator('img[src*="/vehicles/car"]').first().boundingBox())!;
+    const car = await page.locator("main canvas").first().boundingBox(); // no celular o retrato sai das outras abas
+    if (width === 1280) expect(car).not.toBeNull();
     for (const name of ["Atualizar km", "Registrar manutenção", "Checklist", "Km automática", "Sintomas", "Editar"]) {
       const b = (await page.getByRole(name === "Atualizar km" ? "button" : "link", { name, exact: true }).first().boundingBox())!;
-      const overlap = b.x < car.x + car.width && car.x < b.x + b.width && b.y < car.y + car.height && car.y < b.y + b.height;
+      const overlap = car !== null && b.x < car.x + car.width && car.x < b.x + b.width && b.y < car.y + car.height && car.y < b.y + b.height;
       expect.soft(overlap, `${name} em ${width}px`).toBe(false);
       expect.soft(Math.round(b.height * 100) / 100, `altura de ${name}`).toBeGreaterThanOrEqual(44);
     }
@@ -37,14 +41,14 @@ test("aba ativa do veículo aparece inteira e o carro não cobre os botões", as
   await context.close();
 });
 
-test("menu lateral mostra o item ativo mesmo no fim da lista", async ({ browser }) => {
+test("menu completo marca a tela atual e cabe no computador", async ({ browser }) => {
   const { owner } = await createWorkshop("lateral");
   const { page, context } = await login(browser, owner, { viewport: { width: 1280, height: 844 } });
   for (const path of ["/app/classificados", "/app/oficina/perfil"]) {
     await page.goto(path);
-    const box = (await page.getByRole("navigation", { name: "Menu principal" }).locator("[aria-current=page]").boundingBox())!;
-    const footer = (await page.getByRole("button", { name: /Menu da conta/ }).boundingBox())!;
-    expect.soft(box.y + box.height, path).toBeLessThanOrEqual(footer.y);
+    await hydrated(page);
+    await page.getByRole("button", { name: "Mais", exact: true }).click();
+    await expect(page.getByRole("navigation", { name: "Menu principal" }).locator("[aria-current=page]")).toBeInViewport({ ratio: 0.99 });
   }
   await context.close();
 });
@@ -160,12 +164,59 @@ test("início separa falta da última realização e leva ao registro do item", 
   await context.close();
 });
 
-test("estrada da página inicial cabe no celular", async ({ page }) => {
+test("veículo da página inicial cabe no celular e responde ao toque e ao teclado", async ({ page }) => {
   await page.setViewportSize(PHONE.viewport);
   await page.goto("/");
-  await expect(page.getByText("Óleo e filtro", { exact: true })).toBeInViewport({ ratio: 0.99 });
+  const scene = page.getByRole("region", { name: "Raio-X do veículo" });
+  await expect(scene.getByRole("button", { name: /^Motor: Próxima\. Óleo e filtro, em 700 km/ })).toBeVisible();
+  // A régua adianta a quilometragem e a situação muda em texto, não só na cor.
+  await scene.getByRole("slider", { name: "Viagem no tempo" }).press("PageUp");
+  await expect(scene.getByRole("button", { name: /^Motor: Vencida\. Óleo e filtro, passou 300 km/ })).toBeVisible();
+  await scene.getByRole("button", { name: /^Motor:/ }).press("Enter");
+  await expect(scene.getByRole("group", { name: "Motor" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(scene.getByRole("button", { name: /^Motor:/ })).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   for (const name of ["Anúncios", "Termos de Uso", "Privacidade"]) {
     expect((await page.getByRole("navigation", { name: "Rodapé" }).getByRole("link", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
   }
+});
+
+test("cena 3D: desenho derrubado volta sozinho, e sem WebGL tudo continua em texto", async ({ browser }) => {
+  const context = await browser.newContext({ ...PHONE, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  await page.goto("/");
+  const scene = page.getByRole("region", { name: "Raio-X do veículo" }), motor = scene.getByRole("button", { name: /^Motor/ }).first();
+  await expect(motor).toBeVisible();
+  await scene.locator("canvas").evaluate((c: HTMLCanvasElement) => { c.dataset.velho = "1"; c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext(); });
+  await expect(scene.locator("canvas:not([data-velho])")).toHaveClass(/opacity-100/);
+  await expect(motor).toBeVisible();
+
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind.startsWith("webgl") ? null : Reflect.apply(real, this, [kind, ...rest]); } as typeof real;
+  });
+  await page.reload();
+  await expect(scene.locator("canvas")).toHaveCount(0);
+  await expect(motor).toContainText("Próxima, em 700 km");
+  await scene.getByRole("slider", { name: "Viagem no tempo" }).press("PageUp");
+  await expect(motor).toContainText("Vencida, passou 300 km");
+  await motor.press("Enter");
+  await expect(scene.getByText("vence aos 49.200 km")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(motor).toBeFocused();
+  await expectNoOverflow(page);
+  await context.close();
+});
+
+test("texto muito grande: a cena 3D continua do tamanho da tela", async ({ browser }) => {
+  const context = await browser.newContext({ ...PHONE, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem("ec-text", "larger"));
+  await page.goto("/");
+  const box = (await page.getByRole("region", { name: "Raio-X do veículo" }).boundingBox())!;
+  expect(Math.abs(box.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(box.width - 390)).toBeLessThanOrEqual(2);
+  await expectNoOverflow(page);
+  await context.close();
 });

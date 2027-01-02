@@ -10,15 +10,14 @@ const listeners = new Set<() => void>();
 function read(): Theme {
   try {
     const t = localStorage.getItem(KEY);
-    return t === "light" || t === "dark" ? t : "system";
+    return t === "light" || t === "system" ? t : "dark";
   } catch {
-    return "system";
+    return "dark";
   }
 }
 function write(t: Theme) {
   try {
-    if (t === "system") localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, t);
+    localStorage.setItem(KEY, t);
   } catch {
     /* armazenamento indisponível: vale só nesta página */
   }
@@ -43,7 +42,7 @@ export function ThemeSwitch() {
   const theme = useSyncExternalStore(
     (cb) => { listeners.add(cb); return () => listeners.delete(cb); },
     read,
-    () => "system" as Theme,
+    () => "dark" as Theme,
   );
   const idx = OPTIONS.findIndex((o) => o.value === theme);
   return (

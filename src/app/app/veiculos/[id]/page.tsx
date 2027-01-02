@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ViewTransition } from "react";
 import type { Metadata } from "next";
 import {
   Gauge, Wrench, Pencil, ClipboardCheck, FileText, Paperclip, CalendarClock, Fuel, Cog, MapPin, Info, Printer, Store, Navigation, Stethoscope,
@@ -12,18 +11,17 @@ import { mustData } from "@/lib/db-result";
 import { fetchAll } from "@/lib/paginate";
 import { getVehicleOr404 } from "@/lib/vehicles";
 import { fileLinks } from "@/lib/queries";
-import { computeHealthIndex, STATUS_SEVERITY, worstStatus } from "@/lib/maintenance/engine";
+import { STATUS_SEVERITY, worstStatus } from "@/lib/maintenance/engine";
 import { Tabs } from "@/components/ui/Tabs";
-import { Card, EmptyState, LinkButton, Notice } from "@/components/ui/primitives";
-import { HealthGauge, StatusBadge, StatusLegend } from "@/components/maintenance/status";
-import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
-import { RoadBackdrop } from "@/components/vehicle/Road";
-import { RoadVehicle } from "@/components/vehicle/RoadVehicle";
+import { buttonClass, Card, EmptyState, LinkButton, Notice } from "@/components/ui/primitives";
+import { StatusBadge, StatusLegend } from "@/components/maintenance/status";
+import { TwinScene } from "@/components/twin/TwinScene";
+import { TwinShot } from "@/components/twin/TwinShot";
+import { toTwin } from "@/components/twin/from";
 import { QuickButton } from "@/components/app/QuickButton";
 import { Plate } from "@/components/vehicle/Plate";
 import { Odometer } from "@/components/vehicle/Odometer";
 import { StatusLight } from "@/components/maintenance/StatusLight";
-import { MaintenanceRoad } from "@/components/maintenance/MaintenanceRoad";
 import { DeadlinesPanel, type DeadlineRow } from "@/components/vehicle/DeadlinesPanel";
 import { FuelPanel, type FuelRow } from "@/components/vehicle/FuelPanel";
 import { SharePanel, type ShareLinkRow } from "@/components/vehicle/SharePanel";
@@ -116,7 +114,6 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const kmUnchecked = !kmSignal && checks.some((c) => c.ok);
   const registered = records.find((r) => r.id === sp.servico);
   const enabled = schedules.filter((s) => s.is_enabled);
-  const health = computeHealthIndex(enabled.map((s) => s.status));
   const worst = worstStatus(enabled.map((s) => s.status));
   const actionable = enabled.filter((s) => ["overdue", "urgent", "soon", "scheduled", "ok"].includes(s.status));
   const pendingConfig = enabled.filter((s) => s.status === "needs_baseline").length;
@@ -124,12 +121,28 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   const totalSpent = validRecords.reduce((acc, r) => acc + r.total_cost_cents, 0);
   const photoUrls = await fileLinks(ctx.supabase, [v.photo_path ?? "", ...docs.filter((d) => d.doc_type === "photo").map((d) => d.storage_path)]);
   const heroUrl = v.photo_path ? photoUrls.get(v.photo_path) : null;
-  const roadStops = enabled
-    .filter((s) => s.due_km != null && ["ok", "scheduled", "soon", "urgent", "overdue"].includes(s.status))
-    .map((s) => ({ key: s.id, name: s.maintenance_catalog.name, dueKm: s.due_km as number, status: s.status }));
   const providers = [...new Set(validRecords.filter((r) => r.performer_type !== "self" && r.provider_name).map((r) => r.provider_name!))];
 
-  const gauge = { score: health.score, statuses: enabled.filter((x) => x.status !== "not_configured").map((x) => x.status), light: true };
+  const identity = (
+    <div className="min-w-0">
+      <p className="text-[15px] text-slate-600 sm:text-base">{[VEHICLE_TYPE_LABEL[v.vehicle_type], v.category, v.version_name, v.engine, v.manufacture_year && v.model_year ? `${v.manufacture_year}/${v.model_year}` : v.model_year].filter(Boolean).join(", ")}
+        {v.is_demo && <span className="ml-2 rounded-md bg-accent-500 px-1.5 py-0.5 text-[13px] font-semibold text-brand-950">DEMO</span>}</p>
+      <h1 className="text-[30px] leading-[1.02] font-semibold sm:text-[46px]">{v.make_name} {v.model_name}</h1>
+      <div className="mt-2"><StatusBadge status={worst} /></div>
+    </div>
+  );
+  // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
+  const photo = heroUrl && <img src={heroUrl} alt={`Foto de ${vehicleLabel(v)}`} className="h-16 w-24 rounded-xl object-cover sm:h-24 sm:w-36" />;
+  const actions = (
+    <>
+      {!isWatercraft(v.vehicle_type) && <HeroLink href={`/app/veiculos/${v.id}/viagem`} icon={<Navigation className="size-4" aria-hidden />}>Km automática</HeroLink>}
+      <HeroLink href={`/app/veiculos/${v.id}/assistente`} icon={<Stethoscope className="size-4" aria-hidden />}>Sintomas</HeroLink>
+      {log && <HeroLink href={`/app/veiculos/${v.id}/checklist`} icon={<ClipboardCheck className="size-4" aria-hidden />}>Checklist</HeroLink>}
+      {manage && <HeroLink href={`/app/veiculos/${v.id}/editar`} icon={<Pencil className="size-4" aria-hidden />}>Editar</HeroLink>}
+      {log && <QuickButton vehicle={{ id: v.id, name: `${v.make_name} ${v.model_name}`, plate: v.plate, km: v.current_km, type: v.vehicle_type }} className={buttonClass("secondary")}><Gauge className="size-4" aria-hidden /> {usageCopy(v.vehicle_type).update}</QuickButton>}
+      {log && <LinkButton href={`/app/veiculos/${v.id}/registrar`}><Wrench className="size-4" aria-hidden /> Registrar manutenção</LinkButton>}
+    </>
+  );
 
   return (
     <>
@@ -142,66 +155,25 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
       {viewer && <div className="mb-4"><Notice>{READ_ONLY_ROLE}</Notice></div>}
       {v.archived_at && <div className="mb-4"><Notice tone="warn">Veículo arquivado em {formatDate(v.archived_at)}. O histórico está preservado; reative para voltar a receber alertas.</Notice></div>}
 
-      {/* Cabeçalho do veículo: a mesma estrada do Início, nos dois temas. A foto, quando há, toma o lugar da ilustração. */}
-      <section className="mb-4 animate-fade-up overflow-hidden rounded-2xl road-sky text-white">
-        <div className="flex flex-col gap-x-8 gap-y-5 px-5 pt-5 sm:px-7 sm:pt-6 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0">
-            <div className="mb-1 flex flex-wrap items-center gap-2 text-[15px] text-[#b9c8dc]">
-              <span className="inline-flex items-center gap-1.5"><VehicleTypeIcon type={v.vehicle_type} className="size-4" /> {VEHICLE_TYPE_LABEL[v.vehicle_type]}</span>
-              {v.category && <span>· {v.category}</span>}
-              {v.is_demo && <span className="rounded-md bg-[#2ec4b6] px-1.5 py-0.5 text-[13px] font-semibold text-[#0e1a2b]">DEMO</span>}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-              <h1 className="min-w-0 text-[32px] leading-[1.05] font-bold sm:text-[42px]">{v.make_name} {v.model_name}</h1>
-              <Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} className="text-white/70" />
-            </div>
-            <p className="mt-2 text-[15px] text-[#c8d3e3] sm:text-base">
-              {[v.version_name, v.engine, v.manufacture_year && v.model_year ? `${v.manufacture_year}/${v.model_year}` : v.model_year].filter(Boolean).join(" · ")}
-              {v.weekly_km_avg != null && <> · cerca de <span className="num">{v.weekly_km_avg.toLocaleString("pt-BR")}</span> {usageCopy(v.vehicle_type).perWeek}</>}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-4">
-            <HealthGauge {...gauge} size={76} />
-            <div><StatusBadge status={worst} solid /><p className="mt-1.5 max-w-44 text-[13px] leading-snug text-[#b9c8dc]">Indicador preventivo. Não é laudo mecânico.</p></div>
-          </div>
+      {/* Na visão geral o veículo ocupa a tela em raio-X. Nas outras abas ele encolhe para um retrato e cede espaço ao conteúdo. */}
+      {tab === "visao" ? (
+        <div className="-mt-3 mb-6 lg:-mt-6">
+          <TwinScene vehicle={toTwin(v, schedules, log)}
+            header={<div className="flex items-start justify-between gap-4">{identity}<div className="flex shrink-0 flex-col items-end gap-3"><Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} size="lg" className="mt-1 max-sm:hidden" /><Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} size="sm" className="mt-1 sm:hidden" />{photo}</div></div>}
+            note={<p>{v.current_km != null && <>Atualizado em <span className="num">{formatDate(v.current_km_updated_at)}</span>. </>}{v.weekly_km_avg != null && <>Cerca de <span className="num">{formatUsage(v.weekly_km_avg, v.vehicle_type)}</span> por semana. </>}Indicador preventivo, não é laudo mecânico.</p>}
+            actions={actions} />
         </div>
-        <div className="relative mt-4 h-[150px] sm:h-[184px]">
-          <RoadBackdrop low />
-          <ViewTransition name={`vehicle-${v.id}`} share="morph" default="none">
-            {heroUrl
-              // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
-              ? <img src={heroUrl} alt={`Foto de ${vehicleLabel(v)}`} className="absolute right-5 bottom-5 h-[118px] w-[46%] max-w-[300px] rounded-[10px] object-cover ring-2 ring-white sm:right-7 sm:bottom-6 sm:h-[150px]" />
-              : <RoadVehicle type={v.vehicle_type} className="absolute right-3 bottom-6 w-[46%] max-w-[330px] sm:right-10 sm:bottom-7" />}
-          </ViewTransition>
-          <div className="absolute bottom-[72px] left-5 sm:bottom-[88px] sm:left-7">
-            <Odometer km={v.current_km} unit={usageUnit(v.vehicle_type)} className="text-[22px] sm:text-[36px]" />
-            <div className="mt-1.5 text-[13px] text-[#c8d3e3]">Atualizado em <span className="num">{formatDate(v.current_km_updated_at)}</span></div>
+      ) : (
+        <section className="mb-5 grid animate-fade-up items-center gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,1fr)_280px]">
+          <div className="min-w-0">{identity}
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2"><Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} /><Odometer km={v.current_km} unit={usageUnit(v.vehicle_type)} className="text-[20px]" /></div>
           </div>
-        </div>
-        <div className="no-print flex flex-wrap items-center gap-x-1 gap-y-2 bg-[#0e1a2b] px-4 py-3 sm:px-6">
-          {log && (
-            <div className="mr-2 grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-              <QuickButton vehicle={{ id: v.id, name: `${v.make_name} ${v.model_name}`, plate: v.plate, km: v.current_km, type: v.vehicle_type }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-[#2ec4b6] px-4 font-semibold whitespace-nowrap text-[#0e1a2b] transition-colors hover:bg-[#43d3c6]"><Gauge className="size-4 shrink-0" aria-hidden /> {usageCopy(v.vehicle_type).update}</QuickButton>
-              <Link href={`/app/veiculos/${v.id}/registrar`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 font-semibold text-white ring-1 ring-white/30 transition-colors ring-inset hover:bg-white/10"><Wrench className="size-4 shrink-0" aria-hidden /> <span>Registrar<span className="max-sm:sr-only"> manutenção</span></span></Link>
-            </div>
-          )}
-          <div className="flex flex-wrap gap-x-1 max-sm:w-full max-sm:justify-between">
-            {log && <HeroLink href={`/app/veiculos/${v.id}/checklist`} icon={<ClipboardCheck className="size-[18px] sm:size-4" aria-hidden />}>Checklist</HeroLink>}
-            {!isWatercraft(v.vehicle_type) && <HeroLink href={`/app/veiculos/${v.id}/viagem`} icon={<Navigation className="size-[18px] sm:size-4" aria-hidden />}>Km automática</HeroLink>}
-            <HeroLink href={`/app/veiculos/${v.id}/assistente`} icon={<Stethoscope className="size-[18px] sm:size-4" aria-hidden />}>Sintomas</HeroLink>
-            {manage && <HeroLink href={`/app/veiculos/${v.id}/editar`} icon={<Pencil className="size-[18px] sm:size-4" aria-hidden />}>Editar</HeroLink>}
-          </div>
-        </div>
-      </section>
+          <TwinShot type={v.vehicle_type} electric={v.fuel === "electric"} items={enabled.map((s) => ({ system: s.maintenance_catalog.system, status: s.status }))} className="h-[132px] w-full max-sm:hidden" />
+          <div className="no-print flex flex-wrap gap-2 sm:col-span-2">{actions}</div>
+        </section>
+      )}
 
       <Tabs label="Seções do veículo" active={tab} items={TABS.map((t) => ({ key: t.id, label: t.label, href: `/app/veiculos/${v.id}?aba=${t.id}` }))} />
-
-      {tab === "visao" && v.current_km != null && roadStops.length > 0 && (
-        <Card className="mb-6 animate-fade-up p-5 sm:p-6">
-          <h2 className="mb-2 text-lg font-bold">Estrada da manutenção</h2>
-          <MaintenanceRoad currentKm={v.current_km} weeklyKm={v.weekly_km_avg} stops={roadStops} unit={usageUnit(v.vehicle_type)} />
-        </Card>
-      )}
 
       {tab === "visao" && (
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
@@ -390,10 +362,10 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
   );
 }
 
-/** Atalho do topo: ícone sobre o texto no celular, lado a lado no computador. */
+/** Atalho do topo, mais discreto que os botões de registro. */
 function HeroLink({ href, icon, children }: { href: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <Link href={href} className="inline-flex min-h-12 items-center justify-center gap-x-2 gap-y-1 rounded-[10px] px-1.5 text-[13px] font-semibold text-white/80 transition hover:bg-white/10 hover:text-white max-sm:flex-col sm:min-h-11 sm:px-3 sm:text-sm">
+    <Link href={href} className={buttonClass("ghost", "px-3")}>
       {icon}{children}
     </Link>
   );

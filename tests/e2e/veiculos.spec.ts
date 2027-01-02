@@ -223,7 +223,7 @@ test("histórico filtra, exporta CSV seguro e imprime", async ({ browser }) => {
   await expect(page.getByRole("heading", { name: /Toyota Corolla/ })).toBeVisible();
   await expect(page.getByRole("row")).toHaveCount(3);
   await page.emulateMedia({ media: "print" });
-  await expect(page.getByRole("navigation", { name: "Menu principal" })).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Atalhos" })).toBeHidden();
   await context.close();
 });
 

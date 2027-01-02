@@ -2,10 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Store, Tag } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
-import { RoadBackdrop, SIGN_CLASS, SignPost, signStyle, SignText } from "@/components/vehicle/Road";
-import { RoadVehicle } from "@/components/vehicle/RoadVehicle";
+import { HomeDemo } from "@/components/landing/HomeDemo";
 
-const EXAMPLE = [["Óleo e filtro", "em 700 km", "soon"], ["Alinhamento", "em 1.800 km", "scheduled"], ["Pastilhas de freio", "em 3.800 km", "ok"]] as const;
 const FEATURES = [
   { title: "Km e tempo, o que vier primeiro", text: "O EasyCARe cruza o intervalo do manual, a sua média semanal e o histórico para prever a data estimada de cada manutenção." },
   { title: "Alertas sem excesso", text: "Avisos 30, 20, 15, 7 e 1 dia antes, no dia e por proximidade de quilometragem. Nunca duas vezes para o mesmo ciclo." },
@@ -19,32 +17,19 @@ export default async function Home() {
   await connection(); // página gerada na visita, para receber o nonce da política de conteúdo
   return (
     <main>
-      <section className="relative overflow-hidden road-sky text-white">
-        <div className="mx-auto max-w-6xl px-4 pt-14 sm:px-6 lg:pt-20">
-          <div className="max-w-3xl animate-fade-up">
-            <h1 className="text-[44px] leading-none font-bold sm:text-[64px] lg:text-[76px]">Saiba quando seu veículo precisa de manutenção.</h1>
-            <p className="mt-6 max-w-xl text-lg text-[#c8d3e3]">Informe os intervalos do manual, a quilometragem e os últimos serviços. O EasyCARe calcula a previsão e avisa antes de vencer. Para carro, moto, picape, van, caminhão e ônibus.</p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+      <section className="overflow-x-clip">
+        <div className="mx-auto grid max-w-[1240px] animate-fade-up items-end gap-x-14 gap-y-6 px-4 pt-8 sm:px-6 lg:grid-cols-[1.35fr_1fr] lg:px-8 lg:pt-12">
+          <h1 className="text-[44px] leading-[.98] font-semibold sm:text-[64px] lg:text-[72px]">Saiba quando seu veículo precisa de manutenção.</h1>
+          <div>
+            <p className="text-lg text-slate-700">Informe os intervalos do manual, a quilometragem e os últimos serviços. O EasyCARe calcula a previsão e mostra, peça por peça, o que vem pela frente.</p>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
               <Link href="/cadastro" className={buttonClass("accent", "h-12 px-6 text-base")}>Começar grátis</Link>
-              <Link href="/entrar" className="inline-flex h-12 items-center rounded-[10px] px-6 text-base font-semibold text-white ring-1 ring-white/30 transition-colors ring-inset hover:bg-white/10">Já tenho conta</Link>
-              <p className="text-[15px] text-[#c8d3e3] sm:ml-2">Grátis para até 2 veículos. Sem cartão.</p>
+              <Link href="/entrar" className={buttonClass("secondary", "h-12 px-6 text-base")}>Já tenho conta</Link>
             </div>
+            <p className="mt-3 text-[15px] text-slate-600">Grátis para até 2 veículos. Sem cartão.</p>
           </div>
         </div>
-        <div className="relative mt-8 h-[250px] sm:h-[330px]">
-          <RoadBackdrop />
-          <div aria-hidden className="absolute inset-x-4 bottom-[30px] mx-auto flex max-w-6xl items-end gap-4 sm:inset-x-6 sm:bottom-[38px] sm:gap-10">
-            <div className="w-[190px] shrink-0 animate-[drive-in_.9s_var(--ease-out-soft)_both] sm:w-[320px] lg:w-[420px]"><RoadVehicle type="car" /></div>
-            <div className="mb-[46px] flex min-w-0 flex-1 items-end justify-evenly gap-6 sm:mb-[58px]">
-              {EXAMPLE.map(([name, due, status], i) => (
-                <div key={name} className={`flex w-full max-w-52 flex-col items-center ${i === 1 ? "max-md:hidden" : i === 2 ? "max-lg:hidden" : ""}`}>
-                  <span className={SIGN_CLASS} style={signStyle(status)}><SignText name={name} due={due} /></span><SignPost />
-                </div>
-              ))}
-            </div>
-          </div>
-          <p className="absolute top-0 left-4 text-[13px] text-[#c8d3e3] sm:left-auto sm:right-6">Ilustração com valores de exemplo</p>
-        </div>
+        <HomeDemo />
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">

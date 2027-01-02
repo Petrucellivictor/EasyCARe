@@ -6,7 +6,8 @@ import { dueBy } from "@/lib/maintenance/due";
 import { MISSING_LAST, planGap } from "@/components/dashboard/first-steps";
 import { StatusBadge } from "@/components/maintenance/status";
 import { Plate } from "./Plate";
-import { Silhouette } from "./Silhouette";
+import { TwinShot } from "@/components/twin/TwinShot";
+import { twinItems } from "@/components/twin/from";
 
 /** Veículos em linhas de um painel só: para comparar vários de relance. */
 export function VehicleRows({ vehicles }: { vehicles: VehicleWithStatus[] }) {
@@ -20,7 +21,7 @@ export function VehicleRows({ vehicles }: { vehicles: VehicleWithStatus[] }) {
               {v.photoUrl
                 // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
                 ? <img src={v.photoUrl} alt="" className="h-14 w-full rounded-lg object-cover" />
-                : <Silhouette type={v.vehicle_type} className="w-full" />}
+                : <TwinShot type={v.vehicle_type} electric={v.fuel === "electric"} items={twinItems(v.schedules)} className="h-14 w-full" />}
               <span className="min-w-0">
                 <span className="block truncate font-display text-lg leading-tight font-semibold">{v.make_name} {v.model_name}{v.model_year ? ` ${v.model_year}` : ""}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-slate-600"><Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} size="sm" /><span className="num">{formatUsage(v.current_km, v.vehicle_type)}</span></span>

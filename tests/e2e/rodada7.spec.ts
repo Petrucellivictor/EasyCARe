@@ -224,6 +224,7 @@ test("conta: remover pessoa, cancelar convite e sair pedem confirmação", async
   expect(await members()).toBe(3);
   await page.getByRole("button", { name: "Remover pessoa" }).click();
   await expect.poll(members).toBe(2);
+  await expect(page.getByRole("button", { name: "Remover pessoa" })).toHaveCount(0); // a lista terminou de atualizar
   // Toque duplo: o segundo cai no botão de confirmar assim que ele aparece.
   await page.getByRole("button", { name: "Cancelar convite" }).evaluate(async (opener: HTMLButtonElement) => {
     opener.click();

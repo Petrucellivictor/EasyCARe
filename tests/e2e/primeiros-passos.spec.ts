@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { addMember, catalogId, clientFor, createUser, createVehicle, day, login, must, uniquePlate } from "./support/db";
-import { expectNoOverflow, hydrated } from "./support/page";
+import { expectNoOverflow, hydrated, setTheme } from "./support/page";
 
 const PHONE = { viewport: { width: 390, height: 844 }, reducedMotion: "reduce" as const };
 const OIL = "Troca de óleo do motor";
@@ -11,8 +11,7 @@ const steps = (page: Page) => page.getByRole("region", { name: "Primeiros passos
 /** WCAG 2.1 AA (automática) e largura, nos dois temas, no estado em que a tela está. */
 async function checkScreen(page: Page, label: string) {
   for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))));
+    await setTheme(page, colorScheme);
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect.soft(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${label} (${colorScheme})`).toEqual([]);
     await page.screenshot({ path: test.info().outputPath(`${label}-${colorScheme}.png`), fullPage: true });

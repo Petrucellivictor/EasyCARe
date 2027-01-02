@@ -10,7 +10,8 @@ import { MISSING_LAST, planGap, planGapHref } from "@/components/dashboard/first
 import { dueIn, isUndated, weeklyKmHref } from "@/lib/maintenance/due";
 import { ChevronRight } from "lucide-react";
 import { Plate } from "./Plate";
-import { Silhouette } from "./Silhouette";
+import { TwinShot } from "@/components/twin/TwinShot";
+import { twinItems } from "@/components/twin/from";
 
 const FOOT = "flex min-h-14 items-center gap-3 border-t border-slate-200 px-4 py-2.5 text-[15px] transition-colors";
 
@@ -22,12 +23,12 @@ export function VehicleCard({ v, canLog = false, canEdit = false }: { v: Vehicle
   const body = (
     <>
       <ViewTransition name={`vehicle-${v.id}`} share="morph" default="none">
-        <div className="studio relative h-44 overflow-hidden">
+        <div className="studio relative h-52 overflow-hidden">
           {v.photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL
             <img src={v.photoUrl} alt="" className="size-full object-cover transition duration-500 group-hover:scale-[1.03]" />
           ) : (
-            <Silhouette type={v.vehicle_type} className="absolute bottom-1 left-1/2 w-[76%] -translate-x-1/2 transition duration-500 ease-out-soft group-hover:-translate-x-[52%]" />
+            <TwinShot type={v.vehicle_type} electric={v.fuel === "electric"} items={twinItems(v.schedules)} className="absolute inset-0 size-full transition-transform duration-700 ease-out-soft group-hover:scale-[1.06]" />
           )}
           <div className="absolute top-3 left-3 rounded-md bg-panel/90 px-2 py-0.5 text-[13px] font-semibold text-ink">{VEHICLE_TYPE_LABEL[v.vehicle_type]}</div>
           {v.is_demo && <div className="absolute top-3 right-3 rounded-md bg-accent-500 px-2 py-0.5 text-[13px] font-semibold text-brand-950">DEMO</div>}

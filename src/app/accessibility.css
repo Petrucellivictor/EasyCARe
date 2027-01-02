@@ -1,8 +1,8 @@
 /* Opções de leitura escolhidas em Configurações, Acessibilidade. O layout aplica os data-* antes da primeira pintura. */
 
-/* Tamanho do texto: amplia a interface inteira, com botões e campos, como o zoom do navegador. */
-:root[data-text="large"] { zoom: 1.12; }
-:root[data-text="larger"] { zoom: 1.25; }
+/* Tamanho do texto: amplia a interface inteira, com botões e campos, como o zoom do navegador. `--zoom` corrige medidas em vw e svh, que não acompanham. */
+:root[data-text="large"] { zoom: 1.12; --zoom: 1.12; }
+:root[data-text="larger"] { zoom: 1.25; --zoom: 1.25; }
 
 /* Alto contraste: textos de apoio perto da cor do texto, bordas e campos visíveis. */
 :root[data-contrast="more"] {
