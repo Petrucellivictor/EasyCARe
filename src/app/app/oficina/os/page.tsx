@@ -41,8 +41,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         { key: "encerradas", href: "/app/oficina/os?ver=encerradas", label: "Encerradas", count: closed ? found.total : null },
       ]} />
       {list.length === 0 ? <EmptyState icon={<ClipboardList />} title={closed ? "Nenhuma OS encerrada" : "Nenhuma OS em aberto"}
-        description={closed ? "As ordens entregues ou canceladas ficam guardadas aqui." : "A OS é aberta para veículos cujo proprietário autorizou sua oficina (ao agendar pelo EasyCARe)."}
-        action={closed ? undefined : <LinkButton variant="secondary" href="/app/oficina/agenda">Ver a agenda</LinkButton>} /> : (
+        description={closed ? "As ordens entregues ou canceladas ficam guardadas aqui." : "Abra a OS de um cliente cadastrado na oficina ou de um agendamento feito pelo app."}
+        action={closed ? undefined : <LinkButton href="/app/oficina/os/nova">Abrir ordem de serviço</LinkButton>} /> : (
         <Card className="overflow-hidden">
           <ul className="divide-y divide-slate-200" aria-label="Ordens de serviço">
             {list.map((s) => {

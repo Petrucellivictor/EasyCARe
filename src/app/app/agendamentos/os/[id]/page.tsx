@@ -13,6 +13,9 @@ import { checklistPaths, ChecklistView, type Checklist } from "@/components/work
 import { ConfirmChecklist } from "@/components/workshop/ConfirmChecklist";
 import { PhotoStrip } from "@/components/workshop/PhotoStrip";
 import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "@/components/workshop/WarrantyList";
+import { OrderFiles } from "@/components/workshop/OrderFiles";
+import type { OrderFileKind } from "@/lib/walk-in";
+import { workshopFileHref } from "@/lib/workshop-links";
 import { workshopFileLinks } from "@/lib/workshop-files";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
@@ -49,14 +52,16 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   const so = data as unknown as So | null;
   if (!so || !so.vehicles || !ctx.memberships.some((m) => m.org_id === so.vehicles?.org_id)) notFound();
 
-  const [{ data: quotes }, { data: history }, { data: review }, { data: record }, { data: warranties }, { data: photos }] = await Promise.all([
+  const [{ data: quotes }, { data: history }, { data: review }, { data: record }, { data: warranties }, { data: photos }, fileRes] = await Promise.all([
     ctx.supabase.from("quote_approvals").select("id, decision, note, decided_at").eq("service_order_id", id).order("decided_at", { ascending: false }),
     ctx.supabase.from("service_order_status_history").select("id, to_status, created_at").eq("service_order_id", id).order("created_at", { ascending: false }),
     ctx.supabase.from("reviews").select("id, rating, comment").eq("service_order_id", id).eq("author_id", ctx.user.id).maybeSingle(),
     ctx.supabase.from("maintenance_records").select("id").eq("service_order_id", id).maybeSingle(),
     ctx.supabase.from("warranties").select(WARRANTY_COLUMNS).eq("service_order_id", id).order("warranty_until"),
     so.appointment_id ? ctx.supabase.from("appointment_photos").select("path").eq("appointment_id", so.appointment_id).order("created_at") : Promise.resolve({ data: [] }),
+    ctx.supabase.from("service_order_files").select("id, kind, path, name, mime_type, note").eq("service_order_id", id).eq("visible_to_customer", true).order("created_at"),
   ]);
+  const files = mustData(fileRes, "arquivos da OS") as { id: string; kind: OrderFileKind; path: string; name: string; mime_type: string; note: string | null }[];
   const type = so.vehicles.vehicle_type;
   const itemList = view.items;
   const planIds = [...new Set(itemList.flatMap((i) => (i.catalog_id ? [i.catalog_id] : [])))];
@@ -69,7 +74,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   const decider = memberRole ? canManage(memberRole) : false;
   const ckList = view.checklists;
   const problemPhotos = ((photos ?? []) as { path: string }[]).map((x) => x.path);
-  const urls = await workshopFileLinks(ctx.supabase, [...problemPhotos, ...checklistPaths(ckList)]);
+  const urls = await workshopFileLinks(ctx.supabase, [...problemPhotos, ...checklistPaths(ckList), ...files.filter((f) => f.mime_type.startsWith("image/")).map((f) => f.path)]);
   const guard = ((warranties ?? []) as unknown as WarrantyRow[]).map((g) => ({ ...g, currentKm: so.vehicles?.current_km ?? null, type: so.vehicles?.vehicle_type }));
   const { log: receiver } = await vehicleAccess(ctx.supabase, so.vehicle_id);
   const blocked = (await blockedVehicles(ctx.supabase, so.vehicles.org_id)).has(so.vehicle_id);
@@ -129,6 +134,8 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
               {problemPhotos.length > 0 && <div className="pt-1"><PhotoStrip photos={problemPhotos} urls={urls} label="Foto que você enviou" size="size-16" /></div>}
             </Card>
           )}
+
+          {files.length > 0 && <Card className="p-5"><h2 className="mb-3 font-bold">Arquivos do atendimento</h2><OrderFiles files={files.map((f) => ({ ...f, href: workshopFileHref(f.path), thumb: urls.get(f.path) }))} /></Card>}
 
           <ChatPanel supabase={ctx.supabase} serviceOrderId={so.id} userId={ctx.user.id} side="customer" otherLabel={so.workshops?.name ?? "Oficina"} canceled={so.status === "canceled"} readOnly={blocked ? readOnlyReason(memberRole) : undefined} />
         </div>

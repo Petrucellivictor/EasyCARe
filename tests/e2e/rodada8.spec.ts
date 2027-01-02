@@ -19,9 +19,14 @@ test("orçamento: remover item pede confirmação, mantém o foco e mostra a rec
   await page.goto(`/app/oficina/os/${so}`);
   await hydrated(page);
   // Dois cliques no mesmo instante: o segundo cai no botão ainda parado e não tira o foco de dentro da pergunta.
-  await page.getByRole("button", { name: "Remover Troca de pastilhas" }).click();
+  // Tudo dentro da página: em máquina lenta, um segundo comando chegaria depois do meio segundo de espera e removeria o item.
   const confirm = page.getByRole("button", { name: "Remover item" });
-  await confirm.evaluate((el: HTMLButtonElement) => { el.focus(); el.click(); });
+  await page.getByRole("button", { name: "Remover Troca de pastilhas" }).evaluate(async (opener: HTMLButtonElement) => {
+    opener.click();
+    const find = () => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Remover item");
+    while (!find()) await new Promise(requestAnimationFrame);
+    find()!.focus(); find()!.click();
+  });
   await expect(confirm).toBeFocused();
   expect(await count()).toBe(2);
   await expectNoOverflow(page);

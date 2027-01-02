@@ -7,10 +7,11 @@ As cinco etapas do roadmap estão implementadas. No ar em modo de teste, sem cli
 
 - **Banco:** projeto BD-EasyCARe no Supabase (`us-east-2`), ligado a este repositório. Cada push na `main` aplica sozinho as migrations novas. Ele não aplica `[auth]` nem o `seed.sql`.
 - **Site:** Vercel, funções em `cle1`, publica a `main` sozinho.
-- **Rodadas de melhoria:** dez concluídas até 02/01/2027 e a 11ª em andamento, uma emendada na outra, sem horário fixo (atas em `nucleo/reunioes/`; decisões DT-027 a DT-037).
+- **Rodadas de melhoria:** onze concluídas até 02/01/2027, uma emendada na outra, sem horário fixo (atas em `nucleo/reunioes/`; decisões DT-027 a DT-039).
 - **Visual:** "Raio-X", com o veículo em 3D, desde a rodada 10 (DT-037). Telas novas seguem `docs/DESIGN.md`.
 - **Conferido no ar:** cadastro, e-mail de confirmação, login, duas etapas, primeiro veículo com foto e busca pública de anúncios.
 - **Tipos:** jet ski e lancha (horas de motor, inscrição) e elétricos desde 02/01/2027 (DT-035). Cadastro com CEP e CNPJ e opções de leitura (DT-036).
+- **Oficina sem depender do app:** cadastro de balcão, horário por telefone, link da OS para aprovar orçamento (DT-038) e arquivos na OS (DT-039).
 
 ## O que existe
 - **Proprietário:** garagem, manutenção, histórico, prazos, abastecimento, checklist pré-viagem, histórico para venda, viagem por GPS, assistente de IA.
@@ -28,6 +29,7 @@ SMTP próprio e modelos de e-mail (sem isso, só a equipe do projeto no Supabase
 
 ## Ressalvas conhecidas
 - CEP (ViaCEP) e CNPJ (BrasilAPI) só testados com servidor falso.
+- O link da OS não prova quem respondeu: não há confirmação por SMS.
 - Asaas e IA só testados com servidor falso; rastreador real e aparelho real não testados.
 - Arquivos que somam 4 MB ou mais vão direto ao Storage (DT-022). Testado no Supabase local; falta conferir na hospedagem e no Supabase na nuvem.
 - Pagamento em dobro ou em assinatura cancelada: o financeiro devolve pelo Admin, com um clique confirmado (DT-023). Ainda não conferido no Asaas real.

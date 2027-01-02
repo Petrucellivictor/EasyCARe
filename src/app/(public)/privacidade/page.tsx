@@ -12,6 +12,7 @@ export default async function PrivacyPage() {
       <p className="text-[13px] text-slate-500">Versão {LEGAL_VERSION}. Minuta alinhada à LGPD (Lei 13.709/2018), sujeita a revisão jurídica. O controlador e o encarregado (DPO) devem ser identificados antes do lançamento.</p>
       <h2 className="pt-4 text-lg font-bold text-ink">Dados tratados</h2>
       <p>Cadastro (nome, e-mail, telefone), dados dos veículos (marca, modelo, placa, quilometragem, uso), histórico de manutenção, documentos enviados, preferências de notificação e registros de acesso. RENAVAM e chassi, quando informados para anúncios, são cifrados e nunca exibidos publicamente.</p>
+      <p>Uma oficina também pode cadastrar o nome, o contato e o veículo de um cliente que não usa o EasyCARe. Outras oficinas não veem o cadastro; a equipe de suporte do EasyCARe pode consultar o veículo para dar atendimento. O pedido de correção ou remoção é feito à oficina, que apaga os dados pelo sistema.</p>
       <h2 className="pt-4 text-lg font-bold text-ink">Finalidades e bases legais</h2>
       <p>Execução do contrato (planejamento e histórico de manutenção), cumprimento de obrigação legal (registros de acesso, fiscal), legítimo interesse (segurança e prevenção a fraudes) e consentimento (marketing, localização para quilometragem automática, compartilhamento de histórico em anúncios).</p>
       <h2 className="pt-4 text-lg font-bold text-ink">Compartilhamento</h2>

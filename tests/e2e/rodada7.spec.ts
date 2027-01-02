@@ -18,12 +18,12 @@ async function expectFocusedInView(page: Page, target: Locator) {
 }
 
 async function expectTarget44(target: Locator) {
-  // Com nova tentativa: a janela entra com uma animação de escala.
+  // Com nova tentativa: a janela entra com uma animação de escala. Sem placa de vídeo, a cena 3D segura a medição por segundos: vale o limite geral.
   await expect(async () => {
     const box = (await target.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.width).toBeGreaterThanOrEqual(44);
-  }).toPass({ timeout: 3000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 async function kmOnlyPlan(u: TestUser, vehicle: string, left: number) {

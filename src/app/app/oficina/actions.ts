@@ -307,7 +307,7 @@ export async function respondAppointment(_: State, form: FormData): Promise<Stat
     patch.confirmed_start = iso;
   }
   const { data, error } = await w.supabase.from("appointments").update(patch).eq("id", p.data.id).eq("workshop_id", w.workshop.id)
-    .select("requested_by, org_id, vehicle_id, status, confirmed_start").single();
+    .select("requested_by, org_id, vehicle_id, status, confirmed_start, booked_by_workshop").single();
   if (error) return { error: dbErrorMessage(error.message) };
   const msg: Record<string, string> = {
     confirmed: `${w.workshop.name} confirmou seu agendamento para ${formatDateTime(data.confirmed_start)}.`,
@@ -316,10 +316,11 @@ export async function respondAppointment(_: State, form: FormData): Promise<Stat
     canceled: `${w.workshop.name} cancelou o agendamento.${p.data.note ? ` Motivo: ${p.data.note}` : ""}`,
     no_show: `${w.workshop.name} registrou que o veículo não compareceu ao agendamento.`,
   };
-  await notifyUsers([data.requested_by], { kind: "appointment", title: "Agendamento atualizado", body: msg[data.status] ?? "Seu agendamento foi atualizado.", link: "/app/agendamentos", orgId: data.org_id, vehicleId: data.vehicle_id });
+  // Horário marcado pela oficina: quem pediu foi a própria equipe, e o cliente não usa o app.
+  if (!data.booked_by_workshop) await notifyUsers([data.requested_by], { kind: "appointment", title: "Agendamento atualizado", body: msg[data.status] ?? "Seu agendamento foi atualizado.", link: "/app/agendamentos", orgId: data.org_id, vehicleId: data.vehicle_id });
   revalidatePath("/app/oficina/agenda");
   revalidatePath("/app/oficina/solicitacoes");
-  const done = again ? "Novo horário proposto. O horário anterior foi liberado e o cliente foi avisado." : "Agendamento atualizado.";
+  const done = again ? "Novo horário proposto. O horário anterior foi liberado e o cliente foi avisado." : data.booked_by_workshop ? "Agendamento atualizado. Este cliente não usa o app: avise por telefone." : "Agendamento atualizado.";
   return { ok: warning ? `${done} Atenção: ${warning}` : done };
 }
 
@@ -492,7 +493,7 @@ export async function saveChecklist(_: State, form: FormData): Promise<State> {
   if (so.vehicles) await notifyUsers(await orgDecisionMakers(so.vehicles.org_id), { kind: "service_order", title: `Checklist da OS ${so.number}`, body: "A oficina registrou um checklist do seu veículo. Confira e confirme no app.", link: `/app/agendamentos/os/${so.id}`, orgId: so.vehicles.org_id, vehicleId: so.vehicle_id });
   revalidatePath(`/app/oficina/os/${so.id}`);
   if (photoErr || lost) return { error: `Checklist salvo, mas ${photoErr ? `faltaram fotos: ${photoErr}` : `${lost === 1 ? "1 foto não foi enviada" : `${lost} fotos não foram enviadas`}. Edite e tente de novo.`}` };
-  return { ok: "Checklist salvo. O cliente pode conferir e confirmar." };
+  return { ok: "Checklist salvo. Quem usa o app pode conferir e confirmar." };
 }
 
 export async function addWarranty(_: State, form: FormData): Promise<State> {

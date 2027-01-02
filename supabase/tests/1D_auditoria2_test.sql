@@ -282,6 +282,7 @@ insert into public.notifications(user_id, kind, title, body, link) values (pg_te
  (pg_temp.uid('002'), 'chat', 'Nova mensagem de cliente', 'recado', '/app/oficina/conversas/' || :'conv'), (pg_temp.uid('002'), 'system', 'Aviso da plataforma', 'Continua', null);
 select pg_temp.login('002');
 insert into public.warranties(vehicle_id, workshop_id, service_order_id, part_name, installed_at, created_by) values (:'v', :'ws', :'soz', 'Vela', current_date, auth.uid()) returning id as wa \gset
+insert into public.service_order_files(service_order_id, kind, path, name, mime_type, note, created_by) values (:'soz', 'after', 'order/' || :'soz' || '/c.jpg', :'T', 'image/jpeg', :'T', auth.uid());
 insert into public.warranty_files(warranty_id, kind, path, created_by) values (:'wa', 'invoice', 'warranty/' || :'wa' || '/n.pdf', auth.uid());
 update public.service_orders set status = 'completed' where id = :'soz';
 select public.deliver_service_order(:'soz', 10070) as rz \gset
@@ -302,6 +303,7 @@ insert into public.listing_reports(listing_id, reporter_id, reason) values (:'l3
 select pg_temp.login('005');
 update public.listing_reports set status = 'dismissed' where id = :'rep';
 select pg_temp.login('');
+insert into public.service_order_links(service_order_id, token_hash, expires_at) values (:'soz', repeat('d', 64), now() + interval '1 day');
 insert into public.payments(org_id, amount_cents, status, gateway, gateway_payment_id) values (:'org', 1000, 'received', 'asaas', 'pay_aud2');
 insert into public.payment_refunds(payment_id, org_id, gateway_payment_id, amount_cents, method, reason, error, state) select id, org_id, gateway_payment_id, amount_cents, 'pix', :'T', :'T', 'failed' from public.payments where gateway_payment_id = 'pay_aud2';
 insert into public.data_subject_requests(user_id, kind, details, status, response) values (pg_temp.uid('001'), 'access', :'T', 'completed', :'T');

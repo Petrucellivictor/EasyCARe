@@ -8,7 +8,7 @@ import { workshopFileHref } from "@/lib/workshop-links";
  * garantia, galeria). O acesso é decidido no banco por workshop_file_access().
  */
 export const WORKSHOP_BUCKET = "workshop-files";
-export type WorkshopFileKind = "chat" | "appointment" | "checklist" | "signature" | "warranty" | "gallery";
+export type WorkshopFileKind = "chat" | "appointment" | "checklist" | "order" | "signature" | "warranty" | "gallery";
 
 export function workshopFilePath(kind: WorkshopFileKind, ownerId: string, fileName: string): string {
   return `${kind}/${ownerId}/${crypto.randomUUID()}-${safeFileName(fileName).replace(/\.{2,}/g, ".").replace(/^[.-]+/, "")}`;

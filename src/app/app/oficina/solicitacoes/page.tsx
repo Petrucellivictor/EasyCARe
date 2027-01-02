@@ -52,7 +52,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       .eq("workshop_id", w.workshop.id).eq("status", "requested").order("created_at").limit(50),
     w.supabase.from("quote_approvals")
       .select("id, decision, note, decided_at, service_orders!inner(id, number, status, workshop_id, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type))")
-      .eq("service_orders.workshop_id", w.workshop.id).eq("service_orders.status", "awaiting_approval")
+      .eq("service_orders.workshop_id", w.workshop.id).eq("service_orders.status", "awaiting_approval").neq("channel", "workshop")
       .gte("decided_at", since).order("decided_at", { ascending: false }).limit(50),
     w.supabase.from("chat_messages")
       .select("id, body, kind, created_at, sender_side, conversation_id, chat_conversations!inner(workshop_id, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type))")

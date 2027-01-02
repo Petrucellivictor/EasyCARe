@@ -32,20 +32,21 @@ async function send(admin: SupabaseClient, out: Summary, userId: string, n: {
   await deliver(admin, data.id as string, userId, (prefs as Parameters<typeof deliver>[3] | null) ?? undefined, { title: n.title, body: n.body }, n.link, out);
 }
 
-interface Reminder { id: string; org_id: string; vehicle_id: string; workshop_id: string; requested_by: string; confirmed_start: string; workshops: { name: string; status: WorkshopStatus } | null; vehicles: V }
+interface Reminder { id: string; org_id: string; vehicle_id: string; workshop_id: string; requested_by: string; booked_by_workshop: boolean; confirmed_start: string; workshops: { name: string; status: WorkshopStatus } | null; vehicles: V }
 
 /** Véspera: lembra quem pediu o horário e manda à oficina a lista do dia seguinte (horário de Brasília). */
 export async function runAppointmentRemindersJob(admin: SupabaseClient, today: string = todayIso()): Promise<Summary> {
   const out = empty();
   const day = addDays(today, 1);
   const rows = await fetchAll<Reminder>((from, to) => admin.from("appointments")
-    .select("id, org_id, vehicle_id, workshop_id, requested_by, confirmed_start, workshops(name, status), vehicles(make_name, model_name, model_year)", { count: "exact" })
+    .select("id, org_id, vehicle_id, workshop_id, requested_by, booked_by_workshop, confirmed_start, workshops(name, status), vehicles(make_name, model_name, model_year)", { count: "exact" })
     .eq("status", "confirmed").gte("confirmed_start", `${day}T00:00:00-03:00`).lt("confirmed_start", `${addDays(day, 1)}T00:00:00-03:00`).order("confirmed_start").order("id").range(from, to).returns<Reminder[]>());
   const byShop = new Map<string, typeof rows>();
   const names = alertNames(admin);
   for (const a of rows) {
     out.checked++;
     byShop.set(a.workshop_id, [...(byShop.get(a.workshop_id) ?? []), a]);
+    if (a.booked_by_workshop) continue; // cliente sem o app: a oficina vê na lista do dia e liga
     try {
       await send(admin, out, a.requested_by, {
         kind: "appointment", title: `Amanhã às ${chatTime(a.confirmed_start)}: ${a.workshops?.name ?? "oficina"}`,

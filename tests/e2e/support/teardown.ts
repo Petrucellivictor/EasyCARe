@@ -18,6 +18,10 @@ function deleteWorkshops(prefix: string) {
       for w in select e.workshop_id from public.workshop_employees e join auth.users u on u.id = e.user_id where e.role = 'owner' and starts_with(u.email, '${prefix}') loop
         begin
           delete from public.service_orders where workshop_id = w;
+          -- Clientes sem o app: a conta deles só existe nesta oficina.
+          delete from public.appointments where workshop_id = w;
+          delete from public.workshop_customers where workshop_id = w;
+          delete from public.organizations where walk_in_workshop_id = w;
           delete from public.workshops where id = w;
         exception when others then raise warning 'oficina de teste % ficou: %', w, sqlerrm;
         end;
