@@ -27,4 +27,6 @@ export const requireWorkshop = cache(async () => {
   return { ...ctx, workshop: data as Workshop, wsRole: active.role, workshops: list };
 });
 
+/** Quem registra e consulta o dinheiro da oficina. Anular é só de responsável e gerente. */
+export const canReceive = (r: WorkshopRole) => canManageWorkshop(r) || r === "attendant";
 export const canManageWorkshop = (r: WorkshopRole) => r === "owner" || r === "manager";

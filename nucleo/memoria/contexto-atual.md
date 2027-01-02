@@ -7,7 +7,7 @@ As cinco etapas do roadmap estão implementadas. No ar em modo de teste, sem cli
 
 - **Banco:** projeto BD-EasyCARe no Supabase (`us-east-2`), ligado a este repositório. Cada push na `main` aplica sozinho as migrations novas. Ele não aplica `[auth]` nem o `seed.sql`.
 - **Site:** Vercel, funções em `cle1`, publica a `main` sozinho.
-- **Rodadas de melhoria:** quatorze concluídas até 02/01/2027, uma emendada na outra, sem horário fixo (atas em `nucleo/reunioes/`; decisões DT-027 a DT-042).
+- **Rodadas de melhoria:** quinze concluídas até 02/01/2027, uma emendada na outra, sem horário fixo (atas em `nucleo/reunioes/`; decisões DT-027 a DT-043).
 - **Visual:** "Raio-X", com o veículo em 3D, desde a rodada 10 (DT-037). Telas novas seguem `docs/DESIGN.md`.
 - **Conferido no ar:** cadastro, e-mail de confirmação, login, duas etapas, primeiro veículo com foto e busca pública de anúncios.
 - **Tipos:** jet ski e lancha (horas de motor, inscrição) e elétricos desde 02/01/2027 (DT-035); os náuticos também nos classificados (DT-042). Cadastro com CEP e CNPJ e opções de leitura (DT-036).

@@ -357,3 +357,12 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **A verificação reaproveita as colunas:** `plate` guarda a inscrição e `chassis_cipher`, o número do casco. O banco recusa RENAVAM em embarcação e continua exigindo os dois no carro.
 - **Inscrição parcial no anúncio**, como a placa, e travada enquanto ele estiver em análise ou no ar.
 - **Km e horas não se comparam.** Com todos os tipos na busca, limite e ordem por km valem só para quem roda em km. Ao trocar entre os dois grupos, o limite digitado sai do filtro. Na comparação misturada, ninguém ganha destaque em uso.
+
+## DT-043 — Recebimentos da oficina (migration 20270102000700)
+- **É anotação, não cobrança.** A oficina registra valor, forma e data do que recebeu. Nenhum dinheiro passa pelo EasyCARe, e a tela diz isso.
+- **Limite é o saldo aprovado, já com desconto.** Sinal vale antes de o serviço ficar pronto. A trava na OS impede que dois registros simultâneos passem do total, e a chave do formulário impede o envio repetido.
+- **Nada se apaga.** Erro se anula com motivo de lista fechada, sem texto livre, para não guardar dado do cliente.
+- **Devolução é registro próprio:** sai do recebido no mês em que aconteceu e não faz a OS voltar a dever, mas o valor devolvido pode ser pago de novo, como no estorno do cartão seguido de Pix. Um pagamento já devolvido só é anulado depois da devolução.
+- **Quem vê:** responsável, gerente e atendente. Anular e devolver são de responsável e gerente. Mecânico e cliente não leem.
+- **OS encerradas antes desta versão** não entram em "A receber" até o primeiro registro: não sabemos se foram pagas.
+- **Sem acesso ao veículo, a dívida continua na lista, sem placa nem modelo.**
