@@ -39,6 +39,7 @@ create or replace function public.tg_customer_org_guard() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   if auth.uid() is null or public.walk_in_writing() then return new; end if;
+  if tg_op = 'UPDATE' and old.erased_at is not null then raise exception 'CUSTOMER_ERASED' using errcode = 'P0001'; end if;
   -- Cadastro não muda de oficina: mover o cliente passaria o controle dele para outra equipe.
   if tg_op = 'UPDATE' and (new.workshop_id is distinct from old.workshop_id or old.org_id is not null and new.user_id is distinct from old.user_id) then
     raise exception 'FORBIDDEN' using errcode = '42501';
@@ -290,6 +291,7 @@ begin
   if tg_op = 'INSERT' then
     -- Nota fiscal costuma sair depois da entrega: só a OS cancelada não recebe arquivo.
     if v_status = 'canceled' then raise exception 'SO_CLOSED'; end if;
+    if exists (select 1 from public.service_orders s join public.workshop_customers c on c.id = s.customer_id where s.id = new.service_order_id and c.erased_at is not null) then raise exception 'CUSTOMER_ERASED' using errcode = 'P0001'; end if;
     if new.path not like 'order/' || new.service_order_id || '/%' or new.path like '%..%' then raise exception 'FILE_PATH_INVALID'; end if;
     if (select count(*) from public.service_order_files where service_order_id = new.service_order_id) >= 60 then raise exception 'SO_FILE_LIMIT' using errcode = 'P0001'; end if;
     return new;
@@ -491,6 +493,15 @@ grant execute on function public.erase_walk_in(uuid, uuid) to service_role;
 select pg_temp.patch('public.anonymize_user(uuid,uuid,uuid,text)', '  delete from public.workshop_photos where workshop_id = any (v_shops);',
 '  perform public.scrub_walk_in(c.id) from public.workshop_customers c where c.workshop_id = any (v_shops) and c.org_id is not null;
   delete from public.workshop_photos where workshop_id = any (v_shops);');
+-- Cliente de balcão não lê a conversa do app: abrir uma só guardaria texto que ninguém do outro lado vê.
+create or replace function public.tg_no_walk_in_chat() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.organizations where id = new.org_id and walk_in_workshop_id is not null) then raise exception 'CHAT_CLOSED'; end if;
+  return new;
+end $$;
+revoke execute on function public.tg_no_walk_in_chat() from public, anon, authenticated;
+create trigger trg_no_walk_in_chat before insert on public.chat_conversations for each row execute function public.tg_no_walk_in_chat();
 -- Veículo e horário lançados pela oficina não são crescimento do app: ficam fora do relatório.
 select pg_temp.patch('public.admin_growth_report(int)', 'from public.vehicles where not is_demo', 'from public.vehicles where not is_demo and org_id not in (select id from public.organizations where walk_in_workshop_id is not null)');
 select pg_temp.patch('public.admin_growth_report(int)', 'where not v.is_demo', 'where not v.is_demo and not a.booked_by_workshop');

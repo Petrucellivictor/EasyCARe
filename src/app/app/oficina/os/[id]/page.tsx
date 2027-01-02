@@ -270,7 +270,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
                 </div>,
               }))} />
             )}
-            {so.status !== "canceled" && <Fold label="Adicionar arquivos" className="mt-3"><div className="pt-3"><OrderFileForm soId={so.id} delivered={so.status === "delivered"} /></div></Fold>}
+            {so.status !== "canceled" && !customer?.erased_at && <Fold label="Adicionar arquivos" className="mt-3"><div className="pt-3"><OrderFileForm soId={so.id} delivered={so.status === "delivered"} /></div></Fold>}
           </Card>
 
           {walkIn ? (

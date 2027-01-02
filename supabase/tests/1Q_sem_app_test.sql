@@ -70,6 +70,7 @@ select pg_temp.assert((select customer_id = :'cliente' from public.service_order
 select public.open_service_order(:'wa', :'doapp', null, 10, null) as osapp \gset
 select pg_temp.assert((select c.user_id = pg_temp.uid('03') and c.org_id is null from public.service_orders s join public.workshop_customers c on c.id = s.customer_id where s.id = :'osapp'), 'cliente do app segue como antes');
 
+select pg_temp.expect_error(format($q$select public.open_conversation(%L, null)$q$, :'os'), 'CHAT_CLOSED');
 -- ===== 3. Link e resposta =====
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'os', 'labor', 'Troca de coxim', 10000) returning id as i1 \gset
 insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'os', 'part', 'Coxim', 20000) returning id as i2 \gset
@@ -191,6 +192,8 @@ select pg_temp.expect_error(format($q$select public.update_walk_in(%L, 'Maria', 
 select pg_temp.expect_error(format($q$select public.register_walk_in(%L, %L, null, null, null, '{"vehicle_type":"car","make_name":"VW","model_name":"Gol"}')$q$, :'wa', :'cliente'), 'CUSTOMER_ERASED');
 select pg_temp.expect_error(format($q$select public.create_order_link(%L, %L)$q$, :'os', repeat('e', 64)), 'CUSTOMER_ERASED');
 select pg_temp.expect_error(format($q$select public.open_service_order(%L, %L, null, 50300, null)$q$, :'wa', :'carro'), 'CUSTOMER_ERASED');
+select pg_temp.expect_error(format($q$update public.workshop_customers set name = 'Maria', phone = '1' where id = %L$q$, :'cliente'), 'CUSTOMER_ERASED');
+select pg_temp.expect_error(format($q$insert into public.service_order_files(service_order_id, kind, path, name, mime_type) values (%L, 'invoice', %L, 'Maria.pdf', 'application/pdf')$q$, :'os', 'order/' || :'os' || '/z.pdf'), 'CUSTOMER_ERASED');
 
 -- ===== 6. Funcionário que exclui a conta =====
 select public.register_walk_in(:'wa', null, 'Carlos Balcão', '(11) 91111-0000', null, '{"vehicle_type":"car","make_name":"VW","model_name":"Gol"}') as carro2 \gset
