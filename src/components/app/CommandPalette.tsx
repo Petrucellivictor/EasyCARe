@@ -6,7 +6,7 @@ import { CornerDownLeft, Search, X } from "lucide-react";
 import { useDialogFocus } from "@/components/ui/useDialogFocus";
 import { formatPlate } from "@/lib/format";
 
-export type PaletteVehicle = { id: string; name: string; plate: string | null };
+export type PaletteVehicle = { id: string; name: string; plate: string | null; hull?: boolean };
 type Cmd = { id: string; label: string; hint: string; href: string; keywords?: string };
 
 const BASE: Cmd[] = [
@@ -22,6 +22,7 @@ const BASE: Cmd[] = [
   { id: "acc", label: "Conta e membros", hint: "Tela", href: "/app/conta", keywords: "convidar família frota" },
   { id: "sub", label: "Assinatura", hint: "Tela", href: "/app/assinatura", keywords: "plano pagamento" },
   { id: "cfg", label: "Configurações", hint: "Tela", href: "/app/configuracoes", keywords: "senha segurança mfa" },
+  { id: "a11y", label: "Acessibilidade", hint: "Tela", href: "/app/configuracoes#acessibilidade", keywords: "texto maior letra contraste movimento" },
 ];
 const WORKSHOP: Cmd[] = [
   { id: "ws", label: "Painel da oficina", hint: "Oficina", href: "/app/oficina" },
@@ -44,7 +45,7 @@ export function CommandPalette({ vehicles, hasWorkshop, variant = "bar" }: { veh
   const opener = useRef<HTMLButtonElement>(null);
 
   const all = useMemo<Cmd[]>(() => [
-    ...vehicles.map((v) => ({ id: `v-${v.id}`, label: v.name, hint: v.plate ? formatPlate(v.plate) : "Veículo", href: `/app/veiculos/${v.id}`, keywords: v.plate ?? "" })),
+    ...vehicles.map((v) => ({ id: `v-${v.id}`, label: v.name, hint: v.plate ? v.hull ? `Inscrição ${v.plate}` : formatPlate(v.plate) : "Veículo", href: `/app/veiculos/${v.id}`, keywords: v.plate ?? "" })),
     ...BASE,
     ...(hasWorkshop ? WORKSHOP : []),
   ], [vehicles, hasWorkshop]);

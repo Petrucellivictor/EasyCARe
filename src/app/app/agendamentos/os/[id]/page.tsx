@@ -16,8 +16,9 @@ import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "@/components/w
 import { workshopFileLinks } from "@/lib/workshop-files";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
-import { formatBRL, formatDate, formatDateTime, formatKm, itemTotalCents, formatPlate, plural, todayIso, vehicleLabel } from "@/lib/format";
-import type { QuoteDecision, ServiceOrderItem, ServiceOrderStatus, WorkshopStatus } from "@/lib/types";
+import { formatBRL, formatDate, formatDateTime, itemTotalCents, plural, todayIso, vehicleLabel } from "@/lib/format";
+import { formatUsage, usageCopy, usageUnit, vehicleIdText } from "@/lib/usage";
+import type { FuelType, QuoteDecision, ServiceOrderItem, ServiceOrderStatus, VehicleType, WorkshopStatus } from "@/lib/types";
 import { isSuspended } from "@/lib/workshop-status";
 import { decideQuote, submitReview } from "../../actions";
 
@@ -27,7 +28,7 @@ interface So {
   id: string; number: number; status: ServiceOrderStatus; entry_km: number | null; requested_services: string | null; diagnosis: string | null;
   recommended_services: string | null; estimated_completion: string | null; created_at: string; vehicle_id: string; appointment_id: string | null;
   workshops: { id: string; name: string; phone: string | null; status: WorkshopStatus } | null;
-  vehicles: { org_id: string; make_name: string; model_name: string; model_year: number | null; plate: string | null; current_km: number } | null;
+  vehicles: { org_id: string; make_name: string; model_name: string; model_year: number | null; plate: string | null; hull_registration: string | null; vehicle_type: VehicleType; fuel: FuelType | null; current_km: number } | null;
 }
 
 /** Resposta de `service_order_view`. */
@@ -43,7 +44,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   const view = viewData as OrderView | null;
   if (!view) notFound();
   const { data } = await ctx.supabase.from("service_orders")
-    .select("id, number, status, entry_km, requested_services, diagnosis, recommended_services, estimated_completion, created_at, vehicle_id, appointment_id, workshops(id, name, phone, status), vehicles(org_id, make_name, model_name, model_year, plate, current_km)")
+    .select("id, number, status, entry_km, requested_services, diagnosis, recommended_services, estimated_completion, created_at, vehicle_id, appointment_id, workshops(id, name, phone, status), vehicles(org_id, make_name, model_name, model_year, plate, hull_registration, vehicle_type, fuel, current_km)")
     .eq("id", id).maybeSingle();
   const so = data as unknown as So | null;
   if (!so || !so.vehicles || !ctx.memberships.some((m) => m.org_id === so.vehicles?.org_id)) notFound();
@@ -56,6 +57,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
     ctx.supabase.from("warranties").select(WARRANTY_COLUMNS).eq("service_order_id", id).order("warranty_until"),
     so.appointment_id ? ctx.supabase.from("appointment_photos").select("path").eq("appointment_id", so.appointment_id).order("created_at") : Promise.resolve({ data: [] }),
   ]);
+  const type = so.vehicles.vehicle_type;
   const itemList = view.items;
   const planIds = [...new Set(itemList.flatMap((i) => (i.catalog_id ? [i.catalog_id] : [])))];
   const planItems = planIds.length ? mustData(await ctx.supabase.from("maintenance_catalog").select("id, name").in("id", planIds), "itens do plano") as { id: string; name: string }[] : [];
@@ -68,7 +70,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   const ckList = view.checklists;
   const problemPhotos = ((photos ?? []) as { path: string }[]).map((x) => x.path);
   const urls = await workshopFileLinks(ctx.supabase, [...problemPhotos, ...checklistPaths(ckList)]);
-  const guard = ((warranties ?? []) as unknown as WarrantyRow[]).map((g) => ({ ...g, currentKm: so.vehicles?.current_km ?? null }));
+  const guard = ((warranties ?? []) as unknown as WarrantyRow[]).map((g) => ({ ...g, currentKm: so.vehicles?.current_km ?? null, type: so.vehicles?.vehicle_type }));
   const { log: receiver } = await vehicleAccess(ctx.supabase, so.vehicle_id);
   const blocked = (await blockedVehicles(ctx.supabase, so.vehicles.org_id)).has(so.vehicle_id);
   const closed = so.status === "delivered" || so.status === "canceled";
@@ -76,7 +78,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   return (
     <>
       <PageHeader eyebrow={<Link href="/app/agendamentos" className="inline-flex min-h-11 items-center hover:underline">Agendamentos e OS</Link>} title={`${so.workshops?.name ?? "Oficina"} · OS #${so.number}`}
-        description={<>{vehicleLabel(so.vehicles)} · <span className="num">{formatPlate(so.vehicles.plate)}</span> · aberta em {formatDate(so.created_at)}{so.estimated_completion && <> · previsão <span className="num">{formatDateTime(so.estimated_completion)}</span></>}</>}
+        description={<>{vehicleLabel(so.vehicles)} · <span className="num">{vehicleIdText(so.vehicles)}</span> · aberta em {formatDate(so.created_at)}{so.estimated_completion && <> · previsão <span className="num">{formatDateTime(so.estimated_completion)}</span></>}</>}
         actions={<span className="rounded-full bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-800 ring-1 ring-brand-200">{SO_STATUS_LABEL[so.status]}</span>} />
 
       {isSuspended(so.workshops) && !closed && <div className="mb-4"><Notice tone="warn">Oficina suspensa pela equipe EasyCARe. Esta ordem de serviço continua aberta. Combine o andamento e a retirada direto com a oficina{so.workshops?.phone ? <>: <span className="num">{so.workshops.phone}</span></> : ""}.</Notice></div>}
@@ -136,7 +138,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
             <Card key={ck.id} className="p-5">
               <div className="mb-1 flex items-center justify-between gap-2"><h2 className="font-bold">{CHECKLIST_KIND_LABEL[ck.kind]}</h2>
                 <Link href={`/app/agendamentos/os/${so.id}/documento/${ck.kind === "check_in" ? "recepcao" : "entrega"}`} className="inline-flex min-h-11 items-center text-sm text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">Documento</Link></div>
-              <ChecklistView checklist={ck} urls={urls} />
+              <ChecklistView checklist={ck} urls={urls} type={type} fuel={so.vehicles?.fuel ?? null} />
               {!ck.customer_confirmed_at && (receiver ? <ConfirmChecklist soId={so.id} checklistId={ck.id} seen={ck.fingerprint} />
                 : <p className="mt-3 text-sm text-slate-600">{blocked ? readOnlyReason(memberRole) : "Quem só visualiza a conta não confirma o checklist."}</p>)}
             </Card>
@@ -168,7 +170,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
             <h2 className="mb-2 font-bold">Oficina</h2>
             <p className="font-medium">{so.workshops?.name}</p>
             {so.workshops?.phone && <a href={`tel:${so.workshops.phone}`} className="num inline-flex min-h-11 items-center text-brand-700 underline">{so.workshops.phone}</a>}
-            <p className="mt-2 text-slate-600">Km na entrada: <span className="num">{formatKm(so.entry_km)}</span></p>
+            <p className="mt-2 text-slate-600">{usageUnit(type) === "h" ? usageCopy(type).entry : "Km na entrada"}: <span className="num">{formatUsage(so.entry_km, type)}</span></p>
             <h3 className="mt-4 mb-1.5 font-medium">Andamento</h3>
             <ol className="space-y-1">
               {((history ?? []) as { id: number; to_status: ServiceOrderStatus; created_at: string }[]).map((h) => (

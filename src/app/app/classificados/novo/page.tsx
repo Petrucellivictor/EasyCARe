@@ -21,7 +21,7 @@ export default async function NewListingPage({ searchParams }: { searchParams: P
   const header = <PageHeader eyebrow={<Link href="/app/classificados?aba=meus" className="-my-3 inline-flex min-h-11 items-center hover:underline">Meus anúncios</Link>} title="Anunciar veículo" description="Primeiro o anúncio, depois as fotos e a análise dos documentos. Nada vai ao ar antes da aprovação." />;
   if (!canManage(ctx.role)) return <>{header}<Notice tone="info">Peça a um titular, administrador ou gestor da conta para criar o anúncio.</Notice></>;
   const [{ data }, { data: active }] = await Promise.all([
-    ctx.supabase.from("vehicles").select("id, make_name, model_name, version_name, model_year, plate, current_km, vehicle_type").eq("org_id", ctx.org.id).is("archived_at", null).order("created_at"),
+    ctx.supabase.from("vehicles").select("id, make_name, model_name, version_name, model_year, plate, current_km, vehicle_type").eq("org_id", ctx.org.id).is("archived_at", null).not("vehicle_type", "in", "(jetski,boat)").order("created_at"),
     ctx.supabase.from("vehicle_listings").select("vehicle_id").eq("org_id", ctx.org.id).in("status", ["draft", "pending_verification", "published", "paused"]),
   ]);
   const busy = new Set(((active ?? []) as { vehicle_id: string }[]).map((a) => a.vehicle_id));

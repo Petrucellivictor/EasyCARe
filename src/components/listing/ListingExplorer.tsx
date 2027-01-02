@@ -7,6 +7,7 @@ import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
 import { FUEL_LABEL, VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import { formatNumber } from "@/lib/format";
 import { activeFilterCount, filtersToQuery, PAGE_SIZE, SORT_LABEL, SORTS, UFS, type ListingCardData, type ListingFilters } from "@/lib/listings";
+import { isWatercraft } from "@/lib/usage";
 import { FUEL_TYPES, VEHICLE_TYPES } from "@/lib/validation";
 import { CompareBar } from "./CompareControls";
 import { FilterPanel } from "./FilterPanel";
@@ -36,7 +37,7 @@ export function ListingExplorer({ base, filters: f, cards, total, favorites, log
     <>
       <ScrollNav label="Tipo de veículo" activeKey={f.tipo ?? "todos"} className="-mx-4 mb-4 px-4 sm:mx-0 sm:px-0">
         <ul className="flex min-w-max gap-2">
-          {[null, ...VEHICLE_TYPES].map((t) => {
+          {[null, ...VEHICLE_TYPES.filter((t) => !isWatercraft(t))].map((t) => {
             const on = f.tipo === t;
             return (
               <li key={t ?? "todos"}>

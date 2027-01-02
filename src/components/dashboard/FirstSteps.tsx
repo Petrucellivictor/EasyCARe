@@ -8,13 +8,13 @@ export function FirstSteps({ state, vehicleName }: { state: FirstStepsState; veh
   const { vehicleId, intervalDone, lastDone, itemId } = state;
   const base = `/app/veiculos/${vehicleId}`;
   const steps = [
-    { title: "Cadastre o veículo", text: vehicleId ? vehicleName : "Placa e quilometragem atual.", done: Boolean(vehicleId), href: "/app/veiculos/novo" },
+    { title: "Cadastre o veículo", text: vehicleId ? vehicleName : "Tipo, modelo e quilometragem ou horas de motor.", done: Boolean(vehicleId), href: "/app/veiculos/novo" },
     {
-      title: "Informe o primeiro intervalo", text: "O valor está no manual do veículo, em km ou meses.", done: intervalDone,
+      title: "Informe o primeiro intervalo", text: "O valor está no manual do veículo, em km, horas de motor ou meses.", done: intervalDone,
       href: vehicleId ? `${base}?aba=manutencoes${itemId ? `&item=${itemId}#item-${itemId}` : ""}` : null,
     },
     {
-      title: "Registre a última vez que foi feito", text: "Com a data e a quilometragem, o app calcula a próxima.", done: lastDone,
+      title: "Registre a última vez que foi feito", text: "Com a data e o uso do veículo, o app calcula a próxima.", done: lastDone,
       href: vehicleId ? `${base}/registrar${itemId ? `?item=${itemId}` : ""}` : null,
     },
   ];

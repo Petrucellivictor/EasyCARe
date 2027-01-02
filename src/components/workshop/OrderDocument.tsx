@@ -1,11 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import Link from "next/link";
+import { maskCnpj } from "@/lib/br-forms";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/brand/Logo";
 import { Notice, buttonClass } from "@/components/ui/primitives";
 import { APPROVAL_LABEL, CHECKLIST_ITEM_STATUS, SO_STATUS_LABEL } from "@/lib/labels";
-import { formatBRL, formatDate, formatDateTime, formatKm, formatPlate, itemTotalCents, todayIso, vehicleLabel } from "@/lib/format";
-import type { ServiceOrderItem, ServiceOrderStatus } from "@/lib/types";
+import { formatBRL, formatDate, formatDateTime, formatPlate, itemTotalCents, todayIso, vehicleLabel } from "@/lib/format";
+import { formatUsage, idLabel, isWatercraft, usageCopy, usageUnit } from "@/lib/usage";
+import type { FuelType, ServiceOrderItem, ServiceOrderStatus, VehicleType } from "@/lib/types";
 import { workshopFileLinks } from "@/lib/workshop-files";
 import { CHECKLIST_COLUMNS, checklistPaths, type Checklist } from "./ChecklistView";
 import { PrintButton } from "./PrintButton";
@@ -15,18 +17,16 @@ interface So {
   id: string; number: number; status: ServiceOrderStatus; entry_km: number | null; requested_services: string | null; diagnosis: string | null; recommended_services: string | null;
   discount_cents: number; created_at: string; estimated_completion: string | null;
   workshops: { name: string; legal_name: string | null; cnpj: string | null; phone: string | null; street: string | null; number: string | null; district: string | null; city: string | null; state: string | null } | null;
-  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; color: string | null } | null;
+  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; hull_registration: string | null; color: string | null; vehicle_type: VehicleType; fuel: FuelType | null } | null;
   workshop_customers: { name: string; phone: string | null } | null;
 }
 export type DocumentKind = "recepcao" | "entrega";
 export const isDocumentKind = (v: string): v is DocumentKind => v === "recepcao" || v === "entrega";
 
-const cnpj = (v: string) => v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
-
 /** Documento de recepção ou de entrega, igual para cliente e oficina. RLS decide quem abre. */
 export async function OrderDocument({ supabase, id, kind, back, customerName }: { supabase: SupabaseClient; id: string; kind: DocumentKind; back: string; customerName?: string | null }) {
   const { data } = await supabase.from("service_orders")
-    .select("id, number, status, entry_km, requested_services, diagnosis, recommended_services, discount_cents, created_at, estimated_completion, workshops(name, legal_name, cnpj, phone, street, number, district, city, state), vehicles(make_name, model_name, model_year, plate, color), workshop_customers(name, phone)")
+    .select("id, number, status, entry_km, requested_services, diagnosis, recommended_services, discount_cents, created_at, estimated_completion, workshops(name, legal_name, cnpj, phone, street, number, district, city, state), vehicles(make_name, model_name, model_year, plate, hull_registration, color, vehicle_type, fuel), workshop_customers(name, phone)")
     .eq("id", id).maybeSingle();
   const so = data as unknown as So | null;
   if (!so) notFound();
@@ -44,6 +44,7 @@ export async function OrderDocument({ supabase, id, kind, back, customerName }: 
   const total = Math.max(0, approved.reduce((n, i) => n + itemTotalCents(i), 0) - so.discount_cents);
   const guard = (warranties ?? []) as unknown as WarrantyRow[];
   const w = so.workshops;
+  const type = so.vehicles?.vehicle_type ?? "other";
   const customer = so.workshop_customers?.name ?? customerName ?? ck?.signer_name ?? "Cliente";
   const sections = [...new Set((ck?.checklist_items ?? []).map((i) => i.section))];
   const photos = ck ? [...ck.checklist_photos.map((p) => ({ path: p.path, label: "Vista geral" })), ...ck.checklist_items.filter((i) => i.photo_path).map((i) => ({ path: i.photo_path as string, label: i.label }))] : [];
@@ -68,12 +69,12 @@ export async function OrderDocument({ supabase, id, kind, back, customerName }: 
 
         <section className="grid gap-5 border-b border-[#d6e4f2] py-4 print:py-2.5 sm:grid-cols-2 print:grid-cols-2">
           <div><h2 className="mb-1 font-bold">Oficina</h2>
-            <p>{w?.name}</p>{w?.legal_name && <p>{w.legal_name}</p>}{w?.cnpj && <p>CNPJ <span className="num">{cnpj(w.cnpj)}</span></p>}
+            <p>{w?.name}</p>{w?.legal_name && <p>{w.legal_name}</p>}{w?.cnpj && <p>CNPJ <span className="num">{maskCnpj(w.cnpj)}</span></p>}
             <p>{[w?.street && `${w.street}${w.number ? `, ${w.number}` : ""}`, w?.district, w?.city, w?.state].filter(Boolean).join(", ")}</p>{w?.phone && <p className="num">{w.phone}</p>}</div>
           <div><h2 className="mb-1 font-bold">Cliente e veículo</h2>
             <p>{customer}</p>{so.workshop_customers?.phone && <p className="num">{so.workshop_customers.phone}</p>}
-            <p>{so.vehicles ? vehicleLabel(so.vehicles) : "Veículo"}{so.vehicles?.color && `, ${so.vehicles.color}`}</p><p>Placa <span className="num font-semibold">{formatPlate(so.vehicles?.plate)}</span></p>
-            <p>{kind === "recepcao" ? "Km de entrada" : "Km de saída"} <span className="num font-semibold">{formatKm(kind === "recepcao" ? ck?.km ?? so.entry_km : (exitKm as number | null) ?? ck?.km)}</span>{ck?.fuel_level != null && <>, combustível <span className="num">{ck.fuel_level}%</span></>}</p></div>
+            <p>{so.vehicles ? vehicleLabel(so.vehicles) : "Veículo"}{so.vehicles?.color && `, ${so.vehicles.color}`}</p><p>{idLabel(type)} <span className="num font-semibold">{(isWatercraft(type) ? so.vehicles?.hull_registration : formatPlate(so.vehicles?.plate)) ?? "não informada"}</span></p>
+            <p>{usageUnit(type) === "h" ? (kind === "recepcao" ? usageCopy(type).entry : usageCopy(type).exit) : kind === "recepcao" ? "Km de entrada" : "Km de saída"} <span className="num font-semibold">{formatUsage(kind === "recepcao" ? ck?.km ?? so.entry_km : (exitKm as number | null) ?? ck?.km, type)}</span>{ck?.fuel_level != null && <>, {so.vehicles?.fuel === "electric" ? "bateria" : "combustível"} <span className="num">{ck.fuel_level}%</span></>}</p></div>
         </section>
 
         {kind === "recepcao" ? (
@@ -100,7 +101,7 @@ export async function OrderDocument({ supabase, id, kind, back, customerName }: 
 
         {kind === "entrega" && guard.length > 0 && (
           <section className="border-b border-[#d6e4f2] py-4 print:py-2.5"><h2 className="mb-1 font-bold">Garantias</h2>
-            <ul>{guard.map((g) => <li key={g.id}>{g.part_name}{g.manufacturer && ` (${g.manufacturer})`}: válida <span className="num">{warrantyLimit(g)}</span>{g.conditions && `. ${g.conditions}`}</li>)}</ul></section>
+            <ul>{guard.map((g) => <li key={g.id}>{g.part_name}{g.manufacturer && ` (${g.manufacturer})`}: válida <span className="num">{warrantyLimit(g, type)}</span>{g.conditions && `. ${g.conditions}`}</li>)}</ul></section>
         )}
 
         {ck && (

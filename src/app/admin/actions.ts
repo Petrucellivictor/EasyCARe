@@ -73,13 +73,14 @@ export async function saveCatalogItem(_: State, form: FormData): Promise<State> 
     description: optText(1000),
     conditional_note: optText(300),
     applies_to: z.array(z.enum(VEHICLE_TYPES)),
+    energy: z.union([z.literal(""), z.enum(["combustion", "traction_battery"])]).transform((v) => v || null),
     is_inspection: z.boolean(),
     is_active: z.boolean(),
     sort_order: optionalInt(0, 100_000, "Ordem inválida. Use só números, como 10.").transform((v) => v ?? 0),
   }).safeParse({
     id: form.get("id") ?? "", code: form.get("code"), system: form.get("system"), name: form.get("name"),
     description: String(form.get("description") ?? ""), conditional_note: String(form.get("conditional_note") ?? ""),
-    applies_to: form.getAll("applies_to").map(String), is_inspection: form.get("is_inspection") === "on",
+    applies_to: form.getAll("applies_to").map(String), energy: form.get("energy") ?? "", is_inspection: form.get("is_inspection") === "on",
     is_active: form.get("is_active") === "on", sort_order: form.get("sort_order"),
   });
   if (!p.success) return { error: p.error.issues[0]?.message ?? "Dados inválidos." };

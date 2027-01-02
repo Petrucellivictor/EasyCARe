@@ -37,6 +37,15 @@ export function parseKm(raw: Raw, o: { required?: string; min?: number } = {}): 
   return check(n, { min: o.min, max: 5_000_000, required: o.required, range: n.value === 0 ? "A quilometragem precisa ser maior que zero." : "A quilometragem pode ter no máximo 5.000.000 km." });
 }
 
+/** Horas inteiras de motor (horímetro), para jet ski e lancha. Aceita "120 h". */
+export function parseHours(raw: Raw, o: { required?: string; min?: number } = {}): FieldNumber {
+  const n = parse(typeof raw === "string" ? raw.trim().replace(/\s*h(oras?)?$/i, "") : raw, 0, "Horas inválidas. Use só números inteiros, como 120.");
+  return check(n, { min: o.min, max: 100_000, required: o.required, range: n.value === 0 ? "As horas precisam ser mais que zero." : "As horas de motor podem ter no máximo 100.000 h." });
+}
+
+/** Leitura do painel na medida do veículo: km ou horas de motor. */
+export const parseUsage = (raw: Raw, unit: "km" | "h", o: { required?: string; min?: number } = {}): FieldNumber => (unit === "h" ? parseHours(raw, o) : parseKm(raw, o));
+
 /** Quantidade maior que zero (litros, peças). */
 export function parseQuantity(raw: Raw, o: { max: number; decimals?: number; required?: string }): FieldNumber {
   const n = parse(raw, o.decimals ?? 2, "Quantidade inválida. Use só números, como 1,5.");

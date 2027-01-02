@@ -15,6 +15,7 @@ export function adminWorkshopFilter(raw: string | undefined): string | null {
   }).join("");
   const parts = [`name.imatch."${pattern}"`, `legal_name.imatch."${pattern}"`];
   const digits = q.replace(/^cnpj\b/i, "").replace(/[\s./-]/g, "");
-  if (/^\d{2,14}$/.test(digits)) parts.push(`cnpj.like.*${digits}*`);
+  // CNPJ novo tem letras: vale quando há número no meio, para não procurar CNPJ em toda palavra.
+  if (/^\d{2,14}$/.test(digits) || (!/\s/.test(q.replace(/^cnpj\s*/i, "")) && /^[0-9A-Z]{8,14}$/i.test(digits) && /\d/.test(digits))) parts.push(`cnpj.like.*${digits.toUpperCase()}*`);
   return parts.join(",");
 }

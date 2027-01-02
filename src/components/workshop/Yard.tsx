@@ -4,13 +4,13 @@ import { Card, EmptyState } from "@/components/ui/primitives";
 import { Plate } from "@/components/vehicle/Plate";
 import { vehicleLabel } from "@/lib/format";
 import { waitLabel } from "@/lib/inbox";
-import type { ServiceOrderStatus } from "@/lib/types";
+import type { ServiceOrderStatus, VehicleType } from "@/lib/types";
 import { dueLabel, YARD } from "./order-stage";
 import { SoStatus } from "./SoStatus";
 
 export interface YardOrder {
   id: string; number: number; status: ServiceOrderStatus; created_at: string; estimated_completion: string | null;
-  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null } | null;
+  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; hull_registration: string | null; vehicle_type: VehicleType } | null;
   workshop_customers: { name: string } | null;
   /** Só a última mudança de status. */
   service_order_status_history: { created_at: string }[];
@@ -54,7 +54,7 @@ function YardRow({ order: o }: { order: YardOrder }) {
   return (
     <li>
       <Link href={`/app/oficina/os/${o.id}`} className="block px-4 py-3.5 transition-colors hover:bg-slate-50 focus-visible:-outline-offset-2">
-        <span className="flex items-center justify-between gap-2"><Plate plate={o.vehicles?.plate} /><span className="num text-[15px] font-semibold text-slate-600">OS {o.number}</span></span>
+        <span className="flex items-center justify-between gap-2"><Plate plate={o.vehicles?.plate} hull={o.vehicles?.hull_registration} type={o.vehicles?.vehicle_type} /><span className="num text-[15px] font-semibold text-slate-600">OS {o.number}</span></span>
         <span className="mt-2 block font-display text-[17px] leading-tight font-semibold">{o.vehicles ? vehicleLabel(o.vehicles) : "Veículo"}</span>
         {o.workshop_customers && <span className="block truncate text-[15px] text-slate-600">{o.workshop_customers.name}</span>}
         <span className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 text-[15px]"><SoStatus status={o.status} /><span className="num text-slate-600">{waitLabel(since(o))}</span></span>

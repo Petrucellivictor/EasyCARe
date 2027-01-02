@@ -66,9 +66,9 @@ export default async function IntervalsAdmin() {
               <Field label="Modelo" htmlFor="model_id" hint="Usado quando “Aplicar a” = Modelo."><Select id="model_id" name="model_id" defaultValue=""><option value="">Não definido</option>{ml.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</Select></Field>
               <Field label="Versão" htmlFor="version_id" hint="Usado quando “Aplicar a” = Versão."><Select id="version_id" name="version_id" defaultValue=""><option value="">Não definido</option>{vl.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</Select></Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="A cada (km)" htmlFor="km_interval"><Input id="km_interval" name="km_interval" inputMode="numeric" className="num" /></Field>
+                <Field label="A cada (km ou horas)" hint="Em jet ski e lancha, o número vale como horas de motor." htmlFor="km_interval"><Input id="km_interval" name="km_interval" inputMode="numeric" className="num" /></Field>
                 <Field label="Ou a cada (meses)" htmlFor="months_interval"><Input id="months_interval" name="months_interval" type="number" min={1} max={240} className="num" /></Field>
-                <Field label="Uso severo (km)" htmlFor="severe_km_interval"><Input id="severe_km_interval" name="severe_km_interval" inputMode="numeric" className="num" /></Field>
+                <Field label="Uso severo (km ou horas)" htmlFor="severe_km_interval"><Input id="severe_km_interval" name="severe_km_interval" inputMode="numeric" className="num" /></Field>
                 <Field label="Uso severo (meses)" htmlFor="severe_months_interval"><Input id="severe_months_interval" name="severe_months_interval" type="number" min={1} max={240} className="num" /></Field>
                 <Field label="Ano-modelo inicial" htmlFor="year_from"><Input id="year_from" name="year_from" type="number" className="num" /></Field>
                 <Field label="Ano-modelo final" htmlFor="year_to"><Input id="year_to" name="year_to" type="number" className="num" /></Field>

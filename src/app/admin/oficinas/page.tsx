@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { maskCnpj } from "@/lib/br-forms";
 import { requireStaff } from "@/lib/auth";
 import { ChevronDown } from "lucide-react";
 import { mustData } from "@/lib/db-result";
@@ -65,7 +66,7 @@ export default async function AdminWorkshops({ searchParams }: { searchParams: P
             <li key={w.id} className="flex flex-wrap items-start justify-between gap-4 p-5 text-[15px] sm:px-6">
               <div className="min-w-0">
                 <h2 className="text-lg leading-snug font-semibold">{w.name} {w.legal_name && <span className="font-normal text-slate-600">· {w.legal_name}</span>}</h2>
-                <p className="num text-slate-600">CNPJ {w.cnpj ? w.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : "não informado"}</p>
+                <p className="num text-slate-600">CNPJ {w.cnpj ? maskCnpj(w.cnpj) : "não informado"}</p>
                 <p className="text-slate-600">{[w.street, w.number, w.district, w.city, w.state].filter(Boolean).join(", ")} · {w.phone ?? "sem telefone"} · {w.email ?? "sem e-mail"}</p>
                 <p className="text-[13px] text-slate-600">Atende: {w.vehicle_types.map((t) => VEHICLE_TYPE_LABEL[t]).join(", ")} · cadastrada em {formatDate(w.created_at)}</p>
               </div>

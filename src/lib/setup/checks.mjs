@@ -6,7 +6,7 @@
 import { createECDH } from "node:crypto";
 
 /** Última migration de que este código depende. O teste unitário cobra a atualização. */
-export const REQUIRED_MIGRATION = "20261231001000";
+export const REQUIRED_MIGRATION = "20270102000200";
 export const STATUS_TEXT = { ok: "OK", warn: "ATENÇÃO", fail: "FALTA", off: "DESLIGADO" };
 
 const get = (env, k) => { const v = env[k]; return v && v.trim() !== "" ? v : undefined; };

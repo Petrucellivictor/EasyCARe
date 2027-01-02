@@ -162,3 +162,67 @@ select pg_temp.patch('public.catalog_in_use(uuid[])', 'x.vehicle_type, x.model_i
 select pg_temp.patch('public.catalog_in_use(uuid[])', 'where cardinality(c.applies_to) > 0 and not v.vehicle_type = any (c.applies_to);',
   'where (cardinality(c.applies_to) > 0 and not v.vehicle_type = any (c.applies_to))
       or (c.energy = ''combustion'' and v.fuel = ''electric'') or (c.energy = ''traction_battery'' and v.fuel is distinct from ''electric'' and v.fuel is distinct from ''hybrid'');');
+
+-- A oficina vê garantia e veículo na unidade certa e acha a embarcação pela inscrição.
+drop function public.workshop_warranties(uuid, text);
+CREATE OR REPLACE FUNCTION public.workshop_warranties(p_ws uuid, p_q text DEFAULT NULL::text)
+ RETURNS TABLE(id uuid, part_name text, manufacturer text, reference text, lot_number text, installed_at date, warranty_until date, km_limit integer, conditions text, service_order_id uuid, so_number integer, customer_name text, make_name text, model_name text, plate text, vehicle_type public.vehicle_type, hull_registration text, km_reached boolean, state text, files integer)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_today date := (now() at time zone 'America/Sao_Paulo')::date; v_q text := public.fold_text(trim(coalesce(p_q, '')));
+begin
+  if not public.is_workshop_member(p_ws) then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
+  return query
+  select g.id, g.part_name, g.manufacturer, g.reference, g.lot_number, g.installed_at, g.warranty_until, g.km_limit, g.conditions,
+         s.id, s.number, c.name, v.make_name, v.model_name, v.plate, v.vehicle_type, v.hull_registration, k.hit,
+         case when g.warranty_until < v_today or k.hit then 'expired' when g.warranty_until <= v_today + 30 then 'expiring' else 'active' end,
+         (select count(*)::int from public.warranty_files f where f.warranty_id = g.id)
+    from public.warranties g
+    join public.vehicles v on v.id = g.vehicle_id
+    left join public.service_orders s on s.id = g.service_order_id
+    left join public.workshop_customers c on c.id = s.customer_id
+    cross join lateral (select coalesce(g.km_limit is not null and public.workshop_has_grant(v.id, 'basic') and v.current_km >= g.km_limit, false) as hit) k
+   where g.workshop_id = p_ws
+     and (v_q = '' or strpos(public.fold_text(concat_ws(' ', g.part_name, g.manufacturer, g.reference, g.lot_number, c.name, v.make_name, v.model_name, v.plate, v.hull_registration, 'os ' || s.number)), v_q) > 0)
+   order by g.warranty_until nulls last, g.created_at desc, g.id;
+end $function$;
+revoke execute on function public.workshop_warranties(uuid, text) from public, anon;
+grant execute on function public.workshop_warranties(uuid, text) to authenticated, service_role;
+drop function public.workshop_vehicles(uuid, text, uuid);
+CREATE OR REPLACE FUNCTION public.workshop_vehicles(p_ws uuid, p_q text DEFAULT NULL::text, p_vehicle uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(vehicle_id uuid, vehicle_type public.vehicle_type, make_name text, model_name text, model_year integer, plate text, hull_registration text, customer_name text, customer_phone text, orders integer, open_orders integer, last_order_id uuid, last_number integer, last_status public.service_order_status, last_at timestamp with time zone, has_access boolean)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_q text := public.fold_text(trim(coalesce(p_q, '')));
+begin
+  if not public.is_workshop_member(p_ws) then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
+  return query
+  select v.id, v.vehicle_type, v.make_name, v.model_name, v.model_year::int, v.plate, v.hull_registration, c.name, c.phone,
+         t.n, t.o, l.id, l.number, l.status, l.created_at, public.workshop_has_grant(v.id, 'basic')
+    from (select s.vehicle_id as vid, count(*)::int as n, count(*) filter (where s.status not in ('delivered','canceled'))::int as o
+            from public.service_orders s where s.workshop_id = p_ws and (p_vehicle is null or s.vehicle_id = p_vehicle) group by s.vehicle_id) t
+    join public.vehicles v on v.id = t.vid
+    cross join lateral (select s.id, s.number, s.status, s.created_at, s.customer_id from public.service_orders s
+                         where s.workshop_id = p_ws and s.vehicle_id = t.vid order by s.created_at desc limit 1) l
+    left join public.workshop_customers c on c.id = l.customer_id
+   where v_q = '' or strpos(public.fold_text(concat_ws(' ', v.make_name, v.model_name, v.plate, v.hull_registration, c.name)), v_q) > 0
+   order by l.created_at desc, v.id;
+end $function$;
+revoke execute on function public.workshop_vehicles(uuid, text, uuid) from public, anon;
+grant execute on function public.workshop_vehicles(uuid, text, uuid) to authenticated, service_role;
+
+-- Onde a lista mostra a placa, a embarcação mostra a inscrição (p_plate_coalesce).
+select pg_temp.patch('public.fleet_rows(uuid)', 'v.model_year, v.plate, v.current_km', 'v.model_year, coalesce(v.plate, v.hull_registration), v.current_km');
+select pg_temp.patch('public.fleet_dashboard(uuid)', 'as vehicle, v.plate, c.name as title', 'as vehicle, coalesce(v.plate, v.hull_registration) as plate, v.vehicle_type, c.name as title');
+select pg_temp.patch('public.fleet_dashboard(uuid)', 'v.make_name || '' '' || v.model_name, v.plate, d.title', 'v.make_name || '' '' || v.model_name, coalesce(v.plate, v.hull_registration), v.vehicle_type, d.title');
+select pg_temp.patch('public.chat_inbox(text,uuid)', 'case when x.ok then v.plate end', 'case when x.ok then coalesce(v.plate, v.hull_registration) end');
+select pg_temp.patch('public.org_audit_feed(uuid,text,uuid,date,date,bigint,integer)', 'coalesce('' · '' || v.plate, '''')', 'coalesce('' · '' || coalesce(v.plate, v.hull_registration), '''')');
+select pg_temp.patch('public.tg_vehicle_checklist_after()', 'coalesce('' · '' || plate, '''')', 'coalesce('' · '' || coalesce(plate, hull_registration), '''')');
+
+-- CNPJ com letras: a Receita emite desde julho de 2026 (12 posições alfanuméricas e 2 dígitos). O cálculo dos dígitos é conferido no servidor.
+alter table public.workshops drop constraint workshops_cnpj_check;
+alter table public.workshops add constraint workshops_cnpj_check check (cnpj ~ '^[0-9A-Z]{12}[0-9]{2}$');

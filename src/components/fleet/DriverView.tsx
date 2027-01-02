@@ -1,3 +1,4 @@
+import { usageCopy } from "@/lib/usage";
 import { ClipboardCheck, Gauge, IdCard, KeyRound } from "lucide-react";
 import type { getContext } from "@/lib/auth";
 import { listVehiclesWithStatus } from "@/lib/queries";
@@ -38,7 +39,7 @@ export async function DriverView({ ctx }: { ctx: Awaited<ReturnType<typeof getCo
               <VehicleCard v={v} canLog />
               <div className="mt-2.5 grid grid-cols-2 gap-2">
                 <LinkButton href={`/app/veiculos/${v.id}/checklist`} variant="secondary"><ClipboardCheck className="size-4" aria-hidden /> Checklist</LinkButton>
-                <LinkButton href={`/app/veiculos/${v.id}?aba=visao#km`} variant="secondary"><Gauge className="size-4" aria-hidden /> Atualizar km</LinkButton>
+                <LinkButton href={`/app/veiculos/${v.id}?aba=visao#km`} variant="secondary"><Gauge className="size-4" aria-hidden /> {usageCopy(v.vehicle_type).update}</LinkButton>
               </div>
             </li>
           ))}

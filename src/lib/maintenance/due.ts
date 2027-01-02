@@ -1,5 +1,7 @@
 import { STATUS_SEVERITY, type MaintenanceStatus } from "./engine";
-import { relativeDays, relativeKm } from "@/lib/format";
+import { relativeDays } from "@/lib/format";
+import { relativeUsage } from "@/lib/usage";
+import type { VehicleType } from "@/lib/types";
 
 export interface DueItem {
   catalog_id: string;
@@ -12,11 +14,11 @@ export interface DueItem {
 /** Limite só por km em veículo sem média semanal: sabemos quantos km faltam, mas não a data. */
 export const isUndated = (s: Pick<DueItem, "estimated_due_date" | "remaining_km">) => !s.estimated_due_date && s.remaining_km != null;
 
-/** Quanto falta: "em 12 dias" ou, sem data prevista, "em 500 km". */
-export const dueIn = (s: DueItem) => (isUndated(s) ? relativeKm(s.remaining_km as number) : relativeDays(s.remaining_days));
+/** Quanto falta: "em 12 dias" ou, sem data prevista, "em 500 km" (horas de motor em jet ski e lancha). */
+export const dueIn = (s: DueItem, type: VehicleType) => (isUndated(s) ? relativeUsage(s.remaining_km as number, type) : relativeDays(s.remaining_days));
 
 /** O mesmo, na medida que vence antes: limite por km aparece em km, porque a data dele é só uma estimativa. */
-export const dueBy = (s: DueItem & { due_by: string | null }) => (s.due_by === "km" && s.remaining_km != null ? relativeKm(s.remaining_km) : dueIn(s));
+export const dueBy = (s: DueItem & { due_by: string | null }, type: VehicleType) => (s.due_by === "km" && s.remaining_km != null ? relativeUsage(s.remaining_km, type) : dueIn(s, type));
 
 /**
  * Mais grave primeiro. Na mesma gravidade, os que têm data vêm antes, por data; depois os sem data, por km restante.

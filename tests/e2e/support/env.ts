@@ -50,6 +50,9 @@ export function loadE2eEnv(baseURL: string): Record<string, string> {
   // assistente.spec.ts sobe um servidor neste endereço. Fora dos testes, sem ANTHROPIC_API_KEY o assistente fica desligado.
   env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${process.env.E2E_AI_PORT ?? "3198"}`;
   env.ANTHROPIC_API_KEY = "e2e-anthropic";
+  // cadastros.spec.ts sobe um servidor neste endereço: os testes não chamam o ViaCEP nem a BrasilAPI.
+  env.CEP_BASE_URL = `http://127.0.0.1:${process.env.E2E_LOOKUP_PORT ?? "3199"}/cep`;
+  env.CNPJ_BASE_URL = `http://127.0.0.1:${process.env.E2E_LOOKUP_PORT ?? "3199"}/cnpj`;
   env.E2E_RUN = process.env.E2E_RUN || Date.now().toString(36);
   Object.assign(process.env, env);
   return env;

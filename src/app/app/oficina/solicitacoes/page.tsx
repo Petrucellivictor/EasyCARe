@@ -22,7 +22,7 @@ import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Solicitações" };
 
-type V = { make_name: string; model_name: string; model_year: number | null; plate: string | null; vehicle_type: VehicleType } | null;
+type V = { make_name: string; model_name: string; model_year: number | null; plate: string | null; hull_registration: string | null; vehicle_type: VehicleType } | null;
 type Tab = "todas" | "pedidos" | "orcamentos" | "mensagens";
 const TABS: { id: Tab; label: string }[] = [
   { id: "todas", label: "Todas" }, { id: "pedidos", label: "Pedidos de horário" },
@@ -48,14 +48,14 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
 
   const [reqRes, quoteRes, msgRes, evRes, reqCountRes, catRes, svcRes] = await Promise.all([
     w.supabase.from("appointments")
-      .select("id, created_at, requested_start, description, contact_name, contact_phone, catalog_ids, service_ids, duration_minutes, vehicles(make_name, model_name, model_year, plate, vehicle_type)")
+      .select("id, created_at, requested_start, description, contact_name, contact_phone, catalog_ids, service_ids, duration_minutes, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type)")
       .eq("workshop_id", w.workshop.id).eq("status", "requested").order("created_at").limit(50),
     w.supabase.from("quote_approvals")
-      .select("id, decision, note, decided_at, service_orders!inner(id, number, status, workshop_id, vehicles(make_name, model_name, model_year, plate, vehicle_type))")
+      .select("id, decision, note, decided_at, service_orders!inner(id, number, status, workshop_id, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type))")
       .eq("service_orders.workshop_id", w.workshop.id).eq("service_orders.status", "awaiting_approval")
       .gte("decided_at", since).order("decided_at", { ascending: false }).limit(50),
     w.supabase.from("chat_messages")
-      .select("id, body, kind, created_at, sender_side, conversation_id, chat_conversations!inner(workshop_id, vehicles(make_name, model_name, model_year, plate, vehicle_type))")
+      .select("id, body, kind, created_at, sender_side, conversation_id, chat_conversations!inner(workshop_id, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type))")
       .eq("chat_conversations.workshop_id", w.workshop.id).eq("sender_side", "customer").is("read_at", null).order("created_at", { ascending: false }).limit(200),
     w.supabase.from("appointment_events").select("created_at, appointments!inner(created_at, workshop_id)")
       .eq("appointments.workshop_id", w.workshop.id).eq("from_status", "requested").gte("created_at", since).limit(500),
@@ -159,7 +159,7 @@ function Head({ tag, v, wait }: { tag: string; v: V; wait: React.ReactNode }) {
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="text-[15px] font-medium text-slate-600">{tag}</p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span className="font-display text-lg leading-tight font-semibold">{v ? vehicleLabel(v) : "Veículo"}</span><Plate plate={v?.plate} size="sm" /></p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span className="font-display text-lg leading-tight font-semibold">{v ? vehicleLabel(v) : "Veículo"}</span><Plate plate={v?.plate} hull={v?.hull_registration} type={v?.vehicle_type} size="sm" /></p>
       </div>
       {wait}
     </div>

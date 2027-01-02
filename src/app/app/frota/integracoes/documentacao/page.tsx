@@ -48,7 +48,7 @@ export default async function ApiDocsPage() {
           <p className="text-[15px] text-slate-600">Listas trazem até 100 itens por vez (<code className="num text-sm">limit</code>). Quando houver mais, a resposta inclui <code className="num text-sm">next_cursor</code>. Envie esse valor em <code className="num text-sm">cursor</code> para receber a próxima página. Na última, ele vem nulo.</p>
           <h2 className="pt-2 text-[22px] font-bold">Enviar a quilometragem</h2>
           <Code>{`curl -X POST ${base}/vehicles/ID_DO_VEICULO/odometer \\\n  -H "Authorization: Bearer ec_live_SUA_CHAVE" \\\n  -H "Content-Type: application/json" \\\n  -d '{"odometer_km": 84210}'`}</Code>
-          <p className="text-[15px] text-slate-600">A quilometragem não pode diminuir nem saltar mais do que o veículo poderia ter rodado desde a última leitura.</p>
+          <p className="text-[15px] text-slate-600">A quilometragem não pode diminuir nem saltar mais do que o veículo poderia ter rodado desde a última leitura. Jet ski e lancha contam horas de motor: neles, <code className="num text-sm">usage_unit</code> vem como <code className="num text-sm">hour</code> e <code className="num text-sm">odometer_km</code> recebe as horas.</p>
         </Card>
         <Card className="space-y-4 p-5 sm:p-6">
           <h2 className="text-[22px] font-bold">Rastreadores e leitores OBD-II</h2>

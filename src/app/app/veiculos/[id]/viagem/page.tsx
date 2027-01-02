@@ -10,6 +10,7 @@ import { DeviceForm } from "@/components/fleet/DeviceForm";
 import { TripRecorder } from "@/components/fleet/TripRecorder";
 import { vehicleAccess } from "@/lib/telemetry/access";
 import { DEVICE_KINDS, SOURCE_KIND_LABEL, telemetryError, type DeviceKind } from "@/lib/telemetry/shared";
+import { isWatercraft } from "@/lib/usage";
 import { formatDate, formatDateTime, formatKm, vehicleLabel } from "@/lib/format";
 import { createDevice, enablePhone, saveTrip, setSource } from "./actions";
 
@@ -32,6 +33,14 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
   const phone = sources.find((s) => s.kind === "phone_gps" && s.created_by === ctx.user.id && s.enabled);
   const others = sources.filter((s) => s !== phone);
   const byId = new Map(sources.map((s) => [s.id, s]));
+
+  if (isWatercraft(v.vehicle_type)) return (
+    <div className="mx-auto max-w-5xl">
+      <Link href={`/app/veiculos/${v.id}`} className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-slate-600 hover:text-ink"><ArrowLeft className="size-4" aria-hidden /> {vehicleLabel(v)}</Link>
+      <PageHeader title="Medição automática" />
+      <Notice>A medição por GPS ou rastreador soma quilômetros. Jet skis e lanchas contam horas de motor, então atualize as horas pelo horímetro na página da embarcação.</Notice>
+    </div>
+  );
 
   return (
     <div className="mx-auto max-w-5xl">

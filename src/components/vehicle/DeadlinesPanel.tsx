@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/primitives";
 import { StatusBadge } from "@/components/maintenance/status";
 import { STATUS_STYLE } from "@/lib/labels";
 import { deadlineStatus, DEADLINE_KIND_LABEL, type DeadlineKind } from "@/lib/deadlines";
+import type { VehicleType } from "@/lib/types";
 import { formatDate, relativeDays, todayIso } from "@/lib/format";
 import { cancelDeadline, completeDeadline, createDeadline, rescheduleDeadline } from "@/app/app/veiculos/prazos-actions";
 import { DeadlineActions, DeadlineForm } from "@/app/app/veiculos/[id]/forms";
@@ -13,7 +14,8 @@ export interface DeadlineRow {
 }
 
 /** Aba "Prazos" do veículo: abertos por urgência, formulário e histórico (nada é apagado). */
-export function DeadlinesPanel({ vehicleId, deadlines, documents, manage }: {
+export function DeadlinesPanel({ vehicleId, type, deadlines, documents, manage }: {
+  type: VehicleType;
   vehicleId: string; deadlines: DeadlineRow[]; documents: { id: string; title: string }[]; manage: boolean;
 }) {
   const today = todayIso();
@@ -85,7 +87,7 @@ export function DeadlinesPanel({ vehicleId, deadlines, documents, manage }: {
       {manage && (
         <Card className="h-fit p-5">
           <h2 className="mb-3 text-lg font-bold">Novo prazo</h2>
-          <DeadlineForm action={createDeadline.bind(null, vehicleId)} documents={documents} />
+          <DeadlineForm type={type} action={createDeadline.bind(null, vehicleId)} documents={documents} />
         </Card>
       )}
     </div>

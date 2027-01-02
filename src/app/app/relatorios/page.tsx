@@ -27,10 +27,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const ctx = await getContext();
   const year = /^(19|20)\d{2}$/.test(sp.ano ?? "") ? Number(sp.ano) : Number(todayIso().slice(0, 4));
   const [rows, vehicles] = await Promise.all([fetchAll<Row>((from, to) => ctx.supabase.from("maintenance_records")
-    .select("performed_at, labor_cost_cents, parts_cost_cents, total_cost_cents, provider_name, performer_type, vehicle_id, vehicles(make_name, model_name, model_year, plate), maintenance_record_items(maintenance_catalog(system))", { count: "exact" })
+    .select("performed_at, labor_cost_cents, parts_cost_cents, total_cost_cents, provider_name, performer_type, vehicle_id, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type), maintenance_record_items(maintenance_catalog(system))", { count: "exact" })
     .eq("org_id", ctx.org.id).is("voided_at", null).gte("performed_at", `${year}-01-01`).lte("performed_at", `${year}-12-31`)
     .order("performed_at").order("id").range(from, to).returns<Row[]>()),
-    fetchAll<NamedVehicle & { id: string }>((from, to) => ctx.supabase.from("vehicles").select("id, make_name, model_name, model_year, plate", { count: "exact" })
+    fetchAll<NamedVehicle & { id: string }>((from, to) => ctx.supabase.from("vehicles").select("id, make_name, model_name, model_year, plate, hull_registration, vehicle_type", { count: "exact" })
       .eq("org_id", ctx.org.id).order("id").range(from, to))]);
   const names = vehicleNames(vehicles);
   const sum = (f: (r: Row) => number) => rows.reduce((a, r) => a + f(r), 0);

@@ -5,6 +5,8 @@ import { Field, FormError, Input, SubmitButton, Textarea } from "@/components/ui
 import { Notice } from "@/components/ui/primitives";
 import { useKeepAction } from "@/components/ui/useKeepAction";
 import { CHECK_RESULT_LABEL, CHECK_STATUS_LABEL, checklistResult, type CheckItemDef, type CheckStatus } from "@/lib/checklist";
+import type { VehicleType } from "@/lib/types";
+import { formatUsage, usageCopy } from "@/lib/usage";
 import type { ChecklistState } from "@/app/app/veiculos/checklist-actions";
 
 const OPTION_CLS: Record<CheckStatus, string> = {
@@ -19,15 +21,15 @@ const RESULT_UI = {
   blocked: { icon: OctagonX, cls: "bg-status-overdue/12 text-status-overdue-ink", ink: "text-status-overdue-ink" },
 } as const;
 
-type Props = { action: (s: ChecklistState, f: FormData) => Promise<ChecklistState>; items: CheckItemDef[]; currentKm: number };
+type Props = { action: (s: ChecklistState, f: FormData) => Promise<ChecklistState>; items: CheckItemDef[]; currentKm: number; type: VehicleType };
 
-export function ChecklistForm({ action, items, currentKm }: Props) {
+export function ChecklistForm({ action, items, currentKm, type }: Props) {
   const { state, pending, props } = useKeepAction<ChecklistState>(action, undefined);
   // Depois de salvar, recomeça o formulário (a chave muda a cada envio bem-sucedido).
-  return <ChecklistFields key={state?.savedAt ?? "new"} state={state} pending={pending} formProps={props} items={items} currentKm={currentKm} />;
+  return <ChecklistFields key={state?.savedAt ?? "new"} state={state} pending={pending} formProps={props} items={items} currentKm={currentKm} type={type} />;
 }
 
-function ChecklistFields({ state, pending, formProps, items, currentKm }: { state: ChecklistState; pending: boolean; formProps: ReturnType<typeof useKeepAction<ChecklistState>>["props"]; items: CheckItemDef[]; currentKm: number }) {
+function ChecklistFields({ state, pending, formProps, items, currentKm, type }: { state: ChecklistState; pending: boolean; formProps: ReturnType<typeof useKeepAction<ChecklistState>>["props"]; items: CheckItemDef[]; currentKm: number; type: VehicleType }) {
   const [answers, setAnswers] = useState<Record<string, CheckStatus>>({});
   const groups = useMemo(() => [...new Set(items.map((i) => i.group))], [items]);
   const answered = Object.keys(answers).length;
@@ -71,7 +73,7 @@ function ChecklistFields({ state, pending, formProps, items, currentKm }: { stat
       ))}
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Quilometragem agora (opcional)" htmlFor="ck_km" error={state?.fieldErrors?.km} hint={`Atual: ${currentKm.toLocaleString("pt-BR")} km`}>
+        <Field label={`${usageCopy(type).now} (opcional)`} htmlFor="ck_km" error={state?.fieldErrors?.km} hint={`Atual: ${formatUsage(currentKm, type)}`}>
           <Input id="ck_km" name="km" inputMode="numeric" className="num" placeholder={String(currentKm)} />
         </Field>
         <Field label="Observações (opcional)" htmlFor="ck_notes"><Textarea id="ck_notes" name="notes" rows={2} maxLength={1000} /></Field>

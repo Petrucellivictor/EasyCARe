@@ -35,7 +35,7 @@ type Mine = { id: string; make_name: string; model_name: string; model_year: num
 async function myVehicles(supabase: Awaited<ReturnType<typeof getContext>>["supabase"], orgId: string, userId: string): Promise<Mine[]> {
   const ids = [...await currentDriverVehicleIds(supabase, orgId, userId)];
   if (!ids.length) return [];
-  return mustData(await supabase.from("vehicles").select("id, make_name, model_name, model_year, plate").in("id", ids).is("archived_at", null).order("created_at").limit(4), "veículos do motorista") as Mine[];
+  return mustData(await supabase.from("vehicles").select("id, make_name, model_name, model_year, plate, hull_registration, vehicle_type").in("id", ids).is("archived_at", null).order("created_at").limit(4), "veículos do motorista") as Mine[];
 }
 
 export default async function ChecklistPage({ params }: { params: Promise<{ id: string }> }) {
@@ -59,7 +59,7 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
         description="Uma volta rápida no veículo. Itens com atenção ou problema avisam os gestores da conta na hora." />
 
       {log ? (
-        <ChecklistForm action={createChecklist.bind(null, v.id)} items={checklistFor(v.vehicle_type)} currentKm={v.current_km} />
+        <ChecklistForm action={createChecklist.bind(null, v.id)} items={checklistFor(v.vehicle_type, v.fuel)} type={v.vehicle_type} currentKm={v.current_km} />
       ) : (
         <Card className="p-5 text-sm text-slate-600">
           {v.archived_at ? <p>Este veículo está arquivado. O histórico continua aqui, mas não dá para registrar um novo checklist.</p> : unassigned ? (

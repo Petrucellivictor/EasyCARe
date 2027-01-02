@@ -1,17 +1,19 @@
 import "server-only";
+import type { VehicleType } from "@/lib/types";
+import { isWatercraft } from "@/lib/usage";
 import type { ApiContext } from "./http";
 import { isUuid } from "./cursor";
 
 /** Colunas públicas. Observações, fotos, documentos e autores nunca entram aqui. */
-export const VEHICLE_COLUMNS = "id, vehicle_type, make_name, model_name, version_name, manufacture_year, model_year, engine, fuel, plate, color, current_km, current_km_updated_at, archived_at, created_at";
+export const VEHICLE_COLUMNS = "id, vehicle_type, make_name, model_name, version_name, manufacture_year, model_year, engine, fuel, plate, hull_registration, color, current_km, current_km_updated_at, archived_at, created_at";
 interface VehicleRow {
-  id: string; vehicle_type: string; make_name: string; model_name: string; version_name: string | null; manufacture_year: number | null; model_year: number | null;
-  engine: string | null; fuel: string | null; plate: string | null; color: string | null; current_km: number; current_km_updated_at: string; archived_at: string | null; created_at: string;
+  id: string; vehicle_type: VehicleType; make_name: string; model_name: string; version_name: string | null; manufacture_year: number | null; model_year: number | null;
+  engine: string | null; fuel: string | null; plate: string | null; hull_registration: string | null; color: string | null; current_km: number; current_km_updated_at: string; archived_at: string | null; created_at: string;
 }
 export function vehicleDto(v: VehicleRow) {
   return {
     id: v.id, type: v.vehicle_type, make: v.make_name, model: v.model_name, version: v.version_name, manufacture_year: v.manufacture_year, model_year: v.model_year,
-    engine: v.engine, fuel: v.fuel, plate: v.plate, color: v.color, odometer_km: v.current_km, odometer_updated_at: v.current_km_updated_at,
+    engine: v.engine, fuel: v.fuel, plate: v.plate, hull_registration: v.hull_registration, color: v.color, odometer_km: v.current_km, usage_unit: isWatercraft(v.vehicle_type) ? "hour" : "km", odometer_updated_at: v.current_km_updated_at,
     archived: v.archived_at !== null, created_at: v.created_at,
   };
 }

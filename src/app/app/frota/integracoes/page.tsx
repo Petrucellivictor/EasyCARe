@@ -25,7 +25,7 @@ export default async function IntegrationsPage() {
   const api = hasFeature(ctx.plan, "api");
   const [keysRes, sourcesRes] = await Promise.all([
     ctx.supabase.from("org_api_keys").select("id, name, prefix, scopes, rate_limit, expires_at, last_used_at, created_at, revoked_at").eq("org_id", ctx.org.id).order("created_at", { ascending: false }).limit(50),
-    ctx.supabase.from("telemetry_sources").select("id, vehicle_id, kind, name, enabled, last_event_at, vehicles(make_name, model_name, plate)").eq("org_id", ctx.org.id).order("enabled", { ascending: false }).order("created_at", { ascending: false }).limit(200),
+    ctx.supabase.from("telemetry_sources").select("id, vehicle_id, kind, name, enabled, last_event_at, vehicles(make_name, model_name, plate, hull_registration, vehicle_type)").eq("org_id", ctx.org.id).order("enabled", { ascending: false }).order("created_at", { ascending: false }).limit(200),
   ]);
   const keys = (keysRes.data ?? []) as Key[];
   const sources = (sourcesRes.data ?? []) as unknown as Source[];

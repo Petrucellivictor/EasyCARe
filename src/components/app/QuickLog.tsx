@@ -7,14 +7,15 @@ import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select } from "@/components/ui/form";
 import { useDialogFocus } from "@/components/ui/useDialogFocus";
 import { addOdometerReading } from "@/app/app/veiculos/actions";
-import { formatKm, formatPlate } from "@/lib/format";
+import { formatPlate } from "@/lib/format";
+import { formatUsage, usageCopy } from "@/lib/usage";
 import { QUICK_EVENT, type QuickVehicle } from "./quick-event";
 
 const LINKS = [
   { to: (id: string) => `/app/veiculos/${id}/registrar`, label: "Registrar manutenção", hint: "Serviço feito, peças e nota", icon: Wrench },
-  { to: (id: string) => `/app/veiculos/${id}?aba=abastecimentos`, label: "Abastecimento", hint: "Litros, valor e consumo", icon: Fuel },
-  { to: (id: string) => `/app/veiculos/${id}/checklist`, label: "Checklist", hint: "Antes de pegar a estrada", icon: ClipboardCheck },
-  { to: (id: string) => `/app/veiculos/${id}?aba=prazos`, label: "Prazos do veículo", hint: "Licenciamento, IPVA e seguro", icon: FileClock },
+  { to: (id: string) => `/app/veiculos/${id}?aba=abastecimentos`, label: "Abastecimento", hint: "Litros ou kWh, valor e consumo", icon: Fuel },
+  { to: (id: string) => `/app/veiculos/${id}/checklist`, label: "Checklist", hint: "Antes de sair", icon: ClipboardCheck },
+  { to: (id: string) => `/app/veiculos/${id}?aba=prazos`, label: "Prazos do veículo", hint: "Documentos, impostos e seguro", icon: FileClock },
   { to: () => "/app/oficinas", label: "Agendar em oficina", hint: "Encontrar e pedir horário", icon: CalendarClock },
 ] as const;
 
@@ -62,8 +63,8 @@ export function QuickLog({ vehicles: list, canAdd }: { vehicles: QuickVehicle[] 
                   </Select>
                 </Field>
               )}
-              {v && <ActionForm key={v.id} action={(s, f) => addOdometerReading(v.id, s, f)} submitLabel="Salvar quilometragem" pendingText="Recalculando…" submitClassName="w-full">
-                <Field label={vehicles.length > 1 ? "Quilometragem no painel" : `Quilometragem no painel do ${v.name}`} htmlFor={kmId} name="km" hint={v.km != null ? `Última registrada: ${formatKm(v.km)}` : undefined}>
+              {v && <ActionForm key={v.id} action={(s, f) => addOdometerReading(v.id, s, f)} submitLabel={usageCopy(v.type).save} pendingText="Recalculando…" submitClassName="w-full">
+                <Field label={vehicles.length > 1 ? usageCopy(v.type).panel : `${usageCopy(v.type).panel} do ${v.name}`} htmlFor={kmId} name="km" hint={v.km != null ? `Último registro: ${formatUsage(v.km, v.type)}` : undefined}>
                   <Input ref={km} id={kmId} name="km" inputMode="numeric" autoComplete="off" required className="num min-h-16 text-[34px]! font-bold" placeholder={v.km != null ? v.km.toLocaleString("pt-BR") : "0"} />
                 </Field>
               </ActionForm>}

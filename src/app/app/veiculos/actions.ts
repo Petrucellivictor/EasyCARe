@@ -6,11 +6,12 @@ import { canManage, getContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { accessError, vehicleErrorMessage } from "@/lib/telemetry/access";
 import { dbErrorMessage, intervalSchema, specsSchema, validateUpload, vehicleSchema } from "@/lib/validation";
+import { usageCopy, usageUnit } from "@/lib/usage";
 import { PHOTO_UNREADABLE, withoutPhotoMetadata } from "@/lib/photo-privacy";
 import { receiveUploads } from "@/lib/uploads";
 import { getVehicleOr404, safeRecompute, storagePath, uploadToStorage, BUCKET } from "@/lib/vehicles";
 import { todayIso } from "@/lib/format";
-import { numberErrors, parseKm, parseMoney, parseQuantity, parseWhole, type FieldNumber } from "@/lib/form-numbers";
+import { numberErrors, parseUsage, parseMoney, parseQuantity, parseWhole, type FieldNumber } from "@/lib/form-numbers";
 import { voidedKm, type KmFromVoided } from "@/lib/voided-km";
 import type { DocumentType, PerformerType } from "@/lib/types";
 
@@ -30,6 +31,7 @@ function vehicleInput(form: FormData) {
     transmission: form.get("transmission") ?? "",
     category: form.get("category"),
     plate: form.get("plate"),
+    hull_registration: form.get("hull_registration"),
     color: form.get("color"),
     current_km: form.get("current_km"),
     weekly_km_avg: form.get("weekly_km_avg"),
@@ -138,13 +140,15 @@ export async function addOdometerReading(vehicleId: string, _: ActionState, form
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
   const no = await accessError(ctx.supabase, vehicle.id, "log", "Sem permissão para atualizar a quilometragem.");
   if (no) return { error: no };
-  const km = parseKm(form.get("km"), { required: "Informe a quilometragem." });
-  const weekly = parseWhole(form.get("weekly_km_avg"), { max: 50_000, invalid: "Média semanal inválida. Use só números, como 300." });
+  const copy = usageCopy(vehicle.vehicle_type);
+  const unit = usageUnit(vehicle.vehicle_type);
+  const km = parseUsage(form.get("km"), unit, { required: copy.required });
+  const weekly = parseWhole(form.get("weekly_km_avg"), unit === "h" ? { max: 168, invalid: "Média semanal inválida. Uma semana tem 168 horas." } : { max: 50_000, invalid: "Média semanal inválida. Use só números, como 300." });
   const bad = numberErrors({ km, weekly_km_avg: weekly });
   if (bad) return bad;
   const note = String(form.get("note") ?? "").slice(0, 500) || null;
   const { error } = await ctx.supabase.from("vehicle_odometer_readings").insert({ vehicle_id: vehicle.id, km: km.value, recorded_by: ctx.user.id, source: "manual", note });
-  if (error) return { error: await vehicleErrorMessage(ctx.supabase, vehicle.id, error.message) };
+  if (error) return { error: await vehicleErrorMessage(ctx.supabase, vehicle.id, error.message, vehicle.vehicle_type) };
   let weeklySaved = true;
   if (weekly.value !== null) {
     weeklySaved = !(await accessError(ctx.supabase, vehicle.id, "manage", "Sem permissão."))
@@ -152,23 +156,23 @@ export async function addOdometerReading(vehicleId: string, _: ActionState, form
   }
   await safeRecompute(vehicle.id);
   revalidatePath("/app", "layout");
-  return { ok: weeklySaved ? "Quilometragem atualizada e previsões recalculadas." : "Quilometragem atualizada, mas a média semanal não foi salva." };
+  return { ok: weeklySaved ? copy.saved : copy.savedNoWeekly };
 }
 
 /** Correção (para mais ou para menos). O banco confere o papel, exige o motivo e registra na auditoria. */
 export async function correctOdometer(vehicleId: string, _: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await getContext();
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
-  const km = parseKm(form.get("km"), { required: "Informe a quilometragem certa." });
+  const km = parseUsage(form.get("km"), usageUnit(vehicle.vehicle_type), { required: usageCopy(vehicle.vehicle_type).required });
   const bad = numberErrors({ km });
   if (bad) return bad;
   const reason = String(form.get("reason") ?? "").trim();
   if (reason.length < 5) return { error: "Escreva o motivo (mínimo 5 letras)." };
   const { error } = await ctx.supabase.rpc("correct_odometer", { p_vehicle: vehicle.id, p_km: km.value, p_reason: reason.slice(0, 300) });
-  if (error) return { error: dbErrorMessage(error.message) };
+  if (error) return { error: dbErrorMessage(error.message, { type: vehicle.vehicle_type }) };
   await safeRecompute(vehicle.id);
   revalidatePath("/app", "layout");
-  return { ok: "Quilometragem corrigida. A leitura anterior continua no histórico." };
+  return { ok: usageCopy(vehicle.vehicle_type).corrected };
 }
 
 const recordSchema = z.object({
@@ -213,7 +217,7 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
     notes: form.get("notes") ?? undefined,
     catalog_ids: form.getAll("catalog_ids").map(String),
   });
-  const km = parseKm(form.get("km"), { required: "Informe a quilometragem do serviço." });
+  const km = parseUsage(form.get("km"), usageUnit(vehicle.vehicle_type), { required: usageCopy(vehicle.vehicle_type).required });
   const labor = parseMoney(form.get("labor_cost"));
   const partsCost = parseMoney(form.get("parts_cost"));
   const parts = readParts(form);
@@ -247,7 +251,7 @@ export async function recordMaintenance(vehicleId: string, _: ActionState, form:
     p_notes: parsed.data.notes || null,
     p_parts: parts.rows,
   });
-  if (error) { await up.keep(); return { error: await vehicleErrorMessage(ctx.supabase, vehicle.id, error.message) }; }
+  if (error) { await up.keep(); return { error: await vehicleErrorMessage(ctx.supabase, vehicle.id, error.message, vehicle.vehicle_type) }; }
 
   const docType = (String(form.get("doc_type") ?? "invoice") as DocumentType);
   const failed: string[] = [];

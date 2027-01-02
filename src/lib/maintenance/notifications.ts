@@ -7,6 +7,7 @@
  * garantida por índice único no banco: não há envio duplicado no mesmo ciclo.
  */
 import type { Forecast } from "./engine";
+import type { UsageUnit } from "@/lib/usage";
 
 export interface NotificationPrefs {
   daysBefore: number[];
@@ -19,6 +20,10 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   kmBefore: [1000, 500, 200],
   overdueRepeatDays: 7,
 };
+
+/** Aviso por horas de motor em jet ski e lancha. A preferência da pessoa é em km e não serve a horímetro. */
+export const HOURS_BEFORE = [10, 5, 2];
+export const prefsFor = (prefs: NotificationPrefs, unit: UsageUnit): NotificationPrefs => (unit === "h" ? { ...prefs, kmBefore: HOURS_BEFORE } : prefs);
 
 export interface NotificationTrigger {
   code: string; // ex.: d15, km500, overdue:0
@@ -67,7 +72,7 @@ const BENEFITS = [
   "Veículo revisado é veículo mais confiável.",
 ];
 
-const fmtKm = (n: number) => `${new Intl.NumberFormat("pt-BR").format(Math.max(0, Math.round(n)))} km`;
+const fmtUsage = (n: number, unit: UsageUnit) => `${new Intl.NumberFormat("pt-BR").format(Math.max(0, Math.round(n)))} ${unit === "h" ? "h de motor" : "km"}`;
 const fmtDate = (iso: string) => {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
@@ -78,14 +83,15 @@ export function buildMaintenanceMessage(args: {
   vehicleLabel: string;
   forecast: Forecast;
   trigger: NotificationTrigger;
+  unit?: UsageUnit;
 }): { title: string; body: string } {
-  const { serviceName, vehicleLabel, forecast: f, trigger } = args;
+  const { serviceName, vehicleLabel, forecast: f, trigger, unit = "km" } = args;
   const benefit = BENEFITS[Math.abs(hash(trigger.code + serviceName)) % BENEFITS.length];
   const parts: string[] = [];
   if (trigger.kind === "maintenance_overdue") {
     const title = `Manutenção preventiva vencida: ${serviceName}`;
     if (f.dueBy === "km" && f.remainingKm != null && f.remainingKm < 0)
-      parts.push(`${vehicleLabel} passou cerca de ${fmtKm(-f.remainingKm)} do intervalo recomendado para ${serviceName.toLowerCase()}.`);
+      parts.push(`${vehicleLabel} passou cerca de ${fmtUsage(-f.remainingKm, unit)} do intervalo recomendado para ${serviceName.toLowerCase()}.`);
     else if (f.estimatedDueDate)
       parts.push(`O prazo recomendado para ${serviceName.toLowerCase()} do ${vehicleLabel} venceu em ${fmtDate(f.estimatedDueDate)}.`);
     parts.push("Agende assim que possível.", benefit);
@@ -93,12 +99,12 @@ export function buildMaintenanceMessage(args: {
   }
   const title = `Manutenção preventiva próxima: ${serviceName}`;
   if (trigger.basis === "km" && f.remainingKm != null) {
-    parts.push(`Seu ${vehicleLabel} está próximo da próxima ${serviceName.toLowerCase()}. Faltam aproximadamente ${fmtKm(f.remainingKm)} para atingir o intervalo recomendado.`);
+    parts.push(`Seu ${vehicleLabel} está próximo da próxima ${serviceName.toLowerCase()}. Faltam aproximadamente ${fmtUsage(f.remainingKm, unit)} para atingir o intervalo recomendado.`);
   } else if (f.remainingDays === 0) {
     parts.push(`Hoje é a data prevista para ${serviceName.toLowerCase()} do seu ${vehicleLabel}.`);
   } else if (f.remainingDays != null && f.estimatedDueDate) {
     const dias = f.remainingDays === 1 ? "1 dia" : `${f.remainingDays} dias`;
-    parts.push(`Faltam ${dias} para ${serviceName.toLowerCase()} do seu ${vehicleLabel} (previsão: ${fmtDate(f.estimatedDueDate)}, por ${f.dueBy === "km" ? "quilometragem estimada" : "tempo"}).`);
+    parts.push(`Faltam ${dias} para ${serviceName.toLowerCase()} do seu ${vehicleLabel} (previsão: ${fmtDate(f.estimatedDueDate)}, por ${f.dueBy === "km" ? (unit === "h" ? "horas de motor estimadas" : "quilometragem estimada") : "tempo"}).`);
   }
   parts.push(benefit);
   return { title, body: parts.join(" ") };

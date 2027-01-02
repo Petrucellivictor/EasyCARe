@@ -1,13 +1,13 @@
 import type { MaintenanceStatus, ConfidenceLevel, RecommendationSource } from "@/lib/maintenance/engine";
 
-export type VehicleType = "car" | "motorcycle" | "pickup" | "van" | "truck" | "bus" | "other";
+export type VehicleType = "car" | "motorcycle" | "pickup" | "van" | "truck" | "bus" | "jetski" | "boat" | "other";
 export type FuelType = "gasoline" | "ethanol" | "flex" | "diesel" | "cng" | "electric" | "hybrid" | "other";
 export type TransmissionType = "manual" | "automatic" | "automated" | "cvt" | "dct" | "other";
 export type UsageType = "urban" | "highway" | "mixed";
 export type OrgRole = "owner" | "admin" | "manager" | "driver" | "viewer";
 export type PlatformRole = "user" | "support" | "moderator" | "finance" | "admin" | "super_admin";
 export type PerformerType = "self" | "workshop" | "third_party";
-export type VehicleSystem = "engine" | "transmission" | "brakes" | "cooling" | "suspension_steering" | "electrical" | "tires" | "other";
+export type VehicleSystem = "engine" | "transmission" | "brakes" | "cooling" | "suspension_steering" | "electrical" | "tires" | "other" | "high_voltage" | "hull" | "propulsion";
 export type DocumentType = "photo" | "invoice" | "receipt" | "service_order" | "technical_report" | "warranty" | "registration" | "insurance" | "other";
 
 export interface Vehicle {
@@ -26,7 +26,10 @@ export interface Vehicle {
   transmission: TransmissionType | null;
   category: string | null;
   plate: string | null;
+  /** Inscrição da embarcação (TIE/TIEM). Só em jet ski e lancha. */
+  hull_registration: string | null;
   color: string | null;
+  /** Quilometragem; em jet ski e lancha, horas de motor. Mostre com `formatUsage`. */
   current_km: number;
   current_km_updated_at: string;
   weekly_km_avg: number | null;
@@ -48,6 +51,8 @@ export interface CatalogItem {
   description: string | null;
   applies_to: VehicleType[] | null;
   conditional_note: string | null;
+  /** combustion: não serve a elétrico puro. traction_battery: só elétrico e híbrido. Nulo: todos. */
+  energy: "combustion" | "traction_battery" | null;
   is_inspection: boolean;
   sort_order: number;
 }

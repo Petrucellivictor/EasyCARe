@@ -6,7 +6,8 @@ import { dbErrorMessage } from "@/lib/validation";
 import { getVehicleOr404, safeRecompute } from "@/lib/vehicles";
 import { isFillFuel } from "@/lib/fuel";
 import { todayIso } from "@/lib/format";
-import { numberErrors, parseKm, parseMoney, parseQuantity } from "@/lib/form-numbers";
+import { numberErrors, parseUsage, parseMoney, parseQuantity } from "@/lib/form-numbers";
+import { usageCopy, usageUnit } from "@/lib/usage";
 import { voidedKm } from "@/lib/voided-km";
 import type { ActionState } from "./actions";
 
@@ -20,7 +21,7 @@ export async function createFuelLog(vehicleId: string, _: ActionState, form: For
   if (filledAt > todayIso()) return { error: "A data não pode estar no futuro." };
   const fuel = form.get("fuel");
   if (!isFillFuel(fuel)) return { error: "Escolha o combustível." };
-  const km = parseKm(form.get("km"), { min: 1, required: "Informe a quilometragem do painel." });
+  const km = parseUsage(form.get("km"), usageUnit(vehicle.vehicle_type), { min: 1, required: usageCopy(vehicle.vehicle_type).required });
   const quantity = parseQuantity(form.get("quantity"), { max: 2000, decimals: 3, required: "Informe a quantidade abastecida." });
   const paid = parseMoney(form.get("total"), { required: "Informe o valor pago.", maxCents: 100_000_000 });
   const total = paid.value === 0 ? { value: null, error: "O valor pago precisa ser maior que zero." } : paid;
@@ -32,11 +33,11 @@ export async function createFuelLog(vehicleId: string, _: ActionState, form: For
     vehicle_id: vehicle.id, org_id: vehicle.org_id, filled_at: filledAt, km: km.value, fuel,
     quantity: quantity.value, total_cents: total.value, full_tank: form.get("full_tank") === "on", station, notes,
   });
-  if (error) return { error: await vehicleErrorMessage(ctx.supabase, vehicle.id, error.message) };
+  if (error) return { error: await vehicleErrorMessage(ctx.supabase, vehicle.id, error.message, vehicle.vehicle_type) };
   if ((km.value ?? 0) > (vehicle.current_km ?? 0)) await safeRecompute(vehicle.id);
   revalidatePath(`/app/veiculos/${vehicle.id}`);
   revalidatePath("/app");
-  return { ok: "Abastecimento registrado." };
+  return { ok: fuel === "electric" ? "Recarga registrada." : "Abastecimento registrado." };
 }
 
 export async function voidFuelLog(vehicleId: string, logId: string, _: ActionState, form: FormData): Promise<ActionState> {

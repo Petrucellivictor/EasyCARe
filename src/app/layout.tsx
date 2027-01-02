@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow, Barlow_Semi_Condensed } from "next/font/google";
 import "./globals.css";
+import "./accessibility.css";
 
 // Barlow nasceu das placas de carro e da sinalização de estrada. A versão estreita faz títulos, placas e números.
 const sans = Barlow({ variable: "--font-barlow", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
@@ -22,8 +23,8 @@ export const viewport: Viewport = {
   ],
 };
 
-/** Aplica o tema salvo antes da primeira pintura (evita piscar). Sem tema salvo, segue o sistema. */
-const THEME_BOOT = `try{var t=localStorage.getItem("ec-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+/** Aplica o tema e as opções de leitura salvas antes da primeira pintura (evita piscar). Sem nada salvo, segue o sistema. */
+const THEME_BOOT = `try{var t=localStorage.getItem("ec-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;[["text",["large","larger"]],["contrast",["more"]],["motion",["reduce"]]].forEach(function(a){var v=localStorage.getItem("ec-"+a[0]);if(a[1].indexOf(v)>=0)document.documentElement.dataset[a[0]]=v})}catch(e){}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

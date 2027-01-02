@@ -36,7 +36,7 @@ export default async function WorkshopVehiclesPage({ searchParams }: { searchPar
           {list.map((v) => (
             <li key={v.vehicle_id}>
               <Link href={`/app/oficina/veiculos/${v.vehicle_id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3.5 text-[15px] transition-colors hover:bg-slate-50 focus-visible:-outline-offset-2 sm:px-6 md:grid-cols-[104px_minmax(0,1.2fr)_minmax(0,1.2fr)_20px]">
-                <Plate plate={v.plate} className="max-md:col-start-2 max-md:row-start-1" />
+                <Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} className="max-md:col-start-2 max-md:row-start-1" />
                 <span className="min-w-0 max-md:col-start-1 max-md:row-start-1"><span className="block font-display text-lg leading-tight font-semibold">{vehicleLabel(v)}</span><span className="block truncate text-slate-600">{v.customer_name ?? "Cliente"}</span></span>
                 <span className="min-w-0 max-md:col-span-2"><span className="block"><span className="num font-semibold">{v.orders}</span> {v.orders === 1 ? "ordem de serviço" : "ordens de serviço"}{v.open_orders > 0 && <strong>, <span className="num">{v.open_orders}</span> em aberto</strong>}</span><span className="block text-slate-600">Última: OS <span className="num">{v.last_number}</span>, {SO_STATUS_LABEL[v.last_status].toLowerCase()} em <span className="num">{formatDate(v.last_at)}</span></span></span>
                 <ChevronRight className="size-4 text-slate-500 max-md:hidden" aria-hidden />
