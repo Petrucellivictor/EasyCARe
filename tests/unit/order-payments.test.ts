@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { itemTotalCents } from "@/lib/format";
-import { byMethod, netCents, paidCents, readMonth, shiftMonth } from "@/lib/order-payments";
+import { byMethod, netCents, paidCents, paymentBalance, readMonth, shiftMonth } from "@/lib/order-payments";
 
 const p = (amount_cents: number, method: "pix" | "cash" | "credit", voided = false, kind: "payment" | "refund" = "payment") => ({ kind, amount_cents, method, voided_at: voided ? "2027-01-02T12:00:00Z" : null });
 
@@ -15,6 +15,15 @@ describe("recebimentos da oficina", () => {
     expect(paidCents(list)).toBe(1000);
     expect(netCents(list)).toBe(500);
     expect(byMethod(list)).toEqual([{ method: "pix", cents: 700 }, { method: "cash", cents: -200 }]);
+  });
+  it("situação da conta: devolução total não vira tudo pago", () => {
+    const back = (c: number) => p(c, "pix", false, "refund");
+    expect(paymentBalance(300, [p(100, "pix"), back(30)])).toEqual({ kind: "due", cents: 200 });
+    expect(paymentBalance(300, [p(300, "pix")])).toEqual({ kind: "settled", cents: 0 });
+    expect(paymentBalance(300, [p(300, "pix"), back(300)])).toEqual({ kind: "refunded", cents: 300 });
+    expect(paymentBalance(300, [p(300, "pix"), back(300), p(300, "cash")])).toEqual({ kind: "settled", cents: 0 });
+    expect(paymentBalance(200, [p(300, "pix")])).toEqual({ kind: "extra", cents: 100 });
+    expect(paymentBalance(200, [p(300, "pix"), back(100)])).toEqual({ kind: "settled", cents: 0 });
   });
   it("total do item arredonda como o banco", () => {
     expect(itemTotalCents({ quantity: 0.29, unit_price_cents: 1450 })).toBe(421);

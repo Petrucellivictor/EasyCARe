@@ -32,6 +32,18 @@ export async function GET(request: NextRequest) {
     return isMissingObject(r.error) ? { data: [], error: null, count: 0 } : r;
   });
 
+  /** O que as oficinas registraram de pagamento, como o titular vê na OS. */
+  const orderPayments = async (vehicleIds: string[]) => {
+    const parts: Row[] = [];
+    for (const ids of chunks(vehicleIds)) {
+      parts.push(...await fetchAll<Row>(async (from, to) => {
+        const r = await supabase.rpc("my_payments_export", { p_vehicles: ids }, { count: "exact" }).order("service_order_id").range(from, to);
+        return isMissingObject(r.error) ? { data: [], error: null, count: 0 } : { ...r, data: r.data as Row[] | null };
+      }));
+    }
+    return parts;
+  };
+
   try {
     const me = [user.id];
     const memberships = await all("organization_members", "org_id, role, organizations(*)", "user_id", me, "org_id");
@@ -59,6 +71,7 @@ export async function GET(request: NextRequest) {
       pre_trip_checklists: await all("vehicle_checklists", "*", "vehicle_id", v),
       appointments: await all("appointments", "*", "org_id", orgs),
       service_orders: await all("service_orders", "*, service_order_items(*), quote_approvals(*), service_order_files(kind, name, note, created_at)", "vehicle_id", v),
+      service_order_payments: await orderPayments(v),
       warranties: await all("warranties", "*", "vehicle_id", v),
       messages_sent: await all("chat_messages", "conversation_id, kind, body, created_at", "sender_id", me),
       reviews: await all("reviews", "workshop_id, rating, comment, created_at", "author_id", me),

@@ -77,6 +77,7 @@ test("acessibilidade: ordem de serviço, conversa e menu do computador", async (
   const chat = (await must(api.rpc("open_conversation", { p_so: so }))) as string;
   await must(api.from("chat_messages").insert({ conversation_id: chat, sender_id: person.id, kind: "text", body: "Bom dia, alguma novidade?" }).select("id"));
   await must(shop.from("service_order_items").insert({ service_order_id: so, kind: "labor", description: "Revisão dos freios", unit_price_cents: 10000 }).select("id"));
+  await must(admin().from("service_order_payments").insert({ service_order_id: so, workshop_id: ws.id, amount_cents: 5000, method: "pix", paid_on: "2027-01-02", request_key: randomUUID() }).select("id"));
   await must(shop.from("service_orders").update({ status: "awaiting_approval" }).eq("id", so).select("id"));
   for (const [user, paths, wide] of [
     [person, [`/app/agendamentos/os/${so}`, `/app/chat/${chat}`, `/app/oficinas/${ws.id}`], ["/app", "/app/relatorios"]],
@@ -97,6 +98,7 @@ test("acessibilidade: cliente sem o app, OS com link e página pública", async 
   const vehicle = (await must(shop.rpc("register_walk_in", { p_ws: ws.id, p_customer: null, p_name: "Maria Souza", p_phone: "(11) 91234-5678", p_email: null, p_vehicle: { vehicle_type: "car", make_name: "Fiat", model_name: "Uno", plate: uniquePlate(), current_km: 50000 } }))) as string;
   const so = (await must(shop.rpc("open_service_order", { p_ws: ws.id, p_vehicle: vehicle, p_appointment: null, p_entry_km: 50000, p_requested: "Revisão" }))) as string;
   await must(shop.from("service_order_items").insert({ service_order_id: so, kind: "labor", description: "Revisão dos freios", unit_price_cents: 10000 }).select("id"));
+  await must(admin().from("service_order_payments").insert({ service_order_id: so, workshop_id: ws.id, amount_cents: 5000, method: "pix", paid_on: "2027-01-02", request_key: randomUUID() }).select("id"));
   const token = randomBytes(32).toString("base64url");
   await must(shop.rpc("create_order_link", { p_so: so, p_token_hash: createHash("sha256").update(token).digest("hex") }));
   const { id: customer } = await must(admin().from("workshop_customers").select("id").eq("workshop_id", ws.id).single<{ id: string }>());
