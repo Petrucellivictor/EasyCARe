@@ -56,6 +56,8 @@ const openOrder = z.object({
     vehicle_type: z.enum(["car", "motorcycle", "pickup", "van", "truck", "bus", "jetski", "boat", "other"]),
     make_name: z.string(), model_name: z.string(), model_year: z.number().nullable(), plate: z.string().nullable(), electric: z.boolean().default(false),
   }),
+  /** Pedido para levar o veículo para a própria conta, de quem está vendo. `busy`: outra conta já pediu. Ausente: o banco ainda não tem o pedido, e o cartão não aparece. */
+  claim: z.enum(["none", "pending", "refused", "busy"]).optional(),
   quote: z.string(),
   items: z.array(item),
   answers: z.array(z.object({ decision: z.enum(["approved_all", "approved_partial", "rejected", "clarification_requested"]), note: z.string().nullable(), channel: z.enum(["app", "link", "workshop"]), decided_at: z.string(), signer_name: z.string().nullable() })),
@@ -63,12 +65,20 @@ const openOrder = z.object({
   files: z.array(z.object({ id: z.uuid(), kind: z.enum(ORDER_FILE_KINDS), name: z.string(), mime_type: z.string(), note: z.string().nullable() })),
 });
 const closedOrder = z.object({ status: z.enum(["not_found", "revoked", "expired"]) });
+/** O veículo já está na conta de quem abriu o link. */
+const claimedOrder = z.object({ status: z.literal("claimed"), order_id: z.uuid() });
 export type PublicOrder = z.infer<typeof openOrder>;
 
 /** Valida o JSON de `order_by_link`. Formato inesperado é falha nossa, não link inválido: lança erro. */
-export function parsePublicOrder(data: unknown): PublicOrder | z.infer<typeof closedOrder> {
-  const closed = closedOrder.safeParse(data);
+export function parsePublicOrder(data: unknown): PublicOrder | z.infer<typeof closedOrder> | z.infer<typeof claimedOrder> {
+  const closed = z.union([closedOrder, claimedOrder]).safeParse(data);
   return closed.success ? closed.data : openOrder.parse(data);
 }
 
 export const LINK_TOKEN = /^[A-Za-z0-9_-]{20,100}$/;
+
+/** Enquanto a pessoa entra ou cria a conta, o link espera neste cookie: assim ele não vai no endereço de login nem no e-mail de confirmação. */
+export const CLAIM_COOKIE = "ec_os";
+/** Apagar exige o mesmo caminho usado ao gravar. */
+export const CLAIM_COOKIE_KEY = { name: CLAIM_COOKIE, path: "/" } as const;
+export const CLAIM_RETURN = "/os/voltar";

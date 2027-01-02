@@ -1,22 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { canManageWorkshop, requireWorkshop } from "@/lib/workshop";
-import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
+import { Card, EmptyState, LinkButton, Notice, PageHeader } from "@/components/ui/primitives";
 import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { KeepForm } from "@/components/workshop/KeepForm";
 import { Fold } from "@/components/workshop/Fold";
 import { WalkInContact, WalkInVehicleFields, type WalkInVehicle } from "@/components/workshop/WalkInFields";
 import { TwinShot } from "@/components/twin/TwinShot";
 import { Plate } from "@/components/vehicle/Plate";
-import { mustData } from "@/lib/db-result";
-import { formatDate, vehicleLabel } from "@/lib/format";
+import { isMissingObject, mustData } from "@/lib/db-result";
+import { formatDate, formatDateTime, vehicleLabel } from "@/lib/format";
 import { SO_STATUS_LABEL } from "@/lib/labels";
 import type { ServiceOrderStatus } from "@/lib/types";
 import { formatUsage } from "@/lib/usage";
 import { loadCatalogModels } from "@/lib/vehicle-catalog";
-import { editWalkIn, eraseWalkIn } from "../../balcao-actions";
+import { decideClaim, editWalkIn, eraseWalkIn } from "../../balcao-actions";
 
 export const metadata: Metadata = { title: "Cliente" };
 
@@ -29,12 +29,21 @@ export default async function WalkInCustomerPage({ params }: { params: Promise<{
   const w = await requireWorkshop();
   const c = mustData(await w.supabase.from("workshop_customers").select("id, name, phone, email, created_at, org_id, service_orders(id, number, status, created_at)")
     .eq("id", id).eq("workshop_id", w.workshop.id).not("org_id", "is", null).is("erased_at", null).maybeSingle(), "cliente") as unknown as Customer | null;
-  if (!c) notFound();
-  const [vehicleRes, catalog] = await Promise.all([
+  if (!c) {
+    // Endereço guardado de quem já assumiu o cadastro: passou a ser cliente do app.
+    const now = mustData(await w.supabase.from("workshop_customers").select("user_id").eq("id", id).eq("workshop_id", w.workshop.id).maybeSingle(), "cliente") as { user_id: string | null } | null;
+    if (now?.user_id) redirect("/app/oficina/clientes");
+    notFound();
+  }
+  const [vehicleRes, catalog, claimRes, waitingRes] = await Promise.all([
     w.supabase.from("vehicles").select("id, vehicle_type, make_name, model_name, model_year, plate, hull_registration, fuel, color, current_km").eq("org_id", c.org_id).is("archived_at", null).order("created_at"),
     loadCatalogModels(w.supabase),
+    w.supabase.rpc("pending_walk_in_claim", { p_customer: c.id }).maybeSingle(),
+    w.supabase.from("walk_in_claims").select("id").eq("customer_id", c.id).eq("status", "pending").maybeSingle(),
   ]);
   const vehicles = mustData(vehicleRes, "veículos do cliente") as (WalkInVehicle & { current_km: number })[];
+  const claim = (isMissingObject(claimRes.error) ? null : mustData(claimRes, "pedido do cliente")) as { id: string; full_name: string | null; email: string; created_at: string } | null;
+  const waiting = !isMissingObject(waitingRes.error) && mustData(waitingRes, "pedido do cliente") !== null && !canManageWorkshop(w.wsRole);
   const orders = [...c.service_orders].sort((a, b) => b.number - a.number);
   const open = w.workshop.status === "approved";
   return (
@@ -42,6 +51,19 @@ export default async function WalkInCustomerPage({ params }: { params: Promise<{
       <Link href="/app/oficina/clientes" className="-mt-2 inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-slate-600 hover:text-ink"><ChevronLeft className="size-4" aria-hidden /> Clientes</Link>
       <PageHeader eyebrow="Cliente sem o app" title={c.name} description={<>Cadastrado em <span className="num">{formatDate(c.created_at)}</span>. Outras oficinas não veem estes dados.</>}
         actions={open && <LinkButton variant="secondary" href={`/app/oficina/clientes/novo?cliente=${c.id}`}>Adicionar veículo</LinkButton>} />
+      {waiting && <div className="mb-6"><Notice tone="info">Alguém com o link da OS pediu estes veículos na própria conta. Só o responsável ou o gerente da oficina confere quem pediu e responde. Peça a um deles para abrir esta página.</Notice></div>}
+      {claim && (
+        <Card className="mb-6 p-5 text-[15px] sm:p-6">
+          <h2 className="text-[22px] font-bold">Pedido para levar os veículos</h2>
+          <p className="mt-1"><strong className="break-words">{claim.full_name ?? "Sem nome na conta"}</strong>, <span className="break-all">{claim.email}</span>, abriu o link de uma OS e pediu estes veículos na própria conta em <span className="num">{formatDateTime(claim.created_at)}</span>.</p>
+          <p className="mt-2 text-slate-600">Quem recebe o link pode repassar para outra pessoa. Confirme só se tiver certeza de que é {c.name}: na dúvida, ligue para o telefone do cadastro. {c.email && (c.email.toLowerCase() === claim.email.toLowerCase() ? "O e-mail é o mesmo do cadastro." : "O e-mail é diferente do que está no cadastro.")}</p>
+          <p className="mt-2 mb-4 text-slate-600">Ao confirmar, todos os veículos deste cadastro, com horários e histórico, passam para a conta. As OS continuam na oficina, os links são encerrados e o cliente passa a responder pelo app.</p>
+          <div className="flex flex-wrap items-start gap-2">
+            <ConfirmForm action={decideClaim} fields={{ id: c.id, claim: claim.id, accept: "yes" }} variant="secondary" label="Confirmar" ariaLabel="Confirmar o pedido" confirm="Passar os veículos" question={`Passar os veículos de ${c.name} para a conta de ${claim.email}? Não dá para desfazer.`} />
+            <ConfirmForm action={decideClaim} fields={{ id: c.id, claim: claim.id, accept: "no" }} label="Recusar" ariaLabel="Recusar o pedido" confirm="Recusar pedido" question="Recusar o pedido? Nada muda no cadastro e a pessoa é avisada." />
+          </div>
+        </Card>
+      )}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section aria-labelledby="veiculos" className="space-y-3">
           <h2 id="veiculos" className="text-[22px] font-bold">Veículos</h2>

@@ -5,7 +5,8 @@ import { notFound } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
-import { formatBRL, formatKm } from "@/lib/format";
+import { formatBRL } from "@/lib/format";
+import { formatUsage } from "@/lib/usage";
 import { isUuid, yearsLabel } from "@/lib/listings";
 import { getListing } from "@/lib/listings-server";
 import { PageHeader } from "@/components/ui/primitives";
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const l = (await load(id))?.detail;
   if (!l) return { title: "Anúncio não disponível", robots: { index: false } };
   const v = l.vehicle;
-  const description = `${v.make_name} ${v.model_name} ${yearsLabel(v)}, ${formatKm(v.current_km)}, por ${formatBRL(l.price_cents)} em ${l.city}, ${l.state}.`;
+  const description = `${v.make_name} ${v.model_name} ${yearsLabel(v)}, ${formatUsage(v.current_km, v.vehicle_type)}, por ${formatBRL(l.price_cents)} em ${l.city}, ${l.state}.`;
   const url = `${env.appUrl}/anuncios/${l.id}`;
   return {
     title: `${l.title} · ${formatBRL(l.price_cents)}`, description,

@@ -112,7 +112,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                     <div className="mt-2 max-w-2xl space-y-1 text-[15px]">
                       {asked && <p><span className="text-slate-600">Pediu:</span> {asked}</p>}
                       {a.catalog_ids.length > 0 && <p><span className="text-slate-600">Itens do plano:</span> {a.catalog_ids.map((c) => names.get(c) ?? "item do plano").join(", ")}</p>}
-                      {a.description && <p><span className="text-slate-600">{a.booked_by_workshop ? "Anotação:" : "Relato do cliente:"}</span> {a.description}</p>}
+                      {a.description && <p><span className="text-slate-600">{a.booked_by_workshop ? "Anotação:" : "Relato:"}</span> {a.description}</p>}
                       {a.response_note && <p><span className="text-slate-600">Sua observação:</span> {a.response_note}</p>}
                     </div>
                     {a.appointment_photos.length > 0 && <div className="mt-3"><PhotoStrip photos={a.appointment_photos.map((p) => p.path)} urls={urls} label="Foto do problema" /></div>}

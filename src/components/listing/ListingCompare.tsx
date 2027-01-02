@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Columns3 } from "lucide-react";
 import { Card, EmptyState, buttonClass } from "@/components/ui/primitives";
 import { FUEL_LABEL, TRANSMISSION_LABEL, VEHICLE_TYPE_LABEL } from "@/lib/labels";
-import { formatBRL, formatDate, formatKm } from "@/lib/format";
+import { formatBRL, formatDate } from "@/lib/format";
+import { formatUsage, isWatercraft, usageCopy } from "@/lib/usage";
 import { CONDITION_LABEL, historyIndicator, VERIFIED_SHORT, yearsLabel, type HistorySummary, type ListingDetailData } from "@/lib/listings";
 import { RemoveFromCompare } from "./CompareControls";
 import { ListingImage } from "./ListingImage";
@@ -11,10 +12,20 @@ type Item = { detail: ListingDetailData; history: HistorySummary | null };
 type Row = { label: string; value: (i: Item) => string; best?: (i: Item) => number | null; bestLabel?: string };
 const DASH = "Não informado";
 
+/** Quilômetro e hora não se comparam: com tipos misturados, a linha vira "Uso" e ninguém ganha destaque. */
+function usageRow(items: Item[]): Row {
+  const water = items.filter((i) => isWatercraft(i.detail.vehicle.vehicle_type)).length;
+  const mixed = water > 0 && water < items.length;
+  return {
+    label: mixed ? "Uso" : usageCopy(items[0].detail.vehicle.vehicle_type).noun,
+    value: (i) => formatUsage(i.detail.vehicle.current_km, i.detail.vehicle.vehicle_type),
+    best: (i) => (mixed ? null : i.detail.vehicle.current_km), bestLabel: water ? "menos horas" : "menor km",
+  };
+}
+
 const ROWS: Row[] = [
   { label: "Preço", value: (i) => formatBRL(i.detail.price_cents), best: (i) => i.detail.price_cents, bestLabel: "menor preço" },
   { label: "Ano", value: (i) => yearsLabel(i.detail.vehicle), best: (i) => -(i.detail.vehicle.model_year ?? i.detail.vehicle.manufacture_year ?? 0) || null, bestLabel: "mais novo" },
-  { label: "Quilometragem", value: (i) => formatKm(i.detail.vehicle.current_km), best: (i) => i.detail.vehicle.current_km, bestLabel: "menor km" },
   { label: "Tipo", value: (i) => VEHICLE_TYPE_LABEL[i.detail.vehicle.vehicle_type] },
   { label: "Versão", value: (i) => i.detail.vehicle.version_name ?? DASH },
   { label: "Motor", value: (i) => i.detail.vehicle.engine ?? DASH },
@@ -56,7 +67,7 @@ export function ListingCompare({ items, base }: { items: Item[]; base: string })
             </tr>
           </thead>
           <tbody>
-            {ROWS.map((r) => {
+            {[...ROWS.slice(0, 2), usageRow(items), ...ROWS.slice(2)].map((r) => {
               const scores = items.map((i) => r.best?.(i) ?? null);
               const nums = scores.filter((s): s is number => s !== null);
               const best = nums.length > 1 && new Set(nums).size > 1 ? Math.min(...nums) : null;

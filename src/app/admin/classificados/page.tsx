@@ -14,6 +14,7 @@ import { StableForm } from "@/components/listing/StableForm";
 import { formatBRL, formatDateTime } from "@/lib/format";
 import { LISTING_STATUS_LABEL, LISTING_STATUSES, type ListingStatus } from "@/lib/listings";
 import { verificationAvailable } from "@/lib/listings-server";
+import { isWatercraft } from "@/lib/usage";
 import type { VehicleType } from "@/lib/types";
 import { decideVerification } from "./actions";
 import { single } from "@/lib/search-params";
@@ -45,7 +46,7 @@ export default async function AdminListingsPage({ searchParams }: { searchParams
 
   return (
     <>
-      <PageHeader title="Classificados" description="Confira o documento, o RENAVAM, o chassi e a placa antes de publicar. A análise é documental: não é consulta ao Detran nem garantia mecânica." />
+      <PageHeader title="Classificados" description="Confira o documento e a identificação do veículo antes de publicar. A análise é documental: não é consulta ao Detran ou à Marinha nem garantia mecânica." />
       <Tabs label="Seções" active={list ? "anuncios" : "fila"} items={[{ key: "fila", href: "/admin/classificados", label: "Análise de documentos", count: pending }, { key: "anuncios", href: "/admin/classificados?aba=anuncios", label: "Todos os anúncios" }]} />
       {error && <Notice tone="error">Não foi possível carregar os anúncios. Tente de novo.</Notice>}
       {!error && !list && <Queue rows={rows} available={verificationAvailable()} />}
@@ -54,7 +55,7 @@ export default async function AdminListingsPage({ searchParams }: { searchParams
           <form className="mb-5 grid gap-3 sm:grid-cols-[1fr_200px_auto]" role="search">
             <input type="hidden" name="aba" value="anuncios" />
             <label htmlFor="q" className="sr-only">Buscar</label>
-            <Input id="q" name="q" defaultValue={q} placeholder="Título, veículo, placa, vendedor ou cidade" />
+            <Input id="q" name="q" defaultValue={q} placeholder="Título, veículo, placa, inscrição, vendedor ou cidade" />
             <label htmlFor="status" className="sr-only">Situação</label>
             <Select id="status" name="status" defaultValue={status ?? ""}><option value="">Todas as situações</option>{LISTING_STATUSES.map((s) => <option key={s} value={s}>{LISTING_STATUS_LABEL[s]}</option>)}</Select>
             <button className={buttonClass("primary", "min-h-12")}><Search className="size-4" aria-hidden /> Buscar</button>
@@ -90,19 +91,19 @@ function Queue({ rows, available }: { rows: Row[]; available: boolean }) {
                   <p className="mt-1 text-sm text-slate-600">Vendedor: {r.seller_name ?? "Sem nome"} ({r.org_name})</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
-                  {r.verification_plate && <Plate plate={r.verification_plate} size="lg" />}
+                  {r.verification_plate && <Plate plate={r.verification_plate} type={r.vehicle_type} size="lg" />}
                   <div className="text-sm"><div className="text-[13px] text-slate-600">Cadastro na garagem</div><div className="flex items-center gap-1.5 font-semibold"><VehicleTypeIcon type={r.vehicle_type} className="size-5 accent-brand-500" /> {r.vehicle_label}</div></div>
                 </div>
-                <SensitiveData id={r.verification_id} />
+                <SensitiveData id={r.verification_id} watercraft={isWatercraft(r.vehicle_type)} />
                 <Link href={`/app/classificados/${r.id}`} target="_blank" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold link"><ExternalLink className="size-4" aria-hidden /> Ver prévia do anúncio</Link>
               </div>
               <div className="lg:border-l lg:border-slate-200 lg:pl-6">
                 <h3 className="font-bold">Decisão</h3>
-                <p className="mt-1 mb-4 text-sm text-slate-600">O nome, a placa, o RENAVAM e o chassi do documento precisam bater com o que foi enviado.</p>
+                <p className="mt-1 mb-4 text-sm text-slate-600">{isWatercraft(r.vehicle_type) ? "O nome e a inscrição do título (TIE ou TIEM) precisam bater com o que foi enviado. O número do casco, quando informado, também." : "O nome, a placa, o RENAVAM e o chassi do documento precisam bater com o que foi enviado."}</p>
                 <StableForm action={decideVerification} submitLabel="Recusar" variant="danger" hideOnOk
                   submitName="decision" submitValue="reject" extraButtons={[{ name: "decision", value: "approve", label: "Aprovar e publicar", variant: "accent" }]}>
                   <input type="hidden" name="id" value={r.verification_id} />
-                  <Field label="Observação para o vendedor" htmlFor={`n-${r.id}`} hint="Obrigatória para recusar. Não escreva RENAVAM nem chassi."><Textarea id={`n-${r.id}`} name="notes" maxLength={1000} /></Field>
+                  <Field label="Observação para o vendedor" htmlFor={`n-${r.id}`} hint="Obrigatória para recusar. Não escreva RENAVAM, chassi nem número do casco."><Textarea id={`n-${r.id}`} name="notes" maxLength={1000} /></Field>
                 </StableForm>
               </div>
             </Card>

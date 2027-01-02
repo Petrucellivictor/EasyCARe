@@ -12,6 +12,7 @@ import { canManageWorkshop, requireWorkshop } from "@/lib/workshop";
 import { pickedFiles, uploadWorkshopFile, validateFiles, WORKSHOP_BUCKET } from "@/lib/workshop-files";
 import { notifyUsers, orgDecisionMakers } from "@/lib/notifications/inapp";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { safeRecompute } from "@/lib/vehicles";
 
 type State = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
 export type LinkState = { error?: string; url?: string } | undefined;
@@ -80,6 +81,43 @@ export async function eraseWalkIn(_: State, form: FormData): Promise<State> {
   if (error) return { error: dbErrorMessage(error.message) };
   revalidatePath("/app/oficina", "layout");
   redirect("/app/oficina/clientes?removido=1");
+}
+
+const moved = z.object({ user_id: z.uuid(), vehicles: z.array(z.uuid()) });
+/** O que impede a passagem e só o cliente resolve. */
+const CUSTOMER_STEP: [string, string][] = [
+  ["CLAIM_VEHICLE_LIMIT", "Seu plano não tem espaço para os veículos que a oficina vai passar. Mude de plano ou arquive um veículo e avise a oficina."],
+  ["CLAIM_VEHICLE_EXISTS", "Você já tem na garagem um veículo ativo com a mesma placa ou inscrição. Arquive esse veículo e avise a oficina."],
+];
+
+/** Resposta ao pedido do cliente de levar o cadastro para a conta dele. Só responsável ou gerente; o banco confere e muda tudo de uma vez. */
+export async function decideClaim(_: State, form: FormData): Promise<State> {
+  const w = await requireWorkshop();
+  const p = z.object({ id: z.uuid(), claim: z.uuid(), accept: z.enum(["yes", "no"]) }).safeParse({ id: form.get("id"), claim: form.get("claim"), accept: form.get("accept") });
+  if (!p.success) return { error: "Pedido não encontrado. Atualize a página." };
+  if (!canManageWorkshop(w.wsRole)) return { error: "Só o responsável ou o gerente responde a este pedido." };
+  const accept = p.data.accept === "yes";
+  const { data, error } = await w.supabase.rpc("decide_walk_in_claim", { p_claim: p.data.claim, p_accept: accept });
+  if (error) {
+    const step = CUSTOMER_STEP.find(([code]) => error.message.includes(code));
+    if (step) {
+      const { data: claim } = await w.supabase.from("walk_in_claims").select("user_id").eq("id", p.data.claim).eq("workshop_id", w.workshop.id).maybeSingle<{ user_id: string }>();
+      if (claim) await notifyUsers([claim.user_id], { kind: "service_order", title: `Falta um passo para receber o veículo de ${w.workshop.name}`, body: step[1], link: "/app/veiculos", dedupeKey: `assumir:${p.data.claim}:${step[0]}` });
+    }
+    return { error: dbErrorMessage(error.message) };
+  }
+  const r = moved.safeParse(data);
+  if (r.success) {
+    const { user_id, vehicles } = r.data;
+    // Cadastro de balcão não tem plano de manutenção: ele nasce quando o veículo entra na garagem.
+    for (let i = 0; i < vehicles.length; i += 10) await Promise.all(vehicles.slice(i, i + 10).map((v) => safeRecompute(v)));
+    await notifyUsers([user_id], accept
+      ? { kind: "service_order", title: "O veículo está na sua garagem", body: `${w.workshop.name} confirmou o seu pedido. As ordens de serviço estão em Agendamentos.`, link: "/app/veiculos" }
+      : { kind: "service_order", title: "A oficina não confirmou o seu pedido", body: `${w.workshop.name} não passou o veículo para a sua conta. Se foi engano, fale com a oficina.` });
+  }
+  revalidatePath("/app/oficina", "layout");
+  if (accept) redirect("/app/oficina/clientes?assumido=1");
+  return { ok: "Pedido recusado." };
 }
 
 /** Horário combinado por telefone ou no balcão: nasce confirmado, dentro das vagas da oficina. */

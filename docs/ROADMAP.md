@@ -91,11 +91,11 @@ Visual "Marinho e verde-água" (DT-012): azul-marinho, azul-claro, verde-água e
 ## Melhorias de 02/01/2027 ✅
 | Item | Situação |
 |---|---|
-| Jet ski e lancha com horas de motor, inscrição, prazos e checklist próprios | ✅ (DT-035; sem classificados e GPS) |
+| Jet ski e lancha com horas de motor, inscrição, prazos e checklist próprios | ✅ (DT-035; classificados na DT-042; sem GPS) |
 | Carros e motos elétricos com catálogo próprio | ✅ (DT-035) |
 | Cadastro com sugestões, CEP e CNPJ | ✅ (DT-036; serviços reais ainda não conferidos no ar) |
 | Tamanho do texto, alto contraste e menos movimento | ✅ (DT-036) |
-| Oficina atende cliente sem o app: cadastro, horário, link da OS e resposta ao orçamento | ✅ (DT-038; o cliente ainda não assume o veículo na conta dele) |
+| Oficina atende cliente sem o app: cadastro, horário, link da OS e resposta ao orçamento | ✅ (DT-038; o cliente pode assumir o veículo na própria conta, DT-041) |
 | Arquivos na OS, visíveis ao cliente ou internos | ✅ (DT-039) |
 
 ## Próximos passos ⏳

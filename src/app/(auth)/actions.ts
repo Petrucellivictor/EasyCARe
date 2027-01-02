@@ -1,11 +1,12 @@
 "use server";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 import { safeNext } from "@/lib/redirects";
 import { LEGAL_VERSION } from "@/lib/legal";
+import { CLAIM_COOKIE_KEY } from "@/lib/walk-in";
 
 export type AuthState = { error?: string; ok?: string; needsCode?: boolean } | undefined;
 
@@ -117,5 +118,7 @@ export async function updatePassword(_: AuthState, form: FormData): Promise<Auth
 export async function signOut(scope: "local" | "global" | "others" = "local") {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope });
-  if (scope !== "others") redirect("/entrar");
+  if (scope === "others") return;
+  (await cookies()).delete(CLAIM_COOKIE_KEY);
+  redirect("/entrar");
 }

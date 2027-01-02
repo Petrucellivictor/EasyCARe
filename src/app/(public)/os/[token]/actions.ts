@@ -1,10 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
+import { getSessionAuth } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { hashToken } from "@/lib/tokens";
 import { dbErrorMessage } from "@/lib/validation";
-import { LINK_TOKEN } from "@/lib/walk-in";
+import { CLAIM_COOKIE_KEY, CLAIM_RETURN, LINK_TOKEN } from "@/lib/walk-in";
 import { notifyUsers, workshopStaff } from "@/lib/notifications/inapp";
 
 type State = { error?: string; ok?: string; fieldErrors?: Record<string, string> } | undefined;
@@ -38,4 +41,47 @@ export async function answerOrder(token: string, _: State, form: FormData): Prom
   });
   revalidatePath(`/os/${token}`);
   return { ok: decision.data === "clarify" ? "Pergunta enviada à oficina." : "Resposta registrada. A oficina foi avisada." };
+}
+
+const claimed = z.object({ created: z.boolean(), workshop_id: z.uuid(), customer_id: z.uuid() });
+const DOOR = { login: "/entrar", signup: "/cadastro", mfa: "/entrar/mfa" } as const;
+
+/**
+ * Leva para entrar ou criar conta e voltar. O link fica em um cookie que só o servidor lê.
+ * Vale para o site todo: depois do login o Next monta o destino dentro do pedido de /entrar, que não recebe cookie restrito a /os.
+ */
+export async function signInToClaim(token: string, form: FormData): Promise<void> {
+  const to = z.enum(["login", "signup", "mfa"]).catch("login").parse(form.get("to"));
+  if (LINK_TOKEN.test(token)) (await cookies()).set({ ...CLAIM_COOKIE_KEY, value: token, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 });
+  redirect(`${DOOR[to]}?next=${encodeURIComponent(CLAIM_RETURN)}`);
+}
+
+/** Pede à oficina para passar o veículo para a própria conta. O banco confere o link, a conta e os limites. */
+export async function claimVehicle(token: string, _: State, _form: FormData): Promise<State> {
+  void _form;
+  if (!LINK_TOKEN.test(token)) return { error: dbErrorMessage("LINK_CLOSED") };
+  const auth = await getSessionAuth();
+  // Sem o atalho "Entrar em outra aba" dos outros formulários: ele levaria o endereço desta página, que é o próprio link.
+  if (!auth || auth.needsMfa) return { error: "Sua sessão terminou e nada foi pedido. Atualize a página e entre de novo." };
+  const { data, error } = await (await createClient()).rpc("request_walk_in_claim", { p_token_hash: hashToken(token) });
+  if (error) return { error: dbErrorMessage(error.message) };
+  (await cookies()).delete(CLAIM_COOKIE_KEY); // já cumpriu o papel
+  const c = claimed.safeParse(data);
+  if (c.success && c.data.created) await notifyUsers(await workshopStaff(c.data.workshop_id, true), {
+    kind: "service_order", title: "Um cliente quer levar o veículo para a própria conta", body: "Confira quem pediu antes de confirmar.", link: `/app/oficina/clientes/${c.data.customer_id}`,
+  });
+  revalidatePath(`/os/${token}`);
+  return { ok: "Pedido enviado. A oficina foi avisada." };
+}
+
+/** Quem pediu desiste enquanto a oficina não responde. */
+export async function cancelClaim(token: string, _: State, _form: FormData): Promise<State> {
+  void _form;
+  if (!LINK_TOKEN.test(token)) return { error: dbErrorMessage("LINK_CLOSED") };
+  const auth = await getSessionAuth();
+  if (!auth || auth.needsMfa) return { error: "Sua sessão terminou e nada foi mudado. Atualize a página e entre de novo." };
+  const { error } = await (await createClient()).rpc("cancel_walk_in_claim", { p_token_hash: hashToken(token) });
+  if (error) return { error: dbErrorMessage(error.message) };
+  revalidatePath(`/os/${token}`);
+  return { ok: "Pedido cancelado." };
 }

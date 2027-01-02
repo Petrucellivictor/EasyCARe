@@ -304,6 +304,7 @@ select pg_temp.login('005');
 update public.listing_reports set status = 'dismissed' where id = :'rep';
 select pg_temp.login('');
 insert into public.service_order_links(service_order_id, token_hash, expires_at) values (:'soz', repeat('d', 64), now() + interval '1 day');
+insert into public.walk_in_claims(customer_id, workshop_id, user_id) select customer_id, workshop_id, pg_temp.uid('001') from public.service_orders where id = :'soz';
 insert into public.payments(org_id, amount_cents, status, gateway, gateway_payment_id) values (:'org', 1000, 'received', 'asaas', 'pay_aud2');
 insert into public.payment_refunds(payment_id, org_id, gateway_payment_id, amount_cents, method, reason, error, state) select id, org_id, gateway_payment_id, amount_cents, 'pix', :'T', :'T', 'failed' from public.payments where gateway_payment_id = 'pay_aud2';
 insert into public.data_subject_requests(user_id, kind, details, status, response) values (pg_temp.uid('001'), 'access', :'T', 'completed', :'T');

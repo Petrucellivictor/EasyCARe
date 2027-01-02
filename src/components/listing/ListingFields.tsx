@@ -19,7 +19,7 @@ export function ListingFields({ v }: { v: ListingValues }) {
           <Select id="condition" name="condition" defaultValue={v.condition ?? ""} required><option value="" disabled>Escolha</option>{CONDITIONS.map((c) => <option key={c} value={c}>{CONDITION_LABEL[c]}</option>)}</Select>
         </Field>
       </div>
-      <Field label="Descrição" htmlFor="description" hint="Conte itens de série, revisões, pneus e o que precisa de atenção. Não escreva RENAVAM, chassi ou placa."><Textarea id="description" name="description" defaultValue={v.description ?? ""} maxLength={5000} className="min-h-36" /></Field>
+      <Field label="Descrição" htmlFor="description" hint="Conte itens de série, revisões, pneus e o que precisa de atenção. Não escreva placa, inscrição, RENAVAM ou chassi."><Textarea id="description" name="description" defaultValue={v.description ?? ""} maxLength={5000} className="min-h-36" /></Field>
       <div className="grid gap-4 sm:grid-cols-[1fr_120px]">
         <Field label="Cidade" htmlFor="city" required><Input id="city" name="city" defaultValue={v.city} required minLength={2} maxLength={80} /></Field>
         <Field label="UF" htmlFor="state" required><Select id="state" name="state" defaultValue={v.state} required><option value="" disabled>UF</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select></Field>
@@ -37,7 +37,7 @@ export function ListingFields({ v }: { v: ListingValues }) {
       <label className="flex items-start gap-3 rounded-[10px] p-4 text-sm ring-1 ring-slate-200 ring-inset">
         <input type="checkbox" name="show_maintenance_history" defaultChecked={v.show_maintenance_history} className={CHECK} />
         <span><span className="font-bold">Autorizo mostrar o indicador do histórico de manutenção</span>
-          <span className="mt-1 block text-slate-600">O anúncio mostra só números: quantidade de serviços, data do último, regularidade, parte preventiva e, se houver, correções de quilometragem. Valores, notas e documentos não aparecem. Você pode desligar quando quiser.</span></span>
+          <span className="mt-1 block text-slate-600">O anúncio mostra só números: quantidade de serviços, data do último, regularidade, parte preventiva e, se houver, correções de quilometragem ou de horas. Valores, notas e documentos não aparecem. Você pode desligar quando quiser.</span></span>
       </label>
     </>
   );

@@ -36,10 +36,11 @@ export async function orgDecisionMakers(orgId: string): Promise<string[]> {
   return (data ?? []).map((r: { user_id: string }) => r.user_id);
 }
 
-/** Funcionários ativos de uma oficina. */
-export async function workshopStaff(workshopId: string): Promise<string[]> {
+/** Funcionários ativos de uma oficina. `managers`: só responsável e gerentes. */
+export async function workshopStaff(workshopId: string, managers = false): Promise<string[]> {
   if (!serverEnv.supabaseSecretKey) return [];
   const admin = createAdminClient();
-  const { data } = await admin.from("workshop_employees").select("user_id").eq("workshop_id", workshopId).eq("is_active", true);
+  const staff = admin.from("workshop_employees").select("user_id").eq("workshop_id", workshopId).eq("is_active", true);
+  const { data } = await (managers ? staff.in("role", ["owner", "manager"]) : staff);
   return (data ?? []).map((r: { user_id: string }) => r.user_id);
 }
