@@ -363,7 +363,7 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Limite é o saldo aprovado, já com desconto.** Sinal vale antes de o serviço ficar pronto. A trava na OS impede que dois registros simultâneos passem do total, e a chave do formulário impede o envio repetido.
 - **Nada se apaga.** Erro se anula com motivo de lista fechada, sem texto livre, para não guardar dado do cliente.
 - **Devolução é registro próprio:** sai do recebido no mês em que aconteceu e não faz a OS voltar a dever, mas o valor devolvido pode ser pago de novo, como no estorno do cartão seguido de Pix. Um pagamento já devolvido só é anulado depois da devolução.
-- **Quem vê:** responsável, gerente e atendente. Anular e devolver são de responsável e gerente. Mecânico e cliente não leem.
+- **Quem vê:** responsável, gerente e atendente. Anular e devolver são de responsável e gerente. Mecânico não lê. O cliente lê um resumo desde a DT-045.
 - **OS encerradas antes desta versão** não entram em "A receber" até o primeiro registro: não sabemos se foram pagas.
 - **Sem acesso ao veículo, a dívida continua na lista, sem placa nem modelo.**
 
@@ -375,3 +375,9 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Peça se desativa, não se apaga**, para não perder o histórico.
 - **Quem faz:** responsável, gerente e atendente alteram; mecânico consulta e usa a peça na OS. O cliente não vê o estoque.
 - **O preço da peça no orçamento é cópia**, e mudar o cadastro não altera OS existente. Custo de compra e fornecedor ficaram de fora.
+
+## DT-045 — O cliente vê o pagamento registrado (migration 20270102000900)
+- **Onde:** na OS da conta e no link da OS. Mostra o que foi pago e devolvido, por forma e data, e o que falta do que o cliente aprovou.
+- **Sem registro, nada aparece.** O app não diz que alguém deve só porque a oficina não anotou.
+- **Anulado não aparece**, nem quem registrou nem o motivo: são assuntos da oficina. A tela da oficina avisa que o cliente vê os registros.
+- **A tabela continua fechada ao cliente.** Ele recebe só o resumo montado pelo banco, e o link segue as mesmas travas de prazo e encerramento.

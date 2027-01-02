@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canManage, getContext } from "@/lib/auth";
 import { blockedVehicles, readOnlyReason } from "@/lib/fleet/drivers";
-import { mustData } from "@/lib/db-result";
 import { vehicleAccess } from "@/lib/telemetry/access";
 import { Card, Notice, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
@@ -17,6 +16,9 @@ import { OrderFiles } from "@/components/workshop/OrderFiles";
 import type { OrderFileKind } from "@/lib/walk-in";
 import { workshopFileHref } from "@/lib/workshop-links";
 import { workshopFileLinks } from "@/lib/workshop-files";
+import { PaymentSummary } from "@/components/workshop/PaymentSummary";
+import { paymentSummary } from "@/lib/order-payments";
+import { isMissingObject, mustData } from "@/lib/db-result";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
 import { formatBRL, formatDate, formatDateTime, itemTotalCents, plural, todayIso, vehicleLabel } from "@/lib/format";
@@ -52,7 +54,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   const so = data as unknown as So | null;
   if (!so || !so.vehicles || !ctx.memberships.some((m) => m.org_id === so.vehicles?.org_id)) notFound();
 
-  const [{ data: quotes }, { data: history }, { data: review }, { data: record }, { data: warranties }, { data: photos }, fileRes] = await Promise.all([
+  const [{ data: quotes }, { data: history }, { data: review }, { data: record }, { data: warranties }, { data: photos }, fileRes, payRes] = await Promise.all([
     ctx.supabase.from("quote_approvals").select("id, decision, note, decided_at").eq("service_order_id", id).order("decided_at", { ascending: false }),
     ctx.supabase.from("service_order_status_history").select("id, to_status, created_at").eq("service_order_id", id).order("created_at", { ascending: false }),
     ctx.supabase.from("reviews").select("id, rating, comment").eq("service_order_id", id).eq("author_id", ctx.user.id).maybeSingle(),
@@ -60,8 +62,12 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
     ctx.supabase.from("warranties").select(WARRANTY_COLUMNS).eq("service_order_id", id).order("warranty_until"),
     so.appointment_id ? ctx.supabase.from("appointment_photos").select("path").eq("appointment_id", so.appointment_id).order("created_at") : Promise.resolve({ data: [] }),
     ctx.supabase.from("service_order_files").select("id, kind, path, name, mime_type, note").eq("service_order_id", id).eq("visible_to_customer", true).order("created_at"),
+    ctx.supabase.rpc("my_order_payments", { p_so: id }),
   ]);
   const files = mustData(fileRes, "arquivos da OS") as { id: string; kind: OrderFileKind; path: string; name: string; mime_type: string; note: string | null }[];
+  // Durante a publicação o banco pode ainda não ter a função: a OS abre sem o cartão.
+  if (payRes.error && !isMissingObject(payRes.error)) throw new Error(payRes.error.message);
+  const payment = payRes.data ? paymentSummary.parse(payRes.data) : null;
   const type = so.vehicles.vehicle_type;
   const itemList = view.items;
   const planIds = [...new Set(itemList.flatMap((i) => (i.catalog_id ? [i.catalog_id] : [])))];
@@ -125,6 +131,8 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
               </ul>
             )}
           </Card>
+
+          {payment && <PaymentSummary data={payment} canceled={so.status === "canceled"} className="p-5" />}
 
           {(so.diagnosis || so.recommended_services || so.requested_services || problemPhotos.length > 0) && (
             <Card className="space-y-2 p-5 text-sm">

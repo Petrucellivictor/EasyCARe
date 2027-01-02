@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { admin, catalogId, createUser, createVehicle, clientFor, login, must, uniquePlate } from "./support/db";
 import { expectNoOverflow, hydrated, PDF, PNG, watchErrors } from "./support/page";
@@ -208,11 +209,17 @@ test("cliente do app: vê só os arquivos liberados e continua decidindo pela co
   const mine = await login(browser, person);
   await mine.page.goto(`/app/agendamentos/os/${so}`);
   await expect(mine.page.getByText("Nota da peça")).toHaveCount(0);
+  // Sem registro de pagamento, a página não fala disso; com registro, mostra só o que vale.
+  await expect(mine.page.getByRole("heading", { name: "Pagamento" })).toHaveCount(0);
+  await must(admin().from("service_order_payments").insert({ service_order_id: so, workshop_id: ws.id, amount_cents: 5000, method: "pix", paid_on: new Date().toISOString().slice(0, 10), request_key: randomUUID() }).select("id"));
   await staff.page.getByRole("button", { name: "Mostrar ao cliente Nota da peça" }).click();
   await staff.page.waitForTimeout(600);
   await staff.page.getByRole("button", { name: "Mostrar", exact: true }).click();
   await expect(staff.page.getByText("Só a oficina vê")).toHaveCount(0);
   await mine.page.reload();
+  await expect(mine.page.getByLabel("Pagamentos registrados").getByText(/Pix/)).toBeVisible();
+  const copy = (await (await mine.context.request.get("/api/me/export")).json()) as { service_order_payments: { service_order_id: string }[] };
+  expect(copy.service_order_payments.map((x) => x.service_order_id)).toEqual([so]);
   const href = await mine.page.getByRole("link", { name: "Abrir Nota da peça" }).getAttribute("href");
   expect((await mine.context.request.get(href!)).status()).toBe(200);
   await Promise.all([staff.context.close(), mine.context.close()]);

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { formatBRL, itemTotalCents } from "@/lib/format";
+import { paymentSummary } from "@/lib/order-payments";
 import type { ServiceOrderItem } from "@/lib/types";
 
 /** Onde a resposta ao orçamento foi dada. `workshop`: a oficina registrou o que o cliente disse. */
@@ -58,6 +59,8 @@ const openOrder = z.object({
   }),
   /** Pedido para levar o veículo para a própria conta, de quem está vendo. `busy`: outra conta já pediu. Ausente: o banco ainda não tem o pedido, e o cartão não aparece. */
   claim: z.enum(["none", "pending", "refused", "busy"]).optional(),
+  /** Ausente: o banco ainda não tem o resumo. Nulo: a oficina não registrou pagamento. */
+  payment: paymentSummary.nullish(),
   quote: z.string(),
   items: z.array(item),
   answers: z.array(z.object({ decision: z.enum(["approved_all", "approved_partial", "rejected", "clarification_requested"]), note: z.string().nullable(), channel: z.enum(["app", "link", "workshop"]), decided_at: z.string(), signer_name: z.string().nullable() })),

@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { clientFor, login, must, uniquePlate } from "./support/db";
 import { expectNoOverflow, hydrated, watchErrors } from "./support/page";
@@ -58,6 +59,18 @@ test("oficina registra pagamento em partes, anula com motivo e vê o que falta r
   await card.getByRole("button", { name: "Registrar devolução" }).click();
   await expect(card.getByText(/Devolvido ao cliente, Pix/)).toBeVisible();
   await expect(card.getByText("Falta receber R$ 200,00")).toBeVisible();
+
+  // O cliente, pelo link, vê o pago e o devolvido; o anulado não.
+  const token = randomBytes(32).toString("base64url");
+  await must(api.rpc("create_order_link", { p_so: so, p_token_hash: createHash("sha256").update(token).digest("hex") }));
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await guest.goto(`/os/${token}`);
+  await expect(guest.getByText("Falta pagar R$ 200,00")).toBeVisible();
+  await expect(guest.getByLabel("Pagamentos registrados").getByRole("listitem")).toHaveCount(2);
+  await expect(guest.getByText(/Devolvido a você, Pix/)).toBeVisible();
+  await expect(guest.getByLabel("Pagamentos registrados").getByText(/Dinheiro/)).toHaveCount(0);
+  await expectNoOverflow(guest);
+  await guest.context().close();
 
   await p.goto("/app/oficina/recebimentos?aba=recebidos");
   await expect(p.getByText("Recebido no mês").locator("..")).toContainText("R$ 70,00");

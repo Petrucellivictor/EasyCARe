@@ -2,6 +2,9 @@
 
 Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 
+## Rodada 17 (02/01/2027)
+✅ Cliente vê o pagamento registrado: [ata](../reunioes/2027-01-02-rodada-17.md).
+
 ## Rodada 16 (02/01/2027)
 ✅ Estoque de peças: [ata](../reunioes/2027-01-02-rodada-16.md).
 

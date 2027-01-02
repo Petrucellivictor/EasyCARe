@@ -14,6 +14,7 @@ import { Card, LinkButton, Notice, buttonClass } from "@/components/ui/primitive
 import { Plate } from "@/components/vehicle/Plate";
 import { OrderFiles } from "@/components/workshop/OrderFiles";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
+import { PaymentSummary } from "@/components/workshop/PaymentSummary";
 import { QuoteTwin } from "@/components/workshop/QuoteTwin";
 import { SoStatus, SoTrail } from "@/components/workshop/SoStatus";
 import { warrantyLimit } from "@/components/workshop/WarrantyList";
@@ -116,6 +117,8 @@ export default async function PublicOrderPage({ params }: { params: Promise<{ to
           </div>
         )}
       </Card>
+
+      {o.payment && <PaymentSummary data={o.payment} canceled={order.status === "canceled"} className="p-5 sm:p-6" />}
 
       {session !== "down" && o.claim && <ClaimCard token={token} state={o.claim} session={session} workshop={workshop} />}
 

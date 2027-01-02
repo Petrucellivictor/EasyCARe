@@ -3,14 +3,15 @@ import { Field, Input, Select } from "@/components/ui/form";
 import { Fold } from "./Fold";
 import { KeepForm } from "./KeepForm";
 import { formatBRL, formatDate, todayIso } from "@/lib/format";
-import { netCents, paidCents, PAYMENT_METHOD_LABEL, PAYMENT_METHODS, VOID_REASON_LABEL, VOID_REASONS, type OrderPayment } from "@/lib/order-payments";
+import { netCents, paidCents, paymentBalance, PAYMENT_METHOD_LABEL, PAYMENT_METHODS, VOID_REASON_LABEL, VOID_REASONS, type OrderPayment } from "@/lib/order-payments";
 import { addPayment, voidPayment } from "@/app/app/oficina/recebimento-actions";
 
 /** Pagamento da OS, anotado pela oficina. `tracked`: falso em OS encerrada antes do controle, que não pode ser dada como em aberto. */
 export function OrderPayments({ soId, payments, total, canceled, tracked, canVoid, formKey }: {
   soId: string; payments: OrderPayment[]; total: number; canceled: boolean; tracked: boolean; canVoid: boolean; formKey: string;
 }) {
-  const paid = paidCents(payments), net = netCents(payments), back = paid - net;
+  const paid = paidCents(payments), net = netCents(payments), balance = paymentBalance(total, payments);
+  const label = { due: "Falta receber", extra: "Recebido a mais", refunded: "Devolvido", settled: "Tudo recebido" }[balance.kind];
   // Devolver não faz a OS voltar a dever, mas o devolvido pode ser pago de novo.
   const due = Math.max(0, total - paid), extra = Math.max(0, net - total), room = Math.max(0, total - net);
   const unknown = !tracked && paid === 0;
@@ -21,7 +22,7 @@ export function OrderPayments({ soId, payments, total, canceled, tracked, canVoi
           <h2 className="text-[22px] font-bold">Pagamento</h2>
           {canceled && net > 0 && <p className="text-[15px] font-semibold">Recebido <span className="num text-[20px]">{formatBRL(net)}</span></p>}
           {paid + total > 0 && !canceled && !unknown && (
-            <p className="text-[15px] font-semibold">{due > 0 ? <>Falta receber <span className="num text-[20px]">{formatBRL(due)}</span></> : extra > 0 ? <>Recebido a mais <span className="num text-[20px]">{formatBRL(extra)}</span></> : back > 0 && room > 0 ? <>Devolvido <span className="num text-[20px]">{formatBRL(back)}</span></> : "Tudo recebido"}</p>
+            <p className="text-[15px] font-semibold">{label}{balance.cents > 0 && <> <span className="num text-[20px]">{formatBRL(balance.cents)}</span></>}</p>
           )}
         </div>
         {canceled && net > 0 && <p className="mt-1 text-[15px] text-slate-600">A OS foi cancelada com valor recebido. {canVoid ? "Se devolver ao cliente, registre a devolução." : "O responsável ou o gerente registra a devolução."}</p>}
@@ -48,6 +49,7 @@ export function OrderPayments({ soId, payments, total, canceled, tracked, canVoi
           </ul>
         )}
       </div>
+      <p className="px-5 pb-4 text-[15px] text-slate-600 sm:px-6">O cliente vê os pagamentos e as devoluções que você registrar. Os anulados não aparecem para ele.</p>
       {!canceled && room > 0 && <PaymentForm kind="payment" soId={soId} formKey={formKey} cents={due || room} />}
       {canVoid && net > 0 && <PaymentForm kind="refund" soId={soId} formKey={formKey} cents={canceled ? net : extra || null} />}
     </Card>
