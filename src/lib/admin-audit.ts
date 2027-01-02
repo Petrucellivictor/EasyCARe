@@ -7,7 +7,7 @@ export const ADMIN_AUDIT_ENTITIES: Record<string, string> = {
   reviews: "Avaliações de oficinas", quote_approvals: "Decisões de orçamento", organization_invitations: "Convites de conta",
   vehicle_listings: "Anúncios", listing_verifications: "Análise de anúncios", listing_reports: "Denúncias de anúncios",
   data_subject_requests: "Solicitações LGPD", maintenance_catalog: "Catálogo de manutenção", maintenance_intervals: "Intervalos técnicos",
-  platform_announcements: "Comunicados", payment_refunds: "Devoluções", service_order_links: "Links de ordem de serviço", workshop_customers: "Clientes da oficina", walk_in_claims: "Pedidos para assumir veículo",
+  platform_announcements: "Comunicados", payment_refunds: "Devoluções", service_order_links: "Links de ordem de serviço", workshop_customers: "Clientes da oficina", service_order_payments: "Recebimento da oficina", walk_in_claims: "Pedidos para assumir veículo",
 };
 
 export const ADMIN_AUDIT_ACTIONS: Record<string, string> = {

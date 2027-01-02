@@ -82,7 +82,8 @@ export function isoToBrasiliaLocal(iso: string): string {
 
 /** Total de um item de orçamento em centavos. */
 export function itemTotalCents(i: { quantity: number | string; unit_price_cents: number }): number {
-  return Math.round(Number(i.quantity) * i.unit_price_cents);
+  // Em centésimos inteiros: 0,29 × 14,50 em ponto flutuante arredonda para baixo, e o banco, para cima.
+  return Math.round((Math.round(Number(i.quantity) * 100) * i.unit_price_cents) / 100);
 }
 /** Último dia inteiro antes de um limite: período que acaba à 0h do dia 30 vale até o dia 29. */
 export const formatLastDay = (end: string | null | undefined) => (end ? formatDate(new Date(Date.parse(end) - 1).toISOString()) : "—");

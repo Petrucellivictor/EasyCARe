@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, Phone } from "lucide-react";
-import { requireWorkshop } from "@/lib/workshop";
+import { canManageWorkshop, canReceive, requireWorkshop } from "@/lib/workshop";
 import { Card, LinkButton, Notice } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
@@ -17,7 +18,7 @@ import { workshopFileLinks } from "@/lib/workshop-files";
 import { DeliveryPlan } from "@/components/workshop/DeliveryPlan";
 import { RequestedLink } from "@/components/workshop/RequestedLink";
 import { catalogInUse } from "@/lib/maintenance/service";
-import { mustData } from "@/lib/db-result";
+import { isMissingObject, mustData } from "@/lib/db-result";
 import { loadRequested } from "@/lib/workshop-requested-server";
 import { Fold } from "@/components/workshop/Fold";
 import { OrderFiles } from "@/components/workshop/OrderFiles";
@@ -28,6 +29,8 @@ import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { answerOrigin, type OrderFileKind, type QuoteChannel } from "@/lib/walk-in";
 import { workshopFileHref } from "@/lib/workshop-links";
 import { removeOrderFile, showOrderFile } from "../../balcao-actions";
+import { OrderPayments } from "@/components/workshop/OrderPayments";
+import { paidCents, PAYMENT_COLUMNS, type OrderPayment } from "@/lib/order-payments";
 import { nextStep } from "@/components/workshop/next-step";
 import { SoStatus, SoTrail } from "@/components/workshop/SoStatus";
 import { dueLabel } from "@/components/workshop/order-stage";
@@ -46,7 +49,7 @@ export const metadata: Metadata = { title: "Ordem de serviço" };
 interface So {
   id: string; number: number; status: ServiceOrderStatus; entry_km: number | null; requested_services: string | null; diagnosis: string | null;
   recommended_services: string | null; estimated_completion: string | null; technician_id: string | null; discount_cents: number; created_at: string;
-  vehicle_id: string; appointment_id: string | null;
+  vehicle_id: string; appointment_id: string | null; payment_tracked: boolean;
   vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; vehicle_type: VehicleType; hull_registration: string | null; current_km: number; fuel: FuelType | null; engine: string | null } | null;
   workshop_customers: { id: string; org_id: string | null; erased_at: string | null; name: string; phone: string | null; email: string | null } | null;
 }
@@ -61,7 +64,8 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   const so = data as unknown as So | null;
   if (!so) notFound();
 
-  const [itemsRes, quoteRes, historyRes, checklistRes, warrantyRes, { data: team }, catalogRes, { data: records }, { data: photos }, requested, inUse, fileRes] = await Promise.all([
+  const money = canReceive(w.wsRole);
+  const [itemsRes, quoteRes, historyRes, checklistRes, warrantyRes, { data: team }, catalogRes, { data: records }, { data: photos }, requested, inUse, fileRes, payRes] = await Promise.all([
     w.supabase.from("service_order_items").select("*").eq("service_order_id", id).order("created_at"),
     w.supabase.from("quote_approvals").select("id, decision, note, decided_at, decided_by, channel, signer_name").eq("service_order_id", id).order("decided_at", { ascending: false }),
     w.supabase.from("service_order_status_history").select("id, to_status, created_at").eq("service_order_id", id).order("created_at", { ascending: false }),
@@ -74,6 +78,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
     loadRequested(w.supabase, w.workshop.id, so.appointment_id),
     catalogInUse(w.supabase, [so.vehicle_id]),
     w.supabase.from("service_order_files").select("id, kind, path, name, mime_type, note, visible_to_customer").eq("service_order_id", id).order("created_at"),
+    money ? w.supabase.from("service_order_payments").select(PAYMENT_COLUMNS).eq("service_order_id", id).order("paid_on").order("created_at") : null,
   ]);
   const walkIn = Boolean(so.workshop_customers?.org_id);
   const files = mustData(fileRes, "arquivos da OS") as { id: string; kind: OrderFileKind; path: string; name: string; mime_type: string; note: string | null; visible_to_customer: boolean }[];
@@ -102,6 +107,9 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   const lastServices = (records ?? []) as { id: string; title: string; performed_at: string; km: number; provider_name: string | null }[];
   const warranties = mustData(warrantyRes, "garantias da OS") as unknown as WarrantyRow[];
   const totals = quoteTotals(itemList, so.discount_cents);
+  // Site novo com o banco ainda sem a tabela, durante a publicação: a OS abre sem o cartão.
+  const showPayments = payRes != null && !isMissingObject(payRes.error);
+  const payments = showPayments ? mustData(payRes, "recebimentos da OS") as OrderPayment[] : [];
   const due = dueLabel(so.estimated_completion, so.status);
   const step = nextStep(so.status, itemList, quoteList[0]?.decision ?? null, walkIn);
   const waiting = itemList.filter((i) => i.approval_status === "pending");
@@ -151,6 +159,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
               <div>
                 <h2 className="text-[22px] font-bold">Entregar veículo</h2>
                 <p className="mt-1 text-[15px] text-slate-600">Registra os itens aprovados (<span className="num font-semibold text-ink">{formatBRL(totals.total)}</span>) no histórico do cliente e atualiza o plano de manutenção.</p>
+                {showPayments && so.payment_tracked && totals.total > paidCents(payments) && <p className="mt-2 text-[15px]"><a href="#pagamento" className="link">Falta receber <span className="num font-semibold">{formatBRL(totals.total - paidCents(payments))}</span></a></p>}
               </div>
               <ActionForm action={deliverServiceOrder} submitLabel="Confirmar entrega" pendingText="Registrando…">
                 <input type="hidden" name="id" value={so.id} />
@@ -215,6 +224,10 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
               </div>
             )}
           </Card>
+
+          {showPayments && (so.status !== "canceled" || payments.length > 0) && (
+            <OrderPayments soId={so.id} payments={payments} total={totals.total} canceled={so.status === "canceled"} tracked={so.payment_tracked} canVoid={canManageWorkshop(w.wsRole)} formKey={randomUUID()} />
+          )}
 
           <Card className="p-5 sm:p-6">
             <h2 className="mb-3 text-[22px] font-bold">Diagnóstico e prazo</h2>

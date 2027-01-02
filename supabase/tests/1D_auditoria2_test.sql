@@ -286,6 +286,7 @@ insert into public.service_order_files(service_order_id, kind, path, name, mime_
 insert into public.warranty_files(warranty_id, kind, path, created_by) values (:'wa', 'invoice', 'warranty/' || :'wa' || '/n.pdf', auth.uid());
 update public.service_orders set status = 'completed' where id = :'soz';
 select public.deliver_service_order(:'soz', 10070) as rz \gset
+select public.add_order_payment(:'soz', 1000, 'pix', current_date - 1, gen_random_uuid());
 select pg_temp.login('001');
 insert into public.reviews(workshop_id, author_id, service_order_id, rating, comment) values (:'ws', auth.uid(), :'soz', 4, :'T');
 -- anúncios: vendido (encerrado) e o de outra pessoa, com favorito, mensagem, contato e denúncia
