@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { admin, clientFor, createUser, createVehicle, login, must, uniquePlate } from "./support/db";
@@ -100,8 +100,10 @@ test("acessibilidade: cliente sem o app, OS com link e página pública", async 
   const token = randomBytes(32).toString("base64url");
   await must(shop.rpc("create_order_link", { p_so: so, p_token_hash: createHash("sha256").update(token).digest("hex") }));
   const { id: customer } = await must(admin().from("workshop_customers").select("id").eq("workshop_id", ws.id).single<{ id: string }>());
+  const [part] = await must(shop.from("workshop_parts").insert({ workshop_id: ws.id, name: "Filtro de óleo", brand: "Marca A", min_quantity: 2 }).select("id").returns<{ id: string }[]>());
+  await must(shop.rpc("move_part", { p_part: part.id, p_kind: "in", p_quantity: 1, p_key: randomUUID() }));
   const { page, context } = await login(browser, ws.owner, PHONE);
-  await check(page, [`/app/oficina/os/${so}`, "/app/oficina/recebimentos", "/app/oficina/recebimentos?aba=recebidos", `/app/oficina/clientes/${customer}`, `/app/oficina/clientes/novo?cliente=${customer}`, `/app/oficina/agenda/novo?veiculo=${vehicle}`]);
+  await check(page, [`/app/oficina/os/${so}`, "/app/oficina/recebimentos", "/app/oficina/recebimentos?aba=recebidos", "/app/oficina/pecas", `/app/oficina/pecas/${part.id}`, `/app/oficina/clientes/${customer}`, `/app/oficina/clientes/novo?cliente=${customer}`, `/app/oficina/agenda/novo?veiculo=${vehicle}`]);
   await context.close();
   const visitor = await browser.newContext(PHONE);
   await check(await visitor.newPage(), [`/os/${token}`]);

@@ -366,3 +366,12 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Quem vê:** responsável, gerente e atendente. Anular e devolver são de responsável e gerente. Mecânico e cliente não leem.
 - **OS encerradas antes desta versão** não entram em "A receber" até o primeiro registro: não sabemos se foram pagas.
 - **Sem acesso ao veículo, a dívida continua na lista, sem placa nem modelo.**
+
+## DT-044 — Estoque de peças da oficina (migration 20270102000800)
+- **O saldo é a soma das movimentações**, que não mudam nem somem. Entrada, saída e contagem passam por uma função no banco; ninguém escreve o saldo direto. Errou, registra uma contagem.
+- **Três números:** total, separadas (aprovadas pelo cliente em OS aberta) e livres. A peça já instalada continua no total até a entrega, por isso a contagem pergunta quantas separadas já saíram da prateleira. O aviso de repor usa as livres.
+- **A baixa acontece na entrega do veículo**, uma vez por item. Orçamento não aprovado e OS cancelada não mexem no estoque.
+- **A entrega não para por falta de contagem.** Se sair mais peça do que o registrado, o saldo fica negativo e a tela pede a contagem. Já a saída manual não passa do que há.
+- **Peça se desativa, não se apaga**, para não perder o histórico.
+- **Quem faz:** responsável, gerente e atendente alteram; mecânico consulta e usa a peça na OS. O cliente não vê o estoque.
+- **O preço da peça no orçamento é cópia**, e mudar o cadastro não altera OS existente. Custo de compra e fornecedor ficaram de fora.

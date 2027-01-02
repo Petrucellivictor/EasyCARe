@@ -47,9 +47,9 @@ export function parseHours(raw: Raw, o: { required?: string; min?: number } = {}
 export const parseUsage = (raw: Raw, unit: "km" | "h", o: { required?: string; min?: number } = {}): FieldNumber => (unit === "h" ? parseHours(raw, o) : parseKm(raw, o));
 
 /** Quantidade maior que zero (litros, peças). */
-export function parseQuantity(raw: Raw, o: { max: number; decimals?: number; required?: string }): FieldNumber {
+export function parseQuantity(raw: Raw, o: { max: number; decimals?: number; required?: string; zero?: boolean }): FieldNumber {
   const n = parse(raw, o.decimals ?? 2, "Quantidade inválida. Use só números, como 1,5.");
-  return n.value === 0 ? { value: null, error: "A quantidade precisa ser maior que zero." } : check(n, { max: o.max, required: o.required, range: "Quantidade acima do limite." });
+  return n.value === 0 && !o.zero ? { value: null, error: "A quantidade precisa ser maior que zero." } : check(n, { max: o.max, required: o.required, range: "Quantidade acima do limite." });
 }
 
 /** Número inteiro, como meses ou minutos. */

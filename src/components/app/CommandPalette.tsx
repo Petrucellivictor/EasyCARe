@@ -30,6 +30,7 @@ const WORKSHOP: Cmd[] = [
   { id: "ws-new", label: "Abrir nova OS", hint: "Oficina", href: "/app/oficina/os/nova" },
   { id: "ws-ag", label: "Agenda da oficina", hint: "Oficina", href: "/app/oficina/agenda" },
   { id: "ws-rep", label: "Relatórios da oficina", hint: "Oficina", href: "/app/oficina/relatorios", keywords: "faturamento ticket" },
+  { id: "ws-part", label: "Estoque de peças", hint: "Oficina", href: "/app/oficina/pecas", keywords: "peça estoque prateleira repor" },
   { id: "ws-pay", label: "Recebimentos da oficina", hint: "Oficina", href: "/app/oficina/recebimentos", keywords: "pagamento receber dinheiro caixa pix" },
 ];
 

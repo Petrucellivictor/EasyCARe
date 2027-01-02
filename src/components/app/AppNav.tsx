@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
 import {
-  Bell, Building, CalendarClock, ChartColumn, ClipboardList, Contact, CreditCard, Gauge, HandCoins, House, Inbox, LayoutGrid, LogOut, MapPin, MessageSquare, Plus, ScrollText, Settings,
+  Bell, Building, CalendarClock, ChartColumn, ClipboardList, Contact, CreditCard, Gauge, HandCoins, Package, House, Inbox, LayoutGrid, LogOut, MapPin, MessageSquare, Plus, ScrollText, Settings,
   ShieldCheck, ShieldPlus, Store, Tag, Tags, Truck, UserCog, Users, Warehouse, Wrench, X, type LucideIcon,
 } from "lucide-react";
 import { clearDrafts } from "@/lib/chat-draft";
@@ -35,7 +35,7 @@ const WORKSHOP: NavGroup[] = [
   { title: "Dia a dia", items: [DESK, REQUESTS, AGENDA, ORDERS, { href: "/app/oficina/conversas", label: "Conversas", icon: MessageSquare }] },
   { title: "Relacionamento", items: [CLIENTS, { href: "/app/oficina/garantias", label: "Garantias", icon: ShieldPlus }] },
   { title: "Negócio", items: [
-    { href: "/app/oficina/recebimentos", label: "Recebimentos", icon: HandCoins },
+    { href: "/app/oficina/recebimentos", label: "Recebimentos", icon: HandCoins }, { href: "/app/oficina/pecas", label: "Estoque de peças", icon: Package },
     { href: "/app/oficina/servicos", label: "Serviços e preços", icon: Tags }, { href: "/app/oficina/relatorios", label: "Relatórios", icon: ChartColumn },
     { href: "/app/oficina/equipe", label: "Equipe", icon: UserCog }, { href: "/app/oficina/perfil", label: "Dados da oficina", icon: Building },
   ] },
