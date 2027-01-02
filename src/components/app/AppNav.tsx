@@ -124,7 +124,7 @@ export function AppNav({ orgName, planName, unread, isStaff, workshopName, signO
           <button type="button" popoverTarget="menu-conta" aria-label={`${orgName}, plano ${planName}. Menu da conta`} className="grid size-11 place-items-center rounded-xl max-lg:hidden">
             <span aria-hidden className="grid size-9 place-items-center rounded-[10px] bg-brand-600 text-lg font-semibold text-white dark:bg-[#7cc4f5] dark:text-[#07111f]">{orgName.trim().charAt(0).toUpperCase() || "E"}</span>
           </button>
-          <div ref={account} id="menu-conta" popover="auto" className="fixed inset-auto top-[62px] right-[max(32px,calc(50vw-588px))] m-0 w-72 rounded-2xl bg-[#12243c] p-2 text-white shadow-[inset_0_1px_#7cc4f540,0_24px_60px_-16px_rgba(0,0,0,.7)]">
+          <div ref={account} id="menu-conta" popover="auto" className="fixed inset-auto top-[62px] right-[max(32px,calc(50vw/var(--zoom,1)-588px))] m-0 w-72 rounded-2xl bg-[#12243c] p-2 text-white shadow-[inset_0_1px_#7cc4f540,0_24px_60px_-16px_rgba(0,0,0,.7)]">
             <p className="px-3 pt-2 pb-1"><span className="block truncate font-semibold">{orgName}</span><span className="block text-[14px] text-[#a5b9ce]">Plano {planName}</span></p>
             <ul>{[...ACCOUNT, ...extra].map(small)}</ul>
             <div className="my-2"><ThemeSwitch /></div>{exit}

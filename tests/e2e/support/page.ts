@@ -32,9 +32,14 @@ export const hydrated = (page: Page) => expect.poll(() => page.evaluate(() => Ob
 /** Troca o tema como o seletor faz e espera as cores assentarem. Animação presa à rolagem ou sem fim não termina, então não conta. */
 export async function setTheme(page: Page, theme: "light" | "dark") {
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-  await page.evaluate((t) => {
+  await page.evaluate(async (t) => {
     document.documentElement.dataset.theme = t;
-    const ends = document.getAnimations().filter((a) => a.timeline === document.timeline && a.effect?.getComputedTiming().iterations !== Infinity);
-    return Promise.all(ends.map((a) => a.finished.catch(() => null)));
+    // Cor herdada recomeça a transição nos filhos: espera até não sobrar nenhuma.
+    for (let i = 0; i < 20; i++) {
+      const ends = document.getAnimations().filter((a) => a.timeline === document.timeline && a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity);
+      if (!ends.length) break;
+      await Promise.all(ends.map((a) => a.finished.catch(() => null)));
+      await new Promise((r) => requestAnimationFrame(r));
+    }
   }, theme);
 }

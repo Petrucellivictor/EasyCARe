@@ -35,7 +35,7 @@ test("jet ski: cadastro com inscrição, horas de motor, intervalo e registro de
   await expect(page.getByText("Veículo cadastrado!")).toBeVisible();
   const id = new URL(page.url()).pathname.split("/").pop()!;
   expect(await must(admin().from("vehicles").select("plate, hull_registration, current_km").eq("id", id).single())).toEqual({ plate: null, hull_registration: "401-ABC12", current_km: 50 });
-  await expect(page.getByText("401-ABC12").first()).toBeVisible();
+  await expect(page.getByText("401-ABC12").filter({ visible: true }).first()).toBeVisible();
 
   await page.goto(`/app/veiculos/${id}?aba=manutencoes`);
   await expect(page.getByText("Turbina: rotor e anel de desgaste")).toBeVisible();

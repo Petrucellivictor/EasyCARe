@@ -173,7 +173,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 
 /* ---------- Gêmeo digital (src/components/twin) ---------- */
 /* Ocupa a largura da tela mesmo dentro da coluna de conteúdo. O `clip` do body evita a rolagem lateral. */
-@utility full-bleed { margin-inline: calc(50% - 50vw); }
+@utility full-bleed { margin-inline: calc(50% - 50vw / var(--zoom, 1)); }
 .twin { background: radial-gradient(70% 46% at 50% 47%, light-dark(#ffffff, #14305a) 0, transparent 100%); }
 .twin-pin { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; cursor: pointer; }
 .twin-pin::before { content: ""; position: absolute; inset: 15px; border-radius: 50%; background: var(--color-surface); border: 3px solid var(--c); transition: inset 0.25s var(--ease-out-soft); }

@@ -8,6 +8,9 @@ Ata: [abertura](../reunioes/2027-01-02-rodada-11-abertura.md). A rodada 10 é o 
 - ⬜ Oficina atende cliente que não usa o app, com link para aprovar o orçamento
 - ⬜ Arquivos na ordem de serviço
 
+## Rodada 10 (02/01/2027)
+✅ 4 acordos prontos: [abertura](../reunioes/2027-01-02-rodada-10-abertura.md) e [encerramento](../reunioes/2027-01-02-rodada-10-encerramento.md).
+
 ## Rodada 8 (31/12/2026)
 ✅ 4 acordos prontos: [abertura](../reunioes/2026-12-31-rodada-8-abertura.md) e [encerramento](../reunioes/2026-12-31-rodada-8-encerramento.md).
 

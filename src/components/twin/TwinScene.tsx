@@ -149,7 +149,7 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
 
   return (
     <section aria-label="Raio-X do veículo" className="twin full-bleed">
-      <div ref={root} className={`relative overflow-hidden ${tall ? "h-[min(720px,calc(100svh-262px))] min-h-[430px]" : "h-[min(600px,calc(100svh-340px))] min-h-[430px]"}`}>
+      <div ref={root} className={`relative overflow-hidden ${tall ? "h-[min(720px,calc(100svh/var(--zoom,1)-262px))] min-h-[430px]" : "h-[min(600px,calc(100svh/var(--zoom,1)-340px))] min-h-[430px]"}`}>
         {state === "off"
           ? <div className="absolute inset-0 grid place-items-center pt-16 pb-36"><Silhouette type={v.type} className="w-[min(480px,70%)]" /></div>
           : <canvas key={life} ref={canvas} tabIndex={0} role="img" aria-label={`Veículo em 3D. Use as setas para girar. ${late ? `${late} ${late === 1 ? "item vencido" : "itens vencidos"}.` : ""}`}

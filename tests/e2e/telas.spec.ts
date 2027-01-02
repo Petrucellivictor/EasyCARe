@@ -208,3 +208,15 @@ test("cena 3D: desenho derrubado volta sozinho, e sem WebGL tudo continua em tex
   await expectNoOverflow(page);
   await context.close();
 });
+
+test("texto muito grande: a cena 3D continua do tamanho da tela", async ({ browser }) => {
+  const context = await browser.newContext({ ...PHONE, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem("ec-text", "larger"));
+  await page.goto("/");
+  const box = (await page.getByRole("region", { name: "Raio-X do veículo" }).boundingBox())!;
+  expect(Math.abs(box.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(box.width - 390)).toBeLessThanOrEqual(2);
+  await expectNoOverflow(page);
+  await context.close();
+});
