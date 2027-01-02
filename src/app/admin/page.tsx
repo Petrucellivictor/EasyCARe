@@ -107,8 +107,8 @@ export default async function AdminHome() {
           <div className="min-w-0 space-y-5">
             <Card className="p-5 sm:p-6">
               <h2 className="text-[19px] font-bold">Números da plataforma</h2>
-              <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 xl:grid-cols-4">
-                {numbers.map(([label, value]) => <div key={label}><dt className="text-sm text-slate-600">{label}</dt><dd className="num mt-0.5 text-[24px] leading-tight font-bold">{value}</dd></div>)}
+              <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-x-6 gap-y-5">
+                {numbers.map(([label, value]) => <div key={label}><dt className="text-sm text-slate-600">{label}</dt><dd className="num mt-0.5 text-[26px] leading-tight font-semibold whitespace-nowrap">{value}</dd></div>)}
               </dl>
             </Card>
             <Card className="overflow-hidden">

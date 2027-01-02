@@ -31,6 +31,7 @@ import { removeOrderFile, showOrderFile } from "../../balcao-actions";
 import { nextStep } from "@/components/workshop/next-step";
 import { SoStatus, SoTrail } from "@/components/workshop/SoStatus";
 import { dueLabel } from "@/components/workshop/order-stage";
+import { TwinShot } from "@/components/twin/TwinShot";
 import { Plate } from "@/components/vehicle/Plate";
 import { quoteTotals, SoItemsTable } from "@/components/workshop/SoItemsTable";
 import { CHECKLIST_KIND_LABEL, QUOTE_DECISION_LABEL, SO_NEXT, SO_STATUS_LABEL, WORKSHOP_ROLE_LABEL } from "@/lib/labels";
@@ -67,7 +68,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
     w.supabase.from("checklists").select(CHECKLIST_COLUMNS).eq("service_order_id", id),
     w.supabase.from("warranties").select(WARRANTY_COLUMNS).eq("service_order_id", id).order("created_at", { ascending: false }),
     w.supabase.rpc("workshop_team", { p_ws: w.workshop.id }),
-    w.supabase.from("maintenance_catalog").select("id, name, applies_to, energy, is_active").order("sort_order"),
+    w.supabase.from("maintenance_catalog").select("id, name, system, applies_to, energy, is_active").order("sort_order"),
     w.supabase.from("maintenance_records").select("id, title, performed_at, km, provider_name").eq("vehicle_id", so.vehicle_id).is("voided_at", null).order("performed_at", { ascending: false }).limit(5),
     so.appointment_id ? w.supabase.from("appointment_photos").select("path").eq("appointment_id", so.appointment_id).order("created_at") : Promise.resolve({ data: [] }),
     loadRequested(w.supabase, w.workshop.id, so.appointment_id),
@@ -83,11 +84,14 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   const hours = usageUnit(type) === "h";
   const linked = new Set([...requested.map((o) => o.catalogId), ...itemList.map((i) => i.catalog_id), ...(inUse.get(so.vehicle_id) ?? [])]);
   // O que já foi pedido, vinculado ou usado no veículo aparece mesmo que o item tenha saído do catálogo.
-  const catalogList = (mustData(catalogRes, "itens de manutenção") as { id: string; name: string; applies_to: VehicleType[] | null; energy: CatalogItem["energy"]; is_active: boolean }[])
+  const catalogRows = mustData(catalogRes, "itens de manutenção") as { id: string; name: string; system: string; applies_to: VehicleType[] | null; energy: CatalogItem["energy"]; is_active: boolean }[];
+  const catalogList = catalogRows
     .filter((c) => linked.has(c.id) || (c.is_active && so.vehicles && catalogAppliesTo(c, so.vehicles))).map(({ id, name }) => ({ id, name }));
   const everyone = (team ?? []) as { user_id: string; full_name: string | null; role: WorkshopRole; is_active: boolean }[];
   const teamList = everyone.filter((t) => t.is_active);
   const staffName = (id: string | null) => { const n = everyone.find((t) => t.user_id === id)?.full_name; return n ? `, por ${n}` : ""; };
+  // No retrato, acendem em azul as peças que entram nesta ordem.
+  const working = itemList.filter((i) => i.approval_status !== "rejected").flatMap((i) => catalogRows.filter((c) => c.id === i.catalog_id).map((c) => ({ system: c.system, status: "scheduled" as const })));
   const ckList = mustData(checklistRes, "checklists") as unknown as Checklist[];
   const approvedItems = itemList.filter((i) => i.approval_status === "approved");
   const problemPhotos = ((photos ?? []) as { path: string }[]).map((x) => x.path);
@@ -118,6 +122,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
     <div className="[&_:is(a,button,summary,input,select,textarea)]:scroll-mt-32">
       <Link href="/app/oficina/os" className="-mt-2 inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-slate-600 hover:text-ink"><ChevronLeft className="size-4" aria-hidden /> Ordens de serviço</Link>
       <header className="mb-4 flex animate-fade-up flex-wrap items-center gap-x-5 gap-y-3">
+        {so.vehicles && <TwinShot type={so.vehicles.vehicle_type} electric={so.vehicles.fuel === "electric"} items={working} className="h-32 w-full sm:h-36 sm:w-64" />}
         <Plate plate={so.vehicles?.plate} hull={so.vehicles?.hull_registration} type={type} size="lg" />
         <div className="min-w-0 flex-1 basis-60">
           <h1 className="text-[32px] leading-[1.05] font-bold sm:text-[40px]">OS #{so.number}</h1>

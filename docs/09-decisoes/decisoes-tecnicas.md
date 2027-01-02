@@ -309,7 +309,19 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Marcas e modelos** são sugestões de digitação, nunca uma lista fechada, e não trazem dado técnico.
 - **Leitura:** tamanho do texto, alto contraste e menos movimento, guardados no aparelho e aplicados antes da primeira pintura (`src/app/accessibility.css`). Animação em JavaScript consulta `prefersLessMotion()`.
 
-## DT-037 — Oficina atende cliente que não usa o app (migration 20270102000300)
+## DT-037 — Interface "Raio-X": o veículo em 3D (substitui a DT-034)
+- **Por quê:** Victor achou a DT-034 genérica, com cara de IA, e pediu algo autêntico e mais futurista, com animações e efeitos. A paleta ficou.
+- **O que muda:** o veículo em 3D com a lataria transparente vira o centro do Início, da página do veículo, da garagem, da oficina e da frota. Cada sistema acende na cor da situação calculada pelo motor de manutenção.
+- **WebGL2 próprio, sem three.js.** Geometria gerada em código, sem arquivo de modelo para baixar nem licença de terceiro. Custa manter os desenhos à mão em `models.ts`. O código só é carregado quando a cena aparece.
+- **Um contexto por cena e um estúdio para todos os retratos**, porque o navegador limita contextos WebGL por página.
+- **Viagem no tempo** repete a regra de situação do banco na tela, só para mostrar o futuro. O que vale hoje continua vindo do banco.
+- **Desenho derrubado pelo navegador** recomeça até duas vezes; depois disso, fica a silhueta com as situações em texto.
+- **Sem WebGL ou com "reduzir movimento"** tudo continua em texto e botões.
+- **Menu flutuante** no lugar da barra lateral e da barra do topo. Mesma navegação no computador e no celular.
+- **Tema escuro por padrão.** Quem escolheu claro ou escuro continua com ele. "Do aparelho" antes não deixava registro, então quem usava essa opção também abre no escuro e precisa escolhê-la de novo; agora ela é gravada.
+- **Saira** no lugar da Barlow, com uma fonte variável só.
+
+## DT-038 — Oficina atende cliente que não usa o app (migration 20270102000300)
 - **Conta sem membros.** O cadastro de balcão cria uma `organizations` sem titular, ligada a uma única oficina (`walk_in_workshop_id`). Assim OS, entrega, histórico e garantia usam as regras de sempre. Tabelas paralelas duplicariam tudo isso. Limites: 150 cadastros por dia e 50 veículos por cliente.
 - **Quem usa o app continua decidindo só pela conta.** As funções novas recusam veículo de conta com titular.
 - **Link da OS:** 60 dias, só o hash fica guardado, a oficina encerra quando quiser. Mostra placa mascarada e nenhum contato. Quem está na conta da oficina vê a página, sem responder. Abrir o WhatsApp leva o texto pronto; quem envia é a pessoa.
@@ -319,7 +331,7 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **LGPD:** responsável ou gerente remove os dados do cliente, depois de encerrar OS e horários. Saem nome, contato, placa, fotos, arquivos, avisos e todo texto livre (observação, diagnóstico, condição de garantia); ficam itens, peças, datas e valores. O cadastro removido não volta a ser usado. O cadastro também não muda de oficina: isso passaria o controle dele para outra equipe.
 - **Adiado:** o cliente assumir depois, na conta dele, o veículo cadastrado pela oficina.
 
-## DT-038 — Arquivos da OS (migration 20270102000300)
+## DT-039 — Arquivos da OS (migration 20270102000300)
 - Fotos de antes, durante e depois, nota fiscal, laudo e outros, até 60 por OS. Cada arquivo é visível ao cliente ou interno.
 - **OS encerrada é registro:** nada é apagado nem escondido. Nota fiscal ainda pode entrar depois da entrega, e um arquivo interno pode ser liberado.
 - Cliente do app vê na OS dele; cliente sem o app, pelo link. Nos dois casos o acesso é conferido a cada abertura e a URL vale 60 segundos.

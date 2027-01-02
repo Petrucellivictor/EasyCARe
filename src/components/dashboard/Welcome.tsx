@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
-import { Silhouette } from "@/components/vehicle/Silhouette";
+import { TwinShot } from "@/components/twin/TwinShot";
 import type { VehicleType } from "@/lib/types";
 
 const STEPS = [
@@ -11,7 +11,7 @@ const STEPS = [
   { title: "Avisos antes de vencer", text: "Troca de óleo, freios, revisões, licenciamento e seguro. O aviso chega por data ou por quilometragem, o que vier primeiro." },
   { title: "A oficina na palma da mão", text: "Agende, receba o orçamento, aprove item por item e converse com a oficina. Tudo fica no histórico do veículo." },
 ] as const;
-const TYPES: VehicleType[] = ["car", "motorcycle", "truck", "bus"];
+const TYPES: VehicleType[] = ["car", "motorcycle", "truck", "jetski"];
 
 /** Boas-vindas em 3 passos para quem ainda não cadastrou veículo. */
 export function Welcome({ canAddVehicle }: { canAddVehicle: boolean }) {
@@ -20,12 +20,12 @@ export function Welcome({ canAddVehicle }: { canAddVehicle: boolean }) {
   const last = i === STEPS.length - 1;
   return (
     <section aria-roledescription="carrossel" aria-label="Boas-vindas ao EasyCARe" className="card grid overflow-hidden md:grid-cols-[1.1fr_1fr]">
-      <div className="road-sky relative flex min-h-64 items-end justify-center overflow-hidden px-6 pt-10 pb-6">
+      <div className="bg-[radial-gradient(90%_80%_at_50%_45%,#16345c_0,#0a1729_100%)] relative flex min-h-64 items-end justify-center overflow-hidden px-6 pt-10 pb-6">
         <span className="num absolute top-5 left-5 rounded-md bg-white px-2 py-0.5 text-[15px] font-bold text-brand-950">{i + 1}/{STEPS.length}</span>
         <div key={i} className="w-full max-w-md animate-fade-up">
           {i === 0 && (
             <div className="grid grid-cols-2 gap-3">
-              {TYPES.map((t) => <Silhouette key={t} type={t} tone="night" className="w-full" />)}
+              {TYPES.map((t) => <TwinShot key={t} type={t} tone="night" className="h-[92px] w-full" />)}
             </div>
           )}
           {i === 1 && (

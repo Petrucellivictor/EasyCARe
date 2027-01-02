@@ -1,5 +1,5 @@
 -- =====================================================================
--- EasyCARe — Cliente sem o app e arquivos da OS (DT-037, DT-038)
+-- EasyCARe — Cliente sem o app e arquivos da OS (DT-038, DT-039)
 -- 1. Cadastro de balcão: uma conta sem membros, ligada a uma única oficina, guarda os veículos do cliente.
 --    Assim OS, entrega, histórico e garantia usam as mesmas regras de sempre.
 -- 2. Agendamento marcado pela oficina (telefone ou balcão).

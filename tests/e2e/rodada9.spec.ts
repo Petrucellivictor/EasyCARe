@@ -63,7 +63,7 @@ test("motorista restrito só recebe ações dos próprios veículos", async ({ b
   await context.close();
 });
 
-test("confirmar horário no painel da oficina avisa e leva o foco; a barra do topo fica fixa", async ({ browser }) => {
+test("confirmar horário no painel da oficina avisa e leva o foco; o menu e o cabeçalho ficam fixos", async ({ browser }) => {
   const [{ owner, id }, customer] = await Promise.all([createWorkshop("r9-painel"), createUser("r9-cliente")]);
   const vehicle = await createVehicle(customer);
   const service = await must(admin().from("workshop_services").select("id").eq("workshop_id", id).single<{ id: string }>());
@@ -78,8 +78,8 @@ test("confirmar horário no painel da oficina avisa e leva o foco; a barra do to
   await expect(notice.locator("xpath=..")).toBeFocused();
   await page.evaluate(() => window.scrollTo(0, 400));
   await expect(page.getByRole("link", { name: "Nova OS" })).toBeInViewport({ ratio: 0.99 });
-  // A barra fixa não pode cobrir o logotipo do menu.
-  await page.getByRole("navigation", { name: "Menu principal" }).getByRole("link", { name: "EasyCARe", exact: true }).click();
+  // O cabeçalho continua à mão depois de rolar.
+  await page.getByRole("banner").getByRole("link", { name: "EasyCARe", exact: true }).click();
   await expect(page).toHaveURL(/\/app$/);
   await context.close();
 });

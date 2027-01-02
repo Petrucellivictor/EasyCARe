@@ -28,3 +28,18 @@ export const PDF = { name: "crlv.pdf", mimeType: "application/pdf", buffer: Buff
 
 /** Espera a página ficar interativa: o clique antes disso vira envio comum do formulário. */
 export const hydrated = (page: Page) => expect.poll(() => page.evaluate(() => Object.keys(document.querySelector("main a, main button, form") ?? {}).some((k) => k.startsWith("__react")))).toBe(true);
+
+/** Troca o tema como o seletor faz e espera as cores assentarem. Animação presa à rolagem ou sem fim não termina, então não conta. */
+export async function setTheme(page: Page, theme: "light" | "dark") {
+  await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+  await page.evaluate(async (t) => {
+    document.documentElement.dataset.theme = t;
+    // Cor herdada recomeça a transição nos filhos: espera até não sobrar nenhuma.
+    for (let i = 0; i < 20; i++) {
+      const ends = document.getAnimations().filter((a) => a.timeline === document.timeline && a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity);
+      if (!ends.length) break;
+      await Promise.all(ends.map((a) => a.finished.catch(() => null)));
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+  }, theme);
+}

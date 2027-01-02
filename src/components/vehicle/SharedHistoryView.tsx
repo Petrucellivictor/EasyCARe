@@ -2,7 +2,7 @@ import { formatUsage, usageCopy, usageUnit } from "@/lib/usage";
 import { BadgeCheck, CalendarRange, Gauge, ShieldCheck, TriangleAlert, Wrench } from "lucide-react";
 import { historyInsights, type SharedReport } from "@/lib/share";
 import { Card } from "@/components/ui/primitives";
-import { Silhouette } from "@/components/vehicle/Silhouette";
+import { TwinShot } from "@/components/twin/TwinShot";
 import { Plate } from "@/components/vehicle/Plate";
 import { Odometer } from "@/components/vehicle/Odometer";
 import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
@@ -25,7 +25,7 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
       </div>
 
       <section className="relative mb-6 overflow-hidden rounded-2xl bg-rail text-white print:rounded-none">
-        <Silhouette type={v.vehicle_type} tone="night" className="absolute right-[-4%] bottom-[-14px] w-[min(520px,62%)] opacity-90 max-sm:opacity-40" />
+        <TwinShot type={v.vehicle_type} tone="night" solid className="absolute right-0 bottom-0 h-full w-[min(560px,62%)] max-sm:opacity-30" />
         <div className="relative p-6 sm:p-8">
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-white/65">
             <span className="inline-flex items-center gap-1.5"><VehicleTypeIcon type={v.vehicle_type} className="size-4" /> {VEHICLE_TYPE_LABEL[v.vehicle_type]}</span>

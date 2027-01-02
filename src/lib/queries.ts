@@ -16,6 +16,7 @@ export interface ScheduleSummary {
   remaining_days: number | null;
   due_by: "km" | "time" | null;
   due_km: number | null;
+  baseline_km: number | null;
   maintenance_catalog: { name: string; code: string; system: string };
 }
 
@@ -50,7 +51,7 @@ export async function fileLinks(supabase: SupabaseClient, paths: string[]): Prom
 export async function listVehiclesWithStatus(supabase: SupabaseClient, orgId: string, opts: { archived?: boolean } = {}): Promise<VehicleWithStatus[]> {
   let q = supabase
     .from("vehicles")
-    .select("*, schedules:maintenance_schedules(catalog_id, status, is_enabled, estimated_due_date, remaining_km, remaining_days, due_by, due_km, maintenance_catalog(name, code, system))")
+    .select("*, schedules:maintenance_schedules(catalog_id, status, is_enabled, estimated_due_date, remaining_km, remaining_days, due_by, due_km, baseline_km, maintenance_catalog(name, code, system))")
     .eq("org_id", orgId)
     .order("created_at", { ascending: true });
   q = opts.archived ? q.not("archived_at", "is", null) : q.is("archived_at", null);

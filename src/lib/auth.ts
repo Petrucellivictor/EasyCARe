@@ -76,7 +76,7 @@ export const getContext = cache(async () => {
   const list = (mustData(membershipsRes, "contas da pessoa") ?? []) as unknown as Membership[];
   const cookieStore = await cookies();
   const wanted = cookieStore.get(ACTIVE_ORG_COOKIE)?.value;
-  const active = list.find((m) => m.org_id === wanted) ?? list.find((m) => m.organizations.kind === "personal") ?? list[0];
+  const active = list.find((m) => m.org_id === wanted) ?? list.find((m) => m.organizations.kind === "personal" && m.role === "owner") ?? list[0];
   if (!active) throw new Error("Usuário sem organização vinculada.");
 
   const [planRes, vehiclesRes] = await Promise.all([
