@@ -8,6 +8,7 @@ import { ConfirmForm } from "@/components/ui/ConfirmForm";
 import { KeepForm } from "@/components/workshop/KeepForm";
 import { Fold } from "@/components/workshop/Fold";
 import { WalkInContact, WalkInVehicleFields, type WalkInVehicle } from "@/components/workshop/WalkInFields";
+import { TwinShot } from "@/components/twin/TwinShot";
 import { Plate } from "@/components/vehicle/Plate";
 import { mustData } from "@/lib/db-result";
 import { formatDate, vehicleLabel } from "@/lib/format";
@@ -46,7 +47,7 @@ export default async function WalkInCustomerPage({ params }: { params: Promise<{
           <h2 id="veiculos" className="text-[22px] font-bold">Veículos</h2>
           {vehicles.length === 0 ? <EmptyState title="Nenhum veículo ativo" description="Adicione um veículo para abrir uma OS ou marcar um horário." /> : vehicles.map((v) => (
             <Card key={v.id} className="p-5">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} size="sm" />
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2"><TwinShot type={v.vehicle_type} electric={v.fuel === "electric"} solid className="h-32 w-full sm:h-28 sm:w-52" /><Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} size="sm" />
                 <div className="min-w-0 flex-1 basis-44"><h3 className="font-display text-lg leading-tight font-semibold">{vehicleLabel(v)}</h3><p className="num text-[15px] text-slate-600">{formatUsage(v.current_km, v.vehicle_type)}</p></div></div>
               {open && <div className="mt-3 flex flex-wrap gap-2"><LinkButton href={`/app/oficina/os/nova?veiculo=${v.id}`}>Abrir OS</LinkButton><LinkButton variant="secondary" href={`/app/oficina/agenda/novo?veiculo=${v.id}`}>Marcar horário</LinkButton></div>}
               <Fold label={<>Corrigir dados<span className="sr-only"> de {vehicleLabel(v)}</span></>} className="mt-1"><div className="pt-3">

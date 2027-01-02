@@ -13,7 +13,8 @@ import { Card, Notice, buttonClass } from "@/components/ui/primitives";
 import { Plate } from "@/components/vehicle/Plate";
 import { OrderFiles } from "@/components/workshop/OrderFiles";
 import { SoItemsTable } from "@/components/workshop/SoItemsTable";
-import { SoStatus } from "@/components/workshop/SoStatus";
+import { QuoteTwin } from "@/components/workshop/QuoteTwin";
+import { SoStatus, SoTrail } from "@/components/workshop/SoStatus";
 import { warrantyLimit } from "@/components/workshop/WarrantyList";
 import { answerOrder } from "./actions";
 
@@ -44,6 +45,7 @@ export default async function PublicOrderPage({ params }: { params: Promise<{ to
   const pending = o.items.filter((i) => i.approval_status === "pending");
   const answering = pending.length > 0 && !closed;
   const total = Math.max(0, o.items.filter((i) => i.approval_status !== "rejected").reduce((t, i) => t + itemTotalCents(i), 0) - order.discount_cents);
+  const twin = <QuoteTwin type={vehicle.vehicle_type} electric={vehicle.electric} items={o.items} className="mb-4" />;
   const fileHref = (id: string) => `/os/${token}/arquivo/${id}`;
 
   return (
@@ -51,7 +53,7 @@ export default async function PublicOrderPage({ params }: { params: Promise<{ to
       <header className="animate-fade-up">
         <p className="text-[15px] font-semibold text-slate-600">{workshop.name}</p>
         <div className="mt-1 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
-          <h1 className="text-[32px] leading-[1.05] font-bold sm:text-[40px]">Ordem de serviço <span className="num">#{order.number}</span></h1>
+          <h1 className="text-[34px] leading-[1.02] font-semibold sm:text-[46px]">Ordem de serviço <span className="num">#{order.number}</span></h1>
           <SoStatus status={order.status} className="font-display text-[19px] font-semibold" />
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[15px]">
@@ -61,6 +63,9 @@ export default async function PublicOrderPage({ params }: { params: Promise<{ to
         </div>
       </header>
 
+      {/* O link não traz as datas de cada etapa, e cancelada não mostra até onde foi. */}
+      {order.status !== "canceled" && <SoTrail status={order.status} reached={[]} />}
+
       {workshop.suspended && !closed && <Notice tone="warn">Oficina suspensa pela equipe EasyCARe. Combine o andamento e a retirada direto com a oficina.</Notice>}
       {order.status === "ready_for_pickup" && <Notice tone="success">O veículo está pronto para retirada.</Notice>}
 
@@ -69,6 +74,7 @@ export default async function PublicOrderPage({ params }: { params: Promise<{ to
         {answering && !o.staff ? (
           <ActionForm action={answerOrder.bind(null, token)} submitLabel="Enviar resposta" pendingText="Enviando…">
             <input type="hidden" name="seen" value={o.quote} />
+            {twin}
             <Notice tone="warn">Nenhum serviço é feito sem a sua aprovação. Desmarque o que não quiser fazer agora.</Notice>
             <SoItemsTable items={o.items} discountCents={order.discount_cents} soId="" planNames={{}} selectable />
             <p className="flex justify-between gap-3 rounded-[10px] bg-slate-50 p-3 text-[15px] font-semibold"><span>Total se você aprovar tudo</span><span className="num">{formatBRL(total)}</span></p>
@@ -80,7 +86,8 @@ export default async function PublicOrderPage({ params }: { params: Promise<{ to
           </ActionForm>
         ) : (
           <>
-            {answering && <div className="mb-4"><Notice tone="info">Você está na conta da oficina. O cliente vê aqui os campos para responder. Para registrar o que ele disse por telefone, use a OS no painel.</Notice></div>}
+            {twin}
+            {answering && <div className="my-4"><Notice tone="info">Você está na conta da oficina. O cliente vê aqui os campos para responder. Para registrar o que ele disse por telefone, use a OS no painel.</Notice></div>}
             <SoItemsTable items={o.items} discountCents={order.discount_cents} soId="" planNames={{}} />
           </>
         )}
