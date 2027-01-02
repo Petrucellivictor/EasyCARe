@@ -183,6 +183,7 @@ export function dbErrorMessage(message: string | undefined, opts: { canCorrectKm
     ["WALK_IN_DAILY_LIMIT", "A oficina chegou ao limite de 150 cadastros em 24 horas. Tente de novo amanhã."],
     ["WALK_IN_VEHICLE_LIMIT", "Este cliente já tem 50 veículos ativos nesta oficina."],
     ["CUSTOMER_USES_APP", "Este cliente usa o EasyCARe. Quem decide e altera os dados é ele, pela própria conta."],
+    ["CUSTOMER_ERASED", "Os dados deste cliente foram removidos. Para atender de novo, faça um cadastro novo."],
     ["CUSTOMER_IN_USE", "Este cliente tem veículos cadastrados. Use Remover dados na página dele."],
     ["CUSTOMER_HAS_OPEN_ORDER", "Há uma OS aberta ou um horário marcado para este cliente. Encerre antes de remover os dados."],
     ["ANSWER_NOTE_REQUIRED", "Conte como o cliente respondeu (mínimo 5 letras)."],

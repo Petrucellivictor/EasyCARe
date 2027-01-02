@@ -133,7 +133,14 @@ update public.service_orders set status = 'in_service' where id = :'os';
 update public.service_orders set status = 'completed' where id = :'os';
 insert into public.checklists(service_order_id, kind, km, notes) values (:'os', 'check_in', 50000, 'Carro da Maria') returning id as ck \gset
 insert into public.checklist_photos(checklist_id, path, created_by) values (:'ck', 'checklist/' || :'os' || '/p.jpg', auth.uid());
-reset role; select public.so_unlinked_requests(:'os', '{}') as soltos \gset
+insert into public.checklist_items(checklist_id, section, label, status, note, photo_path) values (:'ck', 'Exterior', 'Lataria', 'damaged', 'Maria avisou do risco', 'checklist/' || :'os' || '/i.jpg');
+update public.service_orders set diagnosis = 'Maria relatou ruído', recommended_services = 'Ligar para Maria' where id = :'os';
+reset role;
+update public.appointments set response_note = 'Maria confirma' where id = :'ag';
+insert into public.appointment_events(appointment_id, to_status, note) values (:'ag', 'confirmed', 'Maria ligou');
+insert into public.notifications(user_id, kind, title, body, link) values (pg_temp.uid('01'), (enum_range(null::public.notification_kind))[1], 'Aprovado', 'Respondido por Maria Souza', '/app/oficina/os/' || :'os');
+select pg_temp.assert(exists (select 1 from public.notifications where link = '/app/oficina/os/' || :'os'), 'há aviso para limpar');
+select public.so_unlinked_requests(:'os', '{}') as soltos \gset
 select pg_temp.login('01'); set role authenticated;
 select public.deliver_service_order(:'os', 50200, '{}', :'soltos') is not null as entregue \gset
 select pg_temp.assert(:'entregue' and (select current_km = 50200 from public.vehicles where id = :'carro'), 'entrega atualiza a leitura');
@@ -142,7 +149,19 @@ select pg_temp.expect_error(format($q$update public.service_order_files set visi
 update public.service_order_files set visible_to_customer = true where id = :'f2';
 insert into public.service_order_files(service_order_id, kind, path, name, mime_type) values (:'os', 'invoice', 'order/' || :'os' || '/n.pdf', 'nota.pdf', 'application/pdf');
 insert into public.warranties(vehicle_id, workshop_id, service_order_id, part_name, installed_at, created_by) select vehicle_id, workshop_id, id, 'Pastilha', current_date, auth.uid() from public.service_orders where id = :'os' returning id as gar \gset
+update public.warranties set conditions = 'Em nome de Maria' where id = :'gar';
 insert into public.warranty_files(warranty_id, kind, path, created_by) values (:'gar', 'invoice', 'warranty/' || :'gar' || '/n.pdf', auth.uid());
+-- levar o cadastro para outra oficina não pode dar controle sobre ele
+reset role; insert into public.workshops(name, status, created_by) values ('Do mecânico', 'approved', pg_temp.uid('04')) returning id as wm \gset
+insert into public.workshop_employees(workshop_id, user_id, role) values (:'wm', pg_temp.uid('04'), 'owner') on conflict do nothing;
+select pg_temp.login('04'); set role authenticated;
+select pg_temp.expect_error(format($q$update public.workshop_customers set workshop_id = %L where id = %L$q$, :'wm', :'cliente'), 'FORBIDDEN');
+select pg_temp.expect_error(format($q$update public.workshop_customers set user_id = auth.uid() where id = %L$q$, :'cliente'), 'FORBIDDEN');
+select pg_temp.expect_error(format($q$update public.workshop_customers set erased_at = now() where id = %L$q$, :'cliente'), 'FORBIDDEN');
+-- mesmo com o registro já adulterado, a remoção confere a oficina da conta
+reset role; select pg_temp.login(''); update public.workshop_customers set workshop_id = :'wm' where id = :'cliente';
+set role service_role; select pg_temp.expect_error(format($q$select public.erase_walk_in(%L, %L)$q$, :'cliente', pg_temp.uid('04')), 'FORBIDDEN');
+reset role; update public.workshop_customers set workshop_id = :'wa' where id = :'cliente'; select pg_temp.login('01'); set role authenticated;
 select pg_temp.expect_error(format($q$select public.erase_walk_in(%L, auth.uid())$q$, :'cliente'), 'permission denied');
 reset role; select pg_temp.login(''); set role service_role;
 select pg_temp.expect_error(format($q$select public.erase_walk_in(%L, %L)$q$, :'cliente', pg_temp.uid('04')), 'FORBIDDEN');
@@ -156,3 +175,33 @@ select pg_temp.assert((select name = 'Cliente removido' and phone is null from p
   and not exists (select 1 from public.quote_approvals where service_order_id = :'os' and (signer_name is not null or note is not null))
   and not exists (select 1 from public.audit_logs l join public.workshop_customers c on c.org_id = l.org_id where c.id = :'cliente' and l.metadata::text ~ 'BAL1A2|Maria')
   and (select total_cost_cents = 10500 from public.maintenance_records where service_order_id = :'os'), 'sai quem é a pessoa, ficam serviço e valor');
+select pg_temp.assert(not exists (select 1 from public.checklist_items where checklist_id = :'ck' and (note is not null or photo_path is not null)) and exists (select 1 from public.storage_deletions where path = 'checklist/' || :'os' || '/i.jpg')
+  and not exists (select 1 from public.notifications where link like '/app/oficina/os/' || :'os' || '%')
+  and (select contact_name is null and description is null and response_note is null from public.appointments where id = :'ag') and not exists (select 1 from public.appointment_events where appointment_id = :'ag' and note is not null)
+  and (select requested_services is null and diagnosis is null and recommended_services is null from public.service_orders where id = :'os') and (select conditions is null from public.warranties where id = :'gar'), 'texto livre, avisos e foto do item também saem');
+-- varredura: o nome não sobra em nenhuma coluna de texto
+do $$ declare r record; n int; begin
+  for r in select table_name t, column_name c from information_schema.columns join information_schema.tables using (table_schema, table_name) where table_schema = 'public' and table_type = 'BASE TABLE' and data_type in ('text', 'jsonb') loop
+    execute format('select count(*) from public.%I where %I::text ~ ''Maria|BAL1A2''', r.t, r.c) into n;
+    if n > 0 then raise exception 'FALHOU: sobrou o nome em %.%', r.t, r.c; end if;
+  end loop; end $$;
+-- removido não volta a ser usado
+select pg_temp.login('01'); set role authenticated;
+select pg_temp.expect_error(format($q$select public.update_walk_in(%L, 'Maria', null, null)$q$, :'cliente'), 'CUSTOMER_ERASED');
+select pg_temp.expect_error(format($q$select public.register_walk_in(%L, %L, null, null, null, '{"vehicle_type":"car","make_name":"VW","model_name":"Gol"}')$q$, :'wa', :'cliente'), 'CUSTOMER_ERASED');
+select pg_temp.expect_error(format($q$select public.create_order_link(%L, %L)$q$, :'os', repeat('e', 64)), 'CUSTOMER_ERASED');
+select pg_temp.expect_error(format($q$select public.open_service_order(%L, %L, null, 50300, null)$q$, :'wa', :'carro'), 'CUSTOMER_ERASED');
+
+-- ===== 6. Funcionário que exclui a conta =====
+select public.register_walk_in(:'wa', null, 'Carlos Balcão', '(11) 91111-0000', null, '{"vehicle_type":"car","make_name":"VW","model_name":"Gol"}') as carro2 \gset
+reset role; select pg_temp.login('04'); set role authenticated;
+select public.book_walk_in(:'wa', :'carro2', now() + interval '3 days', null, 'Freio') as ag2 \gset
+select public.open_service_order(:'wa', :'carro2', null, 10, null) as os2 \gset
+insert into public.service_order_items(service_order_id, kind, description, unit_price_cents) values (:'os2', 'part', 'Pastilha', 500) returning id as i9 \gset
+select public.record_quote_answer(:'os2', array[:'i9']::uuid[], 'approved_partial', public.quote_fingerprint(:'os2'), 'Aprovou por telefone às 15h');
+reset role; select pg_temp.login('');
+insert into auth.users(id, email, raw_user_meta_data) values (pg_temp.uid('05'), 'equipe@balcao.local', '{"full_name":"Equipe"}');
+update public.profiles set platform_role = 'admin' where id = pg_temp.uid('05');
+select public.anonymize_user(pg_temp.uid('04'), pg_temp.uid('05'));
+select pg_temp.assert((select contact_name = 'Carlos Balcão' and contact_phone is not null and description = 'Freio' from public.appointments where id = :'ag2')
+  and (select note = 'Aprovou por telefone às 15h' from public.quote_approvals where service_order_id = :'os2'), 'conta do funcionário sai, o registro do cliente fica');

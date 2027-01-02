@@ -25,6 +25,8 @@ create index idx_organizations_walk_in on public.organizations(walk_in_workshop_
 comment on column public.organizations.walk_in_workshop_id is 'Conta sem titular, criada pela oficina para um cliente que não usa o app. Não tem membros.';
 
 alter table public.workshop_customers add column org_id uuid unique references public.organizations(id) on delete restrict;
+alter table public.workshop_customers add column erased_at timestamptz;
+comment on column public.workshop_customers.erased_at is 'Dados removidos a pedido do cliente: o cadastro não volta a ser usado.';
 comment on column public.workshop_customers.org_id is 'Preenchido só em cliente que não usa o app.';
 
 -- Gravação interna: só funções deste arquivo ligam. A API não executa set_config.
@@ -37,6 +39,11 @@ create or replace function public.tg_customer_org_guard() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   if auth.uid() is null or public.walk_in_writing() then return new; end if;
+  -- Cadastro não muda de oficina: mover o cliente passaria o controle dele para outra equipe.
+  if tg_op = 'UPDATE' and (new.workshop_id is distinct from old.workshop_id or old.org_id is not null and new.user_id is distinct from old.user_id) then
+    raise exception 'FORBIDDEN' using errcode = '42501';
+  end if;
+  if new.erased_at is distinct from (case when tg_op = 'UPDATE' then old.erased_at end) then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
   if new.org_id is distinct from (case when tg_op = 'UPDATE' then old.org_id end) then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
   return new;
 end $$;
@@ -55,6 +62,14 @@ language sql stable security definer set search_path = '' as $$
   select o.walk_in_workshop_id from public.vehicles v join public.organizations o on o.id = v.org_id where v.id = p_vehicle;
 $$;
 revoke execute on function public.walk_in_shop(uuid) from public, anon, authenticated;
+
+-- Cliente de balcão utilizável: da mesma oficina nos dois registros e sem remoção de dados.
+create or replace function public.walk_in_customer_ok(p_customer uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.workshop_customers c join public.organizations o on o.id = c.org_id
+                  where c.id = p_customer and o.walk_in_workshop_id = c.workshop_id and c.erased_at is null);
+$$;
+revoke execute on function public.walk_in_customer_ok(uuid) from public, anon, authenticated;
 
 -- O limite do plano é do dono da conta. Aqui quem limita é register_walk_in.
 select pg_temp.patch('public.tg_enforce_vehicle_limit()', '  -- não revelar dados do plano de outra organização',
@@ -90,6 +105,7 @@ begin
     select org_id into v_org from public.workshop_customers where id = p_customer and workshop_id = p_ws;
     if not found then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
     if v_org is null then raise exception 'CUSTOMER_USES_APP' using errcode = 'P0001'; end if;
+    if not public.walk_in_customer_ok(p_customer) then raise exception 'CUSTOMER_ERASED' using errcode = 'P0001'; end if;
     if (select count(*) from public.vehicles where org_id = v_org and archived_at is null) >= 50 then raise exception 'WALK_IN_VEHICLE_LIMIT' using errcode = 'P0001'; end if;
   end if;
   insert into public.vehicles(org_id, created_by, vehicle_type, make_name, model_name, model_year, plate, hull_registration, fuel, color, current_km)
@@ -111,6 +127,7 @@ begin
   select * into c from public.workshop_customers where id = p_customer for update;
   if not found or not public.is_workshop_member(c.workshop_id) then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
   if c.org_id is null then raise exception 'CUSTOMER_USES_APP' using errcode = 'P0001'; end if;
+  if not public.walk_in_customer_ok(c.id) then raise exception 'CUSTOMER_ERASED' using errcode = 'P0001'; end if;
   if char_length(btrim(coalesce(p_name, ''))) not between 2 and 120 then raise exception 'NAME_REQUIRED'; end if;
   update public.workshop_customers set name = btrim(p_name), phone = nullif(left(btrim(p_phone), 30), ''), email = nullif(lower(btrim(p_email)), '') where id = c.id;
   update public.organizations set name = btrim(p_name) where id = c.org_id;
@@ -130,6 +147,7 @@ select pg_temp.patch('public.open_service_order(uuid,uuid,uuid,integer,text)', '
 $p$  if public.walk_in_shop(p_vehicle) is not null then
     select id into v_customer from public.workshop_customers where workshop_id = p_ws and org_id = v_org;
     if v_customer is null then raise exception 'NO_VEHICLE_GRANT' using errcode = '42501'; end if;
+    if not public.walk_in_customer_ok(v_customer) then raise exception 'CUSTOMER_ERASED' using errcode = 'P0001'; end if;
   end if;
   select coalesce(a.requested_by, o.owner_id), a.contact_name, a.contact_phone$p$);
 select pg_temp.patch('public.open_service_order(uuid,uuid,uuid,integer,text)', '  select id into v_customer from public.workshop_customers where workshop_id = p_ws and user_id = v_owner;',
@@ -323,6 +341,7 @@ begin
   if not found or not public.is_workshop_member(v_so.workshop_id) then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
   if public.walk_in_shop(v_so.vehicle_id) is distinct from v_so.workshop_id then raise exception 'CUSTOMER_USES_APP' using errcode = 'P0001'; end if;
   if v_so.status = 'canceled' then raise exception 'SO_CLOSED'; end if;
+  if not public.walk_in_customer_ok(v_so.customer_id) then raise exception 'CUSTOMER_ERASED' using errcode = 'P0001'; end if;
   if (select count(*) from public.service_order_links where service_order_id = p_so and created_at > now() - interval '24 hours') >= 20 then raise exception 'LINK_LIMIT' using errcode = 'P0001'; end if;
   insert into public.service_order_links(service_order_id, token_hash, expires_at, created_by) values (p_so, p_token_hash, v_until, auth.uid());
   return v_until;
@@ -414,23 +433,31 @@ grant execute on function public.order_by_link(text), public.order_link_file(tex
 create or replace function public.scrub_walk_in(p_customer uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare c public.workshop_customers; v_vehicles uuid[]; v_orders uuid[];
-  v_personal constant text[] := array['plate','hull_registration','name','phone','email','notes','note','signer_name','contact_name','contact_phone','description'];
+  v_personal constant text[] := array['plate','hull_registration','name','phone','email','notes','note','signer_name','contact_name','contact_phone','description','diagnosis','recommended_services','requested_services','conditions','response_note','void_reason','photo_path'];
 begin
   select * into c from public.workshop_customers where id = p_customer and org_id is not null for update;
   if not found then return; end if;
   v_vehicles := array(select id from public.vehicles where org_id = c.org_id);
   v_orders := array(select id from public.service_orders where vehicle_id = any (v_vehicles));
   update public.service_order_links set revoked_at = coalesce(revoked_at, now()) where service_order_id = any (v_orders);
-  update public.appointments set contact_name = null, contact_phone = null, description = null where org_id = c.org_id;
-  update public.service_orders set requested_services = null where id = any (v_orders) and requested_services is not null;
+  update public.appointments set contact_name = null, contact_phone = null, description = null, response_note = null where org_id = c.org_id;
+  update public.appointment_events set note = null where note is not null and appointment_id in (select id from public.appointments where org_id = c.org_id);
+  -- Texto livre pode citar a pessoa: sai inteiro. Itens, peças, datas e valores ficam.
+  update public.service_orders set requested_services = null, diagnosis = null, recommended_services = null where id = any (v_orders);
+  update public.service_order_status_history set note = null where service_order_id = any (v_orders) and note is not null;
+  update public.maintenance_records set description = null, notes = null, void_reason = case when void_reason is not null then 'Texto removido a pedido do titular.' end where org_id = c.org_id;
+  update public.vehicle_odometer_readings set note = null where vehicle_id = any (v_vehicles) and note is not null;
+  update public.warranties set conditions = null where vehicle_id = any (v_vehicles) and conditions is not null;
+  delete from public.notifications n where n.org_id = c.org_id or n.vehicle_id = any (v_vehicles) or exists (select 1 from unnest(v_orders) o where n.link like '/app/oficina/os/' || o || '%');
   update public.quote_approvals set signer_name = null, note = null where service_order_id = any (v_orders);
   delete from public.service_order_files where service_order_id = any (v_orders);
   delete from public.checklist_photos where checklist_id in (select id from public.checklists where service_order_id = any (v_orders));
+  update public.checklist_items set note = null, photo_path = null where (note is not null or photo_path is not null) and checklist_id in (select id from public.checklists where service_order_id = any (v_orders));
   update public.checklists set notes = null where service_order_id = any (v_orders) and notes is not null;
   delete from public.warranty_files where warranty_id in (select id from public.warranties where service_order_id = any (v_orders));
   update public.vehicles set plate = null, hull_registration = null, notes = null, photo_path = null, archived_at = coalesce(archived_at, now()) where id = any (v_vehicles);
   update public.organizations set name = 'Cliente removido' where id = c.org_id;
-  update public.workshop_customers set name = 'Cliente removido', phone = null, email = null where id = c.id;
+  update public.workshop_customers set name = 'Cliente removido', phone = null, email = null, erased_at = coalesce(erased_at, now()) where id = c.id;
   update public.audit_logs set metadata = case when jsonb_typeof(metadata -> 'changed') = 'object'
            then jsonb_set(metadata - v_personal, '{changed}', (metadata -> 'changed') - v_personal) else metadata - v_personal end
    where org_id = c.org_id and jsonb_typeof(metadata) = 'object';
@@ -447,6 +474,7 @@ begin
     raise exception 'FORBIDDEN' using errcode = '42501';
   end if;
   if c.org_id is null then raise exception 'CUSTOMER_USES_APP' using errcode = 'P0001'; end if;
+  if not exists (select 1 from public.organizations o where o.id = c.org_id and o.walk_in_workshop_id = c.workshop_id) then raise exception 'FORBIDDEN' using errcode = '42501'; end if;
   if exists (select 1 from public.service_orders s where s.customer_id = c.id and s.status not in ('delivered','canceled'))
      or exists (select 1 from public.appointments a where a.org_id = c.org_id and a.status in ('requested','reschedule_proposed','confirmed')) then
     raise exception 'CUSTOMER_HAS_OPEN_ORDER' using errcode = 'P0001';
@@ -463,6 +491,15 @@ grant execute on function public.erase_walk_in(uuid, uuid) to service_role;
 select pg_temp.patch('public.anonymize_user(uuid,uuid,uuid,text)', '  delete from public.workshop_photos where workshop_id = any (v_shops);',
 '  perform public.scrub_walk_in(c.id) from public.workshop_customers c where c.workshop_id = any (v_shops) and c.org_id is not null;
   delete from public.workshop_photos where workshop_id = any (v_shops);');
+-- Veículo e horário lançados pela oficina não são crescimento do app: ficam fora do relatório.
+select pg_temp.patch('public.admin_growth_report(int)', 'from public.vehicles where not is_demo', 'from public.vehicles where not is_demo and org_id not in (select id from public.organizations where walk_in_workshop_id is not null)');
+select pg_temp.patch('public.admin_growth_report(int)', 'where not v.is_demo', 'where not v.is_demo and not a.booked_by_workshop');
+-- Funcionário que exclui a conta não leva o que anotou em nome do cliente de balcão: o contato do horário e a justificativa da resposta são do cliente e da oficina.
+select pg_temp.patch('public.anonymize_user(uuid,uuid,uuid,text)', 'union all select contact_name from public.appointments where requested_by = p_user', 'union all select contact_name from public.appointments where requested_by = p_user and not booked_by_workshop');
+select pg_temp.patch('public.anonymize_user(uuid,uuid,uuid,text)', 'union all select contact_phone from public.appointments where requested_by = p_user', 'union all select contact_phone from public.appointments where requested_by = p_user and not booked_by_workshop');
+select pg_temp.patch('public.anonymize_user(uuid,uuid,uuid,text)', 'where decided_by = p_user and note is not null)', 'where decided_by = p_user and channel <> ''workshop'' and note is not null)');
+select pg_temp.patch('public.anonymize_user(uuid,uuid,uuid,text)', 'description = null where requested_by = p_user or org_id = any (v_closed);', 'description = null where requested_by = p_user and not booked_by_workshop or org_id = any (v_closed);');
+select pg_temp.patch('public.anonymize_user(uuid,uuid,uuid,text)', 'update public.quote_approvals set note = null where decided_by = p_user;', 'update public.quote_approvals set note = null where decided_by = p_user and channel <> ''workshop'';');
 -- Cliente do app que exclui a conta leva os arquivos das OS dele.
 select pg_temp.patch('public.anonymize_user(uuid,uuid,uuid,text)', '  delete from public.vehicle_specifications where vehicle_id = any (v_vehicles);',
 '  delete from public.service_order_files where service_order_id in (select id from public.service_orders where vehicle_id = any (v_vehicles));

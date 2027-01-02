@@ -19,7 +19,7 @@ export function RecordAnswerForm({ soId, seen, items }: { soId: string; seen: st
           <ul className="divide-y divide-slate-200">{items.map((i) => <li key={i.id}><label className="flex min-h-12 cursor-pointer items-center gap-3 text-[15px]"><input type="checkbox" name="approved" value={i.id} className="size-5 shrink-0" /><span className="min-w-0 flex-1">{i.description}</span><span className="num font-semibold">{formatBRL(itemTotalCents(i))}</span></label></li>)}</ul>
         </fieldset>
       )}
-      <Field name="note" label="Como o cliente respondeu" htmlFor="ra-note" hint="Fica na OS com o seu nome, e o cliente vê no link." required><Input id="ra-note" name="note" required minLength={5} maxLength={1000} placeholder="Ex.: por telefone, às 15h" /></Field>
+      <Field name="note" label="Como o cliente respondeu" htmlFor="ra-note" hint="Fica na OS com o seu nome. O cliente lê esta frase no link, sem o seu nome." required><Input id="ra-note" name="note" required minLength={5} maxLength={1000} placeholder="Ex.: por telefone, às 15h" /></Field>
     </KeepForm>
   );
 }

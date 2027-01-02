@@ -43,5 +43,5 @@ it("próximo passo do cliente sem o app não promete aviso nem conversa", () => 
 
 it("todo erro novo do banco tem mensagem própria", () => {
   const generic = dbErrorMessage("ALGO_DESCONHECIDO");
-  for (const c of ["WALK_IN_VEHICLE_EXISTS", "WALK_IN_DAILY_LIMIT", "WALK_IN_VEHICLE_LIMIT", "CUSTOMER_USES_APP", "CUSTOMER_IN_USE", "CUSTOMER_HAS_OPEN_ORDER", "ANSWER_NOTE_REQUIRED", "ANSWER_LIMIT", "SIGNER_REQUIRED", "NOTE_TOO_LONG", "LINK_IS_FOR_CUSTOMER", "LINK_CLOSED", "LINK_LIMIT", "SO_FILE_LIMIT"]) expect(dbErrorMessage(c), c).not.toBe(generic);
+  for (const c of ["WALK_IN_VEHICLE_EXISTS", "WALK_IN_DAILY_LIMIT", "WALK_IN_VEHICLE_LIMIT", "CUSTOMER_USES_APP", "CUSTOMER_IN_USE", "CUSTOMER_ERASED", "CUSTOMER_HAS_OPEN_ORDER", "ANSWER_NOTE_REQUIRED", "ANSWER_LIMIT", "SIGNER_REQUIRED", "NOTE_TOO_LONG", "LINK_IS_FOR_CUSTOMER", "LINK_CLOSED", "LINK_LIMIT", "SO_FILE_LIMIT"]) expect(dbErrorMessage(c), c).not.toBe(generic);
 });

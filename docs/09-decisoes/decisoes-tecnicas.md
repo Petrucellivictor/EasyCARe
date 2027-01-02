@@ -316,7 +316,7 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **O link não prova quem respondeu.** Ele guarda nome, data, itens e valores vistos, e a origem aparece em toda tela. Confirmação por SMS ou WhatsApp exige serviço pago.
 - **Resposta por telefone** é registrada pela oficina com justificativa, no nome de quem registrou, e aparece assim também para o cliente.
 - **Agendamento pela oficina** nasce confirmado e disputa as mesmas vagas do app.
-- **LGPD:** responsável ou gerente remove os dados do cliente, depois de encerrar OS e horários. Saem nome, contato, placa, fotos, arquivos e observações; ficam itens, datas e valores.
+- **LGPD:** responsável ou gerente remove os dados do cliente, depois de encerrar OS e horários. Saem nome, contato, placa, fotos, arquivos, avisos e todo texto livre (observação, diagnóstico, condição de garantia); ficam itens, peças, datas e valores. O cadastro removido não volta a ser usado. O cadastro também não muda de oficina: isso passaria o controle dele para outra equipe.
 - **Adiado:** o cliente assumir depois, na conta dele, o veículo cadastrado pela oficina.
 
 ## DT-038 — Arquivos da OS (migration 20270102000300)

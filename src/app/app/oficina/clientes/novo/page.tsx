@@ -18,7 +18,7 @@ export default async function NewWalkInPage({ searchParams }: { searchParams: Pr
   let customer: { id: string; name: string } | null = null;
   if (cliente) {
     if (!/^[0-9a-f-]{36}$/i.test(cliente)) notFound();
-    customer = mustData(await w.supabase.from("workshop_customers").select("id, name").eq("id", cliente).eq("workshop_id", w.workshop.id).not("org_id", "is", null).maybeSingle(), "cliente") as { id: string; name: string } | null;
+    customer = mustData(await w.supabase.from("workshop_customers").select("id, name").eq("id", cliente).eq("workshop_id", w.workshop.id).not("org_id", "is", null).is("erased_at", null).maybeSingle(), "cliente") as { id: string; name: string } | null;
     if (!customer) notFound();
   }
   const catalog = await loadCatalogModels(w.supabase);
@@ -34,7 +34,7 @@ export default async function NewWalkInPage({ searchParams }: { searchParams: Pr
             <section className="space-y-4 pt-2"><h2 className="text-[19px] font-bold">Veículo</h2><WalkInVehicleFields catalog={catalog} /></section>
             {!customer && (
               <div className="rounded-[10px] bg-slate-50 p-3.5 text-[15px]">
-                <p>Só a sua oficina vê este cadastro. Se o cliente pedir, você remove os dados pessoais na página dele.</p>
+                <p>Outras oficinas não veem este cadastro. Se o cliente pedir, você remove os dados pessoais na página dele.</p>
                 <label className="mt-1 flex min-h-11 items-center gap-2.5"><input type="checkbox" name="consent" required className="size-5 shrink-0" /> O cliente sabe que a oficina guarda estes dados para o atendimento</label>
               </div>
             )}

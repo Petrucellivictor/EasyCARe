@@ -27,7 +27,7 @@ export default async function WalkInCustomerPage({ params }: { params: Promise<{
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const w = await requireWorkshop();
   const c = mustData(await w.supabase.from("workshop_customers").select("id, name, phone, email, created_at, org_id, service_orders(id, number, status, created_at)")
-    .eq("id", id).eq("workshop_id", w.workshop.id).not("org_id", "is", null).maybeSingle(), "cliente") as unknown as Customer | null;
+    .eq("id", id).eq("workshop_id", w.workshop.id).not("org_id", "is", null).is("erased_at", null).maybeSingle(), "cliente") as unknown as Customer | null;
   if (!c) notFound();
   const [vehicleRes, catalog] = await Promise.all([
     w.supabase.from("vehicles").select("id, vehicle_type, make_name, model_name, model_year, plate, hull_registration, fuel, color, current_km").eq("org_id", c.org_id).is("archived_at", null).order("created_at"),
@@ -39,7 +39,7 @@ export default async function WalkInCustomerPage({ params }: { params: Promise<{
   return (
     <>
       <Link href="/app/oficina/clientes" className="-mt-2 inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-slate-600 hover:text-ink"><ChevronLeft className="size-4" aria-hidden /> Clientes</Link>
-      <PageHeader eyebrow="Cliente sem o app" title={c.name} description={<>Cadastrado em <span className="num">{formatDate(c.created_at)}</span>. Só a sua oficina vê estes dados.</>}
+      <PageHeader eyebrow="Cliente sem o app" title={c.name} description={<>Cadastrado em <span className="num">{formatDate(c.created_at)}</span>. Outras oficinas não veem estes dados.</>}
         actions={open && <LinkButton variant="secondary" href={`/app/oficina/clientes/novo?cliente=${c.id}`}>Adicionar veículo</LinkButton>} />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section aria-labelledby="veiculos" className="space-y-3">
@@ -65,7 +65,7 @@ export default async function WalkInCustomerPage({ params }: { params: Promise<{
           <Card className="p-5 text-[15px]"><h2 className="text-[19px] font-bold">Ordens de serviço</h2>
             {orders.length === 0 ? <p className="mt-1 text-slate-600">Nenhuma OS ainda.</p> : <ul className="mt-1 divide-y divide-slate-200">{orders.map((o) => <li key={o.id}><Link href={`/app/oficina/os/${o.id}`} className="flex min-h-12 items-center justify-between gap-3 py-1.5 hover:text-brand-700"><span><b className="num">#{o.number}</b> {SO_STATUS_LABEL[o.status]}</span><span className="num text-slate-600">{formatDate(o.created_at)}</span></Link></li>)}</ul>}</Card>
           {canManageWorkshop(w.wsRole) && <Card className="p-5 text-[15px]"><h2 className="text-[19px] font-bold">Remover dados do cliente</h2>
-            <p className="mt-1 mb-3 text-slate-600">Use quando o cliente pedir. Nome, contato, placa, fotos e arquivos são apagados. As OS ficam sem identificação, para o financeiro da oficina.</p>
+            <p className="mt-1 mb-3 text-slate-600">Use quando o cliente pedir. Nome, contato, placa, observações, diagnósticos, fotos e arquivos são apagados. Ficam datas, itens, peças e valores das OS, sem identificação.</p>
             <ConfirmForm action={eraseWalkIn} fields={{ id: c.id }} variant="danger" label="Remover dados" confirm="Remover agora" question={`Remover os dados de ${c.name}? Não dá para desfazer.`} /></Card>}
         </div>
       </div>

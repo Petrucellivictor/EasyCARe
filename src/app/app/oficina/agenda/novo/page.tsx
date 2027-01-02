@@ -21,7 +21,7 @@ const LIMIT = 20;
 export default async function NewBookingPage({ searchParams }: { searchParams: Promise<{ veiculo?: string; q?: string }> }) {
   const { veiculo, q } = single(await searchParams);
   const w = await requireWorkshop();
-  const customers = () => w.supabase.from("workshop_customers").select("id, name, phone, org_id").eq("workshop_id", w.workshop.id).not("org_id", "is", null);
+  const customers = () => w.supabase.from("workshop_customers").select("id, name, phone, org_id").eq("workshop_id", w.workshop.id).not("org_id", "is", null).is("erased_at", null);
   const head = <PageHeader eyebrow={w.workshop.name} title="Marcar horário" description="Para quem ligou ou passou na oficina. O horário já nasce confirmado e ocupa a vaga na agenda." />;
   if (w.workshop.status !== "approved") return <>{head}<Notice tone="warn">Sua oficina precisa estar aprovada para marcar horários.</Notice></>;
 

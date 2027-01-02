@@ -36,7 +36,7 @@ export function OrderLinkCard({ soId, active, views, lastView, message, phone, c
           {done && !done.ok && <p className="mt-2 text-slate-600" role="alert">O navegador não permitiu copiar. Selecione o endereço e copie.</p>}
         </div>
       )}
-      {active > 0 && <p><b className="num">{active}</b> {active === 1 ? "link ativo" : "links ativos"}. {views > 0 ? <>Aberto <span className="num">{views}</span> {views === 1 ? "vez" : "vezes"}, a última em <span className="num">{lastView}</span>.</> : "Ainda não foi aberto."}</p>}
+      {active > 0 && <p><b className="num">{active}</b> {active === 1 ? "link ativo" : "links ativos"}. {views > 0 ? <>Aberto <span className="num">{views}</span> {views === 1 ? "vez" : "vezes"}, a última em <span className="num">{lastView}</span>. Conta também recargas e a prévia do WhatsApp.</> : "Ainda não foi aberto."}</p>}
       <div className="flex flex-wrap items-start gap-2">
         {canCreate && <form action={act}><SubmitButton pending={pending} variant={url || active ? "secondary" : "primary"} pendingText="Criando…">{url || active ? "Criar outro link" : "Criar link para o cliente"}</SubmitButton></form>}
         {active > 0 && <ConfirmForm action={closeOrderLinks} fields={{ id: soId }} variant="ghost" label="Encerrar links" confirm="Encerrar" question="Nenhum link já enviado desta OS vai abrir. Você pode criar outro depois." />}

@@ -47,7 +47,7 @@ interface So {
   recommended_services: string | null; estimated_completion: string | null; technician_id: string | null; discount_cents: number; created_at: string;
   vehicle_id: string; appointment_id: string | null;
   vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; vehicle_type: VehicleType; hull_registration: string | null; current_km: number; fuel: FuelType | null; engine: string | null } | null;
-  workshop_customers: { id: string; org_id: string | null; name: string; phone: string | null; email: string | null } | null;
+  workshop_customers: { id: string; org_id: string | null; erased_at: string | null; name: string; phone: string | null; email: string | null } | null;
 }
 
 export default async function WorkshopOrderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -55,14 +55,14 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const w = await requireWorkshop();
   const { data } = await w.supabase.from("service_orders")
-    .select("*, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type, current_km, fuel, engine), workshop_customers(id, org_id, name, phone, email)")
+    .select("*, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type, current_km, fuel, engine), workshop_customers(id, org_id, erased_at, name, phone, email)")
     .eq("id", id).eq("workshop_id", w.workshop.id).maybeSingle();
   const so = data as unknown as So | null;
   if (!so) notFound();
 
   const [itemsRes, quoteRes, historyRes, checklistRes, warrantyRes, { data: team }, catalogRes, { data: records }, { data: photos }, requested, inUse, fileRes] = await Promise.all([
     w.supabase.from("service_order_items").select("*").eq("service_order_id", id).order("created_at"),
-    w.supabase.from("quote_approvals").select("id, decision, note, decided_at, channel, signer_name").eq("service_order_id", id).order("decided_at", { ascending: false }),
+    w.supabase.from("quote_approvals").select("id, decision, note, decided_at, decided_by, channel, signer_name").eq("service_order_id", id).order("decided_at", { ascending: false }),
     w.supabase.from("service_order_status_history").select("id, to_status, created_at").eq("service_order_id", id).order("created_at", { ascending: false }),
     w.supabase.from("checklists").select(CHECKLIST_COLUMNS).eq("service_order_id", id),
     w.supabase.from("warranties").select(WARRANTY_COLUMNS).eq("service_order_id", id).order("created_at", { ascending: false }),
@@ -85,13 +85,15 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   // O que já foi pedido, vinculado ou usado no veículo aparece mesmo que o item tenha saído do catálogo.
   const catalogList = (mustData(catalogRes, "itens de manutenção") as { id: string; name: string; applies_to: VehicleType[] | null; energy: CatalogItem["energy"]; is_active: boolean }[])
     .filter((c) => linked.has(c.id) || (c.is_active && so.vehicles && catalogAppliesTo(c, so.vehicles))).map(({ id, name }) => ({ id, name }));
-  const teamList = ((team ?? []) as { user_id: string; full_name: string | null; role: WorkshopRole; is_active: boolean }[]).filter((t) => t.is_active);
+  const everyone = (team ?? []) as { user_id: string; full_name: string | null; role: WorkshopRole; is_active: boolean }[];
+  const teamList = everyone.filter((t) => t.is_active);
+  const staffName = (id: string | null) => { const n = everyone.find((t) => t.user_id === id)?.full_name; return n ? `, por ${n}` : ""; };
   const ckList = mustData(checklistRes, "checklists") as unknown as Checklist[];
   const approvedItems = itemList.filter((i) => i.approval_status === "approved");
   const problemPhotos = ((photos ?? []) as { path: string }[]).map((x) => x.path);
   const urls = await workshopFileLinks(w.supabase, [...problemPhotos, ...checklistPaths(ckList), ...files.filter((f) => f.mime_type.startsWith("image/")).map((f) => f.path)]);
 
-  const quoteList = mustData(quoteRes, "respostas do cliente") as { id: string; decision: QuoteDecision; note: string | null; decided_at: string; channel: QuoteChannel; signer_name: string | null }[];
+  const quoteList = mustData(quoteRes, "respostas do cliente") as { id: string; decision: QuoteDecision; note: string | null; decided_at: string; decided_by: string | null; channel: QuoteChannel; signer_name: string | null }[];
   const steps = mustData(historyRes, "histórico da OS") as { id: number; to_status: ServiceOrderStatus; created_at: string }[];
   const lastServices = (records ?? []) as { id: string; title: string; performed_at: string; km: number; provider_name: string | null }[];
   const warranties = mustData(warrantyRes, "garantias da OS") as unknown as WarrantyRow[];
@@ -203,7 +205,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
               <div className="border-t border-slate-200 px-5 py-4 sm:px-6">
                 <h3 className="text-[17px] font-bold">Respostas do cliente</h3>
                 <ul className="mt-1 space-y-1.5 text-[15px]">
-                  {quoteList.map((q) => <li key={q.id}><strong>{QUOTE_DECISION_LABEL[q.decision]}</strong>{q.note && <>: “{q.note}”</>} <span className="text-slate-600"><span className="num">{formatDateTime(q.decided_at)}</span>{q.channel !== "app" && `, ${answerOrigin(q)}`}</span></li>)}
+                  {quoteList.map((q) => <li key={q.id}><strong>{QUOTE_DECISION_LABEL[q.decision]}</strong>{q.note && <>: “{q.note}”</>} <span className="text-slate-600"><span className="num">{formatDateTime(q.decided_at)}</span>{q.channel !== "app" && `, ${answerOrigin(q)}`}{q.channel === "workshop" && staffName(q.decided_by)}</span></li>)}
                 </ul>
               </div>
             )}
@@ -269,7 +271,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
           {walkIn ? (
             <Card id="cliente-link" className="scroll-mt-32">
               <div className="p-5 sm:p-6"><h2 className="mb-2 text-[22px] font-bold">Link para o cliente</h2>
-                <OrderLinkCard soId={so.id} active={links.length} views={links.reduce((n, l) => n + l.view_count, 0)} lastView={lastView ? formatDateTime(lastView) : null} phone={customer?.phone ?? null} canCreate={so.status !== "canceled"}
+                <OrderLinkCard soId={so.id} active={links.length} views={links.reduce((n, l) => n + l.view_count, 0)} lastView={lastView ? formatDateTime(lastView) : null} phone={customer?.phone ?? null} canCreate={so.status !== "canceled" && !customer?.erased_at}
                   message={{ workshop: w.workshop.name, number: so.number, customer: customer?.name ?? null, pending: closed ? [] : waiting.map(({ quantity, unit_price_cents }) => ({ quantity, unit_price_cents })) }} /></div>
               {!closed && waiting.length > 0 && <Fold label="Registrar resposta dada por telefone ou no balcão" className="border-t border-slate-200" summaryClassName="flex! min-h-12! justify-between px-5 sm:px-6 hover:bg-slate-50"><div className="px-5 pt-2 pb-5 sm:px-6"><RecordAnswerForm soId={so.id} seen={view?.quote ?? ""} items={(view?.items ?? []).filter((i) => i.approval_status === "pending")} /></div></Fold>}
             </Card>
@@ -279,7 +281,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
         <Card className="divide-y divide-slate-200 text-[15px]">
           <section className="p-5">
             <h2 className="text-[19px] font-bold">Cliente e veículo</h2>
-            <p className="mt-1 font-semibold">{walkIn ? <Link href={`/app/oficina/clientes/${customer?.id}`} className="link inline-flex min-h-11 items-center">{customer?.name}</Link> : customer?.name ?? "Cliente não informado"}</p>
+            <p className="mt-1 font-semibold">{walkIn && !customer?.erased_at ? <Link href={`/app/oficina/clientes/${customer?.id}`} className="link inline-flex min-h-11 items-center">{customer?.name}</Link> : customer?.name ?? "Cliente não informado"}</p>
             {walkIn && <p className="text-slate-600">Não usa o app</p>}
             {customer?.phone && <p><a className="num link inline-flex min-h-11 items-center gap-2" href={`tel:${customer.phone}`}><Phone className="size-4" aria-hidden />{customer.phone}</a></p>}
             {customer?.email && <p className="truncate text-slate-600">{customer.email}</p>}
