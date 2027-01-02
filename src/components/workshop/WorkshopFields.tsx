@@ -1,23 +1,15 @@
 "use client";
-import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Loader2, Search } from "lucide-react";
 import { findCep, findCnpj } from "@/app/app/oficina/lookup-actions";
 import { Field, Input, Textarea } from "@/components/ui/form";
+import { mask } from "@/components/ui/mask";
 import { buttonClass } from "@/components/ui/primitives";
 import { isValidCnpj, maskCep, maskCnpj, maskPhone, normalizeCnpj } from "@/lib/br-forms";
 import { VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import type { VehicleType, Workshop } from "@/lib/types";
 
 const TYPES = Object.keys(VEHICLE_TYPE_LABEL) as VehicleType[];
-
-/** Aplica a máscara e mantém o cursor no fim só quando a pessoa digita no fim. */
-function mask(fn: (v: string) => string) {
-  return (e: FormEvent<HTMLInputElement>) => {
-    const el = e.currentTarget, atEnd = el.selectionStart === el.value.length;
-    const next = fn(el.value);
-    if (next !== el.value && atEnd) el.value = next;
-  };
-}
 
 /** Campos do cadastro da oficina (usados no cadastro e na edição). CEP e CNPJ preenchem o resto. */
 export function WorkshopFields({ w }: { w?: Workshop | null }) {

@@ -95,6 +95,8 @@ Visual "Marinho e verde-água" (DT-012): azul-marinho, azul-claro, verde-água e
 | Carros e motos elétricos com catálogo próprio | ✅ (DT-035) |
 | Cadastro com sugestões, CEP e CNPJ | ✅ (DT-036; serviços reais ainda não conferidos no ar) |
 | Tamanho do texto, alto contraste e menos movimento | ✅ (DT-036) |
+| Oficina atende cliente sem o app: cadastro, horário, link da OS e resposta ao orçamento | ✅ (DT-037; o cliente ainda não assume o veículo na conta dele) |
+| Arquivos na OS, visíveis ao cliente ou internos | ✅ (DT-038) |
 
 ## Próximos passos ⏳
 - Oficina: atender cliente que não usa o app, agendar por telefone e link para o cliente aprovar o orçamento. Arquivos na OS.

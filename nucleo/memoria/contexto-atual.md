@@ -11,6 +11,7 @@ As cinco etapas do roadmap estão implementadas. No ar em modo de teste, sem cli
 - **Visual:** "Estrada e placa" desde a rodada 9. Telas novas seguem `docs/DESIGN.md`.
 - **Conferido no ar:** cadastro, e-mail de confirmação, login, duas etapas, primeiro veículo com foto e busca pública de anúncios.
 - **Tipos:** jet ski e lancha (horas de motor, inscrição) e elétricos desde 02/01/2027 (DT-035). Cadastro com CEP e CNPJ e opções de leitura (DT-036).
+- **Oficina sem depender do app:** cadastro de balcão, horário por telefone, link da OS para aprovar orçamento (DT-037) e arquivos na OS (DT-038).
 
 ## O que existe
 - **Proprietário:** garagem, manutenção, histórico, prazos, abastecimento, checklist pré-viagem, histórico para venda, viagem por GPS, assistente de IA.
@@ -28,6 +29,7 @@ SMTP próprio e modelos de e-mail (sem isso, só a equipe do projeto no Supabase
 
 ## Ressalvas conhecidas
 - CEP (ViaCEP) e CNPJ (BrasilAPI) só testados com servidor falso.
+- O link da OS não prova quem respondeu: não há confirmação por SMS.
 - Asaas e IA só testados com servidor falso; rastreador real e aparelho real não testados.
 - Arquivos que somam 4 MB ou mais vão direto ao Storage (DT-022). Testado no Supabase local; falta conferir na hospedagem e no Supabase na nuvem.
 - Pagamento em dobro ou em assinatura cancelada: o financeiro devolve pelo Admin, com um clique confirmado (DT-023). Ainda não conferido no Asaas real.

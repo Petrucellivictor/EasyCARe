@@ -20,6 +20,14 @@ import { catalogInUse } from "@/lib/maintenance/service";
 import { mustData } from "@/lib/db-result";
 import { loadRequested } from "@/lib/workshop-requested-server";
 import { Fold } from "@/components/workshop/Fold";
+import { OrderFiles } from "@/components/workshop/OrderFiles";
+import { OrderFileForm } from "@/components/workshop/OrderFileForm";
+import { OrderLinkCard } from "@/components/workshop/OrderLinkCard";
+import { RecordAnswerForm } from "@/components/workshop/RecordAnswerForm";
+import { ConfirmForm } from "@/components/ui/ConfirmForm";
+import { answerOrigin, type OrderFileKind, type QuoteChannel } from "@/lib/walk-in";
+import { workshopFileHref } from "@/lib/workshop-links";
+import { removeOrderFile, showOrderFile } from "../../balcao-actions";
 import { nextStep } from "@/components/workshop/next-step";
 import { SoStatus, SoTrail } from "@/components/workshop/SoStatus";
 import { dueLabel } from "@/components/workshop/order-stage";
@@ -39,7 +47,7 @@ interface So {
   recommended_services: string | null; estimated_completion: string | null; technician_id: string | null; discount_cents: number; created_at: string;
   vehicle_id: string; appointment_id: string | null;
   vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; vehicle_type: VehicleType; hull_registration: string | null; current_km: number; fuel: FuelType | null; engine: string | null } | null;
-  workshop_customers: { name: string; phone: string | null; email: string | null } | null;
+  workshop_customers: { id: string; org_id: string | null; name: string; phone: string | null; email: string | null } | null;
 }
 
 export default async function WorkshopOrderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -47,14 +55,14 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const w = await requireWorkshop();
   const { data } = await w.supabase.from("service_orders")
-    .select("*, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type, current_km, fuel, engine), workshop_customers(name, phone, email)")
+    .select("*, vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type, current_km, fuel, engine), workshop_customers(id, org_id, name, phone, email)")
     .eq("id", id).eq("workshop_id", w.workshop.id).maybeSingle();
   const so = data as unknown as So | null;
   if (!so) notFound();
 
-  const [itemsRes, quoteRes, historyRes, checklistRes, warrantyRes, { data: team }, catalogRes, { data: records }, { data: photos }, requested, inUse] = await Promise.all([
+  const [itemsRes, quoteRes, historyRes, checklistRes, warrantyRes, { data: team }, catalogRes, { data: records }, { data: photos }, requested, inUse, fileRes] = await Promise.all([
     w.supabase.from("service_order_items").select("*").eq("service_order_id", id).order("created_at"),
-    w.supabase.from("quote_approvals").select("id, decision, note, decided_at").eq("service_order_id", id).order("decided_at", { ascending: false }),
+    w.supabase.from("quote_approvals").select("id, decision, note, decided_at, channel, signer_name").eq("service_order_id", id).order("decided_at", { ascending: false }),
     w.supabase.from("service_order_status_history").select("id, to_status, created_at").eq("service_order_id", id).order("created_at", { ascending: false }),
     w.supabase.from("checklists").select(CHECKLIST_COLUMNS).eq("service_order_id", id),
     w.supabase.from("warranties").select(WARRANTY_COLUMNS).eq("service_order_id", id).order("created_at", { ascending: false }),
@@ -64,7 +72,10 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
     so.appointment_id ? w.supabase.from("appointment_photos").select("path").eq("appointment_id", so.appointment_id).order("created_at") : Promise.resolve({ data: [] }),
     loadRequested(w.supabase, w.workshop.id, so.appointment_id),
     catalogInUse(w.supabase, [so.vehicle_id]),
+    w.supabase.from("service_order_files").select("id, kind, path, name, mime_type, note, visible_to_customer").eq("service_order_id", id).order("created_at"),
   ]);
+  const walkIn = Boolean(so.workshop_customers?.org_id);
+  const files = mustData(fileRes, "arquivos da OS") as { id: string; kind: OrderFileKind; path: string; name: string; mime_type: string; note: string | null; visible_to_customer: boolean }[];
   const itemList = mustData(itemsRes, "itens da OS") as ServiceOrderItem[];
   const closed = so.status === "delivered" || so.status === "canceled";
   const type = so.vehicles?.vehicle_type ?? "other";
@@ -78,15 +89,24 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   const ckList = mustData(checklistRes, "checklists") as unknown as Checklist[];
   const approvedItems = itemList.filter((i) => i.approval_status === "approved");
   const problemPhotos = ((photos ?? []) as { path: string }[]).map((x) => x.path);
-  const urls = await workshopFileLinks(w.supabase, [...problemPhotos, ...checklistPaths(ckList)]);
+  const urls = await workshopFileLinks(w.supabase, [...problemPhotos, ...checklistPaths(ckList), ...files.filter((f) => f.mime_type.startsWith("image/")).map((f) => f.path)]);
 
-  const quoteList = mustData(quoteRes, "respostas do cliente") as { id: string; decision: QuoteDecision; note: string | null; decided_at: string }[];
+  const quoteList = mustData(quoteRes, "respostas do cliente") as { id: string; decision: QuoteDecision; note: string | null; decided_at: string; channel: QuoteChannel; signer_name: string | null }[];
   const steps = mustData(historyRes, "histórico da OS") as { id: number; to_status: ServiceOrderStatus; created_at: string }[];
   const lastServices = (records ?? []) as { id: string; title: string; performed_at: string; km: number; provider_name: string | null }[];
   const warranties = mustData(warrantyRes, "garantias da OS") as unknown as WarrantyRow[];
   const totals = quoteTotals(itemList, so.discount_cents);
   const due = dueLabel(so.estimated_completion, so.status);
-  const step = nextStep(so.status, itemList, quoteList[0]?.decision ?? null);
+  const step = nextStep(so.status, itemList, quoteList[0]?.decision ?? null, walkIn);
+  const waiting = itemList.filter((i) => i.approval_status === "pending");
+  const [linkRes, seenRes] = walkIn ? await Promise.all([
+    w.supabase.from("service_order_links").select("view_count, last_viewed_at").eq("service_order_id", id).is("revoked_at", null).gt("expires_at", new Date().toISOString()),
+    w.supabase.rpc("service_order_view", { p_so: id }),
+  ]) : [null, null];
+  const links = linkRes ? mustData(linkRes, "links da OS") as { view_count: number; last_viewed_at: string | null }[] : [];
+  const lastView = links.map((l) => l.last_viewed_at).filter((x) => x != null).sort().at(-1) ?? null;
+  // Itens e impressão da mesma leitura: a resposta registrada vale para o que está no formulário.
+  const view = seenRes ? mustData(seenRes, "orçamento") as { quote: string; items: ServiceOrderItem[] } | null : null;
   const delivering = so.status === "completed" || so.status === "ready_for_pickup";
   const name = so.vehicles ? vehicleLabel(so.vehicles) : "Veículo";
   const customer = so.workshop_customers;
@@ -149,7 +169,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
                   <Select id="status" name="status">{SO_NEXT[so.status].map((s) => <option key={s} value={s}>{SO_STATUS_LABEL[s]}</option>)}</Select>
                 </Field></div>
               </ActionForm>
-              {SO_NEXT[so.status].includes("awaiting_approval") && <p className="mt-2 text-[13px] text-slate-600">“Aguardando aprovação” avisa o cliente. A execução só avança quando não houver itens pendentes.</p>}
+              {SO_NEXT[so.status].includes("awaiting_approval") && <p className="mt-2 text-[13px] text-slate-600">“Aguardando aprovação” {walkIn ? "libera a resposta pelo link" : "avisa o cliente"}. A execução só avança quando não houver itens pendentes.</p>}
             </div>
           )}
         </Card>
@@ -183,7 +203,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
               <div className="border-t border-slate-200 px-5 py-4 sm:px-6">
                 <h3 className="text-[17px] font-bold">Respostas do cliente</h3>
                 <ul className="mt-1 space-y-1.5 text-[15px]">
-                  {quoteList.map((q) => <li key={q.id}><strong>{QUOTE_DECISION_LABEL[q.decision]}</strong>{q.note && <>: “{q.note}”</>} <span className="num text-slate-600">{formatDateTime(q.decided_at)}</span></li>)}
+                  {quoteList.map((q) => <li key={q.id}><strong>{QUOTE_DECISION_LABEL[q.decision]}</strong>{q.note && <>: “{q.note}”</>} <span className="text-slate-600"><span className="num">{formatDateTime(q.decided_at)}</span>{q.channel !== "app" && `, ${answerOrigin(q)}`}</span></li>)}
                 </ul>
               </div>
             )}
@@ -223,7 +243,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
                 <section key={kind} className="px-5 py-4 sm:px-6">
                   <div className="flex flex-wrap items-center justify-between gap-x-4"><h2 className="text-[19px] font-bold">{CHECKLIST_KIND_LABEL[kind]}</h2>
                     <Link href={`/app/oficina/os/${so.id}/documento/${kind === "check_in" ? "recepcao" : "entrega"}`} className="link inline-flex min-h-11 items-center text-[15px]">Documento<span className="sr-only"> de {kind === "check_in" ? "recepção" : "entrega"}</span></Link></div>
-                  {ck ? <ChecklistView checklist={ck} urls={urls} type={type} fuel={so.vehicles?.fuel ?? null} /> : <p className="text-[15px] text-slate-600">{closed ? "Não preenchido." : kind === "check_in" ? "Registre o estado do veículo na chegada, com fotos. O cliente confirma pelo app." : "Registre o estado do veículo antes de devolver."}</p>}
+                  {ck ? <ChecklistView checklist={ck} urls={urls} type={type} fuel={so.vehicles?.fuel ?? null} /> : <p className="text-[15px] text-slate-600">{closed ? "Não preenchido." : kind === "check_in" ? "Registre o estado do veículo na chegada, com fotos." + (walkIn ? "" : " O cliente confirma pelo app.") : "Registre o estado do veículo antes de devolver."}</p>}
                   {!closed && !ck?.customer_confirmed_at && (
                     <Fold label={ck ? "Editar checklist" : "Preencher checklist"} className="mt-1"><div className="pt-3 pb-2"><ChecklistForm soId={so.id} kind={kind} checklist={ck} entryKm={so.entry_km} type={type} fuel={so.vehicles?.fuel ?? null} /></div></Fold>
                   )}
@@ -232,25 +252,47 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
             })}
           </Card>
 
-          <ChatPanel supabase={w.supabase} serviceOrderId={so.id} userId={w.user.id} side="workshop" otherLabel={customer?.name ?? "Cliente"} canceled={so.status === "canceled"} hasItems={!closed && itemList.some((i) => i.approval_status !== "rejected")} />
+          <Card id="arquivos" className="scroll-mt-32 p-5 sm:p-6">
+            <h2 className="mb-3 text-[22px] font-bold">Arquivos</h2>
+            {files.length === 0 ? <p className="text-[15px] text-slate-600">Guarde aqui as fotos do serviço, a nota fiscal e os laudos. O cliente vê o que você liberar.</p> : (
+              <OrderFiles files={files.map((f) => ({
+                ...f, href: workshopFileHref(f.path), thumb: urls.get(f.path), hidden: !f.visible_to_customer,
+                actions: <div className="flex flex-wrap gap-x-3">
+                  {!f.visible_to_customer && <ConfirmForm action={showOrderFile} fields={{ id: so.id, file: f.id }} label="Mostrar ao cliente" ariaLabel={`Mostrar ao cliente ${f.note ?? f.name}`} confirm="Mostrar" question={closed ? "O cliente passa a ver este arquivo. Com a OS encerrada, não dá para esconder de novo." : "O cliente passa a ver este arquivo."} openerClassName="link inline-flex min-h-11 items-center text-[13px]" />}
+                  {!closed && <ConfirmForm action={removeOrderFile} fields={{ id: so.id, file: f.id }} label="Remover" ariaLabel={`Remover ${f.note ?? f.name}`} confirm="Remover" question="O arquivo é apagado. Não dá para desfazer." openerClassName="inline-flex min-h-11 items-center text-[13px] font-semibold text-status-overdue-ink" />}
+                </div>,
+              }))} />
+            )}
+            {so.status !== "canceled" && <Fold label="Adicionar arquivos" className="mt-3"><div className="pt-3"><OrderFileForm soId={so.id} delivered={so.status === "delivered"} /></div></Fold>}
+          </Card>
+
+          {walkIn ? (
+            <Card id="cliente-link" className="scroll-mt-32">
+              <div className="p-5 sm:p-6"><h2 className="mb-2 text-[22px] font-bold">Link para o cliente</h2>
+                <OrderLinkCard soId={so.id} active={links.length} views={links.reduce((n, l) => n + l.view_count, 0)} lastView={lastView ? formatDateTime(lastView) : null} phone={customer?.phone ?? null} canCreate={so.status !== "canceled"}
+                  message={{ workshop: w.workshop.name, number: so.number, customer: customer?.name ?? null, pending: closed ? [] : waiting.map(({ quantity, unit_price_cents }) => ({ quantity, unit_price_cents })) }} /></div>
+              {!closed && waiting.length > 0 && <Fold label="Registrar resposta dada por telefone ou no balcão" className="border-t border-slate-200" summaryClassName="flex! min-h-12! justify-between px-5 sm:px-6 hover:bg-slate-50"><div className="px-5 pt-2 pb-5 sm:px-6"><RecordAnswerForm soId={so.id} seen={view?.quote ?? ""} items={(view?.items ?? []).filter((i) => i.approval_status === "pending")} /></div></Fold>}
+            </Card>
+          ) : <ChatPanel supabase={w.supabase} serviceOrderId={so.id} userId={w.user.id} side="workshop" otherLabel={customer?.name ?? "Cliente"} canceled={so.status === "canceled"} hasItems={!closed && itemList.some((i) => i.approval_status !== "rejected")} />}
         </div>
 
         <Card className="divide-y divide-slate-200 text-[15px]">
           <section className="p-5">
             <h2 className="text-[19px] font-bold">Cliente e veículo</h2>
-            <p className="mt-1 font-semibold">{customer?.name ?? "Cliente não informado"}</p>
+            <p className="mt-1 font-semibold">{walkIn ? <Link href={`/app/oficina/clientes/${customer?.id}`} className="link inline-flex min-h-11 items-center">{customer?.name}</Link> : customer?.name ?? "Cliente não informado"}</p>
+            {walkIn && <p className="text-slate-600">Não usa o app</p>}
             {customer?.phone && <p><a className="num link inline-flex min-h-11 items-center gap-2" href={`tel:${customer.phone}`}><Phone className="size-4" aria-hidden />{customer.phone}</a></p>}
             {customer?.email && <p className="truncate text-slate-600">{customer.email}</p>}
             <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5">
               <dt className="text-slate-600">Aberta em</dt><dd className="num text-right font-medium">{formatDate(so.created_at)}</dd>
               <dt className="text-slate-600">{hours ? copy.entry : "Km de entrada"}</dt><dd className="num text-right font-medium">{formatUsage(so.entry_km, type)}</dd>
-              <dt className="text-slate-600">{hours ? copy.current : "Km atual (app)"}</dt><dd className="num text-right font-medium">{formatUsage(so.vehicles?.current_km, type)}</dd>
+              <dt className="text-slate-600">{hours ? copy.current : walkIn ? "Km atual" : "Km atual (app)"}</dt><dd className="num text-right font-medium">{formatUsage(so.vehicles?.current_km, type)}</dd>
               {so.vehicles?.engine && <><dt className="text-slate-600">Motor</dt><dd className="text-right font-medium">{so.vehicles.engine}</dd></>}
             </dl>
             {lastServices.length > 0 && (
               <>
                 <h3 className="mt-4 text-[17px] font-bold">Últimos serviços</h3>
-                <p className="text-[13px] text-slate-600">O cliente autorizou ver o histórico.</p>
+                <p className="text-[13px] text-slate-600">{walkIn ? "Feitos na sua oficina." : "O cliente autorizou ver o histórico."}</p>
                 <ul className="mt-1 divide-y divide-slate-200">{lastServices.map((r) => <li key={r.id} className="py-1.5"><span className="block">{r.title}</span><span className="num block text-slate-600">{formatDate(r.performed_at)}, {formatUsage(r.km, type)}</span></li>)}</ul>
               </>
             )}

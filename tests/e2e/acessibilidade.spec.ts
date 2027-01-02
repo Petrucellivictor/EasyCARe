@@ -1,6 +1,7 @@
+import { createHash, randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { admin, clientFor, createUser, createVehicle, login, must } from "./support/db";
+import { admin, clientFor, createUser, createVehicle, login, must, uniquePlate } from "./support/db";
 import { openOk } from "./support/page";
 import { createWorkshop } from "./support/workshop";
 
@@ -51,7 +52,7 @@ test("acessibilidade: oficina e frota", async ({ browser }) => {
   test.setTimeout(150_000);
   const [{ owner }, fleet] = await Promise.all([createWorkshop("a11y-of"), createUser("a11y-frota", { plan: "fleet_pro" })]);
   for (const [user, paths] of [
-    [owner, ["", "/solicitacoes", "/agenda", "/os", "/os/nova", "/conversas", "/garantias", "/clientes", "/servicos", "/veiculos", "/relatorios", "/equipe", "/perfil"].map((p) => `/app/oficina${p}`)],
+    [owner, ["", "/solicitacoes", "/agenda", "/agenda/novo", "/os", "/os/nova", "/conversas", "/garantias", "/clientes", "/clientes/novo", "/servicos", "/veiculos", "/relatorios", "/equipe", "/perfil"].map((p) => `/app/oficina${p}`)],
     [fleet, ["", "/motoristas", "/auditoria", "/integracoes", "/integracoes/documentacao"].map((p) => `/app/frota${p}`)],
   ] as const) {
     const { page, context } = await login(browser, user, PHONE);
@@ -88,4 +89,22 @@ test("acessibilidade: ordem de serviço, conversa e menu do computador", async (
     await check(page, wide);
     await context.close();
   }
+});
+
+test("acessibilidade: cliente sem o app, OS com link e página pública", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const ws = await createWorkshop("a11y-balcao");
+  const shop = await clientFor(ws.owner);
+  const vehicle = (await must(shop.rpc("register_walk_in", { p_ws: ws.id, p_customer: null, p_name: "Maria Souza", p_phone: "(11) 91234-5678", p_email: null, p_vehicle: { vehicle_type: "car", make_name: "Fiat", model_name: "Uno", plate: uniquePlate(), current_km: 50000 } }))) as string;
+  const so = (await must(shop.rpc("open_service_order", { p_ws: ws.id, p_vehicle: vehicle, p_appointment: null, p_entry_km: 50000, p_requested: "Revisão" }))) as string;
+  await must(shop.from("service_order_items").insert({ service_order_id: so, kind: "labor", description: "Revisão dos freios", unit_price_cents: 10000 }).select("id"));
+  const token = randomBytes(32).toString("base64url");
+  await must(shop.rpc("create_order_link", { p_so: so, p_token_hash: createHash("sha256").update(token).digest("hex") }));
+  const { id: customer } = await must(admin().from("workshop_customers").select("id").eq("workshop_id", ws.id).single<{ id: string }>());
+  const { page, context } = await login(browser, ws.owner, PHONE);
+  await check(page, [`/app/oficina/os/${so}`, `/app/oficina/clientes/${customer}`, `/app/oficina/clientes/novo?cliente=${customer}`, `/app/oficina/agenda/novo?veiculo=${vehicle}`]);
+  await context.close();
+  const visitor = await browser.newContext(PHONE);
+  await check(await visitor.newPage(), [`/os/${token}`]);
+  await visitor.close();
 });
