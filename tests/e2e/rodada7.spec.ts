@@ -82,7 +82,7 @@ test("plano só por km sem média semanal: mostra o km restante e pede a média,
   await page.getByRole("button", { name: "Salvar alterações" }).click();
   await expect(page).toHaveURL(new RegExp(`/app/veiculos/${id}$`));
   await openOk(page, "/app/manutencoes?filtro=todas");
-  await expect(page.getByText(/\d{2}\/\d{2}\/\d{4} · em \d+ dias/)).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: /em \d+ dias ou em 500 km.*Previsão \d{2}\/\d{2}\/\d{4}/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Informar a média semanal" })).toHaveCount(0);
   await context.close();
 });

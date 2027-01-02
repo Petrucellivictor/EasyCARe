@@ -59,11 +59,11 @@ export async function ConversationsView({ supabase, side, scope, userId, role, a
                     <Link href={chatHref(side, r.id)} aria-current={on ? "page" : undefined} className={`flex gap-3 px-4 py-3.5 transition-colors focus-visible:outline-offset-[-2px] ${on ? "bg-brand-50" : "hover:bg-slate-50"}`}>
                       <span className={`mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl ${r.unread ? "bg-accent-50 text-accent-700" : "bg-slate-100 text-slate-600"}`}><VehicleTypeIcon type={r.vehicle_type} /></span>
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline justify-between gap-2"><span className={`truncate ${r.unread ? "font-extrabold" : "font-semibold"}`}>{other(r)}</span><span className="num shrink-0 text-xs text-slate-500">{inboxWhen(r.last_at)}</span></span>
-                        <span className="block truncate text-xs text-slate-500">{r.make_name ? <VehicleName name={vehicleName({ ...r, make_name: r.make_name, model_name: r.model_name ?? "" })} /> : "Veículo"}{r.so_number != null ? <>, OS <span className="num">{r.so_number}</span></> : r.appointment_status ? `, ${APPOINTMENT_STATUS_LABEL[r.appointment_status].toLowerCase()}` : ""}</span>
+                        <span className="flex items-baseline justify-between gap-2"><span className={`truncate ${r.unread ? "font-bold" : "font-semibold"}`}>{other(r)}</span><span className="num shrink-0 text-[13px] text-slate-500">{inboxWhen(r.last_at)}</span></span>
+                        <span className="block truncate text-[13px] text-slate-500">{r.make_name ? <VehicleName name={vehicleName({ ...r, make_name: r.make_name, model_name: r.model_name ?? "" })} /> : "Veículo"}{r.so_number != null ? <>, OS <span className="num">{r.so_number}</span></> : r.appointment_status ? `, ${APPOINTMENT_STATUS_LABEL[r.appointment_status].toLowerCase()}` : ""}</span>
                         <span className="mt-0.5 flex items-center gap-2">
                           <span className={`min-w-0 flex-1 truncate text-sm ${r.unread ? "font-semibold text-ink" : "text-slate-600"}`}>{r.last_side === side && "Você: "}{messagePreview({ kind: r.last_kind, body: r.last_body })}</span>
-                          {r.unread > 0 && <span className="num shrink-0 rounded-full bg-accent-500 px-1.5 text-xs leading-5 font-bold text-brand-950"><span className="sr-only">Não lidas: </span>{r.unread}</span>}
+                          {r.unread > 0 && <span className="num shrink-0 rounded-full bg-accent-500 px-1.5 text-[13px] leading-5 font-bold text-brand-950"><span className="sr-only">Não lidas: </span>{r.unread}</span>}
                         </span>
                       </span>
                     </Link>
@@ -79,7 +79,7 @@ export async function ConversationsView({ supabase, side, scope, userId, role, a
                 <Link href={base} aria-label="Voltar para a lista de conversas" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-slate-100 lg:hidden"><ArrowLeft className="size-5" /></Link>
                 <div className="min-w-0 flex-1 basis-20">
                   <h2 className="truncate font-bold">{other(active)}</h2>
-                  <p className="truncate text-xs text-slate-500">{vehicle(active)}{active.plate && <> <span className="num">{formatPlate(active.plate)}</span></>}, {active.so_status ? SO_STATUS_LABEL[active.so_status].toLowerCase() : active.appointment_status ? <>{APPOINTMENT_STATUS_LABEL[active.appointment_status].toLowerCase()} <span className="num">{formatDateTime(active.appointment_start)}</span></> : "atendimento"}</p>
+                  <p className="truncate text-[13px] text-slate-500">{vehicle(active)}{active.plate && <> <span className="num">{formatPlate(active.plate)}</span></>}, {active.so_status ? SO_STATUS_LABEL[active.so_status].toLowerCase() : active.appointment_status ? <>{APPOINTMENT_STATUS_LABEL[active.appointment_status].toLowerCase()} <span className="num">{formatDateTime(active.appointment_start)}</span></> : "atendimento"}</p>
                 </div>
                 {active.service_order_id
                   ? <Link href={side === "workshop" ? `/app/oficina/os/${active.service_order_id}` : `/app/agendamentos/os/${active.service_order_id}`} className={buttonClass("secondary", "shrink-0")}><ClipboardList className="size-4" aria-hidden /> OS <span className="num">{active.so_number}</span></Link>

@@ -39,7 +39,7 @@ test("1.080 registros: Histórico, Relatórios, CSV, impressão e banco com o me
   const seen = new Set<string>();
   for (const p of [1, 2, 22]) {
     await page.goto(`/app/historico?p=${p}`);
-    const titles = await main.locator("ol > li .font-medium.line-through, ol > li a > div:nth-child(2) > div:first-child").allTextContents();
+    const titles = await main.locator("ol > li a > span:nth-child(2) > span:first-child").allTextContents();
     expect(new Set(titles).size).toBe(p === 22 ? 30 : 50);
     titles.forEach((t) => seen.add(t));
   }
@@ -109,7 +109,7 @@ test("alertas: um não lido por item, zero depois do serviço e do prazo, e list
   await expect(page.locator("main")).toContainText("Mostrando 1 a 50 de 147");
   await expectNoOverflow(page);
   await openOk(page, "/app/notificacoes?p=3");
-  await expect(page.locator("main ul.stagger > li")).toHaveCount(47);
+  await expect(page.locator("main section ul > li")).toHaveCount(47);
   await openOk(page, "/app/notificacoes?aba=manutencao");
   await expect(page.getByRole("link", { name: /^Manutenção\s*1$/ })).toBeVisible();
 

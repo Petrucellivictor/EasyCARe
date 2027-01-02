@@ -125,7 +125,7 @@ export function TripRecorder({ save, storageKey }: { save: (trip: { key: string;
         <p className="mt-6 flex items-center gap-2 text-sm text-white/70"><Satellite className="size-4 shrink-0" aria-hidden /> {accuracy == null ? "Procurando o sinal de GPS…" : accuracy > 50 ? `Sinal fraco (${Math.round(accuracy)} m). Esperando melhorar para somar.` : `Sinal bom, precisão de ${Math.round(accuracy)} m`}</p>
         <p className="mt-1.5 text-sm text-white/70">{awake === false ? "Seu navegador não deixa manter a tela ligada. Ajuste o bloqueio automático do celular antes de sair." : "Deixe esta tela aberta e ligada. Com a tela apagada, a medição para."}</p>
         {trip.gaps > 0 && <p className="mt-1.5 text-sm text-white/70">O sinal falhou {trip.gaps} {trip.gaps === 1 ? "vez" : "vezes"}. Nesse trecho contamos a linha reta, então o total pode ficar menor que o real.</p>}
-        {error && <p role="alert" className="mt-3 rounded-[14px] bg-white/10 px-4 py-3 text-sm">{error}</p>}
+        {error && <p role="alert" className="mt-3 rounded-[10px] bg-white/10 px-4 py-3 text-sm">{error}</p>}
         <Button type="button" variant="accent" className="mt-7 w-full sm:w-auto sm:px-8" onClick={() => finish()}><Square className="size-4 fill-current" aria-hidden /> Encerrar viagem</Button>
       </div>
     );
@@ -140,7 +140,7 @@ export function TripRecorder({ save, storageKey }: { save: (trip: { key: string;
           <div><div className="num text-2xl font-semibold">{formatDuration(saved.endedAt - saved.startedAt)}</div><div className="mt-2 text-sm text-white/60">de viagem</div></div>
         </div>
         <p className="mt-5 max-w-lg text-sm text-white/70">Ao registrar, enviamos só a distância e os horários. Seu trajeto não sai do aparelho.</p>
-        {failure && <p role="alert" className="mt-4 rounded-[14px] bg-white/10 px-4 py-3 text-sm"><ErrorText message={failure.error} /></p>}
+        {failure && <p role="alert" className="mt-4 rounded-[10px] bg-white/10 px-4 py-3 text-sm"><ErrorText message={failure.error} /></p>}
         <div className="mt-6 flex flex-wrap gap-2">
           {!failure?.final && <Button type="button" variant="accent" disabled={sending} onClick={send}>{sending ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Registrando…</> : "Registrar no veículo"}</Button>}
           <ConfirmForm night disabled={sending} action={async () => { store(null); setFailure(null); return undefined; }} label="Descartar" question="Descartar esta viagem? A distância medida é apagada deste aparelho." confirm="Descartar viagem" />
@@ -152,12 +152,12 @@ export function TripRecorder({ save, storageKey }: { save: (trip: { key: string;
   return (
     <div ref={top} className="scroll-mt-24">
       {sent && (
-        <div role="status" className="mb-6 flex animate-fade-up gap-3 rounded-[16px] bg-white/10 p-4">
+        <div role="status" className="mb-6 flex animate-fade-up gap-3 rounded-[10px] bg-white/10 p-4">
           <CircleCheck className="mt-0.5 size-5 shrink-0 text-[#2ec4b6]" aria-hidden />
           <p className="text-sm">Viagem de {kmText(sent.tripKm)} km registrada. O veículo está com <b className="num">{formatKm(sent.km)}</b>.{sent.addedKm < Math.floor(sent.tripKm) ? " Parte da distância já tinha sido somada por outra leitura." : " A fração de km entra na próxima viagem."}</p>
         </div>
       )}
-      <h2 className="text-[26px] leading-tight font-extrabold tracking-[-0.02em]">Medir uma viagem</h2>
+      <h2 className="text-[26px] leading-tight font-bold ">Medir uma viagem</h2>
       <p className="mt-2 max-w-lg text-[15px] text-white/70">O celular mede a distância pelo GPS e soma na quilometragem do veículo. A tela precisa ficar ligada durante o trajeto: use um suporte e não mexa no celular dirigindo.</p>
       {error && <div className="mt-4 max-w-lg"><Notice tone="warn">{error}</Notice></div>}
       <Button type="button" variant="accent" className="mt-6 w-full sm:w-auto sm:px-8" onClick={start}><Navigation className="size-4" aria-hidden /> Iniciar viagem</Button>

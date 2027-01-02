@@ -60,7 +60,7 @@ export default async function SubscriptionPage() {
       )}
       <div className="mb-8 grid gap-4 md:grid-cols-3">
         <Card className="p-5"><div className="text-sm text-slate-600">Plano atual</div><div className="mt-1 text-xl font-semibold">{current?.name}</div>
-          <div className="mt-1 text-xs text-slate-500">{endsOn ? `Cancelada, vale até ${endsOn}` : current?.code !== "free" && sub?.current_period_end && !lapsed ? `Renova em ${formatDate(sub.current_period_end)}` : "Sem cobrança"}</div></Card>
+          <div className="mt-1 text-[13px] text-slate-500">{endsOn ? `Cancelada, vale até ${endsOn}` : current?.code !== "free" && sub?.current_period_end && !lapsed ? `Renova em ${formatDate(sub.current_period_end)}` : "Sem cobrança"}</div></Card>
         <Card className="p-5"><div className="text-sm text-slate-600">Veículos ativos</div><div className="num mt-1 text-xl font-semibold">{ctx.vehicleCount}{current?.max_vehicles != null ? ` / ${current.max_vehicles}` : ""}</div>
           {current?.max_vehicles != null && <div className="mt-2 h-1.5 rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, (ctx.vehicleCount / current.max_vehicles) * 100)}%` }} /></div>}</Card>
         <Card className="p-5"><div className="text-sm text-slate-600">Armazenamento</div><div className="num mt-1 text-xl font-semibold">{usedMb} MB / {current?.storage_quota_mb} MB</div></Card>
@@ -76,12 +76,12 @@ export default async function SubscriptionPage() {
           const priced = p.price_monthly_cents > 0 || p.price_yearly_cents > 0;
           return (
             <Card key={p.id} className={`flex flex-col p-5 ${isCurrent ? "ring-2 ring-brand-500" : ""}`}>
-              <div className="flex items-center justify-between"><h2 className="text-lg font-bold">{p.name}</h2>{isCurrent && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs text-white">Atual</span>}</div>
+              <div className="flex items-center justify-between"><h2 className="text-lg font-bold">{p.name}</h2>{isCurrent && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[13px] text-white">Atual</span>}</div>
               <p className="mt-1 text-sm text-slate-600">{p.description}</p>
               <div className="mt-4">
                 {p.code === "free" ? <div className="num text-2xl font-semibold">R$ 0</div>
                   : priced ? <><div className="num text-2xl font-semibold">{formatBRL(p.price_monthly_cents)}<span className="text-sm font-normal text-slate-500">/mês</span></div>
-                    {p.price_yearly_cents > 0 && <div className="num text-xs text-slate-500">ou {formatBRL(p.price_yearly_cents)}/ano</div>}</>
+                    {p.price_yearly_cents > 0 && <div className="num text-[13px] text-slate-500">ou {formatBRL(p.price_yearly_cents)}/ano</div>}</>
                   : <div className="text-sm text-slate-500">Preço em definição</div>}
               </div>
               <div className="num mt-2 text-sm font-medium">{p.max_vehicles == null ? `A partir de ${p.min_vehicles} veículos` : p.min_vehicles > 0 ? `${p.min_vehicles} a ${p.max_vehicles} veículos` : `Até ${p.max_vehicles} veículos`}</div>
@@ -120,7 +120,7 @@ export default async function SubscriptionPage() {
                         {endsOn && (isCurrent
                           ? <p className="text-sm text-slate-700">Você não perde nenhum dia: a primeira cobrança vence em <span className="num">{formatDate(sub?.current_period_end)}</span>, quando o período já pago termina. Sem esse pagamento, a conta passa para o Gratuito.</p>
                           : <label className="flex min-h-11 items-start gap-3 text-sm text-slate-700"><input type="checkbox" name="lose_days" required className="mt-0.5 size-5 shrink-0" /><span>Entendi: o plano {p.name} começa assim que o pagamento for confirmado, e os dias já pagos do plano {current?.name} (até <span className="num">{endsOn}</span>) não são devolvidos nem somados.</span></label>)}
-                        <p className="text-xs text-slate-500">Pagamento seguro pelo Asaas (Pix, boleto ou cartão). O EasyCARe não armazena dados de cartão.</p>
+                        <p className="text-[13px] text-slate-500">Pagamento seguro pelo Asaas (Pix, boleto ou cartão). O EasyCARe não armazena dados de cartão.</p>
                       </ActionForm>
                     </div>
                   </details>
@@ -137,7 +137,7 @@ export default async function SubscriptionPage() {
           <ul className="divide-y divide-slate-200 text-sm">
             {payments.map((p: { id: string; amount_cents: number; status: string; due_date: string | null; invoice_url: string | null }) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"><span className="num">{formatDate(p.due_date)}</span><span>{PAYMENT_STATUS_LABEL[p.status] ?? "Em análise"}</span>
-                <span className="num">{formatBRL(p.amount_cents)}</span>{p.invoice_url && <a href={p.invoice_url} target="_blank" rel="noopener" className="text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Fatura</a>}</li>
+                <span className="num">{formatBRL(p.amount_cents)}</span>{p.invoice_url && <a href={p.invoice_url} target="_blank" rel="noopener" className="link">Fatura</a>}</li>
             ))}
           </ul>
         </Card>

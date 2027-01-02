@@ -27,9 +27,9 @@ export function AnnouncementForm({ action, plans }: { action: (s: ComposeState, 
       <form {...props} className="animate-fade-up space-y-5">
         {(["title", "body", "link", "segment", "plan"] as const).map((k) => <input key={k} type="hidden" name={k} value={v[k]} />)}
         <input type="hidden" name="id" value={state.id} />
-        <div><p className="mb-2 text-sm text-slate-500">Assim vai aparecer em Alertas</p>
-          <div className="flex gap-3.5 rounded-[18px] bg-slate-50 p-4 ring-1 ring-slate-200"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><BellRing className="size-5" aria-hidden /></span>
-            <div className="min-w-0"><p className="font-bold break-words">{v.title}</p><p className="mt-1 text-sm break-words whitespace-pre-line text-slate-600">{v.body}</p>{v.link && <p className="num mt-2 text-xs break-all text-brand-700">{v.link}</p>}</div></div></div>
+        <div><p className="mb-2 text-sm text-slate-600">Assim vai aparecer em Alertas</p>
+          <div className="flex gap-3.5 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><BellRing className="size-5" aria-hidden /></span>
+            <div className="min-w-0"><p className="font-bold break-words">{v.title}</p><p className="mt-1 text-sm break-words whitespace-pre-line text-slate-600">{v.body}</p>{v.link && <p className="num mt-2 text-[13px] break-all text-brand-700">{v.link}</p>}</div></div></div>
         <p className="text-[15px]"><b className="num" data-testid="recipients">{people(state.recipients)}</b> vão receber. Público: {SEGMENT_LABEL[v.segment].toLowerCase()}{plan ? ` (${plan})` : ""}. Depois de enviar, não dá para desfazer.</p>
         <FormError message={state.error} />
         <div className="flex flex-wrap gap-2"><Submit pending={pending} intent="send">Enviar agora</Submit><Submit pending={pending} intent="back" variant="ghost">Voltar e editar</Submit></div>

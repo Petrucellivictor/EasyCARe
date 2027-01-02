@@ -30,6 +30,7 @@ test("papel Leitura só consulta, na tela e no banco", async ({ browser }) => {
   await expect(page.getByLabel("Mensagem", { exact: true })).toHaveCount(0);
   await openOk(page, `/app/veiculos/${vehicle}`);
   await expect(page.getByText(ROLE)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Novo registro|Atualizar km/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Registrar|Atualizar km|Editar|Configurar plano/ })).toHaveCount(0);
 
   expect((await ro.from("appointments").update({ status: "canceled" }).eq("id", appt.id)).error?.message).toContain("READ_ONLY_ROLE");

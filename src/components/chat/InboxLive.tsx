@@ -59,7 +59,7 @@ export function InboxLive({ quiet = false }: { quiet?: boolean }) {
   }, [router]);
   return (
     <div role="status">
-      {offline && !quiet && <p className="mb-4 flex items-center gap-2 rounded-[14px] bg-slate-100 px-4 py-3 text-sm text-slate-700"><WifiOff className="size-4 shrink-0" aria-hidden /> Sem internet. A lista atualiza quando a conexão voltar.</p>}
+      {offline && !quiet && <p className="mb-4 flex items-center gap-2 rounded-[10px] bg-slate-100 px-4 py-3 text-sm text-slate-700"><WifiOff className="size-4 shrink-0" aria-hidden /> Sem internet. A lista atualiza quando a conexão voltar.</p>}
     </div>
   );
 }

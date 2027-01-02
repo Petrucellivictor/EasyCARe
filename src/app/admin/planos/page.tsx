@@ -5,6 +5,7 @@ import { Card, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input } from "@/components/ui/form";
 import { numberErrors, parseMoney, parseWhole } from "@/lib/form-numbers";
+import { formatBRL } from "@/lib/format";
 import type { Plan } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Planos" };
@@ -40,12 +41,16 @@ export default async function PlansAdmin() {
   return (
     <>
       <PageHeader title="Planos e preços" description="Preços e limites validados pelo banco de dados. Limite de veículos vazio = ilimitado." />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <Card className="divide-y divide-slate-200">
         {((data ?? []) as Plan[]).map((p) => (
-          <Card key={p.id} className="p-5">
-            <div className="mb-3 text-xs text-slate-500">código: <span className="num">{p.code}</span></div>
+          <section key={p.id} className="grid gap-x-8 gap-y-4 p-5 sm:p-6 xl:grid-cols-[220px_minmax(0,1fr)]">
+            <div>
+              <h2 className="text-[22px] font-bold">{p.name}</h2>
+              <p className="num mt-1 text-lg font-semibold">{formatBRL(p.price_monthly_cents)} <span className="font-sans text-sm font-normal text-slate-600">por mês</span></p>
+              <p className="mt-1 text-sm text-slate-600">Código <span className="num">{p.code}</span>{!p.is_active && ". Inativo, fora da contratação."}</p>
+            </div>
             <ActionForm action={savePlan.bind(null, p.id)} submitLabel="Salvar plano">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="Nome" htmlFor={`n-${p.id}`}><Input id={`n-${p.id}`} name="name" defaultValue={p.name} required /></Field>
                 <Field label="Descrição" htmlFor={`d-${p.id}`}><Input id={`d-${p.id}`} name="description" defaultValue={p.description ?? ""} /></Field>
                 <Field name="price_monthly" label="Preço mensal (R$)" htmlFor={`pm-${p.id}`}><Input id={`pm-${p.id}`} name="price_monthly" defaultValue={brl(p.price_monthly_cents)} className="num" /></Field>
@@ -57,11 +62,11 @@ export default async function PlansAdmin() {
                 <Field name="trial_days" label="Dias de teste" htmlFor={`t-${p.id}`}><Input id={`t-${p.id}`} name="trial_days" defaultValue={p.trial_days} className="num" /></Field>
                 <Field name="ai_monthly_limit" label="Consultas de IA por mês" htmlFor={`ai-${p.id}`}><Input id={`ai-${p.id}`} name="ai_monthly_limit" defaultValue={p.ai_monthly_limit} className="num" /></Field>
               </div>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="is_active" defaultChecked={p.is_active} className="size-4" /> Plano ativo</label>
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="is_active" defaultChecked={p.is_active} className="size-5 accent-brand-500" /> Plano ativo</label>
             </ActionForm>
-          </Card>
+          </section>
         ))}
-      </div>
+      </Card>
     </>
   );
 }

@@ -6,7 +6,7 @@ import { loginHref, needOfMessage } from "@/lib/session-ended";
 import { buttonClass } from "./primitives";
 
 const INPUT =
-  "block w-full min-h-12 rounded-[13px] border-0 bg-slate-50 px-3.5 py-2.5 text-base text-ink ring-1 ring-inset ring-slate-200 transition-[box-shadow,background-color] duration-200 placeholder:text-slate-500 hover:ring-slate-300 focus:bg-panel focus:ring-2 focus:ring-brand-500 focus:outline-none disabled:opacity-60 sm:text-sm";
+  "block w-full min-h-12 rounded-[10px] border-0 bg-panel px-3.5 py-2.5 text-base text-ink ring-1 ring-inset ring-slate-300 transition-[box-shadow,background-color] duration-200 placeholder:text-slate-500 hover:ring-slate-400 focus:ring-2 focus:ring-brand-500 focus:outline-none disabled:opacity-60";
 
 /** Liga a dica e o erro do Field ao campo, para o leitor de tela anunciar os dois. */
 const FieldContext = createContext<{ note?: string; invalid?: true }>({});
@@ -26,12 +26,12 @@ export function Field({ label, hint, error: ownError, children, htmlFor, name, r
   const note = hint || error ? id : undefined;
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold text-slate-800">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-[15px] font-semibold text-slate-800">
         {label} {required && <span className="text-accent-600" aria-hidden>*</span>}
       </label>
       <FieldContext value={{ note, invalid: error ? true : undefined }}>{children}</FieldContext>
-      {hint && !error && <p id={note} className="mt-1 text-xs text-slate-500">{hint}</p>}
-      {error && <p id={note} role="alert" className="mt-1 text-xs text-status-overdue-ink">{error}</p>}
+      {hint && !error && <p id={note} className="mt-1 text-[13px] text-slate-600">{hint}</p>}
+      {error && <p id={note} role="alert" className="mt-1 text-[13px] font-medium text-status-overdue-ink">{error}</p>}
     </div>
   );
 }
@@ -100,5 +100,5 @@ export function ErrorText({ message }: { message: string }) {
 
 export function FormError({ message }: { message?: string | null }) {
   if (!message) return null;
-  return <p role="alert" className="animate-fade-up rounded-[14px] bg-red-50 px-4 py-3 text-sm text-red-900 ring-1 ring-inset ring-red-200"><ErrorText message={message} /></p>;
+  return <p role="alert" className="animate-fade-up rounded-[10px] bg-red-50 px-4 py-3 text-sm text-red-900 ring-1 ring-inset ring-red-200"><ErrorText message={message} /></p>;
 }

@@ -67,7 +67,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <Card className="p-5"><h2 className="mb-3 font-bold">Por categoria</h2><HorizontalBars data={byCategory} /></Card>
             <Card className="p-5"><h2 className="mb-3 font-bold">Por oficina</h2><HorizontalBars data={byProvider} /></Card>
           </div>
-          <p className="text-xs text-slate-500">Categoria considera o sistema do primeiro item do serviço. Exporte os dados detalhados em <Link href="/app/historico" className="text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Histórico › Exportar CSV</Link>.</p>
+          <p className="text-[13px] text-slate-500">Categoria considera o sistema do primeiro item do serviço. Exporte os dados detalhados em <Link href="/app/historico" className="link">Histórico › Exportar CSV</Link>.</p>
         </div>
       )}
     </>

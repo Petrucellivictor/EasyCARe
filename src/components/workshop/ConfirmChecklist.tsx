@@ -76,10 +76,10 @@ export function ConfirmChecklist({ soId, checklistId, seen }: { soId: string; ch
       submitLabel={mode === "draw" ? "Assinar e confirmar" : "Confirmar pela minha conta"} submitClassName="w-full" className="mt-4">
       <input type="hidden" name="so" value={soId} /><input type="hidden" name="checklist_id" value={checklistId} /><input type="hidden" name="seen" value={seen} /><input type="hidden" name="mode" value={mode} />
       <input ref={field} type="file" name="signature" className="hidden" tabIndex={-1} aria-hidden />
-      <fieldset className="grid grid-cols-2 gap-1 rounded-[14px] bg-slate-100 p-1">
+      <fieldset className="grid grid-cols-2 gap-1 rounded-[10px] bg-slate-100 p-1">
         <legend className="sr-only">Como confirmar</legend>
         {([["draw", "Assinar na tela"], ["account", "Pela minha conta"]] as const).map(([v, l]) => (
-          <label key={v} className="grid min-h-11 cursor-pointer place-items-center rounded-[11px] px-2 text-center text-sm font-semibold text-slate-600 has-[:checked]:bg-panel has-[:checked]:text-ink has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-500">
+          <label key={v} className="grid min-h-11 cursor-pointer place-items-center rounded-[11px] px-2 text-center text-[15px] font-semibold text-slate-600 has-[:checked]:bg-panel has-[:checked]:text-ink has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-500">
             <input type="radio" name={`modo-${checklistId}`} checked={mode === v} onChange={() => { setMode(v); if (v === "draw") clear(); }} className="sr-only" />{l}
           </label>
         ))}
@@ -88,14 +88,14 @@ export function ConfirmChecklist({ soId, checklistId, seen }: { soId: string; ch
         <div>
           <div className="relative">
             <canvas ref={canvas} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} role="img" aria-label="Área para assinar com o dedo, caneta ou mouse"
-              className="h-40 w-full touch-none rounded-[14px] bg-white ring-1 ring-slate-300 ring-inset" />
+              className="h-40 w-full touch-none rounded-[10px] bg-white ring-1 ring-slate-300 ring-inset" />
             <span aria-hidden className="pointer-events-none absolute inset-x-6 bottom-9 border-b border-[#c3d5e8]" />
-            {!signed && <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-2.5 text-center text-xs text-[#5b6472]">Assine acima da linha</span>}
+            {!signed && <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-2.5 text-center text-[13px] text-[#5b6472]">Assine acima da linha</span>}
           </div>
           <button type="button" onClick={clear} className={buttonClass("ghost", "mt-1")}><Eraser className="size-4" aria-hidden /> Limpar</button>
         </div>
-      ) : <p className="text-sm text-slate-600">Fica registrado o seu nome, a data e a hora, com a sua conta autenticada.</p>}
-      <p className="text-xs text-slate-500">Depois de confirmado, a oficina não pode mais alterar este checklist.</p>
+      ) : <p className="text-[15px] text-slate-600">Fica registrado o seu nome, a data e a hora, com a sua conta autenticada.</p>}
+      <p className="text-[13px] text-slate-600">Depois de confirmado, a oficina não pode mais alterar este checklist.</p>
     </KeepForm>
   );
 }

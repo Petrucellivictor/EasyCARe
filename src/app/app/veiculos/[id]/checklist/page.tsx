@@ -72,7 +72,7 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
         </Card>
       )}
 
-      <h2 className="mt-10 mb-3 text-lg font-extrabold">Últimos checklists</h2>
+      <h2 className="mt-10 mb-3 text-lg font-bold">Últimos checklists</h2>
       {rows.length === 0 ? (
         <EmptyState icon={<ClipboardCheck className="size-6" />} title="Nenhum checklist ainda" description="O primeiro aparece aqui assim que for salvo." />
       ) : (
@@ -84,8 +84,8 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
               <li key={r.id}>
                 <Card className="p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs text-slate-500"><span className="num">{formatDateTime(r.performed_at)}</span>{r.km != null && <> · <span className="num">{formatKm(r.km)}</span></>} · {r.profiles?.full_name ?? "Membro da conta"}</div>
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${RESULT_CLS[r.result]}`}>{CHECK_RESULT_LABEL[r.result]}</span>
+                    <div className="text-[13px] text-slate-500"><span className="num">{formatDateTime(r.performed_at)}</span>{r.km != null && <> · <span className="num">{formatKm(r.km)}</span></>} · {r.profiles?.full_name ?? "Membro da conta"}</div>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${RESULT_CLS[r.result]}`}>{CHECK_RESULT_LABEL[r.result]}</span>
                   </div>
                   {issues.length > 0 ? (
                     <ul className="mt-2 space-y-1 text-sm">
@@ -94,7 +94,7 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
                       ))}
                     </ul>
                   ) : <p className="mt-2 text-sm text-slate-600"><span className="num">{items.filter((i) => i.status === "ok").length}</span> itens verificados, nenhum problema.</p>}
-                  {r.notes && <p className="mt-2 text-xs text-slate-500">Obs.: {r.notes}</p>}
+                  {r.notes && <p className="mt-2 text-[13px] text-slate-500">Obs.: {r.notes}</p>}
                 </Card>
               </li>
             );

@@ -24,12 +24,12 @@ export function LocationForm({ latitude, longitude, disabled }: { latitude: numb
       <fieldset disabled={disabled} className="min-w-0 space-y-4">
         <legend className="sr-only">Localização no mapa</legend>
         <button type="button" onClick={() => void locate()} disabled={state.busy} className={buttonClass("secondary")}>{state.busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Crosshair className="size-4" aria-hidden />} Usar minha localização</button>
-        <p role="status" className={`text-sm ${state.bad ? "text-status-overdue-ink" : "text-slate-600"}`}>{state.text ?? "Toque no botão quando estiver na oficina, ou copie as coordenadas do mapa."}</p>
+        <p role="status" className={`text-[15px] ${state.bad ? "text-status-overdue-ink" : "text-slate-600"}`}>{state.text ?? "Toque no botão quando estiver na oficina, ou copie as coordenadas do mapa."}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Latitude" htmlFor="latitude"><Input id="latitude" name="latitude" inputMode="text" value={lat} onChange={(e) => setLat(e.target.value)} placeholder="-23.550520" className="num" /></Field>
           <Field label="Longitude" htmlFor="longitude"><Input id="longitude" name="longitude" inputMode="text" value={lng} onChange={(e) => setLng(e.target.value)} placeholder="-46.633310" className="num" /></Field>
         </div>
-        {ok && <a href={`https://www.openstreetmap.org/?mlat=${encodeURIComponent(lat.replace(",", "."))}&mlon=${encodeURIComponent(lng.replace(",", "."))}#map=18/${encodeURIComponent(lat.replace(",", "."))}/${encodeURIComponent(lng.replace(",", "."))}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4">Conferir o ponto no OpenStreetMap</a>}
+        {ok && <a href={`https://www.openstreetmap.org/?mlat=${encodeURIComponent(lat.replace(",", "."))}&mlon=${encodeURIComponent(lng.replace(",", "."))}#map=18/${encodeURIComponent(lat.replace(",", "."))}/${encodeURIComponent(lng.replace(",", "."))}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-[15px] link">Conferir o ponto no OpenStreetMap</a>}
       </fieldset>
     </KeepForm>
   );

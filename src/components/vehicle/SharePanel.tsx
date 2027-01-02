@@ -22,7 +22,7 @@ export function SharePanel({ vehicleId, links, manage }: { vehicleId: string; li
   return (
     <Card className="mb-5 p-5">
       <div className="flex items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-brand-600 text-[#7cc4f5]"><Link2 className="size-5" /></span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-[10px] bg-brand-600 text-[#7cc4f5]"><Link2 className="size-5" /></span>
         <div>
           <h2 className="font-bold">Histórico para venda</h2>
           <p className="text-sm text-slate-600">Gere um link para o comprador ver as manutenções do veículo, sem precisar de conta. Documentos, anexos, chassi e dados pessoais nunca aparecem.</p>
@@ -30,7 +30,7 @@ export function SharePanel({ vehicleId, links, manage }: { vehicleId: string; li
       </div>
       {manage && (
         <details className="group mt-4">
-          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-[14px] bg-brand-600 px-4 text-sm font-bold text-white transition hover:brightness-110 group-open:mb-4">Criar link</summary>
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-[10px] bg-brand-600 px-4 text-sm font-bold text-white transition hover:brightness-110 group-open:mb-4">Criar link</summary>
           <ShareCreateForm action={createShareLink.bind(null, vehicleId)} />
         </details>
       )}
@@ -45,11 +45,11 @@ export function SharePanel({ vehicleId, links, manage }: { vehicleId: string; li
                     <span className="font-medium">{l.label ?? "Link sem nome"}</span>
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATE_UI[st].cls}`}>{STATE_UI[st].label}</span>
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-[13px] text-slate-500">
                     Criado em <span className="num">{formatDate(l.created_at)}</span> · {st === "revoked" ? <>revogado em <span className="num">{formatDate(l.revoked_at)}</span></> : <>{st === "active" ? "vale até" : "expirou em"} <span className="num">{formatDate(l.expires_at)}</span></>}
                     {" · "}{l.include_costs ? "com valores" : "sem valores"} · placa {l.show_plate ? "completa" : "parcial"}
                   </p>
-                  <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500"><Eye className="size-3.5" aria-hidden /> <span className="num">{l.view_count}</span> {plural(l.view_count, "visualização", "visualizações")}{l.last_viewed_at ? <>, última em <span className="num">{formatDateTime(l.last_viewed_at)}</span></> : ""}</p>
+                  <p className="mt-0.5 inline-flex items-center gap-1 text-[13px] text-slate-500"><Eye className="size-3.5" aria-hidden /> <span className="num">{l.view_count}</span> {plural(l.view_count, "visualização", "visualizações")}{l.last_viewed_at ? <>, última em <span className="num">{formatDateTime(l.last_viewed_at)}</span></> : ""}</p>
                 </div>
                 {manage && st === "active" && <ConfirmForm action={revokeShareLink.bind(null, vehicleId, l.id)} variant="secondary" label="Revogar" question="Revogar este link? Quem tiver o endereço deixa de ver o histórico." confirm="Revogar link" />}
               </li>

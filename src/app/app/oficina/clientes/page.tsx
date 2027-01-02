@@ -1,9 +1,10 @@
 import { fetchPage } from "@/lib/paginate";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Contact } from "lucide-react";
+import { Contact, Phone } from "lucide-react";
 import { requireWorkshop } from "@/lib/workshop";
-import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
+import { Card, EmptyState, LinkButton, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Input } from "@/components/ui/form";
 import { Pager, pageHref } from "@/components/ui/Pager";
 import { formatDate } from "@/lib/format";
 import { single } from "@/lib/search-params";
@@ -27,32 +28,30 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader eyebrow={w.workshop.name} title="Clientes" description="Clientes são criados automaticamente ao abrir uma OS. Usamos só os dados necessários para o atendimento."
         actions={<LinkButton variant="secondary" href="/app/oficina/veiculos">Veículos atendidos</LinkButton>} />
-      <form className="mb-4 max-w-md" role="search">
+      <form className="mb-5 flex max-w-xl gap-2" role="search">
         <label htmlFor="q" className="sr-only">Buscar cliente</label>
-        <input id="q" name="q" defaultValue={q ?? ""} placeholder="Buscar por nome, telefone ou e-mail"
-          className="block min-h-11 w-full rounded-xl bg-panel px-3.5 text-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+        <Input id="q" name="q" defaultValue={q ?? ""} placeholder="Nome, telefone ou e-mail" />
+        <button className={buttonClass("secondary", "min-h-12!")}>Buscar</button>
       </form>
-      {list.length === 0 ? <EmptyState icon={<Contact className="size-6" />} title={term ? "Nenhum cliente encontrado" : "Nenhum cliente ainda"} /> : (
-        <Card className="overflow-x-auto" role="region" aria-label="Clientes" tabIndex={0}>
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr><th className="px-4 py-3">Nome</th><th className="px-4 py-3">Contato</th><th className="px-4 py-3">Cliente desde</th><th className="px-4 py-3">Ordens de serviço</th></tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {list.map((c) => (
-                <tr key={c.id}>
-                  <td className="px-4 py-3 font-medium">{c.name}</td>
-                  <td className="px-4 py-3">{c.phone && <a className="num -my-1.5 inline-flex min-h-11 items-center whitespace-nowrap text-brand-700 underline" href={`tel:${c.phone}`}>{c.phone}</a>}<div className="text-xs text-slate-500">{c.email}</div></td>
-                  <td className="num px-4 py-3">{formatDate(c.created_at)}</td>
-                  <td className="px-4 py-3">
-                    <div className="-my-3 flex flex-wrap">
-                      {c.service_orders.sort((a, b) => b.number - a.number).slice(0, 6).map((s) => <Link key={s.id} href={`/app/oficina/os/${s.id}`} className="group relative inline-flex min-h-11 min-w-11 items-center justify-center rounded px-0.5"><span className="sr-only">Ordem de serviço </span><span className="num rounded bg-slate-100 px-1.5 py-0.5 text-xs group-hover:bg-brand-50">#{s.number}</span></Link>)}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {list.length === 0 ? <EmptyState icon={<Contact />} title={term ? "Nenhum cliente encontrado" : "Nenhum cliente ainda"} description={term ? "Confira a escrita ou busque por telefone." : "O cadastro nasce sozinho quando você abre a primeira OS do cliente."}
+        action={term ? <LinkButton variant="secondary" href="/app/oficina/clientes">Limpar a busca</LinkButton> : undefined} /> : (
+        <Card className="overflow-hidden">
+          <ul className="divide-y divide-slate-200" aria-label="Clientes">
+            {list.map((c) => {
+              const orders = [...c.service_orders].sort((a, b) => b.number - a.number);
+              return (
+                <li key={c.id} className="grid items-center gap-x-5 gap-y-1 px-4 py-3 sm:px-6 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
+                  <div className="min-w-0"><p className="font-display text-lg leading-tight font-semibold">{c.name}</p><p className="text-[15px] text-slate-600">Cliente desde <span className="num">{formatDate(c.created_at)}</span></p></div>
+                  <div className="min-w-0 text-[15px]">{c.phone && <a className="num link inline-flex min-h-11 items-center gap-2 whitespace-nowrap" href={`tel:${c.phone}`}><Phone className="size-4" aria-hidden />{c.phone}</a>}{c.email && <p className="truncate text-slate-600">{c.email}</p>}{!c.phone && !c.email && <p className="text-slate-600">Sem contato informado</p>}</div>
+                  <div className="flex flex-wrap items-center gap-x-1 text-[15px] max-md:-ml-3">
+                    {orders.length === 0 && <span className="text-slate-600 max-md:ml-3">Sem ordens</span>}
+                    {orders.slice(0, 6).map((s) => <Link key={s.id} href={`/app/oficina/os/${s.id}`} className="num inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] px-2 font-semibold text-brand-700 hover:bg-brand-50"><span className="sr-only">Ordem de serviço </span>#{s.number}</Link>)}
+                    {orders.length > 6 && <span className="text-slate-600">e mais <span className="num">{orders.length - 6}</span></span>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         </Card>
       )}
       <Pager {...found} size={PAGE} href={(n) => pageHref("/app/oficina/clientes", { q }, n)} />

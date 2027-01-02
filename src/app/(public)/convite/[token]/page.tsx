@@ -35,12 +35,12 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
       <Card className="p-6">
         {!inv ? (
           <>
-            <h1 className="mb-2 text-xl font-extrabold">Convite não encontrado</h1>
+            <h1 className="mb-2 text-xl font-bold">Convite não encontrado</h1>
             <p className="text-sm text-slate-600">O link pode estar incompleto ou o convite foi cancelado. Peça um novo convite a quem enviou.</p>
           </>
         ) : (
           <>
-            <h1 className="mb-2 text-xl font-extrabold">Convite para {inv.org_name}</h1>
+            <h1 className="mb-2 text-xl font-bold">Convite para {inv.org_name}</h1>
             <p className="mb-4 text-sm text-slate-600">
               {inv.inviter_name ?? "Um membro"} convidou <strong>{inv.email}</strong> para participar como <strong>{ROLE_LABEL[inv.role]}</strong>.
             </p>
@@ -61,7 +61,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
                   <Link href={`/cadastro?next=${next}`} className={buttonClass("secondary", "flex-1")}>Criar conta com {inv.email}</Link>
                 </div>
               )}
-            {!user && !inv.accepted && !expired && <p className="mt-3 text-xs text-slate-500">Depois de criar a conta, confirme o e-mail: o link traz você de volta para este convite.</p>}
+            {!user && !inv.accepted && !expired && <p className="mt-3 text-[13px] text-slate-500">Depois de criar a conta, confirme o e-mail: o link traz você de volta para este convite.</p>}
           </>
         )}
       </Card>

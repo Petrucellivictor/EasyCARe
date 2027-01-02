@@ -57,6 +57,7 @@ Para a próxima abertura:
 - ✅ Testes de ponta a ponta
 - ✅ App instalável (PWA)
 - ✅ Três voltas de auditoria e correções
+- ✅ Redesenho das interfaces "Estrada e placa" e registro rápido de quilometragem (rodada 9)
 
 ## Depende do Victor
 - ✅ Supabase e Vercel na nuvem, conta de administrador e duas etapas

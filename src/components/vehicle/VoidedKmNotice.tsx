@@ -32,7 +32,7 @@ export function VoidedKmNotice({ signal, canCorrect, correct, confirm }: { signa
 
   if (!signal) return done ? <div className="mb-4"><Notice tone="success">{done}</Notice></div> : null;
   return (
-    <section ref={box} tabIndex={-1} aria-labelledby={`${id}-t`} className="mb-4 scroll-mt-24 rounded-[20px]">
+    <section ref={box} tabIndex={-1} aria-labelledby={`${id}-t`} className="mb-4 scroll-mt-24 rounded-xl">
       <Card className="border-l-4 border-l-status-soon p-5">
         <h2 id={`${id}-t`} className="font-bold">A quilometragem atual (<span className="num">{formatKm(signal.km)}</span>) veio deste registro</h2>
         <p className="mt-1 text-sm text-slate-600">{signal.record}. Ele foi anulado, mas a quilometragem continua valendo para as previsões.</p>

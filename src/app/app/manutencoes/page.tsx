@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Wrench } from "lucide-react";
-import { canManage, getContext } from "@/lib/auth";
+import { canLog, canManage, getContext } from "@/lib/auth";
+import { blockedVehicles } from "@/lib/fleet/drivers";
 import { listVehiclesWithStatus } from "@/lib/queries";
 import { Card, EmptyState, LinkButton, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { StatusBadge, StatusLegend } from "@/components/maintenance/status";
 import type { MaintenanceStatus } from "@/lib/maintenance/engine";
 import { compareDue, dueIn, isUndated, weeklyKmHref } from "@/lib/maintenance/due";
-import { formatDate, formatKm, relativeDays, relativeKm } from "@/lib/format";
+import { formatDate, relativeDays, relativeKm } from "@/lib/format";
 import { vehicleNames } from "@/lib/vehicle-name";
 import { VehicleName } from "@/components/vehicle/VehicleName";
+import { Tabs } from "@/components/ui/Tabs";
+import { StatusLight } from "@/components/maintenance/StatusLight";
 import { Select } from "@/components/ui/form";
 import { STATUS_STYLE } from "@/lib/labels";
 import { single } from "@/lib/search-params";
@@ -36,56 +39,57 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
     .filter((v) => !sp.veiculo || v.id === sp.veiculo)
     .flatMap((v) => v.schedules.filter((s) => s.is_enabled && filter.statuses.includes(s.status)).map((s) => ({ ...s, vehicle: v })))
     .sort(compareDue);
+  const inFilter = (statuses: MaintenanceStatus[]) => vehicles.filter((v) => !sp.veiculo || v.id === sp.veiculo).flatMap((v) => v.schedules).filter((s) => s.is_enabled && statuses.includes(s.status));
   const edits = canManage(ctx.role);
+  const blocked = ctx.role === "driver" ? await blockedVehicles(ctx.supabase, ctx.org.id) : new Set<string>();
   // Nada pendente não é "nada configurado": quem já tem previsão vai para a lista completa.
-  const configured = vehicles.filter((v) => !sp.veiculo || v.id === sp.veiculo).flatMap((v) => v.schedules).filter((s) => s.is_enabled && FILTERS[1].statuses.includes(s.status));
+  const configured = inFilter(FILTERS[1].statuses);
   const qs = (f: string, veh?: string) => `/app/manutencoes?filtro=${f}${veh ? `&veiculo=${veh}` : ""}`;
   return (
     <>
       <PageHeader title="Manutenções" description="Planejamento preventivo de todos os veículos, pelo primeiro limite atingido: quilometragem ou tempo." />
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        {FILTERS.map((f) => (
-          <Link key={f.id} href={qs(f.id, sp.veiculo)} aria-current={f.id === filter.id ? "true" : undefined} className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-sm ring-1 ring-inset ${f.id === filter.id ? "bg-brand-600 text-white ring-brand-600" : "bg-panel ring-slate-200 hover:ring-slate-300"}`}>{f.label}</Link>
-        ))}
+      <Tabs label="Filtrar manutenções" active={filter.id} className="mb-4" items={FILTERS.map((f) => ({ key: f.id, label: f.label, href: qs(f.id, sp.veiculo), count: inFilter(f.statuses).length }))} />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         {vehicles.length > MAX_LINKS && (
-          <form key={sp.veiculo ?? ""} className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+          <form key={sp.veiculo ?? ""} className="flex w-full gap-2 sm:w-auto">
             <input type="hidden" name="filtro" value={filter.id} />
             <Select name="veiculo" defaultValue={sp.veiculo ?? ""} aria-label="Veículo" className="min-w-0 flex-1 sm:w-72"><option value="">Todos os veículos</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{names.get(v.id)}</option>)}</Select>
             <button className={buttonClass("secondary", "min-h-12 shrink-0")}>Ver</button>
           </form>
         )}
         {vehicles.length > 1 && vehicles.length <= MAX_LINKS && (
-          <div className="ml-auto flex flex-wrap gap-x-1 text-sm">
-            <Link href={qs(filter.id)} aria-current={!sp.veiculo ? "true" : undefined} className={`${VEHICLE_LINK} ${!sp.veiculo ? "font-medium text-brand-700" : "text-slate-600 hover:text-ink"}`}>Todos</Link>
-            {vehicles.map((v) => <Link key={v.id} href={qs(filter.id, v.id)} aria-current={sp.veiculo === v.id ? "true" : undefined} className={`${VEHICLE_LINK} ${sp.veiculo === v.id ? "font-medium text-brand-700" : "text-slate-600 hover:text-ink"}`}><VehicleName name={names.get(v.id) ?? ""} /></Link>)}
+          <div className="-mx-1.5 flex flex-wrap gap-x-2 text-[15px]">
+            <Link href={qs(filter.id)} aria-current={!sp.veiculo ? "true" : undefined} className={`${VEHICLE_LINK} ${!sp.veiculo ? "font-semibold text-ink" : "text-slate-600 hover:text-ink"}`}>Todos</Link>
+            {vehicles.map((v) => <Link key={v.id} href={qs(filter.id, v.id)} aria-current={sp.veiculo === v.id ? "true" : undefined} className={`${VEHICLE_LINK} ${sp.veiculo === v.id ? "font-semibold text-ink" : "text-slate-600 hover:text-ink"}`}><VehicleName name={names.get(v.id) ?? ""} /></Link>)}
           </div>
         )}
+        <StatusLegend />
       </div>
-      <div className="mb-4"><StatusLegend /></div>
       {rows.length === 0 ? (
         <EmptyState icon={<Wrench className="size-6" />} title={filter.id === "pendentes" ? "Nenhuma manutenção pendente" : "Nada por aqui"}
           description={filter.id === "configurar" ? "Todos os itens com intervalo já têm a última realização registrada." : configured.length ? `${configured.length === 1 ? "O item configurado está" : `Os ${configured.length} itens configurados estão`} em dia.` : "Configure intervalos no plano de manutenção de cada veículo para ver as previsões."}
           action={filter.id === "pendentes" && configured.length ? <LinkButton href={qs("todas", sp.veiculo)} variant="secondary">Ver todas</LinkButton> : undefined} />
       ) : (
         <Card className="overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="hidden bg-slate-50 text-left text-xs text-slate-500 md:table-header-group">
-              <tr><th className="px-5 py-3 font-medium">Manutenção</th><th className="px-3 py-3 font-medium">Veículo</th><th className="px-3 py-3 font-medium">Previsão</th><th className="px-3 py-3 font-medium">Km restante</th><th className="px-5 py-3 text-right font-medium">Status</th></tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {rows.map((r) => (
-                <tr key={`${r.vehicle.id}-${r.catalog_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 md:table-row md:p-0">
-                  <td className="w-full md:w-auto md:px-5 md:py-3"><Link href={`/app/veiculos/${r.vehicle.id}?aba=manutencoes`} className="flex min-h-11 items-center gap-2 font-medium hover:underline"><span className={`size-2 rounded-full ${STATUS_STYLE[r.status].dot}`} aria-hidden /><span>{r.maintenance_catalog.name}{isUndated(r) && <span className="num"> {dueIn(r)}</span>}</span></Link></td>
-                  <td className="text-slate-600 md:px-3 md:py-3"><VehicleName name={names.get(r.vehicle.id) ?? ""} /></td>
-                  {isUndated(r) ? (
-                    <td className="text-slate-600 md:px-3">{edits ? <Link href={weeklyKmHref(r.vehicle.id)} className="inline-flex min-h-11 items-center font-medium text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4 hover:decoration-accent-500">Informar a média semanal</Link> : "Sem data prevista"}</td>
-                  ) : <td className="num text-slate-600 md:px-3 md:py-3">{r.estimated_due_date ? `${formatDate(r.estimated_due_date)} · ${relativeDays(r.remaining_days)}` : "—"}{r.due_by ? <span className="ml-1 text-xs text-slate-500">({r.due_by === "km" ? "km" : "tempo"})</span> : null}</td>}
-                  <td className={`num text-slate-600 md:px-3 md:py-3 ${isUndated(r) ? "max-md:hidden" : ""}`}>{r.remaining_km == null ? "—" : r.remaining_km < 0 ? relativeKm(r.remaining_km) : formatKm(r.remaining_km)}</td>
-                  <td className="ml-auto md:px-5 md:py-3 md:text-right"><StatusBadge status={r.status} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="divide-y divide-slate-200">
+            {rows.map((r) => (
+              <li key={`${r.vehicle.id}-${r.catalog_id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2 transition-colors hover:bg-slate-50 sm:px-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.3fr)_110px_96px]">
+                <Link href={`/app/veiculos/${r.vehicle.id}?aba=manutencoes&item=${r.catalog_id}#item-${r.catalog_id}`} className="flex min-h-14 min-w-0 items-center gap-3 rounded-lg">
+                  <StatusLight status={r.status} system={r.maintenance_catalog.system} />
+                  <span className="min-w-0"><span className="block text-base font-semibold">{r.maintenance_catalog.name}{isUndated(r) && <span className={`num ${STATUS_STYLE[r.status].text}`}> {dueIn(r)}</span>}</span><span className="block text-[15px] text-slate-600"><VehicleName name={names.get(r.vehicle.id) ?? ""} /></span></span>
+                </Link>
+                <div className="text-[15px] text-slate-600 max-lg:order-3 max-lg:col-span-2 max-lg:pl-[52px]">
+                  {isUndated(r)
+                    ? edits ? <Link href={weeklyKmHref(r.vehicle.id)} className="link inline-flex min-h-11 items-center">Informar a média semanal</Link> : "Sem data prevista"
+                    : r.estimated_due_date
+                      ? <><span className={`num font-semibold ${STATUS_STYLE[r.status].text}`}>{relativeDays(r.remaining_days)}</span>{r.remaining_km != null && <> ou <span className="num font-semibold text-ink">{relativeKm(r.remaining_km)}</span></>}<span className="block text-sm">Previsão <span className="num">{formatDate(r.estimated_due_date)}</span>{r.due_by && `, por ${r.due_by === "km" ? "quilometragem" : "tempo"}`}</span></>
+                      : "Falta informar quando foi feita pela última vez"}
+                </div>
+                <div><StatusBadge status={r.status} /></div>
+                {canLog(ctx.role) && !blocked.has(r.vehicle.id) && <div className="max-lg:order-4 max-lg:col-span-2 max-lg:pl-[40px] lg:text-right"><Link href={`/app/veiculos/${r.vehicle.id}/registrar?item=${r.catalog_id}`} aria-label={`Registrar ${r.maintenance_catalog.name} do ${names.get(r.vehicle.id)}`} className="inline-flex min-h-11 items-center rounded-[10px] px-3 text-[15px] font-semibold text-brand-700 hover:bg-brand-50">Registrar</Link></div>}
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
     </>

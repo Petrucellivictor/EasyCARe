@@ -42,25 +42,25 @@ export default async function AdminAudit({ searchParams }: { searchParams: Promi
         <div><label htmlFor="entidade" className="mb-1.5 block text-sm font-semibold">Assunto</label><Select id="entidade" name="entidade" defaultValue={sp.entidade ?? ""}><option value="">Todos</option>{Object.entries(ADMIN_AUDIT_ENTITIES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></div>
         <div><label htmlFor="de" className="mb-1.5 block text-sm font-semibold">De</label><Input id="de" name="de" type="date" defaultValue={date(sp.de) ?? ""} /></div>
         <div><label htmlFor="ate" className="mb-1.5 block text-sm font-semibold">Até</label><Input id="ate" name="ate" type="date" defaultValue={date(sp.ate) ?? ""} /></div>
-        <button className={buttonClass("secondary")}>Filtrar</button>
+        <button className={buttonClass("secondary", "min-h-12")}>Filtrar</button>
       </form>
       {logs.length === 0 ? <EmptyState title="Nenhum registro para este filtro" /> : (
         <Card className="overflow-hidden">
           <ul className="divide-y divide-slate-200">
             {logs.map((l) => (
-              <li key={l.id} className="grid gap-1 px-5 py-3 text-sm sm:grid-cols-[170px_minmax(0,1fr)]">
-                <span className="num text-slate-500">{formatDateTime(l.created_at)}</span>
+              <li key={l.id} className="grid gap-1 px-5 py-3 text-[15px] sm:px-6 sm:grid-cols-[170px_minmax(0,1fr)]">
+                <span className="num text-slate-600">{formatDateTime(l.created_at)}</span>
                 <div className="min-w-0">
                   <div className="font-semibold">{describeAdminAudit(l)}</div>
-                  <div className="text-xs text-slate-500">{l.actor_id ? names.get(l.actor_id) ?? "Usuário removido" : "Sistema"}</div>
-                  <details className="mt-1"><summary className="inline-flex min-h-8 cursor-pointer items-center text-xs font-semibold text-brand-700">Detalhes técnicos</summary>
-                      <p className="num text-xs break-all text-slate-500">{l.action} · {l.entity_type}{l.entity_id && ` · ${l.entity_id}`}</p>
-                      {Object.keys(l.metadata ?? {}).length > 0 && <pre className="num mt-1 overflow-x-auto rounded-[10px] bg-slate-50 p-3 text-xs">{JSON.stringify(l.metadata, null, 2)}</pre>}</details>
+                  <div className="text-sm text-slate-600">{l.actor_id ? names.get(l.actor_id) ?? "Usuário removido" : "Sistema"}</div>
+                  <details><summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm">Detalhes técnicos</summary>
+                      <p className="num text-[13px] break-all text-slate-600">{l.action} · {l.entity_type}{l.entity_id && ` · ${l.entity_id}`}</p>
+                      {Object.keys(l.metadata ?? {}).length > 0 && <pre className="num mt-1 overflow-x-auto rounded-[10px] bg-slate-50 p-3 text-[13px]">{JSON.stringify(l.metadata, null, 2)}</pre>}</details>
                 </div>
               </li>
             ))}
           </ul>
-          <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm text-slate-500">
+          <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm text-slate-600">
             <span><span className="num">{count ?? 0}</span> {plural(count ?? 0, "registro", "registros")}</span>
             <span className="flex items-center gap-2">{page > 1 && <Link href={qs(page - 1)} className={buttonClass("ghost")}>Anterior</Link>}<span className="num">{page}/{pages}</span>{page < pages && <Link href={qs(page + 1)} className={buttonClass("ghost")}>Próxima</Link>}</span>
           </div>

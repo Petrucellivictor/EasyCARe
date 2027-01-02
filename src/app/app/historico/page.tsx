@@ -20,6 +20,7 @@ export const metadata: Metadata = { title: "Histórico" };
 
 type Row = MaintenanceRecord & { vehicles: { make_name: string; model_name: string; plate: string | null } };
 const PAGE = 50;
+const monthLabel = (m: string) => new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T12:00:00Z`));
 
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ veiculo?: string; de?: string; ate?: string; sistema?: string; q?: string; erro?: string; p?: string }> }) {
   const sp = single(await searchParams);
@@ -44,6 +45,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
     }).single<{ records: number; voided: number; total_cents: number }>().then((r) => mustData(r, "total do histórico")),
   ]);
   const rows = list.rows;
+  const months = [...Map.groupBy(rows, (r) => r.performed_at.slice(0, 7))];
   const totals = sums ?? { records: 0, voided: 0, total_cents: 0 };
   const csvHref = `/api/relatorios/historico.csv?${new URLSearchParams(filters as Record<string, string>).toString()}`;
 
@@ -63,8 +65,8 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
             <option value="">Todos os sistemas</option>
             {Object.entries(SYSTEM_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </Select>
-          <label className="lg:col-span-3 text-xs font-semibold text-slate-600">De<Input type="date" name="de" defaultValue={sp.de} className="mt-1 px-2.5 font-normal" /></label>
-          <label className="lg:col-span-3 text-xs font-semibold text-slate-600">Até<Input type="date" name="ate" defaultValue={sp.ate} className="mt-1 px-2.5 font-normal" /></label>
+          <label className="lg:col-span-3 text-[13px] font-semibold text-slate-600">De<Input type="date" name="de" defaultValue={sp.de} className="mt-1 px-2.5 font-normal" /></label>
+          <label className="lg:col-span-3 text-[13px] font-semibold text-slate-600">Até<Input type="date" name="ate" defaultValue={sp.ate} className="mt-1 px-2.5 font-normal" /></label>
           <Input name="q" defaultValue={sp.q} placeholder="Buscar serviço" aria-label="Buscar serviço" className="max-lg:col-span-2 lg:col-span-4" />
           <button className={buttonClass("primary", "min-h-12 max-lg:col-span-2 lg:col-span-2")}>Filtrar</button>
         </form>
@@ -73,21 +75,28 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         <EmptyState icon={<ScrollText className="size-6" />} title="Nenhum registro encontrado" description="Ajuste os filtros ou registre manutenções na página de cada veículo." />
       ) : (
         <>
-          <p className="mb-3 text-sm text-slate-600"><span className="num">{formatNumber(totals.records)}</span> {plural(totals.records, "registro", "registros")}{totals.voided > 0 && <> (<span className="num">{formatNumber(totals.voided)}</span> {plural(totals.voided, "anulado, fora do total", "anulados, fora do total")})</>} · total válido <span className="num font-medium">{formatBRL(totals.total_cents)}</span></p>
-          <ol className="space-y-3">
-            {rows.map((r) => (
-              <li key={r.id}>
-                <Link href={`/app/veiculos/${r.vehicle_id}?aba=historico`} className={`card flex flex-wrap items-center gap-x-4 gap-y-2 p-4 sm:flex-nowrap hover:shadow-md ${r.voided_at ? "opacity-60" : ""}`}>
-                  <div className="num w-24 shrink-0 text-sm max-sm:order-2"><div className="font-medium">{formatDate(r.performed_at)}</div><div className="text-xs text-slate-500">{formatKm(r.km)}</div></div>
-                  <div className="min-w-0 max-sm:basis-full sm:flex-1">
-                    <div className={`font-medium ${r.voided_at ? "line-through" : ""}`}>{r.title}</div>
-                    <div className="truncate text-xs text-slate-500"><VehicleName name={names.get(r.vehicle_id) ?? vehicleName(r.vehicles)} /> · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}{r.voided_at ? " · ANULADO" : ""}</div>
-                  </div>
-                  <div className="num font-medium whitespace-nowrap max-sm:order-3 max-sm:ml-auto">{formatBRL(r.total_cost_cents)}</div>
-                </Link>
-              </li>
+          <p className="mb-4 text-[15px] text-slate-600"><span className="num">{formatNumber(totals.records)}</span> {plural(totals.records, "registro", "registros")}{totals.voided > 0 && <> (<span className="num">{formatNumber(totals.voided)}</span> {plural(totals.voided, "anulado, fora do total", "anulados, fora do total")})</>} · total válido <span className="num text-lg font-bold text-ink">{formatBRL(totals.total_cents)}</span></p>
+          <div className="space-y-6">
+            {months.map(([month, list]) => (
+              <section key={month} aria-label={monthLabel(month)}>
+                <h2 className="mb-2 text-[19px] font-bold first-letter:uppercase">{monthLabel(month)}</h2>
+                <ol className="card divide-y divide-slate-200 overflow-hidden">
+                  {list.map((r) => (
+                    <li key={r.id}>
+                      <Link href={`/app/veiculos/${r.vehicle_id}?aba=historico`} className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-3.5 transition-colors hover:bg-slate-50 focus-visible:-outline-offset-2 sm:px-5">
+                        <span className="num text-center leading-none"><span className="sr-only">{formatDate(r.performed_at)}</span><span aria-hidden className="block text-[28px] font-bold">{r.performed_at.slice(8, 10)}</span></span>
+                        <span className="min-w-0">
+                          <span className={`block text-base font-semibold ${r.voided_at ? "line-through" : ""}`}>{r.title}</span>
+                          <span className="block text-[15px] text-slate-600"><VehicleName name={names.get(r.vehicle_id) ?? vehicleName(r.vehicles)} /> · <span className="num whitespace-nowrap">{formatKm(r.km)}</span> · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}{r.voided_at ? <span className="font-semibold text-status-overdue-ink"> · ANULADO</span> : ""}</span>
+                        </span>
+                        <span className={`num text-lg font-semibold whitespace-nowrap ${r.voided_at ? "text-slate-500 line-through" : ""}`}>{formatBRL(r.total_cost_cents)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              </section>
             ))}
-          </ol>
+          </div>
           <Pager {...list} size={PAGE} href={(n) => pageHref("/app/historico", { ...filters }, n)} />
         </>
       )}

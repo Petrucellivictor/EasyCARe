@@ -5,5 +5,5 @@ const TONE: Record<ListingStatus, string> = {
   paused: "bg-status-urgent/12 text-status-urgent-ink", sold: "bg-brand-50 text-brand-800", removed: "bg-status-overdue/12 text-status-overdue-ink",
 };
 export function ListingStatusChip({ status }: { status: ListingStatus }) {
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[status]}`}>{LISTING_STATUS_LABEL[status]}</span>;
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-bold ${TONE[status]}`}>{LISTING_STATUS_LABEL[status]}</span>;
 }

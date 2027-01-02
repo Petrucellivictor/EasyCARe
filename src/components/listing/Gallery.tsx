@@ -22,10 +22,10 @@ export function Gallery({ photos, title }: { photos: string[]; title: string }) 
   /* eslint-disable @next/next/no-img-element -- rota que assina a URL do bucket privado */
   return (
     <div onKeyDown={onKey} role="group" aria-label="Fotos do veículo">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-[22px] bg-rail sm:aspect-[16/10]">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-rail sm:aspect-[16/10]">
         <img src={photoUrl(photos[i])} alt={`Foto ${i + 1} de ${photos.length}: ${title}`} className="size-full object-contain" fetchPriority="high" />
         {arrows}
-        <span className="num absolute bottom-3 left-3 rounded-full bg-[#0e1a2b]/70 px-2.5 py-1 text-xs font-semibold text-white" aria-hidden>{i + 1}/{photos.length}</span>
+        <span className="num absolute bottom-3 left-3 rounded-full bg-[#0e1a2b]/70 px-2.5 py-1 text-[13px] font-semibold text-white" aria-hidden>{i + 1}/{photos.length}</span>
         <button type="button" onClick={() => dialog.current?.showModal()} aria-label="Ampliar foto" className={`${ARROW} absolute right-3 bottom-3`}><Expand className="size-[18px]" /></button>
       </div>
       {photos.length > 1 && (

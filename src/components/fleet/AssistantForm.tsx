@@ -31,7 +31,7 @@ export function AssistantForm({ action, quota }: { action: ((s: AskState, f: For
           </Field>
           <SafetyNotice alerts={alerts} />
           <FormError message={state?.error} />
-          {action && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><SubmitButton pending={pending} pendingText="Analisando… pode levar um minuto">Pedir orientação</SubmitButton><span className="text-sm text-slate-500">{quotaText(quota)}</span></div>}
+          {action && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><SubmitButton pending={pending} pendingText="Analisando… pode levar um minuto">Pedir orientação</SubmitButton><span className="text-sm text-slate-600">{quotaText(quota)}</span></div>}
         </form>
       </Card>
       {state?.answer && <Card className="animate-fade-up p-5 sm:p-6"><DiagnosisView d={state.answer} />{state.notSaved && <div className="mt-4"><Notice tone="warn">Não foi possível guardar esta resposta no histórico.</Notice></div>}</Card>}

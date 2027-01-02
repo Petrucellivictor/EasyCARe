@@ -17,7 +17,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
       <body className="flex min-h-dvh items-center justify-center px-5 text-center">
         <title>Algo deu errado · EasyCARe</title>
         <main className="max-w-md">
-          <h1 className="text-[28px] leading-tight font-extrabold tracking-[-0.025em]">Algo deu errado</h1>
+          <h1 className="text-[28px] leading-tight font-bold ">Algo deu errado</h1>
           <p className="mt-3 text-slate-600">O EasyCARe não conseguiu abrir. O que já estava salvo não mudou, mas o que você estava preenchendo pode não ter sido gravado. Tente de novo em instantes.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <button type="button" onClick={() => retry()} className={buttonClass("primary")}>Tentar de novo</button>

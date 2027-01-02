@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, MessageSquare } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import { canLog, canManage, getContext } from "@/lib/auth";
 import { blockedVehicles, READ_ONLY_ROLE, READ_ONLY_VEHICLE, readOnlyReason } from "@/lib/fleet/drivers";
 import { mustData } from "@/lib/db-result";
-import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { Card, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { APPOINTMENT_STATUS_LABEL, GRANT_SCOPE_LABEL, SO_STATUS_LABEL } from "@/lib/labels";
 import { formatDate, formatDateTime, plural } from "@/lib/format";
 import { vehicleName } from "@/lib/vehicle-name";
@@ -61,24 +61,24 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <h2 className="mb-3 font-bold">Agendamentos</h2>
-          {apList.length === 0 ? <EmptyState icon={<CalendarClock className="size-6" />} title="Nenhum agendamento" /> : (
-            <ul className="divide-y divide-slate-200 text-sm">
+          <h2 className="mb-3 text-[22px] font-bold">Agendamentos</h2>
+          {apList.length === 0 ? <p className="text-[15px] text-slate-600">Nenhum agendamento. Escolha uma oficina e peça um horário. A resposta chega aqui e nos alertas.</p> : (
+            <ul className="divide-y divide-slate-200 text-[15px]">
               {shownAppts.map((a) => (
                 <li key={a.id} className="py-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-medium">{a.workshops?.name ?? "Oficina"}</div>
-                      <div className="text-xs text-slate-500">{a.vehicles ? <VehicleName name={vehicleName(a.vehicles)} /> : ""} · <span className="num">{formatDateTime(a.confirmed_start ?? a.requested_start)}</span></div>
-                      {a.response_note && <div className="mt-1 text-xs text-slate-600">Oficina: {a.response_note}</div>}
+                      <div className="text-sm text-slate-600">{a.vehicles ? <VehicleName name={vehicleName(a.vehicles)} /> : ""} · <span className="num">{formatDateTime(a.confirmed_start ?? a.requested_start)}</span></div>
+                      {a.response_note && <div className="mt-1 text-[13px] text-slate-600">Oficina: {a.response_note}</div>}
                     </div>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{APPOINTMENT_STATUS_LABEL[a.status]}</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[13px]">{APPOINTMENT_STATUS_LABEL[a.status]}</span>
                   </div>
                   {active.includes(a) && isSuspended(a.workshops) && <div className="mt-2"><Notice tone="warn">Oficina suspensa pela equipe EasyCARe. Seu horário não foi cancelado. Fale com a oficina antes de levar o veículo ou cancele aqui.</Notice></div>}
                   {active.includes(a) && a.appointment_photos.length > 0 && <div className="mt-2"><PhotoStrip photos={a.appointment_photos.map((x) => x.path)} urls={urls} label="Foto enviada" size="size-12" /></div>}
                   {active.includes(a) && (
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                    {!viewer && blocked.has(a.vehicle_id) && <p className="basis-full text-xs text-slate-600">{READ_ONLY_VEHICLE}{a.requested_by === ctx.user.id && " Como o pedido é seu, você ainda pode cancelá-lo."}</p>}
+                    {!viewer && blocked.has(a.vehicle_id) && <p className="basis-full text-[13px] text-slate-600">{READ_ONLY_VEHICLE}{a.requested_by === ctx.user.id && " Como o pedido é seu, você ainda pode cancelá-lo."}</p>}
                     {!blocked.has(a.vehicle_id) && <form action={startConversation}><input type="hidden" name="appointment" value={a.id} /><input type="hidden" name="side" value="customer" /><button className={buttonClass("secondary")}><MessageSquare className="size-4" aria-hidden /> Conversar</button></form>}
                     {canLog(ctx.role) && a.status === "reschedule_proposed" && !blocked.has(a.vehicle_id) && <form action={updateMyAppointment}>
                       <input type="hidden" name="id" value={a.id} />
@@ -93,40 +93,40 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
               ))}
             </ul>
           )}
-          {apptTotal > shownAppts.length && <p className="mt-3 text-xs text-slate-500">Mostrando os {shownAppts.length} mais recentes de {apptTotal} agendamentos.</p>}
+          {apptTotal > shownAppts.length && <p className="mt-3 text-sm text-slate-600">Mostrando os {shownAppts.length} mais recentes de {apptTotal} agendamentos.</p>}
         </Card>
 
         <Card className="p-5">
-          <h2 className="mb-3 font-bold">Ordens de serviço</h2>
+          <h2 className="mb-3 text-[22px] font-bold">Ordens de serviço</h2>
           {soList.length === 0 ? <p className="text-sm text-slate-500">Quando a oficina receber seu veículo, a OS aparece aqui com orçamento, andamento e conversa.</p> : (
-            <ul className="divide-y divide-slate-200 text-sm">
+            <ul className="divide-y divide-slate-200 text-[15px]">
               {soList.map((s) => (
                 <li key={s.id}>
                   <Link href={`/app/agendamentos/os/${s.id}`} className="flex min-h-11 items-center justify-between gap-3 py-2.5 hover:bg-slate-50">
                     <span className="min-w-0"><span className="block truncate font-medium">{s.workshops?.name} · <span className="num">OS #{s.number}</span></span>
-                      <span className="text-xs text-slate-500">{s.vehicles ? <VehicleName name={vehicleName(s.vehicles)} /> : ""} · {formatDate(s.created_at)}</span>
-                      {isSuspended(s.workshops) && s.status !== "delivered" && s.status !== "canceled" && <span className="block text-xs font-semibold text-status-urgent-ink">Oficina suspensa</span>}</span>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${s.status === "awaiting_approval" ? "bg-amber-100 text-amber-900" : "bg-slate-100"}`}>{SO_STATUS_LABEL[s.status]}</span>
+                      <span className="text-sm text-slate-600">{s.vehicles ? <VehicleName name={vehicleName(s.vehicles)} /> : ""} · {formatDate(s.created_at)}</span>
+                      {isSuspended(s.workshops) && s.status !== "delivered" && s.status !== "canceled" && <span className="block text-[13px] font-semibold text-status-urgent-ink">Oficina suspensa</span>}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[13px] ${s.status === "awaiting_approval" ? "bg-amber-100 text-amber-900" : "bg-slate-100"}`}>{SO_STATUS_LABEL[s.status]}</span>
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-          {soTotal > soList.length && <p className="mt-3 text-xs text-slate-500">Mostrando as {soList.length} mais recentes de {soTotal} ordens de serviço. As demais aparecem no histórico do veículo.</p>}
+          {soTotal > soList.length && <p className="mt-3 text-sm text-slate-600">Mostrando as {soList.length} mais recentes de {soTotal} ordens de serviço. As demais aparecem no histórico do veículo.</p>}
         </Card>
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
       <WarrantiesPanel supabase={ctx.supabase} vehicleIds={vehicleIds} />
       <Card className="p-5">
-        <h2 className="mb-1 font-bold">Oficinas com acesso aos seus veículos</h2>
+        <h2 className="mb-1 text-[22px] font-bold">Oficinas com acesso aos seus veículos</h2>
         <p className="mb-3 text-sm text-slate-600">Você controla o que cada oficina vê. Revogar impede novas consultas; o que já foi registrado na OS permanece.</p>
         {grantList.length === 0 ? <p className="text-sm text-slate-500">Nenhuma autorização ativa.</p> : (
-          <ul className="divide-y divide-slate-200 text-sm">
+          <ul className="divide-y divide-slate-200 text-[15px]">
             {grantList.map((g) => (
               <li key={g.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0"><div className="font-medium">{g.workshops?.name}</div>
-                  <div className="text-xs text-slate-500">{g.vehicles ? <VehicleName name={vehicleName(g.vehicles)} /> : ""} · {GRANT_SCOPE_LABEL[g.scope]} · {g.expires_at ? `até ${formatDate(g.expires_at)}` : "sem prazo"}</div></div>
+                  <div className="text-sm text-slate-600">{g.vehicles ? <VehicleName name={vehicleName(g.vehicles)} /> : ""} · {GRANT_SCOPE_LABEL[g.scope]} · {g.expires_at ? `até ${formatDate(g.expires_at)}` : "sem prazo"}</div></div>
                 {canManage(ctx.role) && <ConfirmForm action={revokeGrant} fields={{ id: g.id }} variant="danger" label="Revogar" confirm="Revogar acesso"
                   question={`${g.workshops?.name ?? "A oficina"} deixa de ver este veículo. Para liberar de novo, só com outro agendamento.`} />}
               </li>

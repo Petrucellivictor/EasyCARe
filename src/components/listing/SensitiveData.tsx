@@ -19,22 +19,22 @@ export function SensitiveData({ id }: { id: string }) {
           const r = await orSessionError(openVerification(id));
           if ("data" in r && r.data) setData(r.data); else setError(r.error ?? "Não foi possível abrir.");
         })}>{pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <LockKeyhole className="size-4" aria-hidden />} Abrir RENAVAM, chassi e documento</button>
-        <p className="text-xs text-slate-500">A consulta fica registrada na auditoria com o seu nome.</p>
+        <p className="text-[13px] text-slate-600">A consulta fica registrada na auditoria com o seu nome.</p>
         <FormError message={error} />
       </div>
     );
   }
   return (
-    <div className="animate-fade-up rounded-[16px] bg-slate-50 p-4">
+    <div className="animate-fade-up rounded-[10px] bg-slate-50 p-4">
       <dl className="grid gap-4 sm:grid-cols-2">
-        <div><dt className="text-xs text-slate-500">RENAVAM</dt><dd className="num mt-0.5 text-lg font-semibold">{data.renavam}</dd></div>
-        <div><dt className="text-xs text-slate-500">Chassi</dt><dd className="num mt-0.5 text-lg font-semibold break-all">{data.chassis}</dd></div>
+        <div><dt className="text-[13px] text-slate-600">RENAVAM</dt><dd className="num mt-0.5 text-lg font-semibold">{data.renavam}</dd></div>
+        <div><dt className="text-[13px] text-slate-600">Chassi</dt><dd className="num mt-0.5 text-lg font-semibold break-all">{data.chassis}</dd></div>
       </dl>
       <div className="mt-4 flex flex-wrap gap-2">
         {data.documentUrl ? <a href={data.documentUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("primary")}><ExternalLink className="size-4" aria-hidden /> Abrir documento</a> : <p className="self-center text-sm text-status-overdue-ink">Documento não encontrado.</p>}
         <button type="button" onClick={() => setData(null)} className={buttonClass("ghost")}><EyeOff className="size-4" aria-hidden /> Esconder</button>
       </div>
-      <p className="mt-3 text-xs text-slate-500">O link do documento vale 5 minutos.</p>
+      <p className="mt-3 text-[13px] text-slate-600">O link do documento vale 5 minutos.</p>
     </div>
   );
 }

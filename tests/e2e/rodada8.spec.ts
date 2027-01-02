@@ -50,7 +50,7 @@ test("moderação: denúncia só é decidida depois da confirmação e não troc
   const { page, context } = await login(browser, mod);
   await page.goto("/admin/moderacao?aba=denuncias");
   await hydrated(page);
-  const card = page.locator(".card").filter({ hasText: title });
+  const card = page.getByRole("listitem").filter({ hasText: title });
   await card.getByRole("button", { name: "Descartar", exact: true }).click();
   await expect(card.getByText("Descartar esta denúncia?")).toBeVisible();
   expect(await status()).toBe("open");

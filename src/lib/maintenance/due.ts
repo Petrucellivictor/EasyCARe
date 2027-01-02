@@ -15,6 +15,9 @@ export const isUndated = (s: Pick<DueItem, "estimated_due_date" | "remaining_km"
 /** Quanto falta: "em 12 dias" ou, sem data prevista, "em 500 km". */
 export const dueIn = (s: DueItem) => (isUndated(s) ? relativeKm(s.remaining_km as number) : relativeDays(s.remaining_days));
 
+/** O mesmo, na medida que vence antes: limite por km aparece em km, porque a data dele é só uma estimativa. */
+export const dueBy = (s: DueItem & { due_by: string | null }) => (s.due_by === "km" && s.remaining_km != null ? relativeKm(s.remaining_km) : dueIn(s));
+
 /**
  * Mais grave primeiro. Na mesma gravidade, os que têm data vêm antes, por data; depois os sem data, por km restante.
  * Dias e km não são comparados entre si: sem a média semanal, isso seria inventar uma data.

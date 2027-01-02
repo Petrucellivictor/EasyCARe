@@ -24,11 +24,11 @@ export default async function AdminSetup() {
       <div className="mb-5">{fails > 0
         ? <Notice tone="error"><span className="num">{fails}</span> {plural(fails, "item precisa", "itens precisam")} de correção.</Notice>
         : <Notice tone="success">Nada obrigatório faltando.</Notice>}</div>
-      <div className="grid gap-5">
+      <Card className="divide-y divide-slate-200">
         {[...new Set(items.map((i) => i.group))].map((g) => (
-          <Card key={g} className="p-5">
-            <h2 className="mb-1 text-lg font-bold">{g}</h2>
-            <ul className="divide-y divide-slate-200 text-sm">
+          <section key={g} className="p-5 sm:px-6">
+            <h2 className="mb-1 text-[22px] font-bold">{g}</h2>
+            <ul className="divide-y divide-slate-200 text-[15px]">
               {items.filter((i) => i.group === g).map((i) => (
                 <li key={i.label} className="grid gap-1 py-3 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
                   <span className={`font-semibold ${TONE[i.status]}`}>{STATUS_TEXT[i.status]}</span>
@@ -37,9 +37,9 @@ export default async function AdminSetup() {
                 </li>
               ))}
             </ul>
-          </Card>
+          </section>
         ))}
-      </div>
+      </Card>
     </>
   );
 }

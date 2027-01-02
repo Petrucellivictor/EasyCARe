@@ -4,6 +4,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ExternalLink, S
 import { requireStaff } from "@/lib/auth";
 import { Card, EmptyState, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Tabs } from "@/components/ui/Tabs";
 import { Plate } from "@/components/vehicle/Plate";
 import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
 import { ListingStatusChip } from "@/components/listing/ListingStatusChip";
@@ -45,15 +46,7 @@ export default async function AdminListingsPage({ searchParams }: { searchParams
   return (
     <>
       <PageHeader title="Classificados" description="Confira o documento, o RENAVAM, o chassi e a placa antes de publicar. A análise é documental: não é consulta ao Detran nem garantia mecânica." />
-      <nav className="mb-6" aria-label="Seções">
-        <ul className="flex w-fit gap-1 rounded-[14px] bg-slate-100 p-1">
-          {([["fila", "Análise de documentos", !list], ["anuncios", "Todos os anúncios", list]] as const).map(([id, label, on]) => (
-            <li key={id}><Link href={id === "fila" ? "/admin/classificados" : "/admin/classificados?aba=anuncios"} aria-current={on ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-[10px] px-3.5 text-sm font-medium transition-colors ${on ? "bg-panel text-ink shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-ink"}`}>{label}
-              {id === "fila" && pending > 0 && <span className="num rounded-full bg-accent-500 px-1.5 text-xs font-bold text-brand-950">{pending}</span>}</Link></li>
-          ))}
-        </ul>
-      </nav>
+      <Tabs label="Seções" active={list ? "anuncios" : "fila"} items={[{ key: "fila", href: "/admin/classificados", label: "Análise de documentos", count: pending }, { key: "anuncios", href: "/admin/classificados?aba=anuncios", label: "Todos os anúncios" }]} />
       {error && <Notice tone="error">Não foi possível carregar os anúncios. Tente de novo.</Notice>}
       {!error && !list && <Queue rows={rows} available={verificationAvailable()} />}
       {!error && list && (
@@ -90,18 +83,18 @@ function Queue({ rows, available }: { rows: Row[]; available: boolean }) {
             <Card key={r.verification_id} className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_360px]">
               <div className="min-w-0 space-y-5">
                 <div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">Enviado em <span className="num">{formatDateTime(r.submitted_at)}</span>
+                  <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-600">Enviado em <span className="num">{formatDateTime(r.submitted_at)}</span>
                     {r.attempts > 1 && <span className="rounded-full bg-status-soon/15 px-2 py-0.5 font-bold text-status-soon-ink"><span className="num">{r.attempts}</span>º envio</span>}</div>
-                  <h2 className="mt-1.5 text-lg font-bold">{r.title}</h2>
+                  <h2 className="mt-1.5 text-[22px] font-bold">{r.title}</h2>
                   <p className="mt-1 text-sm text-slate-600"><span className="num font-semibold text-ink">{formatBRL(r.price_cents)}</span> · {r.city}, {r.state} · <span className="num">{r.photo_count}</span> {r.photo_count === 1 ? "foto" : "fotos"}</p>
                   <p className="mt-1 text-sm text-slate-600">Vendedor: {r.seller_name ?? "Sem nome"} ({r.org_name})</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
                   {r.verification_plate && <Plate plate={r.verification_plate} size="lg" />}
-                  <div className="text-sm"><div className="text-xs text-slate-500">Cadastro na garagem</div><div className="flex items-center gap-1.5 font-semibold"><VehicleTypeIcon type={r.vehicle_type} className="size-4" /> {r.vehicle_label}</div></div>
+                  <div className="text-sm"><div className="text-[13px] text-slate-600">Cadastro na garagem</div><div className="flex items-center gap-1.5 font-semibold"><VehicleTypeIcon type={r.vehicle_type} className="size-5 accent-brand-500" /> {r.vehicle_label}</div></div>
                 </div>
                 <SensitiveData id={r.verification_id} />
-                <Link href={`/app/classificados/${r.id}`} target="_blank" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4"><ExternalLink className="size-4" aria-hidden /> Ver prévia do anúncio</Link>
+                <Link href={`/app/classificados/${r.id}`} target="_blank" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold link"><ExternalLink className="size-4" aria-hidden /> Ver prévia do anúncio</Link>
               </div>
               <div className="lg:border-l lg:border-slate-200 lg:pl-6">
                 <h3 className="font-bold">Decisão</h3>
@@ -123,29 +116,29 @@ function Queue({ rows, available }: { rows: Row[]; available: boolean }) {
 function AllListings({ rows }: { rows: Row[] }) {
   if (rows.length === 0) return <EmptyState title="Nenhum anúncio encontrado" description="Mude a busca ou a situação." />;
   return (
-    <div className="stagger space-y-3">
+    <ul className="card divide-y divide-slate-200">
       {rows.map((r) => (
-        <Card key={r.id} className="p-5">
+        <li key={r.id} className="p-5 sm:px-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2"><ListingStatusChip status={r.status} />
-                {r.is_demo && <span className="rounded-full bg-accent-500 px-2 py-0.5 text-[11px] font-bold text-brand-950">DEMO</span>}
-                {r.open_reports > 0 && <Link href="/admin/moderacao?aba=denuncias" className="rounded-full bg-status-overdue/12 px-2.5 py-0.5 text-xs font-bold text-status-overdue-ink hover:underline"><span className="num">{r.open_reports}</span> {r.open_reports === 1 ? "denúncia aberta" : "denúncias abertas"}</Link>}</div>
-              <h2 className="mt-2 font-bold"><Link href={`/app/classificados/${r.id}`} target="_blank" className="hover:underline">{r.title}</Link></h2>
+                {r.is_demo && <span className="rounded-full bg-accent-500 px-2 py-0.5 text-[13px] font-bold text-brand-950">DEMO</span>}
+                {r.open_reports > 0 && <Link href="/admin/moderacao?aba=denuncias" className="-my-2.5 inline-flex min-h-11 items-center hover:underline"><span className="rounded-full bg-status-overdue/12 px-2.5 py-0.5 text-[13px] font-bold text-status-overdue-ink"><span className="num">{r.open_reports}</span> {r.open_reports === 1 ? "denúncia aberta" : "denúncias abertas"}</span></Link>}</div>
+              <h2 className="mt-2 font-display text-lg leading-snug font-semibold"><Link href={`/app/classificados/${r.id}`} target="_blank" className="-my-2.5 inline-flex min-h-11 items-center hover:underline">{r.title}</Link></h2>
               <p className="mt-0.5 text-sm text-slate-600">{r.vehicle_label}</p>
               <p className="mt-0.5 text-sm text-slate-600"><span className="num font-semibold text-ink">{formatBRL(r.price_cents)}</span> · {r.city}, {r.state} · {r.seller_name ?? "Sem nome"}</p>
-              <p className="mt-1 text-xs text-slate-500">Criado em <span className="num">{formatDateTime(r.created_at)}</span>{r.published_at && <> · no ar desde <span className="num">{formatDateTime(r.published_at)}</span></>}</p>
+              <p className="mt-1 text-[13px] text-slate-600">Criado em <span className="num">{formatDateTime(r.created_at)}</span>{r.published_at && <> · no ar desde <span className="num">{formatDateTime(r.published_at)}</span></>}</p>
               {r.removal_reason && <p className="mt-2 text-sm text-status-overdue-ink">Removido pela equipe: {r.removal_reason}</p>}
             </div>
             {r.status !== "sold" && r.status !== "removed" && (
-              <details className="group w-full sm:w-80">
+              <details className="group w-full sm:w-auto sm:open:w-80">
                 <summary className={buttonClass("danger", "w-full cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>Remover… <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden /></summary>
                 <div className="mt-3"><RemoveListingForm id={r.id} /></div>
               </details>
             )}
           </div>
-        </Card>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

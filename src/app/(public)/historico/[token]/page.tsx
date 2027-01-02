@@ -30,7 +30,7 @@ export default async function SharedHistoryPage({ params }: { params: Promise<{ 
     return (
       <main className="mx-auto max-w-lg px-4 py-16">
         <Card className="p-6">
-          <h1 className="mb-2 text-xl font-extrabold">{c.title}</h1>
+          <h1 className="mb-2 text-xl font-bold">{c.title}</h1>
           <p className="text-sm text-slate-600">{c.text}</p>
           <Link href="/" className={buttonClass("secondary", "mt-5")}>Conhecer o EasyCARe</Link>
         </Card>

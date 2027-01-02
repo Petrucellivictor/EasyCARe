@@ -29,12 +29,12 @@ export function MonthColumns({ series, points, unit, caption, height = 220 }: { 
     <figure>
       <figcaption className="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         {series.length > 1 ? (
-          <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-600">
+          <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-slate-600">
             {series.map((s) => <li key={s.key} className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[3px]" style={{ background: s.color }} aria-hidden /> {s.label}</li>)}
           </ul>
         ) : <span className="sr-only">{caption}</span>}
         {p && (
-          <div className="ml-auto text-right text-xs text-slate-500" aria-live="polite">
+          <div className="ml-auto text-right text-[13px] text-slate-600" aria-live="polite">
             <div>{p.full}{active === null ? " (mês atual)" : ""}</div>
             <div className="num text-lg font-semibold text-ink">{fmt(totals[shown])}</div>
             {series.length > 1 && <div className="num">{series.map((s, i) => `${s.label} ${fmt(p.values[i])}`).join(" · ")}</div>}
@@ -42,7 +42,7 @@ export function MonthColumns({ series, points, unit, caption, height = 220 }: { 
         )}
       </figcaption>
       <div className="flex gap-2" onPointerLeave={() => setActive(null)}>
-        <div className="num relative w-16 shrink-0 text-right text-[11px] text-slate-500" style={{ height }} aria-hidden>
+        <div className="num relative w-16 shrink-0 text-right text-[13px] text-slate-600" style={{ height }} aria-hidden>
           {ticks.map((t, i) => <span key={t} className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${i * 25}%` }}>{unit === "brl" ? compactBRL(t) : compactInt(t)}</span>)}
         </div>
         <div className="min-w-0 flex-1">
@@ -62,17 +62,17 @@ export function MonthColumns({ series, points, unit, caption, height = 220 }: { 
               ))}
             </div>
           </div>
-          <div className="mt-2 flex text-[11px] text-slate-500" aria-hidden>
+          <div className="mt-2 flex text-[13px] text-slate-600" aria-hidden>
             {points.map((pt, i) => <span key={pt.full} className={`flex-1 text-center ${i === shown ? "font-semibold text-ink" : ""} ${(points.length - 1 - i) % 2 ? "max-sm:invisible" : ""}`}>{pt.label}</span>)}
           </div>
         </div>
       </div>
       <details className="mt-4 text-sm">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center text-brand-700 underline decoration-accent-500/60 decoration-2 underline-offset-4" aria-controls={tableId}>Ver em tabela</summary>
+        <summary className="inline-flex min-h-11 cursor-pointer items-center link" aria-controls={tableId}>Ver em tabela</summary>
         <div id={tableId} className="overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
           <table className="w-full text-sm">
             <caption className="sr-only">{caption}</caption>
-            <thead><tr className="border-b border-slate-200 text-left text-xs text-slate-500"><th className="py-2 pr-3 font-medium">Mês</th>{series.map((s) => <th key={s.key} className="px-3 py-2 text-right font-medium">{s.label}</th>)}{series.length > 1 && <th className="py-2 pl-3 text-right font-medium">Total</th>}</tr></thead>
+            <thead><tr className="border-b border-slate-200 text-left text-[13px] text-slate-600"><th className="py-2 pr-3 font-medium">Mês</th>{series.map((s) => <th key={s.key} className="px-3 py-2 text-right font-medium">{s.label}</th>)}{series.length > 1 && <th className="py-2 pl-3 text-right font-medium">Total</th>}</tr></thead>
             <tbody className="divide-y divide-slate-200">
               {points.map((pt, i) => <tr key={pt.full}><td className="py-2 pr-3">{pt.full}</td>{pt.values.map((v, k) => <td key={k} className="num px-3 py-2 text-right whitespace-nowrap">{fmt(v)}</td>)}{series.length > 1 && <td className="num py-2 pl-3 text-right font-semibold whitespace-nowrap">{fmt(totals[i])}</td>}</tr>)}
             </tbody>

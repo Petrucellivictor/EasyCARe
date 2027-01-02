@@ -27,10 +27,10 @@ export function WorkshopFields({ w }: { w?: Workshop | null }) {
         <Input id="specialties" name="specialties" defaultValue={(w?.specialties ?? []).join(", ")} />
       </Field>
       <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-sm font-medium text-slate-800">Veículos atendidos <span className="text-accent-600" aria-hidden>*</span></legend>
+        <legend className="mb-1.5 text-[15px] font-semibold text-slate-800">Veículos atendidos <span className="text-accent-600" aria-hidden>*</span></legend>
         <div className="flex flex-wrap gap-2">
           {TYPES.map((t) => (
-            <label key={t} className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm ring-1 ring-inset ring-slate-200 has-[:checked]:bg-brand-50 has-[:checked]:ring-brand-300">
+            <label key={t} className="flex min-h-11 items-center gap-2 rounded-[10px] px-3 text-[15px] ring-1 ring-inset ring-slate-200 has-[:checked]:bg-brand-50 has-[:checked]:ring-brand-300">
               <input type="checkbox" name="vehicle_types" value={t} defaultChecked={w?.vehicle_types.includes(t)} className="size-4" /> {VEHICLE_TYPE_LABEL[t]}
             </label>
           ))}

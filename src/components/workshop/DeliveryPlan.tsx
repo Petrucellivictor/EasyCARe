@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Fold } from "./Fold";
 import { Notice } from "@/components/ui/primitives";
 import { confirmationKey, planLinks, requestStatus, type CatalogName, type LinkItem, type RequestedOption } from "@/lib/workshop-requested";
 
@@ -15,11 +16,10 @@ export function DeliveryPlan({ requested, items, catalog }: {
   const names = (ids: string[]) => catalog.filter((c) => ids.includes(c.id)).map((c) => c.name).join(", ");
   const free = catalog.filter((c) => !approved.includes(c.id) && !blocked.includes(c.id));
   return (
-    <div className="space-y-3 text-sm">
-      <p><span className="text-slate-500">Reinicia no plano:</span> {names([...approved, ...marked]) || "nenhum item"}</p>
-      {refused.length > 0 && <p><span className="text-slate-500">Pedido e não aprovado, segue como está no plano:</span> {refused.map((o) => o.label).join(", ")}</p>}
-      <details>
-        <summary className="flex min-h-11 cursor-pointer items-center text-brand-700">Marcar outros itens do plano realizados</summary>
+    <div className="space-y-3 text-[15px]">
+      <p><span className="text-slate-600">Reinicia no plano:</span> {names([...approved, ...marked]) || "nenhum item"}</p>
+      {refused.length > 0 && <p><span className="text-slate-600">Pedido e não aprovado, segue como está no plano:</span> {refused.map((o) => o.label).join(", ")}</p>}
+      <Fold label="Marcar outros itens do plano realizados">
         <div className="max-h-64 overflow-y-auto">
           {free.map((c) => (
             <label key={c.id} className="flex min-h-11 items-center gap-2">
@@ -28,7 +28,7 @@ export function DeliveryPlan({ requested, items, catalog }: {
             </label>
           ))}
         </div>
-      </details>
+      </Fold>
       {missing.length > 0 && (
         <Notice tone="warn">
           <p>O cliente pediu, mas nenhum item aprovado está ligado a estes pedidos no plano:</p>

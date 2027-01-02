@@ -33,7 +33,7 @@ Produto **web responsivo** (sem app nativo nesta fase).
 10. Conventional Commits. Decisões relevantes em `docs/09-decisoes/decisoes-tecnicas.md`.
 
 ## 4. Qualidade
-`npm run check` e `npm run test:db` precisam passar. WCAG 2.1 AA, alvo de toque ≥ 44px, mobile-first, números (km, placas, valores) em fonte mono.
+`npm run check` e `npm run test:db` precisam passar. WCAG 2.1 AA, alvo de toque ≥ 44px, mobile-first, números (km, placas, valores) com a classe `num` (algarismos de largura fixa). Visual e interação seguem `docs/DESIGN.md`.
 
 ## 5. Estados de manutenção (cores)
 Verde em dia · Azul programada · Amarelo próxima · Laranja urgente · Vermelho vencida · Cinza não configurada/sem histórico.

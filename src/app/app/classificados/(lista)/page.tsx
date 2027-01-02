@@ -1,9 +1,9 @@
-import { ScrollNav } from "@/components/ui/ScrollNav";
+import { Tabs } from "@/components/ui/Tabs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Eye, Heart, MessageSquare, Plus, Tag } from "lucide-react";
 import { canManage, getContext } from "@/lib/auth";
-import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
+import { EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { ListingCard } from "@/components/listing/ListingCard";
 import { ListingExplorer } from "@/components/listing/ListingExplorer";
@@ -28,14 +28,7 @@ export default async function ClassifiedsPage({ searchParams }: { searchParams: 
     <>
       <PageHeader title="Classificados" description="Veículos à venda com documentos analisados pela equipe e histórico de manutenção quando o dono autoriza."
         actions={canManage(ctx.role) && <LinkButton href="/app/classificados/novo" variant="accent"><Plus className="size-4" aria-hidden /> Anunciar veículo</LinkButton>} />
-      <ScrollNav label="Seções dos classificados" activeKey={tab} className="-mx-4 mb-6 px-4 sm:mx-0 sm:px-0">
-        <ul className="flex min-w-max gap-1 rounded-[14px] bg-slate-100 p-1 sm:w-fit">
-          {TABS.map(([id, label]) => (
-            <li key={id}><Link href={id === "explorar" ? "/app/classificados" : `/app/classificados?aba=${id}`} aria-current={tab === id ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-[10px] px-4 text-sm font-medium transition-colors ${tab === id ? "bg-panel text-ink shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-ink"}`}>{label}</Link></li>
-          ))}
-        </ul>
-      </ScrollNav>
+      <Tabs label="Seções dos classificados" active={tab} items={TABS.map(([id, label]) => ({ key: id, label, href: id === "explorar" ? "/app/classificados" : `/app/classificados?aba=${id}` }))} />
       {tab === "explorar" && <Explore ctx={ctx} sp={sp} />}
       {tab === "favoritos" && <Favorites ctx={ctx} />}
       {tab === "meus" && <Mine ctx={ctx} />}
@@ -58,7 +51,7 @@ async function Favorites({ ctx }: { ctx: Ctx }) {
   return (
     <>
       {gone > 0 && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-slate-100 px-4 py-2 text-sm text-slate-700">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-slate-100 px-4 py-2 text-sm text-slate-700">
           <span><span className="num font-semibold">{gone}</span> {gone === 1 ? "favorito saiu do ar" : "favoritos saíram do ar"} (vendido, pausado ou removido).</span>
           <ActionForm action={clearUnavailableFavorites} submitLabel="Tirar da lista" variant="ghost" />
         </div>
@@ -66,7 +59,7 @@ async function Favorites({ ctx }: { ctx: Ctx }) {
       {cards.length === 0 ? (
         <EmptyState icon={<Heart className="size-6" />} title="Nenhum favorito no ar" description="Toque no coração de um anúncio para guardar aqui." action={<LinkButton href="/app/classificados" variant="secondary">Explorar anúncios</LinkButton>} />
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,248px),1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))] gap-5">
           {cards.map((l) => <ListingCard key={l.id} l={l} base="/app/classificados" favorite loggedIn />)}
         </div>
       )}
@@ -94,7 +87,7 @@ async function Mine({ ctx }: { ctx: Ctx }) {
       action={canManage(ctx.role) ? <LinkButton href="/app/classificados/novo">Anunciar veículo</LinkButton> : undefined} />;
   }
   return (
-    <ul className="stagger space-y-3">
+    <ul className="card divide-y divide-slate-200 overflow-hidden">
       {list.map((l) => {
         const s = stats.get(l.id);
         const cover = [...l.listing_photos].sort((a, b) => a.position - b.position)[0]?.id;
@@ -103,24 +96,22 @@ async function Mine({ ctx }: { ctx: Ctx }) {
           : l.status === "pending_verification" ? "A equipe está analisando os documentos."
           : l.status === "removed" && l.removal_reason ? `Removido pela equipe: ${l.removal_reason}` : null;
         return (
-          <li key={l.id}>
-            <Card className="card-hover relative flex gap-4 p-3 sm:items-center sm:p-4">
-              <ListingImage photoId={cover} type={l.vehicles?.vehicle_type ?? "other"} alt="" className="h-20 w-24 shrink-0 rounded-[14px] sm:h-24 sm:w-32" />
+          <li key={l.id} className="relative flex gap-4 px-4 py-4 transition-colors hover:bg-slate-50 sm:items-center sm:px-6">
+              <ListingImage photoId={cover} type={l.vehicles?.vehicle_type ?? "other"} alt="" className="h-16 w-24 shrink-0 rounded-lg sm:h-24 sm:w-36" />
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2"><ListingStatusChip status={l.status} />{l.is_demo && <span className="rounded-full bg-accent-500 px-2 py-0.5 text-[11px] font-bold text-brand-950">DEMO</span>}
-                  {(s?.unread ?? 0) > 0 && <span className="rounded-full bg-accent-500 px-2 py-0.5 text-[11px] font-bold text-brand-950"><span className="num">{s?.unread}</span> {s?.unread === 1 ? "mensagem nova" : "mensagens novas"}</span>}</div>
-                <h3 className="mt-1.5 truncate font-bold"><Link href={`/app/classificados/meus/${l.id}`} className="after:absolute after:inset-0">{l.title}</Link></h3>
-                <p className="mt-0.5 text-sm text-slate-600"><span className="num font-semibold text-ink">{formatBRL(l.price_cents)}</span> · {l.city}, {l.state}</p>
-                {hint ? <p className="mt-1 text-[13px] text-slate-500">{hint}</p> : (
-                  <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-slate-500">
+                <div className="flex flex-wrap items-center gap-2"><ListingStatusChip status={l.status} />{l.is_demo && <span className="rounded-full bg-accent-500 px-2 py-0.5 text-[13px] font-bold text-brand-950">DEMO</span>}
+                  {(s?.unread ?? 0) > 0 && <span className="rounded-full bg-accent-500 px-2 py-0.5 text-[13px] font-bold text-brand-950"><span className="num">{s?.unread}</span> {s?.unread === 1 ? "mensagem nova" : "mensagens novas"}</span>}</div>
+                <h3 className="mt-1.5 font-display text-lg leading-snug font-semibold"><Link href={`/app/classificados/meus/${l.id}`} className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-500">{l.title}</Link></h3>
+                <p className="mt-0.5 text-[15px] text-slate-600"><span className="num text-lg font-bold text-ink">{formatBRL(l.price_cents)}</span> · {l.city}, {l.state}</p>
+                {hint ? <p className="mt-1 text-[15px] text-slate-600">{hint}</p> : (
+                  <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
                     <span className="inline-flex items-center gap-1"><Eye className="size-3.5" aria-hidden /><span className="num">{s?.reveals ?? 0}</span> {s?.reveals === 1 ? "pessoa abriu" : "pessoas abriram"} o contato</span>
                     <span className="inline-flex items-center gap-1"><MessageSquare className="size-3.5" aria-hidden /><span className="num">{s?.messages ?? 0}</span> {s?.messages === 1 ? "mensagem" : "mensagens"}</span>
                     <span className="inline-flex items-center gap-1"><Heart className="size-3.5" aria-hidden /><span className="num">{s?.favorites ?? 0}</span> {s?.favorites === 1 ? "favorito" : "favoritos"}</span>
                   </p>
                 )}
               </div>
-              <span className="num hidden shrink-0 text-xs text-slate-500 sm:block">{formatDay(l.created_at)}</span>
-            </Card>
+              <span className="num hidden shrink-0 text-[13px] text-slate-600 sm:block">{formatDay(l.created_at)}</span>
           </li>
         );
       })}

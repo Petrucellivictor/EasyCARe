@@ -26,7 +26,7 @@ export function ErrorPanel({ error, retry, home, homeLabel }: { error: unknown; 
       <EmptyState icon={<TriangleAlert className="size-6" />} title="Não foi possível abrir esta página"
         description="A falha foi do nosso lado. O que já estava salvo não mudou, mas o que você estava preenchendo pode não ter sido gravado. Tente de novo em instantes."
         action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => retry()}>Tentar de novo</Button><LinkButton href={home} variant="secondary">{homeLabel}</LinkButton></div>} />
-      {digest && <p className="mt-3 text-center text-xs text-slate-500">Se continuar, informe este código ao suporte: <span className="num">{digest}</span></p>}
+      {digest && <p className="mt-3 text-center text-[13px] text-slate-500">Se continuar, informe este código ao suporte: <span className="num">{digest}</span></p>}
     </div>
   );
 }

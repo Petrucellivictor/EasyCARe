@@ -254,7 +254,7 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
 
   return (
     <div className={`flex min-h-0 flex-col ${className}`}>
-      <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-2 text-xs text-slate-500" role="status" aria-live="polite" data-connection={conn}>
+      <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-2 text-[13px] text-slate-500" role="status" aria-live="polite" data-connection={conn}>
         <span aria-hidden className={`size-2 rounded-full ${c.dot}`} /> {c.label}
       </div>
       <div className="relative min-h-0 flex-1">
@@ -274,7 +274,7 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
           <ol>
             {rows.map(({ m, day, first, chained }) => (
               <li key={m.id}>
-                {first && <div className="my-3 text-center text-xs font-semibold text-slate-500">{chatDayLabel(day, today)}</div>}
+                {first && <div className="my-3 text-center text-[13px] font-semibold text-slate-500">{chatDayLabel(day, today)}</div>}
                 <Bubble m={m} progress={progress[m.id]} side={side} chained={chained && !first} userId={userId} otherLabel={otherLabel} names={names} onRetry={() => retry(m)} onImageLoad={() => { if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight; }} />
               </li>
             ))}
@@ -303,18 +303,18 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
           {/* Com letra grande, o campo ocupa a linha inteira e os botões vão para baixo dele. */}
           <div className="@container"><div className="flex items-end gap-1.5 @max-[15rem]:flex-wrap">
             <input ref={picker} id={`anexo-${conversationId}`} type="file" accept={`${PHOTO_ACCEPT},application/pdf`} onChange={onPick} className="peer sr-only" />
-            <label htmlFor={`anexo-${conversationId}`} title="Anexar foto ou PDF" className="grid size-12 shrink-0 @max-[15rem]:min-w-0 @max-[15rem]:flex-1 cursor-pointer place-items-center rounded-[14px] text-slate-600 hover:bg-slate-100 peer-focus-visible:outline-2 peer-focus-visible:outline-brand-500">
+            <label htmlFor={`anexo-${conversationId}`} title="Anexar foto ou PDF" className="grid size-12 shrink-0 @max-[15rem]:min-w-0 @max-[15rem]:flex-1 cursor-pointer place-items-center rounded-[10px] text-slate-600 hover:bg-slate-100 peer-focus-visible:outline-2 peer-focus-visible:outline-brand-500">
               <Paperclip className="size-5" aria-hidden /><span className="sr-only">Anexar foto ou PDF</span>
             </label>
             {quoteSoId && (
-              <button type="button" onClick={() => void sendQuote()} disabled={sharing} title="Enviar orçamento da OS" aria-label="Enviar orçamento da OS na conversa" className="grid size-12 shrink-0 @max-[15rem]:min-w-0 @max-[15rem]:flex-1 place-items-center rounded-[14px] text-slate-600 hover:bg-slate-100 disabled:opacity-50">
+              <button type="button" onClick={() => void sendQuote()} disabled={sharing} title="Enviar orçamento da OS" aria-label="Enviar orçamento da OS na conversa" className="grid size-12 shrink-0 @max-[15rem]:min-w-0 @max-[15rem]:flex-1 place-items-center rounded-[10px] text-slate-600 hover:bg-slate-100 disabled:opacity-50">
                 {sharing ? <Loader2 className="size-5 animate-spin" /> : <ReceiptText className="size-5" />}
               </button>
             )}
             <label htmlFor={`texto-${conversationId}`} className="sr-only">Mensagem</label>
             <textarea ref={input} id={`texto-${conversationId}`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} rows={1} maxLength={5000} placeholder="Escreva uma mensagem"
-              className="field-sizing-content max-h-36 min-h-12 min-w-0 flex-1 @max-[15rem]:order-first @max-[15rem]:max-h-60 @max-[15rem]:basis-full resize-none rounded-[14px] bg-slate-50 px-3.5 py-3 text-base text-ink ring-1 ring-slate-200 ring-inset placeholder:text-slate-500 focus:ring-2 focus:ring-brand-500 focus:outline-none sm:text-sm" />
-            <button type="submit" disabled={!text.trim() && !file} aria-label="Enviar" className="grid size-12 shrink-0 @max-[15rem]:min-w-0 @max-[15rem]:flex-1 place-items-center rounded-[14px] bg-accent-500 text-brand-950 transition active:scale-95 disabled:bg-slate-100 disabled:text-slate-400"><SendHorizontal className="size-5" /></button>
+              className="field-sizing-content max-h-36 min-h-12 min-w-0 flex-1 @max-[15rem]:order-first @max-[15rem]:max-h-60 @max-[15rem]:basis-full resize-none rounded-[10px] bg-slate-50 px-3.5 py-3 text-base text-ink ring-1 ring-slate-200 ring-inset placeholder:text-slate-500 focus:ring-2 focus:ring-brand-500 focus:outline-none sm:text-sm" />
+            <button type="submit" disabled={!text.trim() && !file} aria-label="Enviar" className="grid size-12 shrink-0 @max-[15rem]:min-w-0 @max-[15rem]:flex-1 place-items-center rounded-[10px] bg-accent-500 text-brand-950 transition active:scale-95 disabled:bg-slate-100 disabled:text-slate-400"><SendHorizontal className="size-5" /></button>
           </div></div>
         </form>
       )}
@@ -325,7 +325,7 @@ export function ChatThread({ conversationId, side, userId, otherLabel, initial, 
 function Bubble({ m, progress, side, chained, userId, otherLabel, names, onRetry, onImageLoad }: {
   m: ChatMessage; progress?: number; side: ChatSide; chained: boolean; userId: string; otherLabel: string; names: Record<string, string>; onRetry: () => void; onImageLoad: () => void;
 }) {
-  if (m.kind === "system") return <p className="mx-auto my-3 w-fit max-w-[90%] rounded-full bg-brand-50 px-3.5 py-1.5 text-center text-xs text-slate-700">{m.body} <span className="num text-slate-500">{chatTime(m.created_at)}</span></p>;
+  if (m.kind === "system") return <p className="mx-auto my-3 w-fit max-w-[90%] rounded-full bg-brand-50 px-3.5 py-1.5 text-center text-[13px] text-slate-700">{m.body} <span className="num text-slate-500">{chatTime(m.created_at)}</span></p>;
   const mine = m.sender_side === side;
   const name = m.sender_id && names[m.sender_id];
   const who = mine ? (m.sender_id === userId ? null : name ?? "Equipe") : name && !otherLabel.startsWith(name) ? `${name} · ${otherLabel}` : otherLabel;
@@ -333,8 +333,8 @@ function Bubble({ m, progress, side, chained, userId, otherLabel, names, onRetry
   const soft = mine ? "text-white/75" : "text-slate-500";
   return (
     <div className={`flex flex-col ${mine ? "items-end" : "items-start"} ${chained ? "mt-1" : "mt-3"}`}>
-      {!chained && who && <span className="mb-1 px-1 text-xs font-semibold text-slate-500">{who}</span>}
-      <div className={`max-w-[86%] overflow-hidden text-sm sm:max-w-[70%] ${mine ? "rounded-[18px] rounded-br-md bg-brand-600 text-white" : "rounded-[18px] rounded-bl-md bg-panel text-ink ring-1 ring-slate-200"} ${m.local === "sending" ? "opacity-70" : ""}`}>
+      {!chained && who && <span className="mb-1 px-1 text-[13px] font-semibold text-slate-500">{who}</span>}
+      <div className={`max-w-[86%] overflow-hidden text-sm sm:max-w-[70%] ${mine ? "rounded-xl rounded-br-md bg-brand-600 text-white" : "rounded-xl rounded-bl-md bg-panel text-ink ring-1 ring-slate-200"} ${m.local === "sending" ? "opacity-70" : ""}`}>
         {m.kind === "image" && (m.url
           ? <a href={m.attachment_path ? workshopFileHref(m.attachment_path) : m.url} target="_blank" rel="noreferrer" className="block">
               {/* eslint-disable-next-line @next/next/no-img-element -- rota que confere o acesso e assina a URL */}
@@ -344,15 +344,15 @@ function Bubble({ m, progress, side, chained, userId, otherLabel, names, onRetry
         {m.kind === "document" && (
           <a href={m.attachment_path ? workshopFileHref(m.attachment_path) : undefined} target="_blank" rel="noreferrer" className={`flex min-h-14 items-center gap-3 px-3.5 py-2.5 ${mine ? "hover:bg-white/10" : "hover:bg-slate-50"}`}>
             <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${mine ? "bg-white/15" : "bg-brand-50 text-brand-700"}`}><FileText className="size-5" aria-hidden /></span>
-            <span className="min-w-0"><span className="block truncate font-semibold">{m.attachment_name ?? "Arquivo"}</span><span className={`text-xs ${soft}`}>PDF, toque para abrir</span></span>
+            <span className="min-w-0"><span className="block truncate font-semibold">{m.attachment_name ?? "Arquivo"}</span><span className={`text-[13px] ${soft}`}>PDF, toque para abrir</span></span>
           </a>
         )}
         {quote && (
           <div className="w-60 max-w-full p-3.5">
-            <div className={`flex items-center gap-1.5 text-xs font-semibold ${soft}`}><ReceiptText className="size-4 shrink-0" aria-hidden /><span className="min-w-0">Orçamento da OS <span className="num">{quote.number}</span></span></div>
+            <div className={`flex items-center gap-1.5 text-[13px] font-semibold ${soft}`}><ReceiptText className="size-4 shrink-0" aria-hidden /><span className="min-w-0">Orçamento da OS <span className="num">{quote.number}</span></span></div>
             {/* Espaço comum depois do "R$": com letra grande, o valor desce inteiro para a outra linha. */}
             <div className="@container mt-1.5"><div className="num text-[length:min(1.5rem,16cqw)] leading-none font-semibold wrap-anywhere">{formatBRL(quote.total_cents).replace(/\s/g, " ")}</div></div>
-            <p className={`mt-1.5 text-xs ${soft}`}>{quote.items} {quote.items === 1 ? "item" : "itens"}{quote.pending > 0 && `, ${quote.pending} para aprovar`}, no momento do envio.</p>
+            <p className={`mt-1.5 text-[13px] ${soft}`}>{quote.items} {quote.items === 1 ? "item" : "itens"}{quote.pending > 0 && `, ${quote.pending} para aprovar`}, no momento do envio.</p>
             <Link href={side === "workshop" ? `/app/oficina/os/${quote.service_order_id}` : `/app/agendamentos/os/${quote.service_order_id}`}
               className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-accent-500 px-4 py-2 text-center font-bold text-brand-950 hover:brightness-105">{side === "workshop" ? "Abrir a OS" : "Ver orçamento"}</Link>
           </div>
@@ -366,9 +366,9 @@ function Bubble({ m, progress, side, chained, userId, otherLabel, names, onRetry
         </div>
       </div>
       {m.local === "failed" && (
-        <button type="button" onClick={onRetry} className="mt-1 flex min-h-11 items-center gap-1.5 text-xs font-semibold text-status-overdue-ink"><AlertCircle className="size-4" aria-hidden /> {m.localError && !needOfMessage(m.localError) ? m.localError : "Não enviada."} Tentar de novo</button>
+        <button type="button" onClick={onRetry} className="mt-1 flex min-h-11 items-center gap-1.5 text-[13px] font-semibold text-status-overdue-ink"><AlertCircle className="size-4" aria-hidden /> {m.localError && !needOfMessage(m.localError) ? m.localError : "Não enviada."} Tentar de novo</button>
       )}
-      {m.local === "failed" && m.localError && needOfMessage(m.localError) && <p className="text-xs text-status-overdue-ink"><ErrorText message={m.localError} /></p>}
+      {m.local === "failed" && m.localError && needOfMessage(m.localError) && <p className="text-[13px] text-status-overdue-ink"><ErrorText message={m.localError} /></p>}
     </div>
   );
 }

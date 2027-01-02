@@ -9,7 +9,7 @@ export function FilterPanel({ count, children }: { count: number; children: Reac
   return (
     <div>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="filtros" className={buttonClass("secondary", "w-full lg:hidden")}>
-        <SlidersHorizontal className="size-4" aria-hidden /> {open ? "Esconder filtros" : "Filtros"}{count > 0 && <span className="num rounded-full bg-accent-500 px-1.5 text-xs text-brand-950">{count}</span>}
+        <SlidersHorizontal className="size-4" aria-hidden /> {open ? "Esconder filtros" : "Filtros"}{count > 0 && <span className="num rounded-full bg-accent-500 px-1.5 text-[13px] text-brand-950">{count}</span>}
       </button>
       <div id="filtros" className={`${open ? "mt-3" : "hidden"} lg:mt-0 lg:block`}>{children}</div>
     </div>

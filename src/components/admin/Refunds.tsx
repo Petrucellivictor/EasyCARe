@@ -22,7 +22,7 @@ export function Refunds({ rows, canRefund, enabled }: { rows: AdminRefund[]; can
   if (!rows.length) return null;
   return (
     <Card id="devolver" className="mb-5 scroll-mt-20 p-5">
-      <h2 className="mb-1 text-lg font-bold">Pagamentos para devolver</h2>
+      <h2 className="mb-1 text-[22px] font-bold">Pagamentos para devolver</h2>
       <p className="mb-2 text-sm text-slate-600">Dinheiro recebido em assinatura já cancelada ou paga em dobro. Nada é devolvido sozinho.</p>
       <ul className="divide-y divide-slate-200 text-sm">
         {rows.map((r) => {
@@ -32,20 +32,20 @@ export function Refunds({ rows, canRefund, enabled }: { rows: AdminRefund[]; can
               <div className="min-w-0">
                 <div className="font-semibold"><span className="num">{formatBRL(r.amount_cents)}</span> · {r.org_name}</div>
                 <p className="break-words text-slate-600">{r.owner_email ?? "Sem titular"} · {r.method ? METHOD[r.method] ?? "Outra forma" : "Forma não informada"} · pago em <span className="num">{formatDate(r.paid_at)}</span></p>
-                <p className="num text-xs break-all text-slate-500">Cobrança {r.gateway_payment_id}</p>
+                <p className="num text-[13px] break-all text-slate-600">Cobrança {r.gateway_payment_id}</p>
                 {r.state && r.requested_at && (
                   <div className="mt-2 space-y-1 rounded-xl bg-slate-50 px-3 py-2.5">
                     <p className="font-medium">{STATE[r.state]}</p>
                     {r.error && <p className="break-words text-slate-600">Resposta do Asaas: {r.error}</p>}
-                    <p className="text-xs break-words text-slate-500">Pedido por {r.requested_by_name ?? "pessoa removida"} em <span className="num">{formatDateTime(r.requested_at)}</span>. Motivo: {r.reason}</p>
+                    <p className="text-[13px] break-words text-slate-600">Pedido por {r.requested_by_name ?? "pessoa removida"} em <span className="num">{formatDateTime(r.requested_at)}</span>. Motivo: {r.reason}</p>
                     {r.state === "awaiting_payer" && (r.request_url
                       ? <p className="text-slate-700">Envie este link para quem pagou. O dinheiro só volta depois que a pessoa informar a conta e os documentos: <a href={r.request_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold break-all text-brand-700 underline underline-offset-4">{r.request_url}</a></p>
                       : <p className="text-slate-700">Abra a cobrança no painel do Asaas, copie o link do estorno e envie para quem pagou.</p>)}
                   </div>
                 )}
               </div>
-              {!canRefund ? <p className="text-slate-500">Só o financeiro e o super administrador devolvem.</p>
-                : !enabled ? <p className="text-slate-500">A cobrança pelo Asaas está desligada.</p>
+              {!canRefund ? <p className="text-slate-600">Só o financeiro e o super administrador devolvem.</p>
+                : !enabled ? <p className="text-slate-600">A cobrança pelo Asaas está desligada.</p>
                 : needsRefund(r) ? (why ? <p className="text-slate-600">{why}</p> : (
                   <details>
                     <summary className={buttonClass("secondary", "w-full cursor-pointer list-none")}>{r.state === "failed" ? "Tentar devolver de novo" : "Devolver"}</summary>

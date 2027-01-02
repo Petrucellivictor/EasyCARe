@@ -1,13 +1,13 @@
-import { ScrollNav } from "@/components/ui/ScrollNav";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { Bell, CalendarClock, ClipboardCheck, CreditCard, FileText, MessageSquare, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 import { getContext } from "@/lib/auth";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Tabs } from "@/components/ui/Tabs";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Pager, pageHref } from "@/components/ui/Pager";
-import { formatDateTime, formatPlate } from "@/lib/format";
+import { formatDate, formatPlate, todayIso } from "@/lib/format";
 import { fetchPage } from "@/lib/paginate";
 import { single } from "@/lib/search-params";
 
@@ -26,18 +26,26 @@ const PAGE = 50;
 interface Alert { id: string; kind: Kind; title: string; body: string; link: string | null; read_at: string | null; created_at: string; vehicles: { plate: string | null } | null }
 type GroupId = (typeof GROUPS)[number]["id"];
 
-const KIND_STYLE: Record<Kind, { icon: LucideIcon; tag: string; cls: string }> = {
-  maintenance_due: { icon: Wrench, tag: "Manutenção", cls: "bg-status-soon/15 text-status-soon-ink" },
-  maintenance_overdue: { icon: Wrench, tag: "Vencida", cls: "bg-status-overdue/12 text-status-overdue-ink" },
-  document_expiring: { icon: CalendarClock, tag: "Prazo", cls: "bg-status-scheduled/12 text-status-scheduled-ink" },
-  warranty_expiring: { icon: ShieldCheck, tag: "Garantia", cls: "bg-status-scheduled/12 text-status-scheduled-ink" },
-  appointment: { icon: CalendarClock, tag: "Agendamento", cls: "bg-accent-50 text-accent-700" },
-  service_order: { icon: FileText, tag: "Ordem de serviço", cls: "bg-accent-50 text-accent-700" },
-  chat: { icon: MessageSquare, tag: "Mensagem", cls: "bg-accent-50 text-accent-700" },
-  billing: { icon: CreditCard, tag: "Assinatura", cls: "bg-slate-100 text-slate-700" },
-  vehicle_check: { icon: ClipboardCheck, tag: "Checklist", cls: "bg-status-urgent/12 text-status-urgent-ink" },
-  system: { icon: Bell, tag: "EasyCARe", cls: "bg-slate-100 text-slate-700" },
+const KIND_STYLE: Record<Kind, { icon: LucideIcon; tag: string; ink: string }> = {
+  maintenance_due: { icon: Wrench, tag: "Manutenção", ink: "text-status-soon-ink" },
+  maintenance_overdue: { icon: Wrench, tag: "Vencida", ink: "text-status-overdue-ink" },
+  document_expiring: { icon: CalendarClock, tag: "Prazo", ink: "text-status-scheduled-ink" },
+  warranty_expiring: { icon: ShieldCheck, tag: "Garantia", ink: "text-status-scheduled-ink" },
+  appointment: { icon: CalendarClock, tag: "Agendamento", ink: "text-accent-700" },
+  service_order: { icon: FileText, tag: "Ordem de serviço", ink: "text-accent-700" },
+  chat: { icon: MessageSquare, tag: "Mensagem", ink: "text-accent-700" },
+  billing: { icon: CreditCard, tag: "Assinatura", ink: "text-slate-700" },
+  vehicle_check: { icon: ClipboardCheck, tag: "Checklist", ink: "text-status-urgent-ink" },
+  system: { icon: Bell, tag: "EasyCARe", ink: "text-slate-700" },
 };
+
+const TZ = "America/Sao_Paulo";
+const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(iso));
+const formatTime = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+function dayLabel(day: string) {
+  const ago = Math.round((Date.parse(todayIso()) - Date.parse(day)) / 86_400_000);
+  return ago === 0 ? "Hoje" : ago === 1 ? "Ontem" : formatDate(day);
+}
 
 async function markAllRead(): Promise<{ error?: string } | undefined> {
   "use server";
@@ -66,54 +74,44 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const items = list.rows;
   const unread = counts.reduce((a, [, n]) => a + n, 0);
   const unreadIn = (id: GroupId) => (id === "todos" ? unread : counts.find(([g]) => g === id)?.[1] ?? 0);
-  const active = (id: GroupId) => id === group.id;
+  const days = [...Map.groupBy(items, (n) => dayOf(n.created_at))];
 
   return (
     <>
       <PageHeader title="Alertas" description="Manutenção, prazos de documentos, oficina e conta. Ajuste canais e antecedência em Configurações."
         actions={unread > 0 ? <ActionForm action={markAllRead} submitLabel="Marcar todos como lidos" variant="secondary" /> : undefined} />
-      <ScrollNav label="Filtrar alertas" activeKey={group.id} className="-mx-4 mb-5 px-4 sm:mx-0 sm:px-0">
-        <div className="inline-flex gap-1 rounded-[16px] bg-brand-100 p-1 dark:bg-slate-100">
-          {GROUPS.map((g) => {
-            const n = unreadIn(g.id);
-            return (
-              <Link key={g.id} href={g.id === "todos" ? "/app/notificacoes" : `/app/notificacoes?aba=${g.id}`} aria-current={active(g.id) ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-[12px] px-3.5 text-sm font-semibold whitespace-nowrap transition-[background-color,color,box-shadow] duration-200 ${active(g.id) ? "bg-panel text-ink shadow-sm" : "text-slate-600 hover:text-ink"}`}>
-                {g.label}
-                {n > 0 && <span className="num min-w-5 rounded-full bg-accent-500 px-1.5 text-center text-[11px] leading-5 font-bold text-brand-950">{n > 99 ? "99+" : n}</span>}
-              </Link>
-            );
-          })}
-        </div>
-      </ScrollNav>
+      <Tabs label="Filtrar alertas" active={group.id} items={GROUPS.map((g) => ({ key: g.id, label: g.label, href: g.id === "todos" ? "/app/notificacoes" : `/app/notificacoes?aba=${g.id}`, count: unreadIn(g.id) }))} />
       {items.length === 0 ? (
         <EmptyState icon={<Bell className="size-6" />} title={group.kinds ? `Nenhum alerta de ${group.label.toLowerCase()}` : "Nenhum alerta"}
           description="Você recebe avisos antes do vencimento da manutenção (por data e por km), dos prazos dos documentos e quando a oficina atualizar seus serviços." />
       ) : (
-        <ul className="stagger space-y-2.5">
-          {items.map((n) => {
-            const st = KIND_STYLE[n.kind] ?? KIND_STYLE.system;
-            const Icon = st.icon;
-            return (
-              <li key={n.id}>
-                <Link href={`/app/notificacoes/abrir?id=${n.id}`} prefetch={false}
-                  className={`card card-hover flex items-start gap-3 p-4 ${n.read_at ? "opacity-80" : ""}`}>
-                  <span className={`grid size-11 shrink-0 place-items-center rounded-[14px] ${st.cls}`}><Icon className="size-5" aria-hidden /></span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-bold tracking-[0.04em] uppercase">
-                      <span className={st.cls.split(" ").find((c) => c.startsWith("text-"))}>{st.tag}</span>
-                      <span className="num font-medium tracking-normal text-slate-500 normal-case">{formatDateTime(n.created_at)}</span>
-                    </div>
-                    <div className="mt-0.5 font-bold">{n.title}</div>
-                    <p className="mt-0.5 text-sm text-slate-600">{n.body}</p>
-                    {n.vehicles?.plate && <p className="mt-1 text-xs text-slate-500">Placa <span className="num">{formatPlate(n.vehicles.plate)}</span></p>}
-                  </div>
-                  {!n.read_at && <span className="mt-2 size-2.5 shrink-0 rounded-full bg-accent-500" role="img" aria-label="Não lido" />}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-6">
+          {days.map(([day, list]) => (
+            <section key={day} aria-label={dayLabel(day)}>
+              <h2 className="mb-2 text-[19px] font-bold first-letter:uppercase">{dayLabel(day)}</h2>
+              <ul className="card divide-y divide-slate-200 overflow-hidden">
+                {list.map((n) => {
+                  const st = KIND_STYLE[n.kind] ?? KIND_STYLE.system;
+                  const Icon = st.icon;
+                  return (
+                    <li key={n.id}>
+                      <Link href={`/app/notificacoes/abrir?id=${n.id}`} prefetch={false} className={`relative flex items-start gap-4 px-5 py-4 transition-colors hover:bg-slate-50 focus-visible:-outline-offset-2 ${n.read_at ? "" : "before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-accent-500"}`}>
+                        <Icon className={`mt-0.5 size-5 shrink-0 ${st.ink}`} aria-hidden />
+                        <span className="min-w-0 flex-1">
+                          <span className={`block text-base ${n.read_at ? "font-medium" : "font-bold"}`}>{n.title}</span>
+                          <span className="mt-0.5 block text-[15px] text-slate-600">{n.body}</span>
+                          <span className="mt-1 block text-sm text-slate-600">{st.tag}{n.vehicles?.plate && <> · placa <span className="num font-semibold">{formatPlate(n.vehicles.plate)}</span></>}</span>
+                        </span>
+                        <span className="num shrink-0 text-sm text-slate-600">{formatTime(n.created_at)}</span>
+                        {!n.read_at && <span className="sr-only">Não lido</span>}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
       <Pager {...list} size={PAGE} href={(n) => pageHref("/app/notificacoes", { aba: group.id === "todos" ? undefined : group.id }, n)} />
     </>

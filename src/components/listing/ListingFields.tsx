@@ -24,7 +24,7 @@ export function ListingFields({ v }: { v: ListingValues }) {
         <Field label="Cidade" htmlFor="city" required><Input id="city" name="city" defaultValue={v.city} required minLength={2} maxLength={80} /></Field>
         <Field label="UF" htmlFor="state" required><Select id="state" name="state" defaultValue={v.state} required><option value="" disabled>UF</option>{UFS.map((u) => <option key={u}>{u}</option>)}</Select></Field>
       </div>
-      <fieldset className="space-y-4 rounded-[16px] bg-slate-50 p-4">
+      <fieldset className="space-y-4 rounded-[10px] bg-slate-50 p-4">
         <legend className="float-left mb-1 w-full font-bold">Contato</legend>
         <p className="clear-both text-sm text-slate-600">Só quem entra na conta do EasyCARe vê estes dados. Informe telefone, e-mail ou os dois.</p>
         <Field label="Nome" htmlFor="contact_name" required><Input id="contact_name" name="contact_name" defaultValue={v.contact_name ?? ""} required minLength={2} maxLength={80} /></Field>
@@ -34,7 +34,7 @@ export function ListingFields({ v }: { v: ListingValues }) {
         </div>
         <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="contact_whatsapp" defaultChecked={v.contact_whatsapp} className={CHECK} /> Este telefone atende no WhatsApp</label>
       </fieldset>
-      <label className="flex items-start gap-3 rounded-[16px] p-4 text-sm ring-1 ring-slate-200 ring-inset">
+      <label className="flex items-start gap-3 rounded-[10px] p-4 text-sm ring-1 ring-slate-200 ring-inset">
         <input type="checkbox" name="show_maintenance_history" defaultChecked={v.show_maintenance_history} className={CHECK} />
         <span><span className="font-bold">Autorizo mostrar o indicador do histórico de manutenção</span>
           <span className="mt-1 block text-slate-600">O anúncio mostra só números: quantidade de serviços, data do último, regularidade, parte preventiva e, se houver, correções de quilometragem. Valores, notas e documentos não aparecem. Você pode desligar quando quiser.</span></span>

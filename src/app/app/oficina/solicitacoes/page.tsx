@@ -1,15 +1,17 @@
-import { ScrollNav } from "@/components/ui/ScrollNav";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, FileCheck2, Inbox, MessageSquare, Timer } from "lucide-react";
+import { ChevronRight, Inbox, Phone } from "lucide-react";
 import { requireWorkshop } from "@/lib/workshop";
-import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Card, EmptyState, LinkButton, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input } from "@/components/ui/form";
 import { ProposeTimeForm } from "@/components/workshop/ProposeTimeForm";
-import { VehicleTypeIcon } from "@/components/vehicle/VehicleTypeIcon";
+import { Tabs } from "@/components/ui/Tabs";
+import { Plate } from "@/components/vehicle/Plate";
+import { Fold } from "@/components/workshop/Fold";
+import { whenShort } from "@/components/workshop/order-stage";
 import { QUOTE_DECISION_LABEL } from "@/lib/labels";
-import { formatDateTime, formatPlate, plural, vehicleLabel } from "@/lib/format";
+import { plural, vehicleLabel } from "@/lib/format";
 import { daysAgoIso, formatHours, medianResponseHours, waitLabel, waitLevel, type WaitLevel } from "@/lib/inbox";
 import type { QuoteDecision, ServiceOrderStatus, VehicleType } from "@/lib/types";
 import { messagePreview, type ChatKind } from "@/lib/chat";
@@ -26,11 +28,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "todas", label: "Todas" }, { id: "pedidos", label: "Pedidos de horário" },
   { id: "orcamentos", label: "Orçamentos respondidos" }, { id: "mensagens", label: "Mensagens" },
 ];
-const WAIT_CLS: Record<WaitLevel, string> = {
-  fresh: "bg-accent-50 text-accent-700 dark:bg-accent-500/15",
-  waiting: "bg-status-soon/15 text-status-soon-ink",
-  late: "bg-status-overdue/12 text-status-overdue-ink",
-};
+const WAIT_CLS: Record<WaitLevel, string> = { fresh: "text-slate-600", waiting: "text-status-soon-ink", late: "text-status-overdue-ink" };
 
 interface Req { id: string; created_at: string; requested_start: string; description: string | null; contact_name: string | null; contact_phone: string | null; catalog_ids: string[]; service_ids: string[]; duration_minutes: number; vehicles: V }
 interface Quote { id: string; decision: QuoteDecision; note: string | null; decided_at: string; service_orders: { id: string; number: number; status: ServiceOrderStatus; vehicles: V } }
@@ -92,103 +90,76 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader eyebrow={w.workshop.name} title="Solicitações" description="Tudo o que espera uma resposta da oficina, de quem espera há mais tempo para o mais recente." />
 
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="p-4"><div className="flex items-center gap-1.5 text-xs text-slate-500"><Inbox className="size-4" /> Aguardando resposta</div><div className="num mt-1 text-2xl font-bold">{counts.todas}</div></Card>
-        <Card className="p-4"><div className="flex items-center gap-1.5 text-xs text-slate-500"><Timer className="size-4" /> Há mais de 24 h</div><div className={`num mt-1 text-2xl font-bold ${late ? "text-status-overdue-ink" : ""}`}>{late}</div></Card>
-        <Card className="p-4">
-          <div className="flex items-center gap-1.5 text-xs text-slate-500"><CalendarClock className="size-4" /> Tempo de resposta a pedidos</div>
-          <div className="num mt-1 text-2xl font-bold">{median != null ? formatHours(median) : "—"}</div>
-          <div className="text-[11px] text-slate-500">mediana dos últimos 30 dias · <span className="num">{reqCountRes.count ?? 0}</span> {plural(reqCountRes.count ?? 0, "pedido", "pedidos")}</div>
-        </Card>
-      </div>
+      <dl className="mb-4 flex flex-wrap gap-x-10 gap-y-3">
+        <div><dt className="text-[15px] text-slate-600">Aguardando resposta</dt><dd className="num text-[32px] leading-none font-bold">{counts.todas}</dd></div>
+        <div><dt className="text-[15px] text-slate-600">Há mais de 24 h</dt><dd className={`num text-[32px] leading-none font-bold ${late ? "text-status-overdue-ink" : ""}`}>{late}</dd></div>
+        <div><dt className="text-[15px] text-slate-600">Tempo de resposta a pedidos</dt><dd className="flex flex-wrap items-baseline gap-x-2"><span className="num text-[32px] leading-none font-bold">{median != null ? formatHours(median) : "sem dados"}</span><span className="text-[15px] text-slate-600">mediana de 30 dias, <span className="num">{reqCountRes.count ?? 0}</span> {plural(reqCountRes.count ?? 0, "pedido", "pedidos")}</span></dd></div>
+      </dl>
 
-      <ScrollNav label="Filtrar solicitações" activeKey={tab} className="mb-5 flex gap-1.5 p-px pb-1">
-        {TABS.map((t) => (
-          <Link key={t.id} href={t.id === "todas" ? "/app/oficina/solicitacoes" : `/app/oficina/solicitacoes?aba=${t.id}`} aria-current={tab === t.id ? "page" : undefined}
-            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${tab === t.id ? "bg-brand-600 text-white" : "bg-panel text-slate-600 ring-1 ring-slate-200 hover:text-ink"}`}>
-            {t.label} {counts[t.id] > 0 && <span className={`num rounded-full px-1.5 text-xs ${tab === t.id ? "bg-white/20" : "bg-slate-100"}`}>{counts[t.id]}</span>}
-          </Link>
-        ))}
-      </ScrollNav>
+      <Tabs label="Filtrar solicitações" active={tab} items={TABS.map((t) => ({ key: t.id, label: t.label, count: counts[t.id], href: t.id === "todas" ? "/app/oficina/solicitacoes" : `/app/oficina/solicitacoes?aba=${t.id}` }))} />
 
       {entries.length === 0 ? (
-        <EmptyState icon={<Inbox className="size-6" />} title="Nada esperando por você" description="Novos pedidos de horário, respostas de orçamento e mensagens de clientes aparecem aqui." />
+        <EmptyState icon={<Inbox />} title="Nada esperando por você" description="Novos pedidos de horário, respostas de orçamento e mensagens de clientes aparecem aqui."
+          action={<LinkButton variant="secondary" href="/app/oficina/agenda">Ver a agenda</LinkButton>} />
       ) : (
-        <ul className="space-y-3">
-          {entries.map((e) => {
-            const lvl = waitLevel(e.at);
-            const wait = <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${WAIT_CLS[lvl]}`}>{waitLabel(e.at)}</span>;
-            if (e.kind === "request") {
-              const r = e.data;
-              const asked = requestedOptions(r, services, catalog);
-              return (
-                <li key={`r-${r.id}`}>
-                  <Card className="p-4 sm:p-5">
-                    <Head icon={<CalendarClock className="size-4" />} tag="Pedido de horário" v={r.vehicles} wait={wait} />
-                    <p className="mt-2 text-sm"><span className="text-slate-500">Quer:</span> <span className="num font-semibold">{formatDateTime(r.requested_start)}</span> · {r.contact_name ?? "Cliente"}{r.contact_phone && <> · <a className="num text-brand-700 underline" href={`tel:${r.contact_phone}`}>{r.contact_phone}</a></>}</p>
-                    {asked.length > 0 && <p className="mt-1 text-sm"><span className="text-slate-500">Serviços:</span> {asked.map((o) => o.label).join(", ")}</p>}
-                    {r.description && <p className="mt-1 text-sm"><span className="text-slate-500">Relato:</span> {r.description}</p>}
-                    <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 md:grid-cols-3">
+        <Card className="overflow-hidden">
+          <ul className="divide-y divide-slate-200">
+            {entries.map((e) => {
+              const wait = <span className={`num shrink-0 text-[15px] font-semibold ${WAIT_CLS[waitLevel(e.at)]}`}>{waitLabel(e.at)}</span>;
+              if (e.kind === "request") {
+                const r = e.data;
+                const asked = requestedOptions(r, services, catalog);
+                return (
+                  <li key={`r-${r.id}`} className="px-4 py-4 sm:px-6">
+                    <Head tag="Pedido de horário" v={r.vehicles} wait={wait} />
+                    <p className="num mt-2 text-[19px] leading-7 font-bold first-letter:uppercase">{whenShort(r.requested_start)}</p>
+                    <p className="flex flex-wrap items-center gap-x-3 text-[15px]"><span>{r.contact_name ?? "Cliente"}</span>{r.contact_phone && <a className="num link inline-flex min-h-11 items-center gap-1.5" href={`tel:${r.contact_phone}`}><Phone className="size-4" aria-hidden />{r.contact_phone}</a>}</p>
+                    {asked.length > 0 && <p className="mt-1 text-[15px]"><span className="text-slate-600">Serviços:</span> {asked.map((o) => o.label).join(", ")}</p>}
+                    {r.description && <p className="mt-1 max-w-2xl text-[15px]"><span className="text-slate-600">Relato:</span> {r.description}</p>}
+                    <div className="mt-3 flex flex-wrap items-start gap-x-4 gap-y-1">
                       <ActionForm action={respondAppointment} submitLabel="Confirmar horário" pendingText="Confirmando…">
                         <input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="confirm" />
                       </ActionForm>
-                      <details className="md:col-span-2">
-                        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-[14px] px-3 text-sm font-semibold text-brand-700 hover:bg-slate-100">Propor outro horário ou recusar</summary>
-                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <Fold label="Propor outro horário ou recusar" className="open:basis-full">
+                        <div className="grid max-w-3xl gap-x-8 gap-y-6 pt-2 pb-1 md:grid-cols-2">
                           <ProposeTimeForm id={r.id} hours={w.workshop.opening_hours} minutes={r.duration_minutes} />
                           <ActionForm action={respondAppointment} submitLabel="Recusar" variant="danger">
                             <input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="decline" />
                             <Field label="Motivo" htmlFor={`d-${r.id}`}><Input id={`d-${r.id}`} name="note" required /></Field>
                           </ActionForm>
                         </div>
-                      </details>
+                      </Fold>
                     </div>
-                  </Card>
-                </li>
-              );
-            }
-            if (e.kind === "quote") {
-              const q = e.data;
+                  </li>
+                );
+              }
+              const quote = e.kind === "quote" ? e.data : null;
+              const chat = e.kind === "chat" ? e.data : null;
               return (
-                <li key={`q-${q.id}`}>
-                  <Link href={`/app/oficina/os/${q.service_orders.id}`} className="block rounded-[20px] transition hover:-translate-y-0.5">
-                    <Card className="p-4 sm:p-5">
-                      <Head icon={<FileCheck2 className="size-4" />} tag={`OS #${q.service_orders.number}`} v={q.service_orders.vehicles} wait={wait} />
-                      <p className="mt-2 text-sm"><strong>{QUOTE_DECISION_LABEL[q.decision]}</strong>{q.note ? `: “${q.note}”` : ""}</p>
-                      <p className="mt-1 text-xs font-semibold text-brand-700">Abrir a OS e seguir com o serviço</p>
-                    </Card>
+                <li key={quote ? `q-${quote.id}` : `c-${chat?.id}`}>
+                  <Link href={quote ? `/app/oficina/os/${quote.service_orders.id}` : `/app/oficina/conversas/${chat?.id}`} className="block px-4 py-4 transition-colors hover:bg-slate-50 focus-visible:-outline-offset-2 sm:px-6">
+                    {quote && <><Head tag={`OS #${quote.service_orders.number}, orçamento respondido`} v={quote.service_orders.vehicles} wait={wait} />
+                      <p className="mt-2 text-[15px]"><strong>{QUOTE_DECISION_LABEL[quote.decision]}</strong>{quote.note ? `: “${quote.note}”` : ""}</p></>}
+                    {chat && <><Head tag={chat.count === 1 ? "1 mensagem nova" : `${chat.count} mensagens novas`} v={chat.last.chat_conversations.vehicles} wait={wait} />
+                      <p className="mt-2 line-clamp-2 max-w-2xl text-[15px] text-slate-700">{messagePreview(chat.last)}</p></>}
+                    <p className="mt-1.5 inline-flex items-center gap-1 text-[15px] font-semibold text-brand-700">{quote ? "Abrir a OS e seguir com o serviço" : "Responder"} <ChevronRight className="size-4" aria-hidden /></p>
                   </Link>
                 </li>
               );
-            }
-            const c = e.data;
-            return (
-              <li key={`c-${c.id}`}>
-                <Link href={`/app/oficina/conversas/${c.id}`} className="block rounded-[20px] transition hover:-translate-y-0.5">
-                  <Card className="p-4 sm:p-5">
-                    <Head icon={<MessageSquare className="size-4" />} tag={c.count === 1 ? "1 mensagem nova" : `${c.count} mensagens novas`} v={c.last.chat_conversations.vehicles} wait={wait} />
-                    <p className="mt-2 line-clamp-2 text-sm text-slate-700">{messagePreview(c.last)}</p>
-                    <p className="mt-1 text-xs font-semibold text-brand-700">Responder</p>
-                  </Card>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+            })}
+          </ul>
+        </Card>
       )}
     </>
   );
 }
 
-function Head({ icon, tag, v, wait }: { icon: React.ReactNode; tag: string; v: V; wait: React.ReactNode }) {
+function Head({ tag, v, wait }: { tag: string; v: V; wait: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-2">
-      <div className="flex min-w-0 items-start gap-3">
-        {v ? <VehicleTypeIcon type={v.vehicle_type} /> : null}
-        <div className="min-w-0">
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold tracking-[0.04em] text-slate-500 uppercase">{icon} {tag}</div>
-          <div className="font-semibold">{v ? vehicleLabel(v) : "Veículo"} <span className="num text-sm font-normal text-slate-500">{formatPlate(v?.plate)}</span></div>
-        </div>
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-[15px] font-medium text-slate-600">{tag}</p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1"><span className="font-display text-lg leading-tight font-semibold">{v ? vehicleLabel(v) : "Veículo"}</span><Plate plate={v?.plate} size="sm" /></p>
       </div>
       {wait}
     </div>
