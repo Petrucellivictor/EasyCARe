@@ -293,3 +293,14 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Menu:** separado em Garagem e Oficina, com conta, assinatura e tema em um menu próprio. No celular, a barra de baixo tem o registro rápido no meio.
 - **Registro rápido:** atualiza a quilometragem de qualquer tela. A regra continua no banco e na mesma ação do servidor. Some para o papel Leitura.
 - Guia para telas novas: `docs/DESIGN.md`.
+
+## DT-035 — Interface "Raio-X": o veículo em 3D (substitui a DT-034)
+- **Por quê:** Victor achou a DT-034 genérica, com cara de IA, e pediu algo autêntico e mais futurista, com animações e efeitos. A paleta ficou.
+- **O que muda:** o veículo em 3D com a lataria transparente vira o centro do Início, da página do veículo, da garagem, da oficina e da frota. Cada sistema acende na cor da situação calculada pelo motor de manutenção.
+- **WebGL2 próprio, sem three.js.** Geometria gerada em código, sem arquivo de modelo para baixar nem licença de terceiro. Custa manter os desenhos à mão em `models.ts`. O código só é carregado quando a cena aparece.
+- **Um contexto por cena e um estúdio para todos os retratos**, porque o navegador limita contextos WebGL por página.
+- **Viagem no tempo** repete a regra de situação do banco na tela, só para mostrar o futuro. O que vale hoje continua vindo do banco.
+- **Sem WebGL ou com "reduzir movimento"** tudo continua em texto e botões.
+- **Menu flutuante** no lugar da barra lateral e da barra do topo. Mesma navegação no computador e no celular.
+- **Tema escuro por padrão.** Quem já escolheu um tema continua com ele. "Do aparelho" agora é uma escolha gravada.
+- **Saira** no lugar da Barlow, com uma fonte variável só.

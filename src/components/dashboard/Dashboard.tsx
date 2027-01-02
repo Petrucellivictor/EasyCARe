@@ -59,8 +59,8 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
       return {
         twin: toTwin(v, v.schedules, canLog), title: vehicleLabel(v), name: `${v.make_name} ${v.model_name}`, plate: v.plate,
         note: !first ? gap?.missing === "last" ? `${MISSING_LAST} de “${gap.itemName}” para ver a próxima parada.` : "Configure o plano de manutenção para ver a próxima parada."
-          : blind ? "Por quilometragem. Sem a média semanal do veículo, não há data prevista."
-          : `${first.maintenance_catalog.name}: ${first.status === "overdue" ? "previsão era" : "previsão para"} ${formatDate(first.estimated_due_date)}, por ${first.due_by === "km" ? "quilometragem" : "tempo"}, o que vier primeiro.`,
+          : blind ? `Próxima manutenção: ${first.maintenance_catalog.name} ${dueBy(first)}. Sem a média semanal do veículo, não há data prevista.`
+          : `Próxima manutenção: ${first.maintenance_catalog.name}, ${first.status === "overdue" ? "previsão era" : "previsão para"} ${formatDate(first.estimated_due_date)}, por ${first.due_by === "km" ? "quilometragem" : "tempo"}, o que vier primeiro.`,
         weeklyHref: blind && canAddVehicle ? weeklyKmHref(v.id) : null,
       };
     });

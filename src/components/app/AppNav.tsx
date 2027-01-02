@@ -138,7 +138,7 @@ export function AppNav({ orgName, planName, unread, isStaff, workshopName, signO
         <span className="contents lg:order-2">
           {inWorkshop
             ? <Link href="/app/oficina/os/nova" aria-label="Nova OS" className={`${plus} lg:order-2`}><Plus className="size-6 lg:size-[18px]" aria-hidden /><span aria-hidden className="max-lg:hidden">Nova OS</span></Link>
-            : canLog && <button type="button" onClick={() => openQuick()} aria-haspopup="dialog" aria-label="Novo registro" className={`${plus} lg:order-2`}><Plus className="size-6 lg:size-[18px]" aria-hidden /><span aria-hidden className="max-lg:hidden">Registrar</span></button>}
+            : canLog && <button type="button" onClick={() => openQuick()} aria-haspopup="dialog" aria-label="Novo registro" className={`${plus} lg:order-2`}><Plus className="size-6 lg:size-[18px]" aria-hidden /><span aria-hidden className="max-lg:hidden">Novo registro</span></button>}
         </span>
         {dock.slice(2).map((i, n) => tab(i, n + 2))}
         {!inWorkshop && <Link href="/app/notificacoes" aria-current={pathname === "/app/notificacoes" ? "page" : undefined} className={`${cell} ${tone(pathname === "/app/notificacoes")} lg:hidden`}>

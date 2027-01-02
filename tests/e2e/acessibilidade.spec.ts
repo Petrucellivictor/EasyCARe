@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { admin, clientFor, createUser, createVehicle, login, must } from "./support/db";
-import { openOk } from "./support/page";
+import { openOk, setTheme } from "./support/page";
 import { createWorkshop } from "./support/workshop";
 
 // WCAG 2.1 AA (CLAUDE.md, seção 4), no celular, nos temas claro e escuro. Só verificação automática: não substitui leitor de tela.
@@ -13,8 +13,7 @@ async function check(page: Page, paths: readonly string[]) {
     await openOk(page, path);
     await expect(page.getByText("Buscando horários…")).toHaveCount(0); // a agenda chega depois: medir no meio da troca de cor erra
     for (const colorScheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)))); // cor no meio da transição mede errado
+      await setTheme(page, colorScheme);
       const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
       const found = violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")} · ${n.any[0]?.message ?? n.all[0]?.message ?? n.none[0]?.message ?? v.help}`));
       expect.soft(found, `${path} (${colorScheme})`).toEqual([]);
