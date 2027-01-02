@@ -31,6 +31,9 @@ import { workshopFileHref } from "@/lib/workshop-links";
 import { removeOrderFile, showOrderFile } from "../../balcao-actions";
 import { OrderPayments } from "@/components/workshop/OrderPayments";
 import { paidCents, PAYMENT_COLUMNS, type OrderPayment } from "@/lib/order-payments";
+import { StockItemForm } from "@/components/workshop/StockItemForm";
+import { fetchAll } from "@/lib/paginate";
+import type { PartRow } from "@/lib/parts";
 import { nextStep } from "@/components/workshop/next-step";
 import { SoStatus, SoTrail } from "@/components/workshop/SoStatus";
 import { dueLabel } from "@/components/workshop/order-stage";
@@ -110,6 +113,9 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
   // Site novo com o banco ainda sem a tabela, durante a publicação: a OS abre sem o cartão.
   const showPayments = payRes != null && !isMissingObject(payRes.error);
   const payments = showPayments ? mustData(payRes, "recebimentos da OS") as OrderPayment[] : [];
+  // Sem estoque cadastrado, ou com o banco ainda sem a tabela durante a publicação, o formulário comum basta.
+  const parts = closed ? [] : await fetchAll<PartRow>((from, to) => w.supabase.rpc("workshop_parts_list", { p_ws: w.workshop.id }, { count: "exact" }).eq("is_active", true).order("name").order("id").range(from, to)
+    .then((r) => (isMissingObject(r.error) ? { data: [], error: null, count: 0 } : { ...r, data: r.data as PartRow[] | null })));
   const due = dueLabel(so.estimated_completion, so.status);
   const step = nextStep(so.status, itemList, quoteList[0]?.decision ?? null, walkIn);
   const waiting = itemList.filter((i) => i.approval_status === "pending");
@@ -198,7 +204,12 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
               <h2 className="mb-3 text-[22px] font-bold">Orçamento</h2>
               <SoItemsTable items={itemList} discountCents={so.discount_cents} soId={so.id} editable={!closed} planNames={Object.fromEntries(catalogList.map((c) => [c.id, c.name]))} />
             </div>
-            {!closed && (
+            {!closed && (<>
+              {parts.length > 0 && (
+                <Fold label="Adicionar peça do estoque" className="border-t border-slate-200" summaryClassName="flex! min-h-12! justify-between px-5 sm:px-6 hover:bg-slate-50">
+                  <div className="px-5 pt-2 pb-5 sm:px-6"><StockItemForm soId={so.id} catalog={catalogList} parts={parts.map(({ id, name, brand, reference, price_cents, free, catalog_id, location }) => ({ id, name, brand, reference, price_cents, free, catalog_id, location }))} /></div>
+                </Fold>
+              )}
               <Fold label="Adicionar item" className="border-t border-slate-200" summaryClassName="flex! min-h-12! justify-between px-5 sm:px-6 hover:bg-slate-50">
                 <div className="px-5 pt-2 pb-5 sm:px-6">
                   <ActionForm action={addSoItem} submitLabel="Adicionar ao orçamento">
@@ -214,7 +225,7 @@ export default async function WorkshopOrderPage({ params }: { params: Promise<{ 
               </ActionForm>
                 </div>
               </Fold>
-            )}
+            </>)}
             {quoteList.length > 0 && (
               <div className="border-t border-slate-200 px-5 py-4 sm:px-6">
                 <h3 className="text-[17px] font-bold">Respostas do cliente</h3>

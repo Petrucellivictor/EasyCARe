@@ -128,5 +128,5 @@ test("parâmetro repetido no endereço não derruba as listas", async ({ browser
   };
   await visit(boss, ["/admin/oficinas?q=ab&q=cd&p=1&p=2", "/admin/usuarios?q=a&q=b&p=1&p=2", "/admin/assinaturas?q=a&q=b", "/admin/auditoria?acao=a&acao=b&de=2026-01-01&de=2026-01-02", "/admin/classificados?q=a&q=b", "/admin/moderacao?aba=a&aba=b"]);
   await visit(u, ["/app/historico?q=a&q=b&p=1&p=2", "/app/frota?q=a&q=b", "/app/frota/auditoria?p=1&p=2", "/app/oficinas?q=a&q=b", "/app/manutencoes?veiculo=a&veiculo=b", "/app/relatorios?ano=2025&ano=2026"]);
-  await visit(ws.owner, ["/app/oficina/recebimentos?aba=recebidos&aba=b&mes=x", "/app/oficina/clientes?q=a&q=b", "/app/oficina/veiculos?q=a&q=b", "/app/oficina/garantias?q=a&q=b"]);
+  await visit(ws.owner, ["/app/oficina/recebimentos?aba=recebidos&aba=b&mes=x", "/app/oficina/pecas?aba=repor&aba=b&q=a&q=b&p=x", "/app/oficina/clientes?q=a&q=b", "/app/oficina/veiculos?q=a&q=b", "/app/oficina/garantias?q=a&q=b"]);
 });

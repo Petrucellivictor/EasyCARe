@@ -97,6 +97,7 @@ Visual "Marinho e verde-água" (DT-012): azul-marinho, azul-claro, verde-água e
 | Tamanho do texto, alto contraste e menos movimento | ✅ (DT-036) |
 | Oficina atende cliente sem o app: cadastro, horário, link da OS e resposta ao orçamento | ✅ (DT-038; o cliente pode assumir o veículo na própria conta, DT-041) |
 | Recebimentos da oficina: pagamento por OS, devolução, a receber e recebido no mês | ✅ (DT-043) |
+| Estoque de peças: saldo, separadas, aviso de repor e baixa na entrega | ✅ (DT-044) |
 | Arquivos na OS, visíveis ao cliente ou internos | ✅ (DT-039) |
 
 ## Próximos passos ⏳

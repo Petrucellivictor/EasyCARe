@@ -2,6 +2,9 @@
 
 Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 
+## Rodada 16 (02/01/2027)
+✅ Estoque de peças: [ata](../reunioes/2027-01-02-rodada-16.md).
+
 ## Rodada 15 (02/01/2027)
 ✅ Recebimentos da oficina: [ata](../reunioes/2027-01-02-rodada-15.md).
 
@@ -49,7 +52,7 @@ Ata: [abertura](../reunioes/2027-01-02-rodada-11-abertura.md). A rodada 10 é o 
 ✅ 8 acordos prontos: [abertura](../reunioes/2026-12-31-abertura.md) e [encerramento](../reunioes/2026-12-31-encerramento.md).
 
 Para a próxima abertura:
-- ⬜ Estoque de peças da oficina, ligado aos itens da OS
+- ✅ Estoque de peças da oficina, ligado aos itens da OS (DT-044)
 - ⬜ Reenvio do e-mail de confirmação (depende do e-mail próprio)
 - ⬜ Medir a página do veículo com uso real antes de dividir as consultas
 - ⬜ Preços na página inicial (quando for possível contratar)
