@@ -54,7 +54,8 @@ create or replace function public.tg_vehicle_usage_unit() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if tg_op = 'UPDATE' and public.is_watercraft(new.vehicle_type) is distinct from public.is_watercraft(old.vehicle_type) and (
-       (select count(*) from public.vehicle_odometer_readings r where r.vehicle_id = new.id) > 1
+       old.current_km > 0
+    or (select count(*) from public.vehicle_odometer_readings r where r.vehicle_id = new.id) > 1
     or exists (select 1 from public.maintenance_records r where r.vehicle_id = new.id)
     or exists (select 1 from public.maintenance_intervals i where i.vehicle_id = new.id)
     or exists (select 1 from public.fuel_logs f where f.vehicle_id = new.id)

@@ -107,13 +107,13 @@ export const specsSchema = z.object({
 
 export const intervalSchema = z
   .object({
-    km_interval: optionalInt(1, 2_000_000, "Intervalo de km inválido."),
+    km_interval: optionalInt(1, 2_000_000, "Intervalo de uso inválido."),
     months_interval: optionalInt(1, 240, "Intervalo em meses inválido."),
-    severe_km_interval: optionalInt(1, 2_000_000, "Intervalo severo de km inválido."),
+    severe_km_interval: optionalInt(1, 2_000_000, "Intervalo severo de uso inválido."),
     severe_months_interval: optionalInt(1, 240, "Intervalo severo em meses inválido."),
     technical_notes: optionalText(1000),
   })
-  .refine((v) => v.km_interval != null || v.months_interval != null, { message: "Informe o intervalo em km, em meses ou ambos." });
+  .refine((v) => v.km_interval != null || v.months_interval != null, { message: "Informe o intervalo por uso (km ou horas de motor), em meses ou ambos." });
 
 export const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"] as const;
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -179,7 +179,7 @@ export function dbErrorMessage(message: string | undefined, opts: { canCorrectKm
     ["MFA_REQUIRED", "Confirme o código da verificação em duas etapas para continuar. Saia e entre de novo."],
     ["KM_IMPLAUSIBLE_WORKSHOP", "Esta quilometragem está muito acima da última registrada. Confira o painel. Se estiver certa, peça ao cliente para atualizar a quilometragem no app."],
     ["KM_IMPLAUSIBLE", "Esta quilometragem está muito acima da última registrada. Confira o número no painel. Se a última é que estava errada, use Corrigir quilometragem na página do veículo."],
-    ["USAGE_UNIT_LOCKED", "Este veículo já tem histórico, e carro conta quilômetros enquanto jet ski e lancha contam horas de motor. Arquive este cadastro e crie outro com o tipo certo."],
+    ["USAGE_UNIT_LOCKED", "Carro conta quilômetros, e jet ski e lancha contam horas de motor, então a leitura já registrada não serve para o outro tipo. Arquive este cadastro e crie outro com o tipo certo."],
     ["HOURS_TOO_HIGH", "As horas de motor podem ter no máximo 100.000 h."],
     ["TELEMETRY_WATERCRAFT", "A quilometragem automática não serve para jet ski e lancha, que contam horas de motor."],
     ["LISTING_WATERCRAFT", "Jet ski e lancha ainda não podem ser anunciados: a verificação do anúncio confere placa, Renavam e chassi."],

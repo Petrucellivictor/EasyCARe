@@ -113,7 +113,7 @@ export default async function SubscriptionPage() {
                     <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl bg-brand-600 text-sm font-medium text-white hover:brightness-110">{isCurrent ? "Contratar de novo" : `Contratar ${p.name}`}</summary>
                     <div className="mt-3">
                       <ActionForm action={startCheckout.bind(null, p.code)} submitLabel="Ir para pagamento" pendingText="Gerando cobrança…" submitClassName="w-full">
-                        <Field label="CPF ou CNPJ do titular" htmlFor={`doc-${p.code}`}><Input id={`doc-${p.code}`} name="cpf_cnpj" inputMode="numeric" required /></Field>
+                        <Field label="CPF ou CNPJ do titular" htmlFor={`doc-${p.code}`}><Input id={`doc-${p.code}`} name="cpf_cnpj" autoComplete="off" autoCapitalize="characters" required /></Field>
                         <Field label="Ciclo" htmlFor={`cycle-${p.code}`}>
                           <Select id={`cycle-${p.code}`} name="cycle">{p.price_monthly_cents > 0 && <option value="monthly">Mensal</option>}{p.price_yearly_cents > 0 && <option value="yearly">Anual</option>}</Select>
                         </Field>

@@ -10,6 +10,7 @@ As cinco etapas do roadmap estão implementadas. No ar em modo de teste, sem cli
 - **Rodadas de melhoria:** nove concluídas até 02/01/2027, uma emendada na outra, sem horário fixo (atas em `nucleo/reunioes/`; decisões DT-027 a DT-034).
 - **Visual:** "Estrada e placa" desde a rodada 9. Telas novas seguem `docs/DESIGN.md`.
 - **Conferido no ar:** cadastro, e-mail de confirmação, login, duas etapas, primeiro veículo com foto e busca pública de anúncios.
+- **Tipos:** jet ski e lancha (horas de motor, inscrição) e elétricos desde 02/01/2027 (DT-035). Cadastro com CEP e CNPJ e opções de leitura (DT-036).
 
 ## O que existe
 - **Proprietário:** garagem, manutenção, histórico, prazos, abastecimento, checklist pré-viagem, histórico para venda, viagem por GPS, assistente de IA.
@@ -26,6 +27,7 @@ As cinco etapas do roadmap estão implementadas. No ar em modo de teste, sem cli
 SMTP próprio e modelos de e-mail (sem isso, só a equipe do projeto no Supabase recebe e-mail), senha mínima de 10 caracteres no Supabase, Resend, Web Push, Asaas, IA e revisão jurídica. Antes de clientes: Vercel Pro (o plano grátis proíbe uso comercial) e plano pago do Supabase (o grátis pausa sem uso e não tem backup). Passo a passo em `docs/PUBLICAR.md`; `npm run verificar` diz o que falta.
 
 ## Ressalvas conhecidas
+- CEP (ViaCEP) e CNPJ (BrasilAPI) só testados com servidor falso.
 - Asaas e IA só testados com servidor falso; rastreador real e aparelho real não testados.
 - Arquivos que somam 4 MB ou mais vão direto ao Storage (DT-022). Testado no Supabase local; falta conferir na hospedagem e no Supabase na nuvem.
 - Pagamento em dobro ou em assinatura cancelada: o financeiro devolve pelo Admin, com um clique confirmado (DT-023). Ainda não conferido no Asaas real.

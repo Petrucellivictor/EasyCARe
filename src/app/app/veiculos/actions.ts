@@ -5,7 +5,7 @@ import { z } from "zod";
 import { canManage, getContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { accessError, vehicleErrorMessage } from "@/lib/telemetry/access";
-import { dbErrorMessage, intervalSchema, specsSchema, validateUpload, vehicleSchema } from "@/lib/validation";
+import { dbErrorMessage, intervalSchema, specsSchema, validateUpload, vehicleSchema, VEHICLE_TYPES } from "@/lib/validation";
 import { usageCopy, usageUnit } from "@/lib/usage";
 import { PHOTO_UNREADABLE, withoutPhotoMetadata } from "@/lib/photo-privacy";
 import { receiveUploads } from "@/lib/uploads";
@@ -106,6 +106,8 @@ export async function updateVehicle(vehicleId: string, _: ActionState, form: For
   const vehicle = await getVehicleOr404(ctx.supabase, vehicleId);
   const no = await accessError(ctx.supabase, vehicle.id, "manage", "Sem permissão para editar este veículo.");
   if (no) return { error: no };
+  const next = VEHICLE_TYPES.find((t) => t === form.get("vehicle_type"));
+  if (next && usageUnit(next) !== usageUnit(vehicle.vehicle_type) && vehicle.current_km > 0) return { error: dbErrorMessage("USAGE_UNIT_LOCKED") };
   const parsed = vehicleInput(form);
   if (!parsed.success) return { error: "Revise os campos destacados.", fieldErrors: fieldErrors(parsed.error) };
   // A quilometragem não é editada aqui: ela muda apenas por leituras registradas.

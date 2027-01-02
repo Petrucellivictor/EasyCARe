@@ -127,7 +127,7 @@ describe("km do registro anulado", () => {
     expect(await voidFuelLog("v", "f", undefined, reason)).not.toHaveProperty("kmFromVoided");
     m.rpc.voided_km = new Error("fora do ar");
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect((await voidFuelLog("v", "f", undefined, reason))?.ok).toMatch(/anulado.*conferir a quilometragem/i);
+    expect((await voidFuelLog("v", "f", undefined, reason))?.ok).toMatch(/anulado.*conferir a leitura/i);
   });
   it("motorista é orientado a chamar o gestor", async () => {
     m.writeError = { message: "KM_DECREASE: menor" };

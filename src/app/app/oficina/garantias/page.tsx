@@ -58,7 +58,7 @@ export default async function WorkshopWarrantiesPage({ searchParams }: { searchP
       <form className="mb-4 flex max-w-xl gap-2" role="search">
         <input type="hidden" name="aba" value={tab.id} />
         <label htmlFor="q" className="sr-only">Buscar garantia</label>
-        <Input id="q" name="q" defaultValue={q} placeholder="Peça, cliente, placa, lote ou número da OS" />
+        <Input id="q" name="q" defaultValue={q} placeholder="Peça, cliente, placa, inscrição, lote ou OS" />
         <button className={buttonClass("secondary", "min-h-12!")}>Buscar</button>
       </form>
       <Tabs label="Situação das garantias" active={tab.id} items={TABS.map((t) => ({ key: t.id, href: href(t.id), label: t.label, count: count(t.state) }))} />

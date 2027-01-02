@@ -48,7 +48,7 @@ export function RoadScene({ vehicles, canLog }: { vehicles: SceneVehicle[]; canL
           {vehicles.map((x) => (
             <button key={x.id} type="button" aria-pressed={x.id === v.id} onClick={() => setId(x.id)}
               className={`relative min-h-12 shrink-0 px-3 text-[15px] transition-colors focus-visible:-outline-offset-4 focus-visible:outline-white ${x.id === v.id ? "font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:bg-[#2ec4b6]" : "text-white/70 hover:text-white"}`}>
-              {x.name}{x.plate && <span className="num ml-2 text-white/70">{formatPlate(x.plate)}</span>}
+              {x.name}{x.plate && <span className="num ml-2 text-white/70">{formatPlate(x.plate)}</span>}{x.hull && <span className="num ml-2 text-white/70">{x.hull}</span>}
             </button>
           ))}
         </div>

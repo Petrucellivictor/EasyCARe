@@ -6,8 +6,6 @@
 
 /* Alto contraste: textos de apoio perto da cor do texto, bordas e campos visíveis. */
 :root[data-contrast="more"] {
-  --color-slate-200: light-dark(#7d8794, #7f90ab);
-  --color-slate-300: light-dark(#5f6875, #98a8c0);
   --color-slate-400: light-dark(#4d5664, #b4c1d3);
   --color-slate-500: light-dark(#343c4a, #d3dce8);
   --color-slate-600: light-dark(#252d3a, #e1e8f1);
@@ -17,6 +15,12 @@
   --color-surface: light-dark(#ffffff, #000000);
   --color-panel: light-dark(#ffffff, #0a1120);
   --color-accent-600: light-dark(#084a44, #8ee8df);
+}
+/* slate-200 e 300 também são fundo: só as bordas mudam, na mesma camada dos utilitários para os estados (marcado, foco) vencerem. */
+@layer utilities {
+  :where(:root[data-contrast="more"]) :is(.border-slate-200, .border-slate-300, .card) { border-color: light-dark(#6b7582, #8ea0bb); }
+  :where(:root[data-contrast="more"]) :is(.divide-slate-200, .divide-slate-300) > :not(:last-child) { border-color: light-dark(#6b7582, #8ea0bb); }
+  :where(:root[data-contrast="more"]) :is(.ring-slate-200, .ring-slate-300) { --tw-ring-color: light-dark(#6b7582, #8ea0bb); }
 }
 :root[data-contrast="more"] :is(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
 

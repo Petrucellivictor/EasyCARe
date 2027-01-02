@@ -29,9 +29,9 @@ export function maskCep(raw: string): string {
   return v.length > 5 ? `${v.slice(0, 5)}-${v.slice(5)}` : v;
 }
 
-/** (11) 91234-5678 ou (11) 1234-5678. Número com + na frente (outro país) fica como foi digitado. */
+/** (11) 91234-5678 ou (11) 1234-5678. Número com + na frente (outro país), 0800 e afins ficam como foram digitados. */
 export function maskPhone(raw: string): string {
-  if (raw.trim().startsWith("+")) return raw;
+  if (/^\s*(\+|0)/.test(raw)) return raw;
   const all = raw.replace(/\D/g, "");
   const v = (all.length > 11 && all.startsWith("55") ? all.slice(2) : all).slice(0, 11);
   if (v.length < 3) return v;

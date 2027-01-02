@@ -28,7 +28,7 @@ export default async function WorkshopVehiclesPage({ searchParams }: { searchPar
       <PageHeader eyebrow={<Link href="/app/oficina/clientes" className="inline-flex min-h-11 items-center hover:underline">Clientes</Link>} title="Veículos atendidos" description="Todo veículo que já teve ordem de serviço aqui, com o histórico feito pela sua oficina." />
       <form className="mb-5 flex max-w-xl gap-2" role="search">
         <label htmlFor="q" className="sr-only">Buscar veículo</label>
-        <Input id="q" name="q" defaultValue={q} placeholder="Placa, modelo ou cliente" />
+        <Input id="q" name="q" defaultValue={q} placeholder="Placa, inscrição, modelo ou cliente" />
         <button className={buttonClass("secondary", "min-h-12!")}>Buscar</button>
       </form>
       {!found ? <Notice tone="error">Não foi possível carregar os veículos agora.</Notice> : list.length === 0 ? <EmptyState icon={<CarFront />} title={q ? "Nenhum veículo encontrado" : "Nenhum veículo atendido ainda"} description={q ? "Busque por outra placa, modelo ou cliente." : "Assim que você abrir a primeira ordem de serviço, o veículo aparece aqui."} /> : (

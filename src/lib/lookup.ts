@@ -41,6 +41,9 @@ export async function lookupCep(raw: string): Promise<Lookup<Address>> {
   }
 }
 
+/** O nome empresarial de MEI pode terminar com o CPF do dono: ele não entra em campo que aparece para outras pessoas. */
+export const withoutCpf = (v: string): string => v.replace(/(?<!\d)\d{3}[.\s]?\d{3}[.\s]?\d{3}[-.\s]?\d{2}(?!\d)/g, "").replace(/\s{2,}/g, " ").trim();
+
 /** A Receita devolve tudo em maiúsculas: "RUA DAS FLORES" vira "Rua das Flores". */
 export function titleCase(v: string): string {
   return v.toLocaleLowerCase("pt-BR").replace(/(^|[\s(/.-])(\p{L})/gu, (_, a: string, b: string) => a + b.toLocaleUpperCase("pt-BR"))
@@ -57,7 +60,7 @@ export async function lookupCnpj(raw: string): Promise<Lookup<Company>> {
     if (status !== 200 || !p.success || !p.data.razao_social) return { ok: false, error: DOWN };
     const d = p.data;
     return { ok: true, data: {
-      legal_name: d.razao_social, name: titleCase(d.nome_fantasia || d.razao_social), street: titleCase([d.descricao_tipo_de_logradouro, d.logradouro].filter(Boolean).join(" ")),
+      legal_name: withoutCpf(d.razao_social), name: titleCase(withoutCpf(d.nome_fantasia || d.razao_social)), street: titleCase([d.descricao_tipo_de_logradouro, d.logradouro].filter(Boolean).join(" ")),
       number: d.numero, district: titleCase(d.bairro), city: titleCase(d.municipio), state: d.uf.toUpperCase(), postal_code: maskCep(d.cep), phone: maskPhone(d.ddd_telefone_1), email: d.email.toLowerCase(),
     } };
   } catch (e) {

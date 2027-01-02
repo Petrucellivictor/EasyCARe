@@ -12,7 +12,7 @@ export async function voidedKm(supabase: SupabaseClient, recordId: string): Prom
   const { data, error } = await supabase.rpc("voided_km", { p_record: recordId }).maybeSingle<{ km: number; previous_km: number | null }>();
   if (error) {
     console.error("[banco] km do registro anulado", error.code ?? "sem código");
-    return { ok: "Registro anulado. Não foi possível conferir a quilometragem: veja se a atual do veículo está certa." };
+    return { ok: "Registro anulado. Não foi possível conferir a leitura atual do veículo: veja se ela está certa." };
   }
   return data ? { kmFromVoided: { km: data.km, previousKm: data.previous_km } } : {};
 }

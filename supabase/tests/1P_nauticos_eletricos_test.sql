@@ -62,6 +62,8 @@ update public.vehicles set vehicle_type = 'other', hull_registration = null wher
 update public.vehicles set vehicle_type = 'boat' where id = :'lancha';
 select pg_temp.expect_error(format($q$update public.vehicles set vehicle_type = 'car', hull_registration = null where id = %L$q$, :'jet'), 'USAGE_UNIT_LOCKED');
 select pg_temp.expect_error(format($q$update public.vehicles set vehicle_type = 'boat', plate = null where id = %L$q$, :'ev'), 'USAGE_UNIT_LOCKED');
+-- só a leitura inicial já trava: 1.000 km virariam 1.000 h
+select pg_temp.expect_error(format($q$update public.vehicles set vehicle_type = 'jetski' where id = %L$q$, :'moto'), 'USAGE_UNIT_LOCKED');
 update public.vehicles set vehicle_type = 'boat' where id = :'jet';
 update public.vehicles set vehicle_type = 'jetski' where id = :'jet';
 

@@ -11,7 +11,8 @@ import { ROLE_LABEL } from "@/lib/labels";
 import { currentDriverVehicleIds } from "@/lib/fleet/drivers";
 import { createChecklist } from "../../checklist-actions";
 import { CHECK_RESULT_LABEL, CHECK_STATUS_LABEL, checklistFor, isCheckStatus, type CheckResult } from "@/lib/checklist";
-import { formatDateTime, formatKm, vehicleLabel } from "@/lib/format";
+import { formatDateTime, vehicleLabel } from "@/lib/format";
+import { formatUsage } from "@/lib/usage";
 import { vehicleName } from "@/lib/vehicle-name";
 import { VehicleName } from "@/components/vehicle/VehicleName";
 
@@ -84,7 +85,7 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
               <li key={r.id}>
                 <Card className="p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-[13px] text-slate-500"><span className="num">{formatDateTime(r.performed_at)}</span>{r.km != null && <> · <span className="num">{formatKm(r.km)}</span></>} · {r.profiles?.full_name ?? "Membro da conta"}</div>
+                    <div className="text-[13px] text-slate-500"><span className="num">{formatDateTime(r.performed_at)}</span>{r.km != null && <> · <span className="num">{formatUsage(r.km, v.vehicle_type)}</span></>} · {r.profiles?.full_name ?? "Membro da conta"}</div>
                     <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${RESULT_CLS[r.result]}`}>{CHECK_RESULT_LABEL[r.result]}</span>
                   </div>
                   {issues.length > 0 ? (

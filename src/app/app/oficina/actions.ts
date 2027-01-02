@@ -33,7 +33,7 @@ const optText = (max: number) => z.string().trim().max(max).optional().transform
 const workshopSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome da oficina.").max(120),
   legal_name: optText(160),
-  cnpj: z.string().transform(normalizeCnpj).refine((v) => v === "" || v.length === 14, "CNPJ deve ter 14 dígitos.").refine((v) => v === "" || v.length !== 14 || isValidCnpj(v), "CNPJ inválido. Confira os números.").transform((v) => v || null),
+  cnpj: z.string().transform(normalizeCnpj).refine((v) => v === "" || v.length === 14, "CNPJ deve ter 14 dígitos.").transform((v) => v || null),
   phone: optText(30),
   email: z.union([z.literal(""), z.email("E-mail inválido.")]).transform((v) => v || null),
   street: optText(160), number: optText(20), district: optText(80), city: optText(80),
@@ -58,6 +58,7 @@ export async function createWorkshop(_: State, form: FormData): Promise<State> {
   const ctx = await getContext();
   const p = readWorkshop(form);
   if (!p.success) return { error: p.error.issues[0]?.message ?? "Revise os dados." };
+  if (p.data.cnpj && !isValidCnpj(p.data.cnpj)) return { error: "CNPJ inválido. Confira os números." };
   const d = p.data;
   const { data, error } = await ctx.supabase.rpc("create_workshop", {
     p_name: d.name, p_legal_name: d.legal_name, p_cnpj: d.cnpj, p_phone: d.phone, p_email: d.email,
@@ -75,6 +76,8 @@ export async function updateWorkshop(_: State, form: FormData): Promise<State> {
   if (!canManageWorkshop(w.wsRole)) return { error: "Somente responsável ou gerente altera os dados da oficina." };
   const p = readWorkshop(form);
   if (!p.success) return { error: p.error.issues[0]?.message ?? "Revise os dados." };
+  // Cadastro antigo com número errado continua podendo mudar o resto.
+  if (p.data.cnpj && p.data.cnpj !== w.workshop.cnpj && !isValidCnpj(p.data.cnpj)) return { error: "CNPJ inválido. Confira os números." };
   const { data, error } = await w.supabase.from("workshops").update(p.data).eq("id", w.workshop.id).select("status").maybeSingle<{ status: string }>();
   if (error) return { error: error.message.includes("workshops_cnpj_key") ? "Já existe oficina com este CNPJ." : dbErrorMessage(error.message) };
   revalidatePath("/app", "layout");

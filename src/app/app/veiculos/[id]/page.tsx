@@ -136,7 +136,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
       {sp.novo && <div className="mb-4"><Notice tone="success">Veículo cadastrado! Agora configure o plano de manutenção com os intervalos do manual e registre as últimas manutenções realizadas.</Notice></div>}
       {sp.foto === "0" && <div className="mb-4"><Notice tone="warn">A foto não foi guardada. Tente de novo em Editar.</Notice></div>}
       {sp.registrado && registered && /^\d{1,2}$/.test(sp.anexos ?? "") && <div className="mb-4"><Notice tone="warn">O serviço foi registrado, mas {sp.anexos === "1" ? "1 anexo não foi salvo" : `${sp.anexos} anexos não foram salvos`}. Não registre de novo: envie o que faltou na aba Documentos.</Notice></div>}
-      {sp.registrado && registered && !registered.voided_at && <RecordedNotice vehicleId={v.id} record={registered} schedules={schedules} failed={sp.previsao === "0"} manage={manage} />}
+      {sp.registrado && registered && !registered.voided_at && <RecordedNotice vehicleId={v.id} record={registered} schedules={schedules} failed={sp.previsao === "0"} manage={manage} type={v.vehicle_type} />}
       <VoidedKmNotice key={tab} signal={kmSignal} canCorrect={manage} type={v.vehicle_type} correct={correctOdometer.bind(null, v.id)} confirm={addOdometerReading.bind(null, v.id)} />
       {kmUnchecked && <div className="mb-4"><Notice tone="warn">Há um registro anulado com a leitura atual do painel e não foi possível conferir se ela veio dele. Veja se o número está certo ou recarregue a página.</Notice></div>}
       {viewer && <div className="mb-4"><Notice>{READ_ONLY_ROLE}</Notice></div>}
@@ -233,8 +233,8 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               <h2 className="mb-3 font-bold">Identificação</h2>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                 <Info2 label="Combustível" value={v.fuel ? FUEL_LABEL[v.fuel] : "—"} icon={<Fuel className="size-3.5" />} />
-                <Info2 label="Transmissão" value={v.transmission ? TRANSMISSION_LABEL[v.transmission] : "—"} icon={<Cog className="size-3.5" />} />
-                <Info2 label="Utilização" value={USAGE_LABEL[v.usage_type]} icon={<MapPin className="size-3.5" />} />
+                {!isWatercraft(v.vehicle_type) && <><Info2 label="Transmissão" value={v.transmission ? TRANSMISSION_LABEL[v.transmission] : "—"} icon={<Cog className="size-3.5" />} />
+                <Info2 label="Utilização" value={USAGE_LABEL[v.usage_type]} icon={<MapPin className="size-3.5" />} /></>}
                 <Info2 label="Uso severo" value={v.severe_usage ? "Sim" : "Não"} />
                 <Info2 label="Cor" value={v.color ?? "—"} />
                 <Info2 label="Gastos registrados" value={formatBRL(totalSpent)} />
@@ -279,7 +279,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
 
       {tab === "historico" && (
         <div>
-          <SharePanel vehicleId={v.id} links={shareLinks} manage={access.manage} />
+          <SharePanel plate={Boolean(v.plate)} vehicleId={v.id} links={shareLinks} manage={access.manage} />
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-slate-600"><span className="num">{validRecords.length}</span> {plural(validRecords.length, "serviço registrado", "serviços registrados")}. Registros não são apagados: correções são feitas por anulação.</p>
             <div className="flex gap-2 no-print">

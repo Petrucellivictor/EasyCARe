@@ -1,4 +1,4 @@
-import { formatUsage, usageUnit } from "@/lib/usage";
+import { formatUsage, usageCopy, usageUnit } from "@/lib/usage";
 import { BadgeCheck, CalendarRange, Gauge, ShieldCheck, TriangleAlert, Wrench } from "lucide-react";
 import { historyInsights, type SharedReport } from "@/lib/share";
 import { Card } from "@/components/ui/primitives";
@@ -59,8 +59,8 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
         <div className={`mb-6 flex items-start gap-3 rounded-xl p-4 text-sm ${ins.kmConsistent ? "bg-accent-50 text-accent-700 dark:bg-accent-500/10" : "bg-status-urgent/12 text-status-urgent-ink"}`}>
           {ins.kmConsistent ? <ShieldCheck className="mt-0.5 size-5 shrink-0" /> : <TriangleAlert className="mt-0.5 size-5 shrink-0" />}
           <p>{ins.kmConsistent
-            ? "A quilometragem cresce de forma coerente ao longo das datas dos serviços."
-            : `${ins.kmIssues} ${plural(ins.kmIssues, "registro tem", "registros têm")} quilometragem menor que a de um serviço anterior. Vale perguntar ao proprietário.`}</p>
+            ? `${usageUnit(v.vehicle_type) === "h" ? "As horas de motor crescem" : "A quilometragem cresce"} de forma coerente ao longo das datas dos serviços.`
+            : `${ins.kmIssues} ${plural(ins.kmIssues, "registro tem", "registros têm")} ${usageUnit(v.vehicle_type) === "h" ? "menos horas de motor que um serviço anterior" : "quilometragem menor que a de um serviço anterior"}. Vale perguntar ao proprietário.`}</p>
         </div>
       )}
 
@@ -68,7 +68,7 @@ export function SharedHistoryView({ report }: { report: SharedReport }) {
         <div className="mb-6 flex items-start gap-3 rounded-xl bg-status-urgent/12 p-4 text-sm text-status-urgent-ink">
           <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
           <div>
-            <p>O proprietário corrigiu a quilometragem deste veículo {report.km_corrections.length === 1 ? "uma vez" : <><span className="num">{report.km_corrections.length}</span> vezes</>}. Vale perguntar o motivo e conferir o painel.</p>
+            <p>O proprietário corrigiu {usageCopy(v.vehicle_type).the} {usageUnit(v.vehicle_type) === "h" ? "desta embarcação" : "deste veículo"} {report.km_corrections.length === 1 ? "uma vez" : <><span className="num">{report.km_corrections.length}</span> vezes</>}. Vale perguntar o motivo e conferir o painel.</p>
             <ul className="mt-1.5 space-y-0.5">
               {report.km_corrections.map((c, i) => <li key={i}><span className="num">{formatDate(c.corrected_at)}</span>: {c.from_km != null && <>de <span className="num">{formatUsage(c.from_km, v.vehicle_type)}</span> </>}para <span className="num">{formatUsage(c.to_km, v.vehicle_type)}</span></li>)}
             </ul>

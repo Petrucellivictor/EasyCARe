@@ -44,6 +44,8 @@ export function WorkshopFields({ w }: { w?: Workshop | null }) {
       const r = await findCep(digits).catch(() => null);
       if (!r?.ok) { lastCep.current = ""; setCepNote(r?.error ?? "Sem conexão para consultar. Preencha à mão."); return; }
       put(r.data, true);
+      // CEP de cidade inteira: a rua do endereço anterior não pode ficar.
+      for (const k of ["street", "district"] as const) { const el = field(k); if (el && !r.data[k]) el.value = ""; }
       setCepNote(r.data.street ? "Endereço preenchido pelo CEP. Falta o número." : "Cidade preenchida pelo CEP. Complete a rua e o bairro.");
       const num = field("number");
       if (num && !num.value) num.focus();

@@ -7,6 +7,7 @@ import { workshopChecklist } from "@/lib/labels";
 import { lookupCep, lookupCnpj, titleCase } from "@/lib/lookup";
 import { catalogAppliesTo } from "@/lib/maintenance/service";
 import { formatUsage, relativeUsage, usageCopy, vehicleIdText } from "@/lib/usage";
+import { redactPersonal } from "@/lib/ai/redact";
 import { dbErrorMessage, specsSchema, vehicleSchema } from "@/lib/validation";
 import { vehicleName } from "@/lib/vehicle-name";
 import { suggestMakes, suggestModels } from "@/lib/vehicle-suggestions";
@@ -78,9 +79,15 @@ describe("cadastro mais rápido", () => {
     expect(maskCnpj("12abc34501de35")).toBe("12.ABC.345/01DE-35");
     expect(maskCnpj("123")).toBe("12.3");
     expect([maskCep("01310100"), maskCep("013")]).toEqual(["01310-100", "013"]);
-    expect(["11912345678", "1133334444", "+55 11 91234-5678", "5511912345678", "11"].map(maskPhone)).toEqual(["(11) 91234-5678", "(11) 3333-4444", "+55 11 91234-5678", "(11) 91234-5678", "11"]);
+    expect(["11912345678", "1133334444", "+55 11 91234-5678", "5511912345678", "11", "08001234567"].map(maskPhone)).toEqual(["(11) 91234-5678", "(11) 3333-4444", "+55 11 91234-5678", "(11) 91234-5678", "11", "08001234567"]);
   });
   it("nome da Receita sem caixa alta", () => expect(titleCase("RUA DAS FLORES E SILVA")).toBe("Rua das Flores e Silva"));
+});
+
+it("inscrição da embarcação sai do texto enviado à IA", () => {
+  expect(redactPersonal("TIE 401-123456-7 e o motor falha em 4000 rpm")).toBe("[inscrição] e o motor falha em 4000 rpm");
+  expect(redactPersonal("a 401M2024123456 falha", { ids: ["401M2024123456"] })).toBe("a [inscrição] falha");
+  expect(redactPersonal("tie o cabo solto")).toBe("tie o cabo solto");
 });
 
 describe("consulta de CEP e CNPJ", () => {
@@ -99,6 +106,8 @@ describe("consulta de CEP e CNPJ", () => {
   it("CNPJ traz os dados públicos e número inválido nem sai do servidor", async () => {
     const f = answer(200, { razao_social: "OFICINA DO ZE LTDA", nome_fantasia: "", descricao_tipo_de_logradouro: "RUA", logradouro: "DAS FLORES", numero: "10", bairro: "CENTRO", municipio: "SAO PAULO", uf: "SP", cep: 1310100, ddd_telefone_1: "1133334444", email: null });
     expect(await lookupCnpj("00.000.000/0001-91")).toMatchObject({ ok: true, data: { name: "Oficina do Ze Ltda", street: "Rua das Flores", postal_code: "01310-100", phone: "(11) 3333-4444", email: "" } });
+    answer(200, { razao_social: "JOAO DA SILVA 123.456.789-09", nome_fantasia: null, municipio: "X", uf: "SP" });
+    expect(await lookupCnpj("00000000000191")).toMatchObject({ data: { name: "Joao da Silva", legal_name: "JOAO DA SILVA" } });
     f.mockClear();
     expect(await lookupCnpj("11.222.333/0001-82")).toMatchObject({ ok: false });
     expect(f).not.toHaveBeenCalled();

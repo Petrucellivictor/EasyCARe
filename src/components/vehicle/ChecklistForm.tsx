@@ -13,7 +13,7 @@ const OPTION_CLS: Record<CheckStatus, string> = {
   ok: "peer-checked:bg-status-ok peer-checked:text-white",
   attention: "peer-checked:bg-status-soon peer-checked:text-[#1f1a05]",
   fail: "peer-checked:bg-status-overdue peer-checked:text-white",
-  na: "peer-checked:bg-slate-500 peer-checked:text-white",
+  na: "peer-checked:bg-slate-600 peer-checked:text-panel",
 };
 const RESULT_UI = {
   ok: { icon: CheckCircle2, cls: "bg-status-ok/12 text-status-ok-ink", ink: "text-status-ok-ink" },

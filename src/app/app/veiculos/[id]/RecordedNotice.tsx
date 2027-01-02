@@ -1,3 +1,5 @@
+import type { VehicleType } from "@/lib/types";
+import { usageCopy } from "@/lib/usage";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Notice } from "@/components/ui/primitives";
@@ -9,11 +11,11 @@ const LIST = new Intl.ListFormat("pt-BR", { type: "conjunction" });
 const names = (items: RecordedItem[]) => LIST.format(items.map((i) => i.maintenance_catalog.name));
 
 /** Resultado do registro conforme o que o banco gravou: só diz que o ciclo recomeçou quando ele recomeçou. */
-export function RecordedNotice({ vehicleId, record, schedules, failed, manage }: {
-  vehicleId: string; record: { id: string; maintenance_record_items: RecordedItem[] }; schedules: Plan[]; failed: boolean; manage: boolean;
+export function RecordedNotice({ vehicleId, record, schedules, failed, manage, type }: {
+  vehicleId: string; record: { id: string; maintenance_record_items: RecordedItem[] }; schedules: Plan[]; failed: boolean; manage: boolean; type: VehicleType;
 }) {
   const wrap = (tone: "success" | "warn", children: ReactNode) => <div className="mb-4"><Notice tone={tone}>{children}</Notice></div>;
-  if (failed) return wrap("warn", "O serviço foi registrado, mas as previsões não foram recalculadas. Não registre de novo: atualize a quilometragem para tentar outra vez.");
+  if (failed) return wrap("warn", `O serviço foi registrado, mas as previsões não foram recalculadas. Não registre de novo: atualize ${usageCopy(type).the} para tentar outra vez.`);
 
   const items = record.maintenance_record_items;
   if (items.length === 0) return wrap("success", "Manutenção registrada no histórico. Nenhum item do plano foi marcado, por isso as previsões não mudaram.");
