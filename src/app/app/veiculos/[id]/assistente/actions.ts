@@ -48,6 +48,7 @@ export async function askAssistant(vehicleId: string, _: AskState, form: FormDat
     r = await diagnose(buildPrompt(v, services.data, p.data.symptom, {
       people: present([ctx.profile?.full_name, ...members.data.map((m) => m.profiles?.full_name)]),
       places: present([...members.data.map((m) => m.organizations?.name), ...services.data.map((s) => s.provider_name)]),
+      ids: present([v.hull_registration]),
     }));
   } catch (e) {
     console.error("[easycare] IA: consulta interrompida", e instanceof Error ? e.message : "desconhecida");

@@ -12,7 +12,7 @@ export function alertNames(admin: SupabaseClient): AlertNames {
     let names = cache.get(orgId);
     if (!names) {
       names = fetchAll<NamedVehicle & { id: string }>((from, to) => admin.from("vehicles")
-        .select("id, make_name, model_name, model_year, plate", { count: "exact" }).eq("org_id", orgId).is("archived_at", null).order("id").range(from, to)).then(alertVehicleNames);
+        .select("id, make_name, model_name, model_year, plate, hull_registration, vehicle_type", { count: "exact" }).eq("org_id", orgId).is("archived_at", null).order("id").range(from, to)).then(alertVehicleNames);
       cache.set(orgId, names);
       // Uma falha passageira não pode valer para os outros veículos da conta.
       names.catch(() => cache.delete(orgId));

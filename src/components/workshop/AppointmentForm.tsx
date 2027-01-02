@@ -60,7 +60,7 @@ export function AppointmentForm({ workshopId, slots, today, vehicles, services, 
       </div>
       <fieldset className="rounded-[10px] bg-slate-50 p-3.5 text-[15px]">
         <legend className="sr-only">Privacidade</legend>
-        <p>Ao enviar, a oficina poderá ver os <strong>dados básicos</strong> deste veículo (modelo, placa e km) por 90 dias. Você pode revogar em Agendamentos e OS.</p>
+        <p>Ao enviar, a oficina poderá ver os <strong>dados básicos</strong> deste veículo (modelo, placa ou inscrição, e quilometragem ou horas de motor) por 90 dias. Você pode revogar em Agendamentos e OS.</p>
         <label className="mt-1 flex min-h-11 items-center gap-2.5"><input type="checkbox" name="share_history" className="size-5 shrink-0" /> Compartilhar também o histórico de manutenção</label>
       </fieldset>
     </KeepForm>

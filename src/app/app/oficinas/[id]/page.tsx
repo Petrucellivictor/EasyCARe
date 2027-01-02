@@ -8,12 +8,14 @@ import { catalogAppliesTo, catalogInUse } from "@/lib/maintenance/service";
 import { fetchAll } from "@/lib/paginate";
 import { AppointmentForm, type FormService } from "@/components/workshop/AppointmentForm";
 import { VEHICLE_TYPE_LABEL } from "@/lib/labels";
-import { formatBRL, formatDate, formatPlate, todayIso, vehicleLabel } from "@/lib/format";
+import { formatBRL, formatDate, todayIso, vehicleLabel } from "@/lib/format";
 import type { CatalogItem, Vehicle, Workshop } from "@/lib/types";
 import { workshopFileHref } from "@/lib/workshop-links";
 import { workshopFileLinks } from "@/lib/workshop-files";
 import { hasOpeningHours, minutesLabel, openStatus, periodsLabel, todayWeekday, WEEKDAYS } from "@/lib/workshop-hours";
 import { routeLinks } from "@/lib/workshop-map";
+
+import { vehicleIdText } from "@/lib/usage";
 
 export const metadata: Metadata = { title: "Oficina" };
 
@@ -30,14 +32,14 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
     ctx.supabase.from("workshop_services").select("id, name, description, price_from_cents, duration_minutes").eq("workshop_id", id).eq("is_active", true).order("name"),
     fetchAll<Review>((from, to) => ctx.supabase.from("reviews").select("id, rating, comment, created_at", { count: "exact" })
       .eq("workshop_id", id).eq("is_hidden", false).order("created_at", { ascending: false }).order("id").range(from, to)),
-    ctx.supabase.from("vehicles").select("id, make_name, model_name, model_year, plate, vehicle_type").eq("org_id", ctx.org.id).is("archived_at", null).order("make_name"),
-    ctx.supabase.from("maintenance_catalog").select("id, name, applies_to").eq("is_active", true).order("sort_order"),
+    ctx.supabase.from("vehicles").select("id, make_name, model_name, model_year, plate, hull_registration, vehicle_type, fuel").eq("org_id", ctx.org.id).is("archived_at", null).order("make_name"),
+    ctx.supabase.from("maintenance_catalog").select("id, name, applies_to, energy").eq("is_active", true).order("sort_order"),
     ctx.supabase.from("workshop_photos").select("path").eq("workshop_id", id).order("created_at"),
   ]);
   const avg = rv.length ? rv.reduce((n, x) => n + x.rating, 0) / rv.length : null;
-  const vList = (vehicles ?? []) as Pick<Vehicle, "id" | "make_name" | "model_name" | "model_year" | "plate" | "vehicle_type">[];
+  const vList = (vehicles ?? []) as Pick<Vehicle, "id" | "make_name" | "model_name" | "model_year" | "plate" | "hull_registration" | "vehicle_type" | "fuel">[];
   const compatible = vList.filter((v) => w.vehicle_types.length === 0 || w.vehicle_types.includes(v.vehicle_type));
-  const items = (catalog ?? []) as Pick<CatalogItem, "id" | "name" | "applies_to">[];
+  const items = (catalog ?? []) as Pick<CatalogItem, "id" | "name" | "applies_to" | "energy">[];
   const inUse = canManage(ctx.role) ? await catalogInUse(ctx.supabase, compatible.map((v) => v.id)) : null;
   const svc = (services ?? []) as (FormService & { description: string | null })[];
   const photos = ((gallery ?? []) as { path: string }[]).map((p) => p.path);
@@ -133,7 +135,7 @@ export default async function WorkshopPublicPage({ params }: { params: Promise<{
           {!canManage(ctx.role) ? <Notice tone="info">Peça a um titular, administrador ou gestor da conta para agendar.</Notice>
             : vList.length === 0 ? <div className="space-y-3"><Notice tone="info">Cadastre um veículo para agendar.</Notice><LinkButton href="/app/veiculos/novo">Cadastrar veículo</LinkButton></div>
             : compatible.length === 0 ? <Notice tone="info">Esta oficina não atende os tipos de veículo da sua garagem.</Notice> : (
-            <AppointmentForm workshopId={w.id} slots={configured} today={todayIso()} vehicles={compatible.map((v) => ({ id: v.id, label: `${vehicleLabel(v)}, ${formatPlate(v.plate)}`,
+            <AppointmentForm workshopId={w.id} slots={configured} today={todayIso()} vehicles={compatible.map((v) => ({ id: v.id, label: `${vehicleLabel(v)}, ${vehicleIdText(v)}`,
               // itens que não existem neste tipo de veículo; o que ele já usa continua
               hidden: items.filter((c) => !catalogAppliesTo(c, v) && !inUse?.get(v.id)?.has(c.id)).map((c) => c.id) }))}
               services={svc.map(({ id: sid, name, price_from_cents, duration_minutes }) => ({ id: sid, name, price_from_cents, duration_minutes }))} catalog={items.map(({ id: cid, name }) => ({ id: cid, name }))}

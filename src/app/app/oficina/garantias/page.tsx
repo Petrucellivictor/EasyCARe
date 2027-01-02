@@ -17,6 +17,9 @@ import { diffDays } from "@/lib/maintenance/dates";
 import type { WarrantyState } from "@/lib/workshop-warranty";
 import { single } from "@/lib/search-params";
 
+import { usageUnit } from "@/lib/usage";
+import type { VehicleType } from "@/lib/types";
+
 export const metadata: Metadata = { title: "Garantias da oficina" };
 
 const PAGE = 60;
@@ -24,7 +27,7 @@ type Tab = "vigentes" | "vencendo" | "vencidas";
 const TABS: { id: Tab; label: string; state: WarrantyState }[] = [{ id: "vigentes", label: "Vigentes", state: "active" }, { id: "vencendo", label: "Vencem em 30 dias", state: "expiring" }, { id: "vencidas", label: "Vencidas", state: "expired" }];
 interface Row {
   id: string; part_name: string; manufacturer: string | null; reference: string | null; lot_number: string | null; installed_at: string; warranty_until: string | null; km_limit: number | null; conditions: string | null;
-  service_order_id: string | null; so_number: number | null; customer_name: string | null; make_name: string; model_name: string; plate: string | null; km_reached: boolean; state: WarrantyState; files: number;
+  service_order_id: string | null; so_number: number | null; customer_name: string | null; make_name: string; model_name: string; plate: string | null; vehicle_type: VehicleType; hull_registration: string | null; km_reached: boolean; state: WarrantyState; files: number;
 }
 
 export default async function WorkshopWarrantiesPage({ searchParams }: { searchParams: Promise<{ aba?: string; q?: string; p?: string }> }) {
@@ -55,7 +58,7 @@ export default async function WorkshopWarrantiesPage({ searchParams }: { searchP
       <form className="mb-4 flex max-w-xl gap-2" role="search">
         <input type="hidden" name="aba" value={tab.id} />
         <label htmlFor="q" className="sr-only">Buscar garantia</label>
-        <Input id="q" name="q" defaultValue={q} placeholder="Peça, cliente, placa, lote ou número da OS" />
+        <Input id="q" name="q" defaultValue={q} placeholder="Peça, cliente, placa, inscrição, lote ou OS" />
         <button className={buttonClass("secondary", "min-h-12!")}>Buscar</button>
       </form>
       <Tabs label="Situação das garantias" active={tab.id} items={TABS.map((t) => ({ key: t.id, href: href(t.id), label: t.label, count: count(t.state) }))} />
@@ -71,13 +74,13 @@ export default async function WorkshopWarrantiesPage({ searchParams }: { searchP
                   <div className="min-w-0 flex-1 basis-64">
                     <h2 className="text-lg leading-snug font-semibold">{r.part_name}</h2>
                     <p className="text-slate-600">{[r.manufacturer, r.reference && `ref. ${r.reference}`, r.lot_number && `lote ${r.lot_number}`].filter(Boolean).join(", ")}</p>
-                    <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1"><Plate plate={r.plate} size="sm" /><span>{r.make_name} {r.model_name}</span><span className="text-slate-600">{r.customer_name ?? "Cliente"}</span></p>
+                    <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1"><Plate plate={r.plate} hull={r.hull_registration} type={r.vehicle_type} size="sm" /><span>{r.make_name} {r.model_name}</span><span className="text-slate-600">{r.customer_name ?? "Cliente"}</span></p>
                   </div>
                   <div className="sm:text-right">
                     <WarrantyBadge state={r.state} />
-                    <p className="mt-1">Válida <span className="num font-semibold">{warrantyLimit(r)}</span></p>
+                    <p className="mt-1">Válida <span className="num font-semibold">{warrantyLimit(r, r.vehicle_type)}</span></p>
                     {r.state === "expiring" && days != null && <p className="font-semibold text-status-soon-ink">{days === 0 ? "vence hoje" : `faltam ${days} ${days === 1 ? "dia" : "dias"}`}</p>}
-                    {r.km_reached && <p>limite de km atingido</p>}
+                    {r.km_reached && <p>limite de {usageUnit(r.vehicle_type) === "h" ? "horas de motor" : "km"} atingido</p>}
                     <p className="text-slate-600">Instalada em <span className="num">{formatDate(r.installed_at)}</span></p>
                   </div>
                 </div>

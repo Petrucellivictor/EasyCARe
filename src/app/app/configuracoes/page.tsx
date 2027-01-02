@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getContext } from "@/lib/auth";
 import { env, integrations } from "@/lib/env";
+import { ReadingOptions } from "@/components/theme/ReadingOptions";
 import { Card, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/ActionForm";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
@@ -57,10 +58,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Field label="Avisar com quantos dias de antecedência" htmlFor="days_before" hint="Separe por vírgula. Padrão: 30, 20, 15, 7, 1, 0 (no dia).">
               <Input id="days_before" name="days_before" defaultValue={(prefs?.days_before ?? []).join(", ")} className="num" />
             </Field>
-            <Field label="Avisar quando faltarem (km)" htmlFor="km_before" hint="Padrão: 1000, 500, 200."><Input id="km_before" name="km_before" defaultValue={(prefs?.km_before ?? []).join(", ")} className="num" /></Field>
+            <Field label="Avisar quando faltarem (km)" htmlFor="km_before" hint="Padrão: 1000, 500, 200. Jet skis e lanchas avisam sempre com 10, 5 e 2 horas de motor."><Input id="km_before" name="km_before" defaultValue={(prefs?.km_before ?? []).join(", ")} className="num" /></Field>
             <Field label="Após o vencimento, lembrar a cada (dias)" htmlFor="overdue_repeat_days"><Input id="overdue_repeat_days" name="overdue_repeat_days" defaultValue={prefs?.overdue_repeat_days ?? 7} className="num max-w-24" /></Field>
           </ActionForm>
           <div className="mt-5 border-t border-slate-200 pt-4"><h3 className="mb-2 text-sm font-medium">Notificações neste dispositivo</h3><PushSection vapidKey={env.vapidPublicKey ?? null} /></div>
+        </Card>
+
+        <Card id="acessibilidade" className="scroll-mt-24 p-5">
+          <h2 className="mb-1 font-bold">Acessibilidade</h2>
+          <p className="mb-4 text-sm text-slate-600">As escolhas valem neste aparelho e são aplicadas na hora.</p>
+          <ReadingOptions />
         </Card>
 
         <Card className="p-5">

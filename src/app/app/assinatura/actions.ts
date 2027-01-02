@@ -1,4 +1,5 @@
 "use server";
+import { isValidCnpj, normalizeCnpj } from "@/lib/br-forms";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getContext } from "@/lib/auth";
@@ -15,18 +16,13 @@ const START_ERROR = "Não foi possível iniciar o pagamento agora. Tente novamen
 type State = { error?: string; ok?: string } | undefined;
 
 function validCpfCnpj(v: string): boolean {
-  const d = v.replace(/\D/g, "");
-  if (d.length === 11) {
+  const d = v;
+  if (/^\d{11}$/.test(d)) {
     if (/^(\d)\1+$/.test(d)) return false;
     const calc = (n: number) => { let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
     return calc(9) === Number(d[9]) && calc(10) === Number(d[10]);
   }
-  if (d.length === 14) {
-    if (/^(\d)\1+$/.test(d)) return false;
-    const calc = (n: number) => { const w = n === 12 ? [5,4,3,2,9,8,7,6,5,4,3,2] : [6,5,4,3,2,9,8,7,6,5,4,3,2]; const s = w.reduce((a, x, i) => a + x * Number(d[i]), 0); const r = s % 11; return r < 2 ? 0 : 11 - r; };
-    return calc(12) === Number(d[12]) && calc(13) === Number(d[13]);
-  }
-  return false;
+  return isValidCnpj(v);
 }
 
 export async function startCheckout(planCode: string, _: State, form: FormData): Promise<State> {
@@ -39,7 +35,7 @@ export async function startCheckout(planCode: string, _: State, form: FormData):
   const price = cycle === "yearly" ? plan.price_yearly_cents : plan.price_monthly_cents;
   if (price <= 0) return { error: "O preço deste plano ainda não foi definido." };
   if (plan.max_vehicles != null && ctx.vehicleCount > plan.max_vehicles) return { error: dbErrorMessage("PLAN_DOWNGRADE_BLOCKED") };
-  const doc = String(form.get("cpf_cnpj") ?? "").replace(/\D/g, "");
+  const doc = normalizeCnpj(String(form.get("cpf_cnpj") ?? ""));
   if (!validCpfCnpj(doc)) return { error: "CPF ou CNPJ inválido." };
 
   const admin = createAdminClient(); // papel conferido acima

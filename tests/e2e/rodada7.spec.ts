@@ -147,6 +147,7 @@ test("erro sem campo leva à mensagem, e não tira o foco de quem já foi para o
   const gate = new Promise<void>((r) => { release = r; });
   await page.route("**/app/veiculos/novo", async (route) => { if (route.request().method() === "POST") await gate; await route.continue(); });
   await page.getByRole("button", { name: /Cadastrar|Salvar/ }).last().click();
+  await page.getByText("Mais detalhes (opcional)").click();
   await page.locator("#notes").focus();
   const y = await page.evaluate(() => window.scrollY);
   release();

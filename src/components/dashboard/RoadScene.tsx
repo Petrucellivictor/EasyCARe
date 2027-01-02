@@ -9,11 +9,12 @@ import { Plate } from "@/components/vehicle/Plate";
 import { Odometer } from "@/components/vehicle/Odometer";
 import { RoadBackdrop, SIGN_CLASS, SignPost, signStyle, SignText } from "@/components/vehicle/Road";
 import { RoadVehicle } from "@/components/vehicle/RoadVehicle";
+import { usageCopy, usageUnit } from "@/lib/usage";
 import { QuickButton } from "@/components/app/QuickButton";
 
 export interface RoadSign { id: string; name: string; due: string; status: MaintenanceStatus; href: string }
 export interface SceneVehicle {
-  id: string; title: string; name: string; plate: string | null; type: VehicleType; km: number | null; photoUrl: string | null;
+  id: string; title: string; name: string; plate: string | null; hull: string | null; type: VehicleType; km: number | null; photoUrl: string | null;
   /** Linha acima do nome: "Próxima manutenção", "Seu veículo" ou "Veículo da conta". */
   lead: string;
   signs: RoadSign[];
@@ -47,7 +48,7 @@ export function RoadScene({ vehicles, canLog }: { vehicles: SceneVehicle[]; canL
           {vehicles.map((x) => (
             <button key={x.id} type="button" aria-pressed={x.id === v.id} onClick={() => setId(x.id)}
               className={`relative min-h-12 shrink-0 px-3 text-[15px] transition-colors focus-visible:-outline-offset-4 focus-visible:outline-white ${x.id === v.id ? "font-semibold text-white after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:bg-[#2ec4b6]" : "text-white/70 hover:text-white"}`}>
-              {x.name}{x.plate && <span className="num ml-2 text-white/70">{formatPlate(x.plate)}</span>}
+              {x.name}{x.plate && <span className="num ml-2 text-white/70">{formatPlate(x.plate)}</span>}{x.hull && <span className="num ml-2 text-white/70">{x.hull}</span>}
             </button>
           ))}
         </div>
@@ -60,10 +61,10 @@ export function RoadScene({ vehicles, canLog }: { vehicles: SceneVehicle[]; canL
           )}
           <div className="min-w-0">
             <p className="text-[15px] text-[#b9c8dc]">{v.lead}</p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><h2 className="text-[26px] leading-tight font-bold sm:text-[30px]">{v.title}</h2><Plate plate={v.plate} size="sm" className="text-white/70" /></div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><h2 className="text-[26px] leading-tight font-bold sm:text-[30px]">{v.title}</h2><Plate plate={v.plate} hull={v.hull} type={v.type} size="sm" className="text-white/70" /></div>
           </div>
         </div>
-        <Odometer key={v.id} km={v.km} className="text-[26px] sm:text-[32px]" />
+        <Odometer key={v.id} km={v.km} unit={usageUnit(v.type)} className="text-[26px] sm:text-[32px]" />
       </div>
       <div key={v.id} className="relative mt-5 h-[232px] overflow-hidden sm:h-[300px]">
         <RoadBackdrop />
@@ -80,7 +81,7 @@ export function RoadScene({ vehicles, canLog }: { vehicles: SceneVehicle[]; canL
       <div className="flex flex-col gap-x-6 gap-y-3 bg-[#0e1a2b] px-5 py-4 sm:px-7 lg:flex-row lg:items-center lg:justify-between">
         <p className="max-w-xl min-w-0 text-[15px] text-[#c8d3e3]">{v.note}{v.weeklyHref && <> <Link href={v.weeklyHref} className="inline-flex min-h-11 items-center font-semibold text-white underline decoration-[#2ec4b6] decoration-2 underline-offset-4">Informar a média semanal</Link></>}</p>
         <div className="flex flex-wrap gap-2 lg:shrink-0 lg:flex-nowrap">
-          {canLog && <QuickButton vehicle={v} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[10px] bg-[#2ec4b6] px-4 font-semibold whitespace-nowrap text-[#0e1a2b] transition-colors hover:bg-[#43d3c6] sm:flex-none"><Gauge className="size-4" aria-hidden /> Atualizar km</QuickButton>}
+          {canLog && <QuickButton vehicle={v} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[10px] bg-[#2ec4b6] px-4 font-semibold whitespace-nowrap text-[#0e1a2b] transition-colors hover:bg-[#43d3c6] sm:flex-none"><Gauge className="size-4" aria-hidden /> {usageCopy(v.type).update}</QuickButton>}
           {canLog && <Link href={`/app/veiculos/${v.id}/checklist`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[10px] px-4 font-semibold text-white ring-1 ring-white/30 transition-colors ring-inset hover:bg-white/10 sm:flex-none"><ClipboardCheck className="size-4" aria-hidden /> Checklist</Link>}
           <Link href={`/app/veiculos/${v.id}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-[10px] px-4 font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/10 sm:flex-none">Abrir veículo <ChevronRight className="size-4" aria-hidden /></Link>
         </div>

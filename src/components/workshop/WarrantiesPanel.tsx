@@ -3,22 +3,23 @@ import { ShieldCheck } from "lucide-react";
 import { Card } from "@/components/ui/primitives";
 import { todayIso } from "@/lib/format";
 import { vehicleName } from "@/lib/vehicle-name";
+import type { VehicleType } from "@/lib/types";
 import { warrantyState } from "@/lib/workshop-warranty";
 import { WARRANTY_COLUMNS, WarrantyList, type WarrantyRow } from "./WarrantyList";
 
 type Raw = Omit<WarrantyRow, "vehicle" | "workshop"> & {
-  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; current_km: number } | null; workshops: { name: string } | null; service_orders: { id: string; number: number } | null;
+  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; current_km: number; vehicle_type: VehicleType } | null; workshops: { name: string } | null; service_orders: { id: string; number: number } | null;
 };
 
 /** Garantias dos veículos da conta: vigentes à vista, vencidas recolhidas. */
 export async function WarrantiesPanel({ supabase, vehicleIds }: { supabase: SupabaseClient; vehicleIds: string[] }) {
   const today = todayIso();
   const { data, error, count } = vehicleIds.length
-    ? await supabase.from("warranties").select(`${WARRANTY_COLUMNS}, vehicles(make_name, model_name, model_year, plate, current_km), workshops(name), service_orders(id, number)`, { count: "exact" })
+    ? await supabase.from("warranties").select(`${WARRANTY_COLUMNS}, vehicles(make_name, model_name, model_year, plate, hull_registration, current_km, vehicle_type), workshops(name), service_orders(id, number)`, { count: "exact" })
         .in("vehicle_id", vehicleIds).order("warranty_until", { nullsFirst: false }).limit(200)
     : { data: [], error: null, count: 0 };
   const rows = ((data ?? []) as unknown as Raw[]).map((r): WarrantyRow => ({
-    ...r, vehicle: r.vehicles ? vehicleName(r.vehicles) : null, currentKm: r.vehicles?.current_km ?? null, workshop: r.workshops?.name ?? null, soId: r.service_orders?.id ?? null, soNumber: r.service_orders?.number ?? null,
+    ...r, vehicle: r.vehicles ? vehicleName(r.vehicles) : null, currentKm: r.vehicles?.current_km ?? null, type: r.vehicles?.vehicle_type, workshop: r.workshops?.name ?? null, soId: r.service_orders?.id ?? null, soNumber: r.service_orders?.number ?? null,
   }));
   const expired = rows.filter((r) => warrantyState(r, today, r.currentKm) === "expired");
   const live = rows.filter((r) => !expired.includes(r));

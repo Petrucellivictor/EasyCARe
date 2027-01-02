@@ -19,7 +19,7 @@ import { single } from "@/lib/search-params";
 export const metadata: Metadata = { title: "Painel da oficina" };
 
 const REQUESTS = 4, ORDERS = 60;
-const V = "vehicles(make_name, model_name, model_year, plate)";
+const V = "vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type)";
 interface Request { id: string; created_at: string; requested_start: string; contact_name: string | null; description: string | null; catalog_ids: string[]; service_ids: string[]; vehicles: DaySlot["vehicles"] }
 interface Month { month: string; delivered: number; revenue_cents: number }
 
@@ -102,7 +102,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
                   {upcoming.length > 0 && (
                     <><p className="mt-3 font-semibold text-ink">Os próximos</p>
                       <ul className="mt-1 divide-y divide-slate-200">{upcoming.map((a) => (
-                        <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5"><span className="num w-full font-semibold text-ink first-letter:uppercase sm:w-44">{whenShort(a.confirmed_start ?? a.requested_start, today)}</span><span className="min-w-0 flex-1">{a.vehicles ? vehicleLabel(a.vehicles) : "Veículo"}</span><Plate plate={a.vehicles?.plate} size="sm" /></li>
+                        <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5"><span className="num w-full font-semibold text-ink first-letter:uppercase sm:w-44">{whenShort(a.confirmed_start ?? a.requested_start, today)}</span><span className="min-w-0 flex-1">{a.vehicles ? vehicleLabel(a.vehicles) : "Veículo"}</span><Plate plate={a.vehicles?.plate} hull={a.vehicles?.hull_registration} type={a.vehicles?.vehicle_type} size="sm" /></li>
                       ))}</ul></>
                   )}
                 </div>
@@ -128,7 +128,7 @@ export default async function WorkshopHome({ searchParams }: { searchParams: Pro
                           <p className="num text-[19px] leading-7 font-bold first-letter:uppercase">{whenShort(r.requested_start, today)}</p>
                           <p className="text-base font-medium">{r.vehicles ? vehicleLabel(r.vehicles) : "Veículo"}</p>
                         </div>
-                        <Plate plate={r.vehicles?.plate} size="sm" className="mt-1" />
+                        <Plate plate={r.vehicles?.plate} hull={r.vehicles?.hull_registration} type={r.vehicles?.vehicle_type} size="sm" className="mt-1" />
                       </div>
                       <p className="text-[15px] text-slate-600">{r.contact_name ?? "Cliente"}, pediu <span className={`num ${waitLevel(r.created_at) === "late" ? "font-semibold text-status-overdue-ink" : ""}`}>{waitLabel(r.created_at)}</span></p>
                       {asked && <p className="mt-1 line-clamp-2 text-[15px]">{asked}</p>}

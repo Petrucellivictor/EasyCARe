@@ -1,6 +1,6 @@
 /** Transforma o registro de auditoria em frases. Só campos conhecidos aparecem; o resto vira "outros dados". */
 import { FUEL_LABEL, ROLE_LABEL } from "@/lib/labels";
-import { formatDate, formatKm } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import type { FuelType, OrgRole } from "@/lib/types";
 
 export interface AuditRow {
@@ -16,7 +16,7 @@ export const AUDIT_ENTITIES: Record<string, string> = {
 export const isAuditEntity = (v: unknown): v is string => typeof v === "string" && Object.hasOwn(AUDIT_ENTITIES, v);
 
 const FIELD: Record<string, string> = {
-  plate: "placa", make_name: "marca", model_name: "modelo", version_name: "versão", color: "cor", fuel: "combustível", current_km: "quilometragem",
+  plate: "placa", hull_registration: "inscrição", make_name: "marca", model_name: "modelo", version_name: "versão", color: "cor", fuel: "combustível", current_km: "uso",
   weekly_km_avg: "média semanal", notes: "observações", photo_path: "foto", category: "categoria", engine: "motor", model_year: "ano/modelo", manufacture_year: "ano de fabricação",
   usage_type: "tipo de uso", severe_usage: "uso severo", severe_conditions: "condições de uso", transmission: "câmbio", due_on: "vencimento", title: "título",
   role: "papel", ends_on: "data de término", status: "situação", plan_id: "plano", document_id: "documento", current_period_end: "fim do período",
@@ -38,11 +38,11 @@ export function auditChanges(m: Record<string, unknown>): string[] {
     const label = FIELD[k];
     if (!label) { other++; continue; }
     if (v == null || v === "") out.push(`${label} removida ou vazia`);
-    else if (k === "current_km" && typeof v === "number") out.push(`${label}: ${formatKm(v)}`);
+    else if (k === "current_km" && typeof v === "number") out.push(`${label}: ${v.toLocaleString("pt-BR")}`);
     else if (k === "role" && isRole(v)) out.push(`${label}: ${ROLE_LABEL[v]}`);
     else if (k === "fuel" && isFuel(v)) out.push(`${label}: ${FUEL_LABEL[v]}`);
     else if ((k === "due_on" || k === "ends_on" || k === "current_period_end") && typeof v === "string") out.push(`${label}: ${formatDate(v)}`);
-    else if (["plate", "make_name", "model_name", "version_name", "color", "title", "category", "engine"].includes(k) && typeof v === "string") out.push(`${label}: ${v.slice(0, 80)}`);
+    else if (["plate", "hull_registration", "make_name", "model_name", "version_name", "color", "title", "category", "engine"].includes(k) && typeof v === "string") out.push(`${label}: ${v.slice(0, 80)}`);
     else if (typeof v === "number") out.push(`${label}: ${v}`);
     else if (typeof v === "boolean") out.push(`${label}: ${v ? "sim" : "não"}`);
     else out.push(`${label} alterada`);

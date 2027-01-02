@@ -1,5 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
+import { prefersLessMotion } from "@/lib/reading-prefs";
 import { Monitor, Moon, Sun } from "lucide-react";
 
 type Theme = "system" | "light" | "dark";
@@ -27,7 +28,7 @@ function write(t: Theme) {
     listeners.forEach((l) => l());
   };
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-  if (doc.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) doc.startViewTransition(apply);
+  if (doc.startViewTransition && !prefersLessMotion()) doc.startViewTransition(apply);
   else apply();
 }
 

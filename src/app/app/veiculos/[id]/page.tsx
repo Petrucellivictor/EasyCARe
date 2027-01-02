@@ -31,8 +31,9 @@ import {
   CONFIDENCE_LABEL, DOC_TYPE_LABEL, FUEL_LABEL, PERFORMER_LABEL, SOURCE_LABEL, SYSTEM_LABEL,
   TRANSMISSION_LABEL, USAGE_LABEL, VEHICLE_TYPE_LABEL,
 } from "@/lib/labels";
-import { formatBRL, formatDate, formatKm, plural, relativeDays, vehicleLabel } from "@/lib/format";
-import type { CatalogItem, DocumentType, IntervalRow, MaintenanceRecord, ScheduleRow, VehicleSystem } from "@/lib/types";
+import { formatBRL, formatDate, plural, relativeDays, vehicleLabel } from "@/lib/format";
+import type { CatalogItem, DocumentType, IntervalRow, MaintenanceRecord, ScheduleRow, VehicleSystem, VehicleType } from "@/lib/types";
+import { formatUsage, isWatercraft, usageCopy, usageUnit } from "@/lib/usage";
 import {
   addOdometerReading, correctOdometer, deleteDocument, removeUserInterval, saveSpecs, saveUserInterval, setArchived, toggleSchedule, uploadDocument, voidRecord,
 } from "../actions";
@@ -135,9 +136,9 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
       {sp.novo && <div className="mb-4"><Notice tone="success">Veículo cadastrado! Agora configure o plano de manutenção com os intervalos do manual e registre as últimas manutenções realizadas.</Notice></div>}
       {sp.foto === "0" && <div className="mb-4"><Notice tone="warn">A foto não foi guardada. Tente de novo em Editar.</Notice></div>}
       {sp.registrado && registered && /^\d{1,2}$/.test(sp.anexos ?? "") && <div className="mb-4"><Notice tone="warn">O serviço foi registrado, mas {sp.anexos === "1" ? "1 anexo não foi salvo" : `${sp.anexos} anexos não foram salvos`}. Não registre de novo: envie o que faltou na aba Documentos.</Notice></div>}
-      {sp.registrado && registered && !registered.voided_at && <RecordedNotice vehicleId={v.id} record={registered} schedules={schedules} failed={sp.previsao === "0"} manage={manage} />}
-      <VoidedKmNotice key={tab} signal={kmSignal} canCorrect={manage} correct={correctOdometer.bind(null, v.id)} confirm={addOdometerReading.bind(null, v.id)} />
-      {kmUnchecked && <div className="mb-4"><Notice tone="warn">Há um registro anulado com a quilometragem atual e não foi possível conferir se ela veio dele. Veja se o número está certo ou recarregue a página.</Notice></div>}
+      {sp.registrado && registered && !registered.voided_at && <RecordedNotice vehicleId={v.id} record={registered} schedules={schedules} failed={sp.previsao === "0"} manage={manage} type={v.vehicle_type} />}
+      <VoidedKmNotice key={tab} signal={kmSignal} canCorrect={manage} type={v.vehicle_type} correct={correctOdometer.bind(null, v.id)} confirm={addOdometerReading.bind(null, v.id)} />
+      {kmUnchecked && <div className="mb-4"><Notice tone="warn">Há um registro anulado com a leitura atual do painel e não foi possível conferir se ela veio dele. Veja se o número está certo ou recarregue a página.</Notice></div>}
       {viewer && <div className="mb-4"><Notice>{READ_ONLY_ROLE}</Notice></div>}
       {v.archived_at && <div className="mb-4"><Notice tone="warn">Veículo arquivado em {formatDate(v.archived_at)}. O histórico está preservado; reative para voltar a receber alertas.</Notice></div>}
 
@@ -152,11 +153,11 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
               <h1 className="min-w-0 text-[32px] leading-[1.05] font-bold sm:text-[42px]">{v.make_name} {v.model_name}</h1>
-              <Plate plate={v.plate} className="text-white/70" />
+              <Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} className="text-white/70" />
             </div>
             <p className="mt-2 text-[15px] text-[#c8d3e3] sm:text-base">
               {[v.version_name, v.engine, v.manufacture_year && v.model_year ? `${v.manufacture_year}/${v.model_year}` : v.model_year].filter(Boolean).join(" · ")}
-              {v.weekly_km_avg != null && <> · cerca de <span className="num">{v.weekly_km_avg.toLocaleString("pt-BR")}</span> km por semana</>}
+              {v.weekly_km_avg != null && <> · cerca de <span className="num">{v.weekly_km_avg.toLocaleString("pt-BR")}</span> {usageCopy(v.vehicle_type).perWeek}</>}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-4">
@@ -173,20 +174,20 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               : <RoadVehicle type={v.vehicle_type} className="absolute right-3 bottom-6 w-[46%] max-w-[330px] sm:right-10 sm:bottom-7" />}
           </ViewTransition>
           <div className="absolute bottom-[72px] left-5 sm:bottom-[88px] sm:left-7">
-            <Odometer km={v.current_km} className="text-[22px] sm:text-[36px]" />
+            <Odometer km={v.current_km} unit={usageUnit(v.vehicle_type)} className="text-[22px] sm:text-[36px]" />
             <div className="mt-1.5 text-[13px] text-[#c8d3e3]">Atualizado em <span className="num">{formatDate(v.current_km_updated_at)}</span></div>
           </div>
         </div>
         <div className="no-print flex flex-wrap items-center gap-x-1 gap-y-2 bg-[#0e1a2b] px-4 py-3 sm:px-6">
           {log && (
             <div className="mr-2 grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-              <QuickButton vehicle={{ id: v.id, name: `${v.make_name} ${v.model_name}`, plate: v.plate, km: v.current_km }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-[#2ec4b6] px-4 font-semibold whitespace-nowrap text-[#0e1a2b] transition-colors hover:bg-[#43d3c6]"><Gauge className="size-4 shrink-0" aria-hidden /> Atualizar km</QuickButton>
+              <QuickButton vehicle={{ id: v.id, name: `${v.make_name} ${v.model_name}`, plate: v.plate, km: v.current_km, type: v.vehicle_type }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-[#2ec4b6] px-4 font-semibold whitespace-nowrap text-[#0e1a2b] transition-colors hover:bg-[#43d3c6]"><Gauge className="size-4 shrink-0" aria-hidden /> {usageCopy(v.vehicle_type).update}</QuickButton>
               <Link href={`/app/veiculos/${v.id}/registrar`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 font-semibold text-white ring-1 ring-white/30 transition-colors ring-inset hover:bg-white/10"><Wrench className="size-4 shrink-0" aria-hidden /> <span>Registrar<span className="max-sm:sr-only"> manutenção</span></span></Link>
             </div>
           )}
           <div className="flex flex-wrap gap-x-1 max-sm:w-full max-sm:justify-between">
             {log && <HeroLink href={`/app/veiculos/${v.id}/checklist`} icon={<ClipboardCheck className="size-[18px] sm:size-4" aria-hidden />}>Checklist</HeroLink>}
-            <HeroLink href={`/app/veiculos/${v.id}/viagem`} icon={<Navigation className="size-[18px] sm:size-4" aria-hidden />}>Km automática</HeroLink>
+            {!isWatercraft(v.vehicle_type) && <HeroLink href={`/app/veiculos/${v.id}/viagem`} icon={<Navigation className="size-[18px] sm:size-4" aria-hidden />}>Km automática</HeroLink>}
             <HeroLink href={`/app/veiculos/${v.id}/assistente`} icon={<Stethoscope className="size-[18px] sm:size-4" aria-hidden />}>Sintomas</HeroLink>
             {manage && <HeroLink href={`/app/veiculos/${v.id}/editar`} icon={<Pencil className="size-[18px] sm:size-4" aria-hidden />}>Editar</HeroLink>}
           </div>
@@ -198,7 +199,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
       {tab === "visao" && v.current_km != null && roadStops.length > 0 && (
         <Card className="mb-6 animate-fade-up p-5 sm:p-6">
           <h2 className="mb-2 text-lg font-bold">Estrada da manutenção</h2>
-          <MaintenanceRoad currentKm={v.current_km} weeklyKm={v.weekly_km_avg} stops={roadStops} />
+          <MaintenanceRoad currentKm={v.current_km} weeklyKm={v.weekly_km_avg} stops={roadStops} unit={usageUnit(v.vehicle_type)} />
         </Card>
       )}
 
@@ -215,7 +216,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                 action={viewer ? undefined : <LinkButton href={`/app/veiculos/${v.id}?aba=manutencoes`} variant="secondary">Configurar plano</LinkButton>} />
             ) : (
               <ul className="divide-y divide-slate-200">
-                {actionable.slice(0, 6).map((s) => <ScheduleLine key={s.id} s={s} />)}
+                {actionable.slice(0, 6).map((s) => <ScheduleLine key={s.id} s={s} type={v.vehicle_type} />)}
               </ul>
             )}
             <div className="mt-4 border-t border-slate-200 pt-3"><StatusLegend /></div>
@@ -223,17 +224,17 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           <div className="min-w-0 space-y-6">
             {log && (
               <Card className="p-5" id="km">
-                <h2 className="mb-3 font-bold">Atualizar quilometragem</h2>
-                <OdometerForm action={addOdometerReading.bind(null, v.id)} currentKm={v.current_km} weekly={v.weekly_km_avg} />
-                {access.manage && !v.archived_at && <CorrectKmForm action={correctOdometer.bind(null, v.id)} currentKm={v.current_km} />}
+                <h2 className="mb-3 font-bold">{usageCopy(v.vehicle_type).updateLong}</h2>
+                <OdometerForm action={addOdometerReading.bind(null, v.id)} currentKm={v.current_km} weekly={v.weekly_km_avg} type={v.vehicle_type} />
+                {access.manage && !v.archived_at && <CorrectKmForm action={correctOdometer.bind(null, v.id)} currentKm={v.current_km} type={v.vehicle_type} />}
               </Card>
             )}
             <Card className="p-5">
               <h2 className="mb-3 font-bold">Identificação</h2>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                 <Info2 label="Combustível" value={v.fuel ? FUEL_LABEL[v.fuel] : "—"} icon={<Fuel className="size-3.5" />} />
-                <Info2 label="Transmissão" value={v.transmission ? TRANSMISSION_LABEL[v.transmission] : "—"} icon={<Cog className="size-3.5" />} />
-                <Info2 label="Utilização" value={USAGE_LABEL[v.usage_type]} icon={<MapPin className="size-3.5" />} />
+                {!isWatercraft(v.vehicle_type) && <><Info2 label="Transmissão" value={v.transmission ? TRANSMISSION_LABEL[v.transmission] : "—"} icon={<Cog className="size-3.5" />} />
+                <Info2 label="Utilização" value={USAGE_LABEL[v.usage_type]} icon={<MapPin className="size-3.5" />} /></>}
                 <Info2 label="Uso severo" value={v.severe_usage ? "Sim" : "Não"} />
                 <Info2 label="Cor" value={v.color ?? "—"} />
                 <Info2 label="Gastos registrados" value={formatBRL(totalSpent)} />
@@ -247,10 +248,10 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
               )}
             </Card>
             <Card className="p-5">
-              <h2 className="mb-3 font-bold">Leituras de quilometragem</h2>
+              <h2 className="mb-3 font-bold">{usageCopy(v.vehicle_type).readings}</h2>
               <ul className="space-y-1.5 text-sm">
                 {readings.map((r, i) => (
-                  <li key={i} className="flex justify-between gap-3"><span className="text-slate-500">{formatDate(r.read_at)}{r.note ? ` · ${r.note}` : ""}</span><span className="num">{formatKm(r.km)}</span></li>
+                  <li key={i} className="flex justify-between gap-3"><span className="text-slate-500">{formatDate(r.read_at)}{r.note ? ` · ${r.note}` : ""}</span><span className="num">{formatUsage(r.km, v.vehicle_type)}</span></li>
                 ))}
               </ul>
             </Card>
@@ -266,19 +267,19 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
       )}
 
       {tab === "abastecimentos" && (
-        <FuelPanel vehicleId={v.id} logs={fuelLogs} currentKm={v.current_km} canLogFuel={log} manage={manage} />
+        <FuelPanel vehicleId={v.id} type={v.vehicle_type} fuel={v.fuel} logs={fuelLogs} currentKm={v.current_km} canLogFuel={log} manage={manage} />
       )}
 
       {tab === "prazos" && (
-        <DeadlinesPanel vehicleId={v.id} deadlines={deadlines} manage={manage}
+        <DeadlinesPanel vehicleId={v.id} type={v.vehicle_type} deadlines={deadlines} manage={manage}
           documents={docs.filter((d) => d.doc_type !== "photo").map((d) => ({ id: d.id, title: d.title }))} />
       )}
 
-      {tab === "manutencoes" && <ScheduleTab vehicleId={v.id} schedules={schedules} manage={manage} log={log} openItem={sp.item} />}
+      {tab === "manutencoes" && <ScheduleTab vehicleId={v.id} type={v.vehicle_type} schedules={schedules} manage={manage} log={log} openItem={sp.item} />}
 
       {tab === "historico" && (
         <div>
-          <SharePanel vehicleId={v.id} links={shareLinks} manage={access.manage} />
+          <SharePanel plate={Boolean(v.plate)} vehicleId={v.id} links={shareLinks} manage={access.manage} />
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-slate-600"><span className="num">{validRecords.length}</span> {plural(validRecords.length, "serviço registrado", "serviços registrados")}. Registros não são apagados: correções são feitas por anulação.</p>
             <div className="flex gap-2 no-print">
@@ -296,7 +297,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
                   <Card className={`p-4 sm:p-5 ${r.voided_at ? "opacity-60" : ""}`}>
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <div className="text-[13px] text-slate-500"><span className="num">{formatDate(r.performed_at)}</span> · <span className="num">{formatKm(r.km)}</span> · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}</div>
+                        <div className="text-[13px] text-slate-500"><span className="num">{formatDate(r.performed_at)}</span> · <span className="num">{formatUsage(r.km, v.vehicle_type)}</span> · {PERFORMER_LABEL[r.performer_type]}{r.provider_name ? ` · ${r.provider_name}` : ""}</div>
                         <h3 className={`mt-0.5 font-semibold ${r.voided_at ? "line-through" : ""}`}>{r.title}</h3>
                       </div>
                       <div className="text-right"><div className="num font-semibold">{formatBRL(r.total_cost_cents)}</div>
@@ -379,7 +380,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
           <div className="mb-4 flex gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><Info className="size-5 shrink-0 text-brand-600" />
             <p>Preencha com dados do manual do proprietário ou de fonte confiável e informe a fonte. O EasyCARe não inventa especificações técnicas.</p></div>
           {manage ? (
-            <SpecsForm action={saveSpecs.bind(null, v.id)} values={specs} />
+            <SpecsForm action={saveSpecs.bind(null, v.id)} vehicle={v} values={specs} />
           ) : (
             <SpecsView values={specs} />
           )}
@@ -404,38 +405,38 @@ function Info2({ label, value, icon }: { label: string; value: string; icon?: Re
   );
 }
 
-function dueText(s: ScheduleRow) {
+function dueText(s: ScheduleRow, type: VehicleType) {
   if (s.status === "needs_baseline") return "Informe a última realização";
   if (s.status === "not_configured") return "Sem intervalo configurado";
   const parts: string[] = [];
   if (s.estimated_due_date) parts.push(`${formatDate(s.estimated_due_date)} (${relativeDays(s.remaining_days)})`);
-  if (s.remaining_km != null) parts.push(s.remaining_km >= 0 ? `faltam ${formatKm(s.remaining_km)}` : `${formatKm(-s.remaining_km)} além do limite`);
+  if (s.remaining_km != null) parts.push(s.remaining_km >= 0 ? `faltam ${formatUsage(s.remaining_km, type)}` : `${formatUsage(-s.remaining_km, type)} além do limite`);
   return parts.join(" · ");
 }
 
-function ScheduleLine({ s }: { s: ScheduleFull }) {
+function ScheduleLine({ s, type }: { s: ScheduleFull; type: VehicleType }) {
   return (
     <li className="flex items-center gap-3 py-3">
       <StatusLight status={s.status} system={s.maintenance_catalog.system} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[15px] font-semibold">{s.maintenance_catalog.name}</div>
-        <div className="num truncate text-[13px] text-slate-500">{dueText(s)}{s.due_by ? ` · vence por ${s.due_by === "km" ? "km" : "tempo"}` : ""}</div>
+        <div className="num truncate text-[13px] text-slate-500">{dueText(s, type)}{s.due_by ? ` · vence por ${s.due_by === "km" ? usageCopy(type).dueBy : "tempo"}` : ""}</div>
       </div>
       <StatusBadge status={s.status} />
     </li>
   );
 }
 
-function ScheduleTab({ vehicleId, schedules, manage, log, openItem }: { vehicleId: string; schedules: ScheduleFull[]; manage: boolean; log: boolean; openItem?: string }) {
+function ScheduleTab({ vehicleId, type, schedules, manage, log, openItem }: { vehicleId: string; type: VehicleType; schedules: ScheduleFull[]; manage: boolean; log: boolean; openItem?: string }) {
   const systems = [...new Set(schedules.map((s) => s.maintenance_catalog.system))] as VehicleSystem[];
-  const order: VehicleSystem[] = ["engine", "transmission", "brakes", "cooling", "suspension_steering", "electrical", "tires", "other"];
+  const order: VehicleSystem[] = ["engine", "high_voltage", "transmission", "propulsion", "hull", "brakes", "cooling", "suspension_steering", "electrical", "tires", "other"];
   return (
     <div className="space-y-6">
       <Notice tone="info">
         Os intervalos dependem do fabricante e das condições de uso, por isso o EasyCARe não usa valores universais. Para cada item,
         informe o intervalo do manual do seu veículo (ou use o do catálogo técnico, quando disponível, com a fonte indicada) e registre a última realização.
       </Notice>
-      {schedules.length === 0 && <Notice tone="warn">As previsões deste veículo ainda não foram calculadas. Atualize a quilometragem para tentar de novo; se continuar assim, fale com o suporte.</Notice>}
+      {schedules.length === 0 && <Notice tone="warn">As previsões deste veículo ainda não foram calculadas. Atualize {usageCopy(type).the} para tentar de novo; se continuar assim, fale com o suporte.</Notice>}
       {order.filter((o) => systems.includes(o)).map((sys) => (
         <Card key={sys} className="overflow-hidden">
           <h2 className="border-b border-slate-200 px-5 py-3.5 text-base font-bold">{SYSTEM_LABEL[sys]}</h2>
@@ -449,11 +450,11 @@ function ScheduleTab({ vehicleId, schedules, manage, log, openItem }: { vehicleI
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">{s.maintenance_catalog.name}</span>
                         {s.maintenance_catalog.conditional_note && <span className="text-[13px] text-slate-500">({s.maintenance_catalog.conditional_note})</span>}</div>
-                      <div className="num mt-0.5 text-[13px] text-slate-500">{dueText(s)}</div>
+                      <div className="num mt-0.5 text-[13px] text-slate-500">{dueText(s, type)}</div>
                       {i && (
                         <div className="mt-1 text-[13px] text-slate-600">
-                          Intervalo: {[i.km_interval ? formatKm(i.km_interval) : null, i.months_interval ? `${i.months_interval} meses` : null].filter(Boolean).join(" ou ")}
-                          {(i.severe_km_interval || i.severe_months_interval) && ` · severo: ${[i.severe_km_interval ? formatKm(i.severe_km_interval) : null, i.severe_months_interval ? `${i.severe_months_interval} meses` : null].filter(Boolean).join(" ou ")}`}
+                          Intervalo: {[i.km_interval ? formatUsage(i.km_interval, type) : null, i.months_interval ? `${i.months_interval} meses` : null].filter(Boolean).join(" ou ")}
+                          {(i.severe_km_interval || i.severe_months_interval) && ` · severo: ${[i.severe_km_interval ? formatUsage(i.severe_km_interval, type) : null, i.severe_months_interval ? `${i.severe_months_interval} meses` : null].filter(Boolean).join(" ou ")}`}
                           {" · "}Fonte: {SOURCE_LABEL[i.source_type]}{i.source_reference ? ` (${i.source_reference})` : ""}{i.technical_notes ? `: ${i.technical_notes}` : ""} · confiabilidade {CONFIDENCE_LABEL[i.confidence].toLowerCase()}
                         </div>
                       )}
@@ -472,7 +473,7 @@ function ScheduleTab({ vehicleId, schedules, manage, log, openItem }: { vehicleI
                         {i?.vehicle_id ? "Editar meu intervalo" : i ? "Usar outro intervalo para este veículo" : "Configurar intervalo"}
                       </summary>
                       <div className="mt-3 max-w-xl animate-fade-up rounded-[10px] bg-slate-50 p-4 ring-1 ring-slate-200">
-                        <IntervalForm action={saveUserInterval.bind(null, vehicleId, s.catalog_id)}
+                        <IntervalForm type={type} action={saveUserInterval.bind(null, vehicleId, s.catalog_id)}
                           defaults={i?.vehicle_id ? { km: i.km_interval, months: i.months_interval, skm: i.severe_km_interval, smonths: i.severe_months_interval, notes: i.technical_notes } : undefined} />
                         {i?.vehicle_id && <div className="mt-3"><ConfirmForm action={removeUserInterval.bind(null, vehicleId, i.id)} label="Remover meu intervalo" question="Remover o seu intervalo? A previsão deste item é recalculada sem ele." confirm="Remover intervalo" /></div>}
                       </div>

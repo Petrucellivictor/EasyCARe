@@ -10,7 +10,7 @@ import { SoStatus } from "@/components/workshop/SoStatus";
 import { formatDate, nowMs, vehicleLabel } from "@/lib/format";
 import { fetchPage } from "@/lib/paginate";
 import { Pager, pageHref } from "@/components/ui/Pager";
-import type { ServiceOrderStatus } from "@/lib/types";
+import type { ServiceOrderStatus, VehicleType } from "@/lib/types";
 import { single } from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Ordens de serviço" };
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Ordens de serviço" };
 const PAGE = 100;
 interface OrderRow {
   id: string; number: number; status: ServiceOrderStatus; created_at: string; estimated_completion: string | null; workshop_customers: { name: string } | null;
-  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null } | null;
+  vehicles: { make_name: string; model_name: string; model_year: number | null; plate: string | null; hull_registration: string | null; vehicle_type: VehicleType } | null;
 }
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ ver?: string; p?: string }> }) {
@@ -27,7 +27,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const w = await requireWorkshop();
   const found = await fetchPage<OrderRow>(p, PAGE, (from, to) => {
     const q = w.supabase.from("service_orders")
-      .select("id, number, status, created_at, estimated_completion, workshop_customers(name), vehicles(make_name, model_name, model_year, plate)", { count: "exact" }).eq("workshop_id", w.workshop.id);
+      .select("id, number, status, created_at, estimated_completion, workshop_customers(name), vehicles(make_name, model_name, model_year, plate, hull_registration, vehicle_type)", { count: "exact" }).eq("workshop_id", w.workshop.id);
     return (closed ? q.in("status", ["delivered", "canceled"]) : q.not("status", "in", "(delivered,canceled)")).order("number", { ascending: false }).range(from, to).returns<OrderRow[]>();
   });
   const list = found.rows;
@@ -50,7 +50,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               return (
                 <li key={s.id}>
                   <Link href={`/app/oficina/os/${s.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3.5 transition-colors hover:bg-slate-50 focus-visible:-outline-offset-2 sm:px-5 md:grid-cols-[104px_minmax(0,1.4fr)_minmax(0,1.2fr)_104px_20px]">
-                    <Plate plate={s.vehicles?.plate} className="max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end" />
+                    <Plate plate={s.vehicles?.plate} hull={s.vehicles?.hull_registration} type={s.vehicles?.vehicle_type} className="max-md:col-start-2 max-md:row-start-1 max-md:justify-self-end" />
                     <span className="min-w-0 max-md:col-start-1 max-md:row-start-1">
                       <span className="block font-display text-lg leading-tight font-semibold">{s.vehicles ? vehicleLabel(s.vehicles) : "Veículo"}</span>
                       <span className="block truncate text-[15px] text-slate-600">{s.workshop_customers?.name ?? "Cliente"}</span>

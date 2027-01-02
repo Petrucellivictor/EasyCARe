@@ -293,3 +293,18 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - **Menu:** separado em Garagem e Oficina, com conta, assinatura e tema em um menu próprio. No celular, a barra de baixo tem o registro rápido no meio.
 - **Registro rápido:** atualiza a quilometragem de qualquer tela. A regra continua no banco e na mesma ação do servidor. Some para o papel Leitura.
 - Guia para telas novas: `docs/DESIGN.md`.
+
+## DT-035 — Jet ski, lancha e elétricos (migrations 20270102000100 e 20270102000200)
+- **Embarcação conta horas de motor.** `current_km` e as colunas `km` guardam horas quando o tipo é `jetski` ou `boat`. Uma coluna nova duplicaria o motor de previsões, o histórico e os relatórios. Quem mostra o número usa `formatUsage` e `usageUnit` (`src/lib/usage.ts`); a API e as planilhas dizem a unidade.
+- **Identificação:** inscrição na Marinha (`hull_registration`) no lugar da placa. Uma regra do banco impede as duas juntas.
+- **Trocar carro por embarcação** só antes da primeira leitura (`USAGE_UNIT_LOCKED`): 45.000 km virariam 45.000 horas.
+- **Fora da embarcação por enquanto:** anúncio nos classificados e quilometragem por GPS, que medem estrada. O banco recusa.
+- **Prazos próprios:** documento da embarcação (TIE ou TIEM) e seguro obrigatório DPEM. A data é sempre a do documento da pessoa.
+- **Energia:** o catálogo ganhou itens de alta tensão, casco e propulsão. Elétrico não recebe óleo do motor, vela e afins. Nenhum item veio com intervalo: sem fonte do fabricante, fica "não configurado".
+
+## DT-036 — Preenchimento rápido e opções de leitura
+- **CEP e CNPJ:** ViaCEP e BrasilAPI, gratuitos e sem chave, chamados pelo servidor com limite por pessoa. Se falharem, a pessoa preenche à mão. Nada é gravado sem ela salvar.
+- **CPF de MEI:** o nome empresarial pode terminar com o CPF do dono. O servidor o retira antes de preencher.
+- **CNPJ com letras** (emitido desde julho de 2026) é aceito. Na contratação do plano ele passa pela nossa conferência; se o Asaas o aceita ainda não foi verificado.
+- **Marcas e modelos** são sugestões de digitação, nunca uma lista fechada, e não trazem dado técnico.
+- **Leitura:** tamanho do texto, alto contraste e menos movimento, guardados no aparelho e aplicados antes da primeira pintura (`src/app/accessibility.css`). Animação em JavaScript consulta `prefersLessMotion()`.

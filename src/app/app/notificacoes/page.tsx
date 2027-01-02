@@ -23,7 +23,7 @@ const GROUPS = [
 ] as const satisfies readonly { id: string; label: string; kinds: readonly Kind[] | null }[];
 const COUNTED = GROUPS.filter((g) => g.kinds !== null);
 const PAGE = 50;
-interface Alert { id: string; kind: Kind; title: string; body: string; link: string | null; read_at: string | null; created_at: string; vehicles: { plate: string | null } | null }
+interface Alert { id: string; kind: Kind; title: string; body: string; link: string | null; read_at: string | null; created_at: string; vehicles: { plate: string | null; hull_registration: string | null } | null }
 type GroupId = (typeof GROUPS)[number]["id"];
 
 const KIND_STYLE: Record<Kind, { icon: LucideIcon; tag: string; ink: string }> = {
@@ -63,7 +63,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   // Os números das abas vêm contados do banco: contar a lista carregada escondia o que passava do limite.
   const [list, counts] = await Promise.all([
     fetchPage<Alert>(p, PAGE, (from, to) => {
-      const q = ctx.supabase.from("notifications").select("id, kind, title, body, link, read_at, created_at, vehicles(plate)", { count: "exact" });
+      const q = ctx.supabase.from("notifications").select("id, kind, title, body, link, read_at, created_at, vehicles(plate, hull_registration)", { count: "exact" });
       return (group.kinds ? q.in("kind", [...group.kinds]) : q).order("created_at", { ascending: false }).order("id").range(from, to).returns<Alert[]>();
     }),
     Promise.all(COUNTED.map(async (g) => {
@@ -100,7 +100,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                         <span className="min-w-0 flex-1">
                           <span className={`block text-base ${n.read_at ? "font-medium" : "font-bold"}`}>{n.title}</span>
                           <span className="mt-0.5 block text-[15px] text-slate-600">{n.body}</span>
-                          <span className="mt-1 block text-sm text-slate-600">{st.tag}{n.vehicles?.plate && <> · placa <span className="num font-semibold">{formatPlate(n.vehicles.plate)}</span></>}</span>
+                          <span className="mt-1 block text-sm text-slate-600">{st.tag}{n.vehicles?.hull_registration && <> · inscrição <span className="num font-semibold">{n.vehicles.hull_registration}</span></>}{n.vehicles?.plate && <> · placa <span className="num font-semibold">{formatPlate(n.vehicles.plate)}</span></>}</span>
                         </span>
                         <span className="num shrink-0 text-sm text-slate-600">{formatTime(n.created_at)}</span>
                         {!n.read_at && <span className="sr-only">Não lido</span>}

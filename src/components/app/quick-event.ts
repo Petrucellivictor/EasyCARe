@@ -1,4 +1,6 @@
-export interface QuickVehicle { id: string; name: string; plate: string | null; km: number | null }
+import type { VehicleType } from "@/lib/types";
+
+export interface QuickVehicle { id: string; name: string; plate: string | null; km: number | null; type: VehicleType }
 
 /**
  * Abre o registro rápido de qualquer tela. O painel fica no layout do app e escuta este evento. Quem conhece o veículo

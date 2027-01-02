@@ -82,6 +82,15 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   soonKmMax: 1500,
 };
 
+/** Embarcações: a agenda conta horas de motor. Os avisos saem na mesma proporção, na escala de horas. */
+export const HOUR_THRESHOLDS: Thresholds = {
+  ...DEFAULT_THRESHOLDS,
+  urgentKmMin: 2,
+  urgentKmMax: 5,
+  soonKmMin: 5,
+  soonKmMax: 20,
+};
+
 export interface ForecastInput {
   today: IsoDate | Date;
   interval: IntervalRule | null;

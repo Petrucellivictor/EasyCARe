@@ -1,12 +1,18 @@
+import { isWatercraft } from "@/lib/usage";
+import type { VehicleType } from "@/lib/types";
 import { formatPlate, vehicleLabel } from "@/lib/format";
 
-export interface NamedVehicle { make_name: string; model_name: string; model_year?: number | null; plate?: string | null }
+export interface NamedVehicle { make_name: string; model_name: string; model_year?: number | null; plate?: string | null; hull_registration?: string | null; vehicle_type?: VehicleType | null }
 
 /**
  * Nome do veículo em listas, seletores e gráficos: "Fiat Strada · ABC-1D23". A placa separa veículos do mesmo
- * modelo. Sem placa, entra o ano.
+ * modelo; na embarcação vale a inscrição. Sem ela, entra o ano.
  */
 export function vehicleName(v: NamedVehicle): string {
+  const water = v.vehicle_type ? isWatercraft(v.vehicle_type) : false;
+  const hull = v.hull_registration ?? (water ? v.plate : null);
+  if (hull) return `${v.make_name} ${v.model_name} · ${hull}`;
+  if (water) return `${vehicleLabel(v)} · sem inscrição`;
   return v.plate ? `${v.make_name} ${v.model_name} · ${formatPlate(v.plate)}` : `${vehicleLabel(v)} · sem placa`;
 }
 

@@ -14,6 +14,7 @@ import { MISSING_LAST, planGap, planGapHref, type FirstStepsState } from "./firs
 import { STATUS_STYLE } from "@/lib/labels";
 import { deadlineStatus } from "@/lib/deadlines";
 import { formatBRL, formatDate, plural, relativeDays, todayIso, vehicleLabel } from "@/lib/format";
+import { usageCopy } from "@/lib/usage";
 import { compareDue, dueBy, isUndated, weeklyKmHref } from "@/lib/maintenance/due";
 import { vehicleNames } from "@/lib/vehicle-name";
 import { VehicleName } from "@/components/vehicle/VehicleName";
@@ -56,12 +57,12 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
       const first = due[0];
       const blind = Boolean(first && isUndated(first));
       return {
-        id: v.id, title: vehicleLabel(v), name: `${v.make_name} ${v.model_name}`, plate: v.plate, type: v.vehicle_type, km: v.current_km, photoUrl: v.photoUrl ?? null,
+        id: v.id, title: vehicleLabel(v), name: `${v.make_name} ${v.model_name}`, plate: v.plate, hull: v.hull_registration, type: v.vehicle_type, km: v.current_km, photoUrl: v.photoUrl ?? null,
         lead: first ? "Próxima manutenção" : driver?.shared ? "Veículo da conta" : "Seu veículo",
-        signs: due.slice(0, 4).map((s) => ({ id: s.catalog_id, name: s.maintenance_catalog.name, due: dueBy(s), status: s.status, href: `/app/veiculos/${v.id}?aba=manutencoes&item=${s.catalog_id}#item-${s.catalog_id}` })),
+        signs: due.slice(0, 4).map((s) => ({ id: s.catalog_id, name: s.maintenance_catalog.name, due: dueBy(s, v.vehicle_type), status: s.status, href: `/app/veiculos/${v.id}?aba=manutencoes&item=${s.catalog_id}#item-${s.catalog_id}` })),
         note: !first ? gap?.missing === "last" ? `${MISSING_LAST} de “${gap.itemName}” para ver a próxima parada.` : "Configure o plano de manutenção para ver a próxima parada."
-          : blind ? "Por quilometragem. Sem a média semanal do veículo, não há data prevista."
-          : `${first.maintenance_catalog.name}: ${first.status === "overdue" ? "previsão era" : "previsão para"} ${formatDate(first.estimated_due_date)}, por ${first.due_by === "km" ? "quilometragem" : "tempo"}, o que vier primeiro.`,
+          : blind ? `Por ${usageCopy(v.vehicle_type).noun.toLowerCase()}. Sem a média semanal do veículo, não há data prevista.`
+          : `${first.maintenance_catalog.name}: ${first.status === "overdue" ? "previsão era" : "previsão para"} ${formatDate(first.estimated_due_date)}, por ${first.due_by === "km" ? usageCopy(v.vehicle_type).noun.toLowerCase() : "tempo"}, o que vier primeiro.`,
         weeklyHref: blind && canAddVehicle ? weeklyKmHref(v.id) : null,
       };
     });
@@ -102,7 +103,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
               </div>
               {attention.length === 0 ? (
                 <div className="border-t border-slate-200 px-5 py-6 text-[15px] text-slate-600 sm:px-6">
-                  <p>{noPlan < vehicles.length ? undated ? "Nada pendente agora. Sem a média semanal, alguns itens por quilometragem não têm data prevista." : "Nada pendente nos próximos 30 dias." : noLast ? "Os avisos aparecem aqui depois que você informar quando o serviço foi feito pela última vez." : "Os avisos aparecem aqui depois que você configurar o plano de manutenção."}</p>
+                  <p>{noPlan < vehicles.length ? undated ? "Nada pendente agora. Sem a média semanal, alguns itens por km ou horas não têm data prevista." : "Nada pendente nos próximos 30 dias." : noLast ? "Os avisos aparecem aqui depois que você informar quando o serviço foi feito pela última vez." : "Os avisos aparecem aqui depois que você configurar o plano de manutenção."}</p>
                   {firstGap && <p className="mt-1">{firstGap.gap.missing === "last" ? `${MISSING_LAST} de “${firstGap.gap.itemName}”` : "Falta configurar o plano"} (<VehicleName name={nameOf(firstGap.vehicle)} />).</p>}
                   {firstGap && canAddVehicle && <LinkButton href={planGapHref(firstGap.vehicle.id, firstGap.gap)} variant="secondary" className="mt-4">{firstGap.gap.missing === "last" ? "Informar a última realização" : "Configurar o plano"}</LinkButton>}
                 </div>
@@ -114,7 +115,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
                         <StatusLight status={s.status} system={s.maintenance_catalog.system} />
                         <span className="min-w-0 flex-1">
                           <span className="block text-base font-semibold">{s.maintenance_catalog.name}</span>
-                          <span className="block text-[15px] text-slate-600"><span className={`num font-semibold ${STATUS_STYLE[s.status].text}`}>{dueBy(s)}</span> · <VehicleName name={nameOf(s.vehicle)} /></span>
+                          <span className="block text-[15px] text-slate-600"><span className={`num font-semibold ${STATUS_STYLE[s.status].text}`}>{dueBy(s, s.vehicle.vehicle_type)}</span> · <VehicleName name={nameOf(s.vehicle)} /></span>
                         </span>
                         <span className="max-sm:hidden"><StatusBadge status={s.status} /></span>
                       </Link>

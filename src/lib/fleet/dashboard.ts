@@ -17,7 +17,7 @@ export const fleetRowSchema = z.object({
 export type FleetRow = z.infer<typeof fleetRowSchema>;
 
 export const queueItemSchema = z.object({
-  kind: z.enum(["maintenance", "deadline"]), id: z.string(), vehicle_id: z.string(), vehicle: z.string(), plate: z.string().nullable(),
+  kind: z.enum(["maintenance", "deadline"]), id: z.string(), vehicle_id: z.string(), vehicle: z.string(), vehicle_type: z.enum(VEHICLE_TYPES).default("other"), plate: z.string().nullable(),
   title: z.string(), status: z.enum(["overdue", "urgent"]), days: z.number().nullable(), km: z.number().nullable(), due_on: z.string().nullable(),
 });
 export type QueueItem = z.infer<typeof queueItemSchema>;

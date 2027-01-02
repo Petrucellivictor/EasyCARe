@@ -8,7 +8,8 @@ import { Card, EmptyState, LinkButton, PageHeader, buttonClass } from "@/compone
 import { StatusBadge, StatusLegend } from "@/components/maintenance/status";
 import type { MaintenanceStatus } from "@/lib/maintenance/engine";
 import { compareDue, dueIn, isUndated, weeklyKmHref } from "@/lib/maintenance/due";
-import { formatDate, relativeDays, relativeKm } from "@/lib/format";
+import { formatDate, relativeDays } from "@/lib/format";
+import { relativeUsage, usageCopy } from "@/lib/usage";
 import { vehicleNames } from "@/lib/vehicle-name";
 import { VehicleName } from "@/components/vehicle/VehicleName";
 import { Tabs } from "@/components/ui/Tabs";
@@ -47,7 +48,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
   const qs = (f: string, veh?: string) => `/app/manutencoes?filtro=${f}${veh ? `&veiculo=${veh}` : ""}`;
   return (
     <>
-      <PageHeader title="Manutenções" description="Planejamento preventivo de todos os veículos, pelo primeiro limite atingido: quilometragem ou tempo." />
+      <PageHeader title="Manutenções" description="Planejamento preventivo de todos os veículos, pelo primeiro limite atingido: uso (km ou horas de motor) ou tempo." />
       <Tabs label="Filtrar manutenções" active={filter.id} className="mb-4" items={FILTERS.map((f) => ({ key: f.id, label: f.label, href: qs(f.id, sp.veiculo), count: inFilter(f.statuses).length }))} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         {vehicles.length > MAX_LINKS && (
@@ -76,13 +77,13 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
               <li key={`${r.vehicle.id}-${r.catalog_id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2 transition-colors hover:bg-slate-50 sm:px-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.3fr)_110px_96px]">
                 <Link href={`/app/veiculos/${r.vehicle.id}?aba=manutencoes&item=${r.catalog_id}#item-${r.catalog_id}`} className="flex min-h-14 min-w-0 items-center gap-3 rounded-lg">
                   <StatusLight status={r.status} system={r.maintenance_catalog.system} />
-                  <span className="min-w-0"><span className="block text-base font-semibold">{r.maintenance_catalog.name}{isUndated(r) && <span className={`num ${STATUS_STYLE[r.status].text}`}> {dueIn(r)}</span>}</span><span className="block text-[15px] text-slate-600"><VehicleName name={names.get(r.vehicle.id) ?? ""} /></span></span>
+                  <span className="min-w-0"><span className="block text-base font-semibold">{r.maintenance_catalog.name}{isUndated(r) && <span className={`num ${STATUS_STYLE[r.status].text}`}> {dueIn(r, r.vehicle.vehicle_type)}</span>}</span><span className="block text-[15px] text-slate-600"><VehicleName name={names.get(r.vehicle.id) ?? ""} /></span></span>
                 </Link>
                 <div className="text-[15px] text-slate-600 max-lg:order-3 max-lg:col-span-2 max-lg:pl-[52px]">
                   {isUndated(r)
                     ? edits ? <Link href={weeklyKmHref(r.vehicle.id)} className="link inline-flex min-h-11 items-center">Informar a média semanal</Link> : "Sem data prevista"
                     : r.estimated_due_date
-                      ? <><span className={`num font-semibold ${STATUS_STYLE[r.status].text}`}>{relativeDays(r.remaining_days)}</span>{r.remaining_km != null && <> ou <span className="num font-semibold text-ink">{relativeKm(r.remaining_km)}</span></>}<span className="block text-sm">Previsão <span className="num">{formatDate(r.estimated_due_date)}</span>{r.due_by && `, por ${r.due_by === "km" ? "quilometragem" : "tempo"}`}</span></>
+                      ? <><span className={`num font-semibold ${STATUS_STYLE[r.status].text}`}>{relativeDays(r.remaining_days)}</span>{r.remaining_km != null && <> ou <span className="num font-semibold text-ink">{relativeUsage(r.remaining_km, r.vehicle.vehicle_type)}</span></>}<span className="block text-sm">Previsão <span className="num">{formatDate(r.estimated_due_date)}</span>{r.due_by && `, por ${r.due_by === "km" ? usageCopy(r.vehicle.vehicle_type).noun.toLowerCase() : "tempo"}`}</span></>
                       : "Falta informar quando foi feita pela última vez"}
                 </div>
                 <div><StatusBadge status={r.status} /></div>

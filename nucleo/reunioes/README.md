@@ -17,6 +17,7 @@ Reunião só acontece quando há o que decidir. Cada uma termina em acordos, e a
 - Achado crítico ou alto do auditor entra na frente de tudo.
 
 ## Atas
+- [02/01/2027, abertura da rodada 11](2027-01-02-rodada-11-abertura.md)
 - [02/01/2027, encerramento da rodada 9](2027-01-02-rodada-9-encerramento.md)
 - [02/01/2027, abertura da rodada 9](2027-01-02-rodada-9-abertura.md)
 - [31/12/2026, encerramento da rodada 8](2026-12-31-rodada-8-encerramento.md)

@@ -11,7 +11,8 @@ import { ROLE_LABEL } from "@/lib/labels";
 import { currentDriverVehicleIds } from "@/lib/fleet/drivers";
 import { createChecklist } from "../../checklist-actions";
 import { CHECK_RESULT_LABEL, CHECK_STATUS_LABEL, checklistFor, isCheckStatus, type CheckResult } from "@/lib/checklist";
-import { formatDateTime, formatKm, vehicleLabel } from "@/lib/format";
+import { formatDateTime, vehicleLabel } from "@/lib/format";
+import { formatUsage } from "@/lib/usage";
 import { vehicleName } from "@/lib/vehicle-name";
 import { VehicleName } from "@/components/vehicle/VehicleName";
 
@@ -35,7 +36,7 @@ type Mine = { id: string; make_name: string; model_name: string; model_year: num
 async function myVehicles(supabase: Awaited<ReturnType<typeof getContext>>["supabase"], orgId: string, userId: string): Promise<Mine[]> {
   const ids = [...await currentDriverVehicleIds(supabase, orgId, userId)];
   if (!ids.length) return [];
-  return mustData(await supabase.from("vehicles").select("id, make_name, model_name, model_year, plate").in("id", ids).is("archived_at", null).order("created_at").limit(4), "veículos do motorista") as Mine[];
+  return mustData(await supabase.from("vehicles").select("id, make_name, model_name, model_year, plate, hull_registration, vehicle_type").in("id", ids).is("archived_at", null).order("created_at").limit(4), "veículos do motorista") as Mine[];
 }
 
 export default async function ChecklistPage({ params }: { params: Promise<{ id: string }> }) {
@@ -59,7 +60,7 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
         description="Uma volta rápida no veículo. Itens com atenção ou problema avisam os gestores da conta na hora." />
 
       {log ? (
-        <ChecklistForm action={createChecklist.bind(null, v.id)} items={checklistFor(v.vehicle_type)} currentKm={v.current_km} />
+        <ChecklistForm action={createChecklist.bind(null, v.id)} items={checklistFor(v.vehicle_type, v.fuel)} type={v.vehicle_type} currentKm={v.current_km} />
       ) : (
         <Card className="p-5 text-sm text-slate-600">
           {v.archived_at ? <p>Este veículo está arquivado. O histórico continua aqui, mas não dá para registrar um novo checklist.</p> : unassigned ? (
@@ -84,7 +85,7 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
               <li key={r.id}>
                 <Card className="p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-[13px] text-slate-500"><span className="num">{formatDateTime(r.performed_at)}</span>{r.km != null && <> · <span className="num">{formatKm(r.km)}</span></>} · {r.profiles?.full_name ?? "Membro da conta"}</div>
+                    <div className="text-[13px] text-slate-500"><span className="num">{formatDateTime(r.performed_at)}</span>{r.km != null && <> · <span className="num">{formatUsage(r.km, v.vehicle_type)}</span></>} · {r.profiles?.full_name ?? "Membro da conta"}</div>
                     <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${RESULT_CLS[r.result]}`}>{CHECK_RESULT_LABEL[r.result]}</span>
                   </div>
                   {issues.length > 0 ? (

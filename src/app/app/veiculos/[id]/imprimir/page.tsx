@@ -1,9 +1,10 @@
+import { formatUsage, idLabel, isWatercraft, usageCopy } from "@/lib/usage";
 import type { Metadata } from "next";
 import { getContext } from "@/lib/auth";
 import { fetchAll } from "@/lib/paginate";
 import { getVehicleOr404 } from "@/lib/vehicles";
 import { Logo } from "@/components/brand/Logo";
-import { formatBRL, formatDate, formatKm, formatPlate, plural, todayIso } from "@/lib/format";
+import { formatBRL, formatDate, formatPlate, plural, todayIso } from "@/lib/format";
 import { FUEL_LABEL, PERFORMER_LABEL, TRANSMISSION_LABEL, VEHICLE_TYPE_LABEL } from "@/lib/labels";
 import type { MaintenanceRecord } from "@/lib/types";
 import { PrintButton } from "./PrintButton";
@@ -29,16 +30,16 @@ export default async function PrintPage({ params }: { params: Promise<{ id: stri
       </header>
       <section className="mt-5">
         <h1 className="text-xl font-bold">{v.make_name} {v.model_name} {v.version_name ?? ""}</h1>
-        <p className="text-slate-600">{VEHICLE_TYPE_LABEL[v.vehicle_type]} · {v.manufacture_year ?? "—"}/{v.model_year ?? "—"} · {v.fuel ? FUEL_LABEL[v.fuel] : "—"} · {v.transmission ? TRANSMISSION_LABEL[v.transmission] : "—"} · Placa <span className="num">{formatPlate(v.plate)}</span></p>
-        <p className="mt-1">Quilometragem atual: <span className="num font-medium">{formatKm(v.current_km)}</span> · {records.length} {plural(records.length, "serviço", "serviços")} · Total <span className="num font-medium">{formatBRL(total)}</span></p>
+        <p className="text-slate-600">{VEHICLE_TYPE_LABEL[v.vehicle_type]} · {v.manufacture_year ?? "—"}/{v.model_year ?? "—"} · {v.fuel ? FUEL_LABEL[v.fuel] : "—"}{isWatercraft(v.vehicle_type) ? "" : <> · {v.transmission ? TRANSMISSION_LABEL[v.transmission] : "—"}</>} · {idLabel(v.vehicle_type)} <span className="num">{isWatercraft(v.vehicle_type) ? v.hull_registration ?? "não informada" : formatPlate(v.plate)}</span></p>
+        <p className="mt-1">{usageCopy(v.vehicle_type).current}: <span className="num font-medium">{formatUsage(v.current_km, v.vehicle_type)}</span> · {records.length} {plural(records.length, "serviço", "serviços")} · Total <span className="num font-medium">{formatBRL(total)}</span></p>
       </section>
       <table className="mt-6 w-full border-collapse text-[13px]">
-        <thead><tr className="border-b text-left"><th className="py-2 pr-2">Data</th><th className="py-2 pr-2">Km</th><th className="py-2 pr-2">Serviço</th><th className="py-2 pr-2">Responsável</th><th className="py-2 text-right">Valor</th></tr></thead>
+        <thead><tr className="border-b text-left"><th className="py-2 pr-2">Data</th><th className="py-2 pr-2">{isWatercraft(v.vehicle_type) ? "Horas" : "Km"}</th><th className="py-2 pr-2">Serviço</th><th className="py-2 pr-2">Responsável</th><th className="py-2 text-right">Valor</th></tr></thead>
         <tbody>
           {records.map((r) => (
             <tr key={r.id} className="border-b align-top">
               <td className="num py-2 pr-2 whitespace-nowrap">{formatDate(r.performed_at)}</td>
-              <td className="num py-2 pr-2 whitespace-nowrap">{formatKm(r.km)}</td>
+              <td className="num py-2 pr-2 whitespace-nowrap">{formatUsage(r.km, v.vehicle_type)}</td>
               <td className="py-2 pr-2"><div className="font-medium">{r.title}</div>
                 {r.maintenance_record_items.length > 0 && <div className="text-slate-600">{r.maintenance_record_items.map((i) => i.maintenance_catalog.name).join(", ")}</div>}
                 {r.maintenance_record_parts.length > 0 && <div className="text-slate-500">Peças: {r.maintenance_record_parts.map((p) => [p.name, p.brand, p.reference].filter(Boolean).join(" ")).join("; ")}</div>}

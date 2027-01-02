@@ -5,7 +5,7 @@ Contexto permanente para qualquer trabalho no EasyCARe. Em conflito com instruç
 Leia também `nucleo/memoria/contexto-atual.md`, `nucleo/CLAUDE.md` (regras da equipe, autonomia e portão de publicação) e `docs/ROADMAP.md` antes de começar.
 
 ## 1. Objetivo
-Plataforma SaaS de gestão automotiva: manutenção preventiva inteligente para qualquer veículo (carro, moto, picape, van, caminhão, ônibus), conectando proprietários, oficinas e frotas. Especificação completa: `docs/legado/` (visão original) + `docs/ARQUITETURA.md`.
+Plataforma SaaS de gestão automotiva: manutenção preventiva inteligente para qualquer veículo (carro, moto, picape, van, caminhão, ônibus, jet ski e lancha; a combustão, híbrido ou elétrico), conectando proprietários, oficinas e frotas. Especificação completa: `docs/legado/` (visão original) + `docs/ARQUITETURA.md`.
 
 ## 2. Plataforma e stack (DT-001, DT-006)
 Produto **web responsivo** (sem app nativo nesta fase).
@@ -30,7 +30,8 @@ Produto **web responsivo** (sem app nativo nesta fase).
 7. Integrações externas: implementar de verdade e deixar desligadas até haver credenciais, sinalizando na interface. Nada de simulação.
 8. Toda funcionalidade: tipagem, erro, loading, estado vazio, teste quando houver regra.
 9. Dados de demonstração só no `supabase/seed.sql`, com `is_demo = true`.
-10. Conventional Commits. Decisões relevantes em `docs/09-decisoes/decisoes-tecnicas.md`.
+10. Jet ski e lancha contam horas de motor, não km: mostre o uso com `formatUsage`/`usageUnit` (`src/lib/usage.ts`) e use inscrição no lugar da placa (DT-035).
+11. Conventional Commits. Decisões relevantes em `docs/09-decisoes/decisoes-tecnicas.md`.
 
 ## 4. Qualidade
 `npm run check` e `npm run test:db` precisam passar. WCAG 2.1 AA, alvo de toque ≥ 44px, mobile-first, números (km, placas, valores) com a classe `num` (algarismos de largura fixa). Visual e interação seguem `docs/DESIGN.md`.

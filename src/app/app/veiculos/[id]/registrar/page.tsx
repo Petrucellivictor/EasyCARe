@@ -21,13 +21,15 @@ export default async function RegisterPage({ params, searchParams }: { params: P
   const items = mustData(await ctx.supabase.from("maintenance_catalog").select("*").eq("is_active", true).order("sort_order"), "itens de manutenção");
   const used = (await catalogInUse(ctx.supabase, [v.id])).get(v.id);
   const catalog = (items as CatalogItem[]).filter((c) => catalogAppliesTo(c, v) || used?.has(c.id));
+  const { data: past } = await ctx.supabase.from("maintenance_records").select("provider_name").eq("vehicle_id", v.id).is("voided_at", null).not("provider_name", "is", null).order("performed_at", { ascending: false }).limit(60);
+  const providers = [...new Set(((past ?? []) as { provider_name: string }[]).map((p) => p.provider_name))].slice(0, 12);
   const allowed = !v.archived_at && (await vehicleAccess(ctx.supabase, v.id)).log;
   return (
     <>
       <PageHeader eyebrow={vehicleLabel(v)} title="Registrar manutenção" description="Serviços em oficina ou feitos por você. Use também para registrar manutenções antigas e iniciar a contagem dos ciclos." />
       {!allowed ? <Notice tone="warn">Não é possível registrar manutenções neste veículo.</Notice> : (
         <Card className="p-5 sm:p-8">
-          <RecordForm action={recordMaintenance.bind(null, v.id)} catalog={catalog} today={todayIso()} currentKm={v.current_km} preselected={item} />
+          <RecordForm action={recordMaintenance.bind(null, v.id)} catalog={catalog} today={todayIso()} currentKm={v.current_km} type={v.vehicle_type} providers={providers} preselected={item} />
         </Card>
       )}
     </>

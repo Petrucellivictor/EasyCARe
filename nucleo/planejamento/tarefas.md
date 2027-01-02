@@ -2,6 +2,12 @@
 
 Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 
+## Rodada 11: oficina, cadastros e tipos de veículo (02/01/2027)
+Ata: [abertura](../reunioes/2027-01-02-rodada-11-abertura.md). A rodada 10 é o redesenho futurista, em paralelo.
+- ✅ Jet ski, lancha e elétricos; cadastro rápido; opções de leitura
+- ⬜ Oficina atende cliente que não usa o app, com link para aprovar o orçamento
+- ⬜ Arquivos na ordem de serviço
+
 ## Rodada 8 (31/12/2026)
 ✅ 4 acordos prontos: [abertura](../reunioes/2026-12-31-rodada-8-abertura.md) e [encerramento](../reunioes/2026-12-31-rodada-8-encerramento.md).
 
