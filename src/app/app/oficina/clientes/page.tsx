@@ -47,12 +47,12 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
             {list.map((c) => {
               const orders = [...c.service_orders].sort((a, b) => b.number - a.number);
               return (
-                <li key={c.id} className="grid items-center gap-x-5 gap-y-1 px-4 py-3 sm:px-6 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
-                  <div className="min-w-0"><p className="font-display text-lg leading-tight font-semibold">{c.org_id && !c.erased_at ? <Link href={`/app/oficina/clientes/${c.id}`} className="link inline-flex min-h-11 items-center">{c.name}</Link> : c.name}</p><p className="text-[15px] text-slate-600">Cliente desde <span className="num">{formatDate(c.created_at)}</span>{c.org_id && !c.erased_at && ", sem o app"}</p>{asked.has(c.id) && <p className="text-[15px] font-semibold">Pediu os veículos na própria conta</p>}</div>
+                <li key={c.id} className="grid items-center gap-x-5 gap-y-1 px-4 py-3 max-md:grid-cols-[minmax(0,1fr)_minmax(0,auto)] sm:px-6 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
+                  <div className="min-w-0 max-md:col-span-2"><p className="font-display text-lg leading-tight font-semibold">{c.org_id && !c.erased_at ? <Link href={`/app/oficina/clientes/${c.id}`} className="link inline-flex min-h-11 items-center">{c.name}</Link> : c.name}</p><p className="text-[15px] text-slate-600">Cliente desde <span className="num">{formatDate(c.created_at)}</span>{c.org_id && !c.erased_at && ", sem o app"}</p>{asked.has(c.id) && <p className="text-[15px] font-semibold">Pediu os veículos na própria conta</p>}</div>
                   <div className="min-w-0 text-[15px]">{c.phone && <a className="num link inline-flex min-h-11 items-center gap-2 whitespace-nowrap" href={`tel:${c.phone}`}><Phone className="size-4" aria-hidden />{c.phone}</a>}{c.email && <p className="truncate text-slate-600">{c.email}</p>}{!c.phone && !c.email && <p className="text-slate-600">Sem contato informado</p>}</div>
-                  <div className="flex flex-wrap items-center gap-x-1 text-[15px] max-md:-ml-3">
-                    {orders.length === 0 && <span className="text-slate-600 max-md:ml-3">Sem ordens</span>}
-                    {orders.slice(0, 6).map((s) => <Link key={s.id} href={`/app/oficina/os/${s.id}`} className="num inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] px-2 font-semibold text-brand-700 hover:bg-brand-50"><span className="sr-only">Ordem de serviço </span>#{s.number}</Link>)}
+                  <div className="flex flex-wrap items-center justify-end gap-x-1 text-[15px] max-md:max-w-[42vw]">
+                    {orders.length === 0 && <span className="text-slate-600">Sem ordens</span>}
+                    {orders.slice(0, 6).map((s) => <Link key={s.id} href={`/app/oficina/os/${s.id}`} className="num inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] px-2 font-semibold text-brand-700 hover:bg-brand-50"><span className="sr-only">Ordem de serviço </span><span aria-hidden>OS&nbsp;</span>#{s.number}</Link>)}
                     {orders.length > 6 && <span className="text-slate-600">e mais <span className="num">{orders.length - 6}</span></span>}
                   </div>
                 </li>

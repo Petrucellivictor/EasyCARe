@@ -4,8 +4,8 @@ import { SlidersHorizontal } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
 
 /** No celular os filtros abrem por botão; no computador ficam sempre visíveis. */
-export function FilterPanel({ count, children }: { count: number; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function FilterPanel({ count, defaultOpen = false, children }: { count: number; defaultOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <div>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="filtros" className={buttonClass("secondary", "w-full lg:hidden")}>

@@ -32,7 +32,7 @@ export default async function Home() {
         <HomeDemo />
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+      <section className="mx-auto max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <h2 className="max-w-2xl text-[34px] leading-[1.05] font-bold sm:text-[44px]">A conta que o manual pede e ninguém faz.</h2>
         <ol className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-3">
           {[["Intervalo com fonte", "Troca de óleo a cada 10.000 km ou 12 meses, por exemplo, como está no manual do seu modelo. O app não inventa valores."],
@@ -46,7 +46,7 @@ export default async function Home() {
       </section>
 
       <section className="border-y border-slate-200 bg-panel">
-        <div className="mx-auto grid max-w-6xl gap-x-16 gap-y-8 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_1.5fr] lg:py-24">
+        <div className="mx-auto grid max-w-[1240px] gap-x-16 gap-y-8 px-4 py-16 sm:px-6 lg:px-8 lg:grid-cols-[1fr_1.5fr] lg:py-24">
           <h2 className="text-[34px] leading-[1.05] font-bold sm:text-[44px]">Manutenção em dia evita falhas e preserva o valor do veículo.</h2>
           <dl className="divide-y divide-slate-200">
             {FEATURES.map(({ title, text }) => (
@@ -56,7 +56,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+      <section className="mx-auto max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <h2 className="text-[34px] leading-[1.05] font-bold sm:text-[44px]">Planos para cada garagem</h2>
         <ul className="card mt-8 divide-y divide-slate-200">
           {[["Gratuito", "Até 2 veículos", "Planejamento, alertas, histórico e documentos."], ["Família", "3 a 9 veículos", "Até 10 pessoas na mesma conta, com permissões."],
@@ -67,7 +67,7 @@ export default async function Home() {
       </section>
 
       <section className="border-t border-slate-200 bg-panel py-20">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
           <h2 className="max-w-2xl text-[34px] leading-[1.05] font-bold sm:text-[44px]">Da revisão à venda, no mesmo lugar.</h2>
           <div className="mt-10 grid gap-5 lg:grid-cols-2">
             <article className="flex flex-col rounded-2xl bg-rail p-6 text-white sm:p-8">

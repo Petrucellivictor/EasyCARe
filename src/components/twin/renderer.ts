@@ -154,7 +154,7 @@ export class TwinRenderer {
     const [L, H, W] = this.model.size, aspect = this.w / Math.max(1, this.h);
     this.focus = part;
     const free = 1 - this.inset / Math.max(1, this.h), yaw = aspect < 1 ? 0.95 : 0.62;
-    const fit = Math.max((Math.cos(yaw) * L + Math.sin(yaw) * W) / (0.41 * aspect), (H + 0.45 * W) / (0.4 * free));
+    const fit = Math.max((Math.cos(yaw) * L + Math.sin(yaw) * W) / ((aspect < 1 ? 0.48 : 0.41) * aspect), (H + 0.45 * W) / (0.4 * free));
     if (!part) { this.goal = { shift: this.goal.shift, yaw, pitch: 0.2, dist: fit, at: [0, H * 0.46, 0] }; return; }
     const a = this.model.anchors[part] ?? [0, H / 2, 0], out = a[2] < -0.05 ? -1 : 1, ahead = a[0] > 0 ? 1 : -1;
     this.goal = { shift: this.goal.shift, yaw: out * (ahead > 0 ? 0.85 : 2.2), pitch: 0.3, dist: Math.max(fit * 0.5, 1.5), at: [a[0] * 0.86, a[1] * 0.8 + H * 0.08, a[2] * 0.5] };

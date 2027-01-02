@@ -53,9 +53,9 @@ export function HealthGauge({ score, statuses = [], size = 120, light = false }:
 export function StatusLegend() {
   const order: MaintenanceStatus[] = ["ok", "scheduled", "soon", "urgent", "overdue"];
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-slate-500" aria-label="Legenda de status">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] max-sm:gap-x-2.5 text-slate-500" aria-label="Legenda de status">
       {order.map((s) => (
-        <li key={s} className="inline-flex items-center gap-1.5">
+        <li key={s} className="inline-flex items-center gap-1.5 max-sm:gap-1">
           <span className={`size-2 rounded-full ${STATUS_STYLE[s].dot}`} aria-hidden />
           {STATUS_STYLE[s].label}
         </li>

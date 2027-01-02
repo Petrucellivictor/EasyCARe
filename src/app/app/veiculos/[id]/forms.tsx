@@ -168,7 +168,7 @@ export function ToggleSwitch({ action, enabled, label }: { action: (v: boolean) 
       <button type="button" role="switch" aria-checked={on} aria-label={label} aria-busy={pending} onClick={() => { if (!pending) toggle(); }}
         className="-my-2.5 inline-flex size-11 shrink-0 items-center rounded-xl">
         <span aria-hidden className={`inline-flex h-6 w-11 items-center rounded-full transition ${on ? "bg-brand-600" : "bg-slate-300"}`}>
-          <span className={`inline-block size-5 rounded-full bg-panel shadow transition ${on ? "translate-x-5" : "translate-x-0.5"}`} />
+          <span className={`inline-block size-5 rounded-full bg-white shadow transition ${on ? "translate-x-5" : "translate-x-0.5"}`} />
         </span>
       </button>
       {error && <div className="w-full"><FormError message={error} /></div>}
