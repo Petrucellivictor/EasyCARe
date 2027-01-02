@@ -28,7 +28,7 @@ const FILTERS: { id: string; label: string; statuses: MaintenanceStatus[] }[] = 
 
 /** Acima disso, a fileira de links vira uma lista de escolha. */
 const MAX_LINKS = 6;
-const VEHICLE_LINK = "inline-flex min-h-11 min-w-11 items-center justify-center px-1.5";
+const VEHICLE_LINK = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] px-3 transition-colors";
 
 export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ filtro?: string; veiculo?: string }> }) {
   const sp = single(await searchParams);
@@ -59,9 +59,9 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
           </form>
         )}
         {vehicles.length > 1 && vehicles.length <= MAX_LINKS && (
-          <div className="-mx-1.5 flex flex-wrap gap-x-2 text-[15px]">
-            <Link href={qs(filter.id)} aria-current={!sp.veiculo ? "true" : undefined} className={`${VEHICLE_LINK} ${!sp.veiculo ? "font-semibold text-ink" : "text-slate-600 hover:text-ink"}`}>Todos</Link>
-            {vehicles.map((v) => <Link key={v.id} href={qs(filter.id, v.id)} aria-current={sp.veiculo === v.id ? "true" : undefined} className={`${VEHICLE_LINK} ${sp.veiculo === v.id ? "font-semibold text-ink" : "text-slate-600 hover:text-ink"}`}><VehicleName name={names.get(v.id) ?? ""} /></Link>)}
+          <div className="flex flex-wrap gap-2 text-[15px]">
+            <Link href={qs(filter.id)} aria-current={!sp.veiculo ? "true" : undefined} className={`${VEHICLE_LINK} ${!sp.veiculo ? "bg-brand-100 font-semibold text-ink" : "text-slate-600 ring-1 ring-slate-200 ring-inset hover:text-ink hover:ring-slate-300"}`}>Todos</Link>
+            {vehicles.map((v) => <Link key={v.id} href={qs(filter.id, v.id)} aria-current={sp.veiculo === v.id ? "true" : undefined} className={`${VEHICLE_LINK} ${sp.veiculo === v.id ? "bg-brand-100 font-semibold text-ink" : "text-slate-600 ring-1 ring-slate-200 ring-inset hover:text-ink hover:ring-slate-300"}`}><span><VehicleName name={names.get(v.id) ?? ""} /></span></Link>)}
           </div>
         )}
         <StatusLegend />
@@ -79,7 +79,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                   <StatusLight status={r.status} system={r.maintenance_catalog.system} />
                   <span className="min-w-0"><span className="block text-base font-semibold">{r.maintenance_catalog.name}{isUndated(r) && <span className={`num ${STATUS_STYLE[r.status].text}`}> {dueIn(r, r.vehicle.vehicle_type)}</span>}</span><span className="block text-[15px] text-slate-600"><VehicleName name={names.get(r.vehicle.id) ?? ""} /></span></span>
                 </Link>
-                <div className="text-[15px] text-slate-600 max-lg:order-3 max-lg:col-span-2 max-lg:pl-[52px]">
+                <div className="text-[15px] text-slate-600 max-lg:order-3 max-lg:col-span-2 max-lg:pl-[68px]">
                   {isUndated(r)
                     ? edits ? <Link href={weeklyKmHref(r.vehicle.id)} className="link inline-flex min-h-11 items-center">Informar a média semanal</Link> : "Sem data prevista"
                     : r.estimated_due_date
@@ -87,7 +87,7 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
                       : "Falta informar quando foi feita pela última vez"}
                 </div>
                 <div><StatusBadge status={r.status} /></div>
-                {canLog(ctx.role) && !blocked.has(r.vehicle.id) && <div className="max-lg:order-4 max-lg:col-span-2 max-lg:pl-[40px] lg:text-right"><Link href={`/app/veiculos/${r.vehicle.id}/registrar?item=${r.catalog_id}`} aria-label={`Registrar ${r.maintenance_catalog.name} do ${names.get(r.vehicle.id)}`} className="inline-flex min-h-11 items-center rounded-[10px] px-3 text-[15px] font-semibold text-brand-700 hover:bg-brand-50">Registrar</Link></div>}
+                {canLog(ctx.role) && !blocked.has(r.vehicle.id) && <div className="max-lg:order-4 max-lg:col-span-2 max-lg:pl-[56px] lg:text-right"><Link href={`/app/veiculos/${r.vehicle.id}/registrar?item=${r.catalog_id}`} aria-label={`Registrar ${r.maintenance_catalog.name} do ${names.get(r.vehicle.id)}`} className="inline-flex min-h-11 items-center rounded-[10px] px-3 text-[15px] font-semibold text-brand-700 hover:bg-brand-50">Registrar</Link></div>}
               </li>
             ))}
           </ul>

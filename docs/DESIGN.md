@@ -29,6 +29,9 @@ O veículo é a interface. Ele aparece em 3D, com a lataria transparente, e cada
 - Coisas da mesma lista ficam em um painel só, com linhas divididas.
 - Não repetir a mesma grade de cartões iguais. O que mais importa na tela tem mais tamanho.
 
+- Lista de escolha e caixa de marcar têm desenho próprio em `globals.css`. Não estilize uma por uma.
+- Não deixe texto importante cortado com reticências no celular: quebre a linha ou empilhe.
+
 ## Navegação
 - `AppNav`: cabeçalho discreto e menu flutuante embaixo, igual no computador e no celular. "Mais" abre o mapa com todas as telas.
 - O registro rápido fica no centro do menu. Some para quem só lê.

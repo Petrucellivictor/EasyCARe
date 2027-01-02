@@ -19,14 +19,14 @@ export function SoTrail({ status, reached }: { status: ServiceOrderStatus; reach
   const dates = STAGES.map((_, i) => reached.find((h) => stageOf(h.to_status) === i)?.created_at ?? null);
   return (
     <div className="mb-5">
-      <ol aria-label="Etapas da ordem de serviço" className="grid grid-cols-6">
+      <ol aria-label="Etapas da ordem de serviço" className="grid grid-cols-[repeat(5,minmax(0,1fr))_auto]">
         {STAGES.map((name, i) => {
           const done = i < at || status === "delivered", here = i === at && !done;
           return (
             <li key={name} aria-current={here ? "step" : undefined} className="relative min-w-0">
               {i < STAGES.length - 1 && <span aria-hidden className={`absolute top-[11px] right-0 left-6 border-t-[3px] ${i < at ? "border-brand-500" : "border-dashed border-slate-300"}`} />}
               <span aria-hidden className={`relative grid size-6 place-items-center rounded-full ${done ? "bg-brand-600 text-white dark:bg-brand-500 dark:text-brand-950" : here ? canceled ? "bg-slate-400" : "bg-accent-500 ring-4 ring-accent-500/25" : "border-2 border-slate-300 bg-surface"}`}>{done && <Check className="size-3.5" strokeWidth={3} />}</span>
-              <span className={`mt-1.5 block pr-2 text-[15px] leading-tight max-sm:sr-only ${here ? "font-bold" : done ? "font-medium" : "text-slate-600"}`}>{name}<span className="sr-only">{done ? ", concluída" : here ? canceled ? ", cancelada aqui" : ", etapa atual" : ", por vir"}</span></span>
+              <span className={`mt-1.5 block text-[15px] leading-tight max-sm:sr-only ${here ? "font-bold" : done ? "font-medium" : "text-slate-600"}`}>{name}<span className="sr-only">{done ? ", concluída" : here ? canceled ? ", cancelada aqui" : ", etapa atual" : ", por vir"}</span></span>
               {dates[i] && i <= at && <span className="num block text-[13px] text-slate-600 max-sm:hidden">{formatDate(dates[i])}</span>}
             </li>
           );

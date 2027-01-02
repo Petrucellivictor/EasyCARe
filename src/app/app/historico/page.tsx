@@ -14,6 +14,7 @@ import { VehicleName } from "@/components/vehicle/VehicleName";
 import { fetchAll, fetchPage } from "@/lib/paginate";
 import { Pager, pageHref } from "@/components/ui/Pager";
 import type { MaintenanceRecord, VehicleType } from "@/lib/types";
+import { FilterPanel } from "@/components/listing/FilterPanel";
 import { single } from "@/lib/search-params";
 
 import { formatUsage } from "@/lib/usage";
@@ -57,7 +58,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         actions={<a href={csvHref} className={buttonClass("secondary")}><Download className="size-4" /> Exportar CSV</a>} />
       {sp.erro === "exportacao" && <div className="mb-4"><Notice tone="error">{EXPORT_ERROR}</Notice></div>}
       {filterError && <div className="mb-4"><Notice tone="error">{filterError}</Notice></div>}
-      <Card className="mb-6 p-4">
+      <div className="mb-6"><FilterPanel defaultOpen={Boolean(filterError)} count={[sp.veiculo, sp.sistema, sp.de, sp.ate, sp.q].filter(Boolean).length}><Card className="p-4">
         <form role="search" className="grid grid-cols-2 items-end gap-3 lg:grid-cols-12">
           <Select name="veiculo" defaultValue={sp.veiculo ?? ""} aria-label="Veículo" className="max-sm:col-span-2 lg:col-span-6">
             <option value="">Todos os veículos</option>
@@ -72,7 +73,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           <Input name="q" defaultValue={sp.q} placeholder="Buscar serviço" aria-label="Buscar serviço" className="max-lg:col-span-2 lg:col-span-4" />
           <button className={buttonClass("primary", "min-h-12 max-lg:col-span-2 lg:col-span-2")}>Filtrar</button>
         </form>
-      </Card>
+      </Card></FilterPanel></div>
       {rows.length === 0 ? (
         <EmptyState icon={<ScrollText className="size-6" />} title="Nenhum registro encontrado" description="Ajuste os filtros ou registre manutenções na página de cada veículo." />
       ) : (

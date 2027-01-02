@@ -108,8 +108,8 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
   useEffect(() => {
     const s = stage.current;
     if (!s) return;
-    const small = (root.current?.clientWidth ?? 0) < 860;
-    s.focus(part); s.shift(part && !small ? -0.28 : 0, part && small ? 0.3 : 0);
+    const wide = root.current?.clientWidth ?? 0, small = wide < 860;
+    s.focus(part); s.shift(part && !small ? -0.28 : 0, part && small ? 0.3 : wide < 640 ? -0.14 : 0); // no celular o veículo desce para perto da régua, longe do título
   }, [part, state]);
   useEffect(() => { const s = stage.current; if (s) { s.xray = xray; s.turn(0); } }, [xray, state]);
 
@@ -149,7 +149,7 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
 
   return (
     <section aria-label="Raio-X do veículo" className="twin full-bleed">
-      <div ref={root} className={`relative overflow-hidden ${tall ? "h-[min(720px,calc(100svh/var(--zoom,1)-262px))] min-h-[430px]" : "h-[min(600px,calc(100svh/var(--zoom,1)-340px))] min-h-[430px]"}`}>
+      <div ref={root} className={`relative overflow-hidden ${tall ? "h-[min(720px,calc(100svh/var(--zoom,1)-262px))] min-h-[430px] max-sm:max-h-[500px]" : "h-[min(600px,calc(100svh/var(--zoom,1)-340px))] min-h-[430px] max-sm:max-h-[500px]"}`}>
         {state === "off"
           ? <div className="absolute inset-0 grid place-items-center pt-16 pb-36"><Silhouette type={v.type} className="w-[min(480px,70%)]" /></div>
           : <canvas key={life} ref={canvas} tabIndex={0} role="img" aria-label={`Veículo em 3D. Use as setas para girar. ${late ? `${late} ${late === 1 ? "item vencido" : "itens vencidos"}.` : ""}`}
@@ -217,7 +217,7 @@ export function TwinScene({ vehicle: v, header, note, actions, tall = false }: {
         </div>
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-center gap-x-6 gap-y-3 px-4 pt-3 sm:px-6 lg:px-8">
           <div className="min-w-0 flex-[1_1_340px] text-[15px] text-slate-600 max-lg:text-center">{note}</div>
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2 max-sm:w-full max-sm:items-stretch max-sm:[&>*]:grow">
             {actions}
           </div>
         </div>

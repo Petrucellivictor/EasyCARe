@@ -2,6 +2,9 @@
 
 Situação: ⬜ a fazer · 🔨 em andamento · ✅ pronto (com teste)
 
+## Rodada 14 (02/01/2027)
+✅ Acabamento das telas: [ata](../reunioes/2027-01-02-rodada-14.md).
+
 ## Rodada 13 (02/01/2027)
 ✅ 3 acordos prontos: [abertura](../reunioes/2027-01-02-rodada-13-abertura.md) e [encerramento](../reunioes/2027-01-02-rodada-13-encerramento.md).
 

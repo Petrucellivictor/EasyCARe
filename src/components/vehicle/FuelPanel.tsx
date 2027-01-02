@@ -67,7 +67,7 @@ export async function FuelPanel({ vehicleId, type, fuel, logs, currentKm, canLog
                 const u = FILL_FUEL_UNIT[l.fuel];
                 return (
                   <li key={l.id} className={`py-3 ${l.voided_at ? "opacity-60" : ""}`}>
-                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4">
                       <div className="min-w-0">
                         <div className="font-semibold">{FILL_FUEL_LABEL[l.fuel]} · <span className="num">{dec(l.quantity, 2)} {u}</span>{!l.full_tank && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[13px] font-medium text-slate-600">parcial</span>}</div>
                         <div className="text-sm text-slate-500"><span className="num">{formatDate(l.filled_at)} · {formatUsage(l.km, type)}</span>{l.station ? ` · ${l.station}` : ""}</div>

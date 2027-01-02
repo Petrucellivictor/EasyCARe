@@ -27,11 +27,13 @@ export default async function NewWalkInPage({ searchParams }: { searchParams: Pr
       <PageHeader eyebrow={w.workshop.name} title={customer ? `Novo veículo de ${customer.name}` : "Cadastrar cliente"}
         description={customer ? "O veículo entra no cadastro deste cliente na sua oficina." : "Para quem não usa o EasyCARe. O cliente acompanha a OS e aprova o orçamento por um link, sem criar conta."} />
       {w.workshop.status !== "approved" ? <Notice tone="warn">Sua oficina precisa estar aprovada para cadastrar clientes.</Notice> : (
-        <Card className="max-w-2xl p-5 sm:p-6">
+        <Card className={`p-5 sm:p-6 ${customer ? "max-w-2xl" : "max-w-2xl lg:max-w-none"}`}>
           <KeepForm action={saveWalkIn} submitLabel={agenda ? "Salvar e marcar horário" : "Salvar e abrir OS"}>
             <input type="hidden" name="next" value={agenda ? "agenda" : "os"} />
+            <div className={customer ? "" : "grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-10"}>
             {customer ? <input type="hidden" name="customer_id" value={customer.id} /> : <section className="space-y-4"><h2 className="text-[19px] font-bold">Cliente</h2><WalkInContact /></section>}
-            <section className="space-y-4 pt-2"><h2 className="text-[19px] font-bold">Veículo</h2><WalkInVehicleFields catalog={catalog} /></section>
+            <section className="space-y-4"><h2 className="text-[19px] font-bold">Veículo</h2><WalkInVehicleFields catalog={catalog} /></section>
+            </div>
             {!customer && (
               <div className="rounded-[10px] bg-slate-50 p-3.5 text-[15px]">
                 <p>Outras oficinas não veem este cadastro. Se o cliente pedir, você remove os dados pessoais na página dele.</p>

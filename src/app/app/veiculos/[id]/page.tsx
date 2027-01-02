@@ -125,7 +125,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
 
   const identity = (
     <div className="min-w-0">
-      <p className="text-[15px] text-slate-600 sm:text-base">{[VEHICLE_TYPE_LABEL[v.vehicle_type], v.category, v.version_name, v.engine, v.manufacture_year && v.model_year ? `${v.manufacture_year}/${v.model_year}` : v.model_year].filter(Boolean).join(", ")}
+      <p className="text-[15px] text-slate-600 sm:text-base">{[VEHICLE_TYPE_LABEL[v.vehicle_type], v.category, v.version_name, v.engine && !v.version_name?.toLowerCase().includes(v.engine.toLowerCase()) && v.engine, v.manufacture_year && v.model_year ? `${v.manufacture_year}/${v.model_year}` : v.model_year].filter(Boolean).join(", ")}
         {v.is_demo && <span className="ml-2 rounded-md bg-accent-500 px-1.5 py-0.5 text-[13px] font-semibold text-brand-950">DEMO</span>}</p>
       <h1 className="text-[30px] leading-[1.02] font-semibold sm:text-[46px]">{v.make_name} {v.model_name}</h1>
       <div className="mt-2"><StatusBadge status={worst} /></div>
@@ -169,7 +169,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2"><Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} /><Odometer km={v.current_km} unit={usageUnit(v.vehicle_type)} className="text-[20px]" /></div>
           </div>
           <TwinShot type={v.vehicle_type} electric={v.fuel === "electric"} items={enabled.map((s) => ({ system: s.maintenance_catalog.system, status: s.status }))} className="h-[132px] w-full max-sm:hidden" />
-          <div className="no-print flex flex-wrap gap-2 sm:col-span-2">{actions}</div>
+          <div className="no-print flex flex-wrap gap-2 max-sm:[&>*]:grow sm:col-span-2">{actions}</div>
         </section>
       )}
 
@@ -365,7 +365,7 @@ export default async function VehiclePage({ params, searchParams }: { params: Pr
 /** Atalho do topo, mais discreto que os botões de registro. */
 function HeroLink({ href, icon, children }: { href: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <Link href={href} className={buttonClass("ghost", "px-3")}>
+    <Link href={href} className={buttonClass("ghost", "px-3 max-sm:basis-[20%] max-sm:flex-col max-sm:gap-1 max-sm:bg-slate-100 max-sm:px-1 max-sm:py-2 max-sm:text-center max-sm:text-[13px] max-sm:leading-tight")}>
       {icon}{children}
     </Link>
   );
@@ -392,7 +392,7 @@ function ScheduleLine({ s, type }: { s: ScheduleFull; type: VehicleType }) {
       <StatusLight status={s.status} system={s.maintenance_catalog.system} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[15px] font-semibold">{s.maintenance_catalog.name}</div>
-        <div className="num truncate text-[13px] text-slate-500">{dueText(s, type)}{s.due_by ? ` · vence por ${s.due_by === "km" ? usageCopy(type).dueBy : "tempo"}` : ""}</div>
+        <div className="num text-[13px] text-slate-500 sm:truncate">{dueText(s, type)}{s.due_by ? ` · vence por ${s.due_by === "km" ? usageCopy(type).dueBy : "tempo"}` : ""}</div>
       </div>
       <StatusBadge status={s.status} />
     </li>
@@ -417,34 +417,35 @@ function ScheduleTab({ vehicleId, type, schedules, manage, log, openItem }: { ve
               const i = s.maintenance_intervals;
               return (
                 <li key={s.id} id={`item-${s.catalog_id}`} className={`scroll-mt-24 px-5 py-4 ${s.is_enabled ? "" : "opacity-60"}`}>
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
                     <StatusLight status={s.status} system={s.maintenance_catalog.system} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">{s.maintenance_catalog.name}</span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2"><span className="text-[15px] font-semibold">{s.maintenance_catalog.name}</span>
                         {s.maintenance_catalog.conditional_note && <span className="text-[13px] text-slate-500">({s.maintenance_catalog.conditional_note})</span>}</div>
-                      <div className="num mt-0.5 text-[13px] text-slate-500">{dueText(s, type)}</div>
+                      {s.status !== "not_configured" && <StatusBadge status={s.status} className="mt-1 sm:hidden" />}
+                      <div className="num mt-0.5 text-[13px] text-slate-500 max-sm:mt-1">{dueText(s, type)}</div>
+                    </div>
+                    <StatusBadge status={s.status} className="max-sm:hidden" />
+                    {manage && <ToggleSwitch action={toggleSchedule.bind(null, vehicleId, s.catalog_id)} enabled={s.is_enabled} label={`Acompanhar ${s.maintenance_catalog.name}`} />}
                       {i && (
-                        <div className="mt-1 text-[13px] text-slate-600">
+                        <div className="col-span-full text-[13px] text-slate-600 sm:pl-[68px]">
                           Intervalo: {[i.km_interval ? formatUsage(i.km_interval, type) : null, i.months_interval ? `${i.months_interval} meses` : null].filter(Boolean).join(" ou ")}
                           {(i.severe_km_interval || i.severe_months_interval) && ` · severo: ${[i.severe_km_interval ? formatUsage(i.severe_km_interval, type) : null, i.severe_months_interval ? `${i.severe_months_interval} meses` : null].filter(Boolean).join(" ou ")}`}
                           {" · "}Fonte: {SOURCE_LABEL[i.source_type]}{i.source_reference ? ` (${i.source_reference})` : ""}{i.technical_notes ? `: ${i.technical_notes}` : ""} · confiabilidade {CONFIDENCE_LABEL[i.confidence].toLowerCase()}
                         </div>
                       )}
-                    </div>
-                    <StatusBadge status={s.status} />
-                    {manage && <ToggleSwitch action={toggleSchedule.bind(null, vehicleId, s.catalog_id)} enabled={s.is_enabled} label={`Acompanhar ${s.maintenance_catalog.name}`} />}
                   </div>
                   {log && s.is_enabled && s.status === "needs_baseline" && (
-                    <LinkButton href={`/app/veiculos/${vehicleId}/registrar?item=${s.catalog_id}`} variant="secondary" className="mt-3">
+                    <LinkButton href={`/app/veiculos/${vehicleId}/registrar?item=${s.catalog_id}`} variant="secondary" className="mt-2 ml-[68px]">
                       <Wrench className="size-4" aria-hidden /> Registrar a última vez<span className="sr-only">: {s.maintenance_catalog.name}</span>
                     </LinkButton>
                   )}
                   {manage && (
-                    <details className="group mt-3" open={openItem === s.catalog_id || undefined}>
+                    <details className="group -mb-2 pl-[68px]" open={openItem === s.catalog_id || undefined}>
                       <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm link">
                         {i?.vehicle_id ? "Editar meu intervalo" : i ? "Usar outro intervalo para este veículo" : "Configurar intervalo"}
                       </summary>
-                      <div className="mt-3 max-w-xl animate-fade-up rounded-[10px] bg-slate-50 p-4 ring-1 ring-slate-200">
+                      <div className="mt-2 mb-2 max-w-xl animate-fade-up rounded-[10px] max-sm:-ml-[68px] bg-slate-50 p-4 ring-1 ring-slate-200">
                         <IntervalForm type={type} action={saveUserInterval.bind(null, vehicleId, s.catalog_id)}
                           defaults={i?.vehicle_id ? { km: i.km_interval, months: i.months_interval, skm: i.severe_km_interval, smonths: i.severe_months_interval, notes: i.technical_notes } : undefined} />
                         {i?.vehicle_id && <div className="mt-3"><ConfirmForm action={removeUserInterval.bind(null, vehicleId, i.id)} label="Remover meu intervalo" question="Remover o seu intervalo? A previsão deste item é recalculada sem ele." confirm="Remover intervalo" /></div>}

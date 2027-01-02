@@ -61,7 +61,7 @@ export default async function WorkshopReports({ searchParams }: { searchParams: 
       {delivered === 0 && open === 0 ? (
         <div className="mt-6"><EmptyState title="Ainda sem movimento" description="Os relatórios aparecem assim que a oficina abrir e entregar ordens de serviço." /></div>
       ) : (
-        <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <Card className="p-5 sm:p-6">
             <h2 className="text-[22px] font-bold">Faturamento por mês</h2>
             <p className="mb-4 text-[15px] text-slate-600">Mão de obra e peças de OS entregues.</p>

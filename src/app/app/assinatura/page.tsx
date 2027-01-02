@@ -62,7 +62,7 @@ export default async function SubscriptionPage() {
         <Card className="p-5"><div className="text-sm text-slate-600">Plano atual</div><div className="mt-1 text-xl font-semibold">{current?.name}</div>
           <div className="mt-1 text-[13px] text-slate-500">{endsOn ? `Cancelada, vale até ${endsOn}` : current?.code !== "free" && sub?.current_period_end && !lapsed ? `Renova em ${formatDate(sub.current_period_end)}` : "Sem cobrança"}</div></Card>
         <Card className="p-5"><div className="text-sm text-slate-600">Veículos ativos</div><div className="num mt-1 text-xl font-semibold">{ctx.vehicleCount}{current?.max_vehicles != null ? ` / ${current.max_vehicles}` : ""}</div>
-          {current?.max_vehicles != null && <div className="mt-2 h-1.5 rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, (ctx.vehicleCount / current.max_vehicles) * 100)}%` }} /></div>}</Card>
+          {current?.max_vehicles != null && <div className="mt-2 h-1.5 rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, (ctx.vehicleCount / current.max_vehicles) * 100)}%` }} /></div>}</Card>
         <Card className="p-5"><div className="text-sm text-slate-600">Armazenamento</div><div className="num mt-1 text-xl font-semibold">{usedMb} MB / {current?.storage_quota_mb} MB</div></Card>
       </div>
 
@@ -71,7 +71,10 @@ export default async function SubscriptionPage() {
       )}
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-        {(plans as Plan[]).map((p) => {
+        {(plans as Plan[]).map((p, n, all) => {
+          // Plano que contém tudo de outro menor mostra só o que acrescenta.
+          const own = planFeatures(p.features), base = all.slice(0, n).findLast((q) => planFeatures(q.features).every((k) => own.includes(k)));
+          const before = base ? planFeatures(base.features) : [];
           const isCurrent = p.id === current?.id;
           const priced = p.price_monthly_cents > 0 || p.price_yearly_cents > 0;
           return (
@@ -86,9 +89,10 @@ export default async function SubscriptionPage() {
               </div>
               <div className="num mt-2 text-sm font-medium">{p.max_vehicles == null ? `A partir de ${p.min_vehicles} veículos` : p.min_vehicles > 0 ? `${p.min_vehicles} a ${p.max_vehicles} veículos` : `Até ${p.max_vehicles} veículos`}</div>
               <ul className="mt-4 flex-1 space-y-1.5 text-sm text-slate-700">
-                {planFeatures(p.features).map((k) => <li key={k} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" />{FEATURE_LABEL[k]}</li>)}
-                <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" /><span className="num">{p.storage_quota_mb >= 1024 ? `${p.storage_quota_mb / 1024} GB` : `${p.storage_quota_mb} MB`}</span> para documentos</li>
-                {integrations.ai && p.ai_monthly_limit > 0 && <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" /><span className="num">{p.ai_monthly_limit}</span> consultas por mês ao assistente</li>}
+                {base && <li className="font-semibold text-ink">Tudo do {base.name}, mais:</li>}
+                {own.filter((k) => !before.includes(k)).map((k) => <li key={k} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" />{FEATURE_LABEL[k]}</li>)}
+                <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" /><span><span className="num">{p.storage_quota_mb >= 1024 ? `${p.storage_quota_mb / 1024} GB` : `${p.storage_quota_mb} MB`}</span> para documentos</span></li>
+                {integrations.ai && p.ai_monthly_limit > 0 && <li className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-status-ok" /><span><span className="num">{p.ai_monthly_limit}</span> consultas por mês ao assistente</span></li>}
               </ul>
               <div className="mt-5">
                 {isCurrent && !endsOn && !(suspended && p.code === "free") ? null : p.code === "free" ? (
