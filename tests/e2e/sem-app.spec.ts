@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { admin, createUser, createVehicle, clientFor, login, must, uniquePlate } from "./support/db";
+import { admin, catalogId, createUser, createVehicle, clientFor, login, must, uniquePlate } from "./support/db";
 import { expectNoOverflow, hydrated, PDF, PNG, watchErrors } from "./support/page";
 import { createWorkshop } from "./support/workshop";
 
@@ -38,7 +38,7 @@ test("cliente sem o app: cadastro, OS, link, aprovação, arquivo e entrega", as
   const so = new URL(p.url()).pathname.split("/").pop()!;
   const api = await clientFor(ws.owner);
   await must(api.from("service_order_items").insert([
-    { service_order_id: so, kind: "part", description: "Pastilhas de freio", unit_price_cents: 20000 },
+    { service_order_id: so, kind: "part", description: "Pastilhas de freio", unit_price_cents: 20000, catalog_id: await catalogId("brake_pads") },
     { service_order_id: so, kind: "labor", description: "Polimento", unit_price_cents: 30000 }]).select("id"));
   await must(api.from("service_orders").update({ status: "awaiting_approval" }).eq("id", so).select("id"));
 
@@ -84,10 +84,22 @@ test("cliente sem o app: cadastro, OS, link, aprovação, arquivo e entrega", as
   const hidden = await must(admin().from("service_order_files").select("id").eq("service_order_id", so).eq("visible_to_customer", false).single<{ id: string }>());
   expect((await visitor.request.get(`${path}/arquivo/${hidden.id}`)).status()).toBe(404);
 
+  // O desenho acompanha a escolha: só os itens do catálogo acendem peças.
+  await expect(c.getByText("Acesas no desenho: Freios")).toBeVisible();
+  await c.getByLabel("Aprovar Pastilhas de freio").uncheck();
+  await expect(c.getByText("Nada do que está marcado aparece no desenho.")).toBeVisible();
+  // Uma dúvida mantém o orçamento aberto e devolve as caixas marcadas: o desenho volta junto.
+  await c.locator("#decision").selectOption("clarify");
+  await c.locator("#signer").fill("Maria");
+  await c.locator("#note").fill("Qual é a marca?");
+  await c.getByRole("button", { name: "Enviar resposta" }).click();
+  await expect(c.getByText("Qual é a marca?")).toBeVisible();
+  await expect(c.getByLabel("Aprovar Pastilhas de freio")).toBeChecked();
   await c.getByLabel("Aprovar Polimento").uncheck();
+  await expect(c.getByText("Acesas no desenho: Freios")).toBeVisible();
   await c.locator("#signer").fill("Maria");
   await c.getByRole("button", { name: "Enviar resposta" }).click();
-  await expect(c.getByText(/pelo link, por Maria/)).toBeVisible();
+  await expect(c.getByText(/pelo link, por Maria/)).toHaveCount(2); // a dúvida e a aprovação
   await expect(c.getByRole("button", { name: "Enviar resposta" })).toHaveCount(0);
   expect(await must(admin().from("service_order_items").select("description, approval_status").eq("service_order_id", so).order("description"))).toEqual([
     { description: "Pastilhas de freio", approval_status: "approved" }, { description: "Polimento", approval_status: "rejected" }]);
@@ -97,8 +109,8 @@ test("cliente sem o app: cadastro, OS, link, aprovação, arquivo e entrega", as
   await must(api.from("service_order_items").insert({ service_order_id: so, kind: "labor", description: "Fluido de freio", unit_price_cents: 5000 }).select("id"));
   await p.goto(`/app/oficina/os/${so}`);
   await hydrated(p);
-  await expect(p.getByText(/pelo link, por Maria/)).toBeVisible();
-  await expect(p.getByText(/Aberto 2 vezes|Aberto 1 vez/)).toBeVisible();
+  await expect(p.getByText(/pelo link, por Maria/)).toHaveCount(2);
+  await expect(p.getByText(/Aberto \d vez/)).toBeVisible();
   await p.getByText("Registrar resposta dada por telefone ou no balcão").click();
   await p.locator("#cliente-link").getByLabel(/Fluido de freio/).check();
   await p.locator("#ra-note").fill("por telefone, às 15h");

@@ -97,6 +97,7 @@ select pg_temp.expect_error(format($q$insert into public.service_order_files(ser
 reset role; select pg_temp.login(''); set role anon;
 select public.order_by_link(:'tk') as visto \gset
 select pg_temp.assert((:'visto'::jsonb ->> 'status') = 'ok' and jsonb_array_length(:'visto'::jsonb -> 'files') = 1 and (:'visto'::jsonb -> 'vehicle' ->> 'plate') = 'BAL-•••4', 'link mostra só o que é do cliente');
+select pg_temp.assert((:'visto'::jsonb -> 'vehicle' ->> 'electric') = 'false' and (:'visto'::jsonb -> 'items' -> 0) ? 'system', 'link informa se o veículo é elétrico e o sistema de cada item');
 select pg_temp.assert(:'visto' not like '%Maria%' and :'visto' not like '%order/%', 'link não traz contato nem caminho de arquivo');
 select pg_temp.assert(public.order_link_file(:'tk', :'f1') is not null and public.order_link_file(:'tk', :'f2') is null, 'arquivo interno não abre pelo link');
 select pg_temp.assert(public.order_by_link(repeat('c', 64)) ->> 'status' = 'not_found', 'link inexistente');

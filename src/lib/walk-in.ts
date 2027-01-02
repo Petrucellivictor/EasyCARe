@@ -38,7 +38,9 @@ export function orderMessage(o: { workshop: string; number: number; customer: st
 const item = z.object({
   id: z.uuid(), kind: z.enum(["part", "labor"]), description: z.string(), part_brand: z.string().nullable(), part_reference: z.string().nullable(),
   quantity: z.coerce.number(), unit_price_cents: z.number(), is_additional: z.boolean(), approval_status: z.enum(["pending", "approved", "rejected"]),
-}).transform((i): ServiceOrderItem => ({ ...i, service_order_id: "", catalog_id: null, requested_service_id: null, requested_catalog_id: null, approved_at: null, created_at: "" }));
+  /** Sistema do veículo, quando o item está ligado ao catálogo. */
+  system: z.string().nullish().transform((s) => s ?? null),
+}).transform((i): ServiceOrderItem & { system: string | null } => ({ ...i, service_order_id: "", catalog_id: null, requested_service_id: null, requested_catalog_id: null, approved_at: null, created_at: "" }));
 
 const openOrder = z.object({
   status: z.literal("ok"),
@@ -52,7 +54,7 @@ const openOrder = z.object({
   }),
   vehicle: z.object({
     vehicle_type: z.enum(["car", "motorcycle", "pickup", "van", "truck", "bus", "jetski", "boat", "other"]),
-    make_name: z.string(), model_name: z.string(), model_year: z.number().nullable(), plate: z.string().nullable(),
+    make_name: z.string(), model_name: z.string(), model_year: z.number().nullable(), plate: z.string().nullable(), electric: z.boolean().default(false),
   }),
   quote: z.string(),
   items: z.array(item),

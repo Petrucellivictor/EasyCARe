@@ -335,3 +335,8 @@ Prazo de guarda de cada item ainda depende de definição jurídica.
 - Fotos de antes, durante e depois, nota fiscal, laudo e outros, até 60 por OS. Cada arquivo é visível ao cliente ou interno.
 - **OS encerrada é registro:** nada é apagado nem escondido. Nota fiscal ainda pode entrar depois da entrega, e um arquivo interno pode ser liberado.
 - Cliente do app vê na OS dele; cliente sem o app, pelo link. Nos dois casos o acesso é conferido a cada abertura e a URL vale 60 segundos.
+
+## DT-040 — O orçamento no veículo e a cena em aparelho lento (migration 20270102000400)
+- **Página pública da OS:** mostra as etapas e o veículo em 3D com as peças do orçamento acesas. Desmarcar um item apaga a peça. Para isso `order_by_link` passou a informar o sistema de cada item e se o veículo é elétrico; nenhum dado pessoal a mais.
+- Item sem vínculo com o catálogo não tem peça para acender. A legenda fala só do desenho, e a lista continua sendo o que vale.
+- **Aparelho lento:** depois de alguns quadros acima de 80 ms a cena baixa a nitidez; se continuar lenta, mostra o resultado em um quadro só, como em "reduzir movimento". Vale até a página ser aberta de novo.

@@ -5,6 +5,7 @@ O veículo é a interface. Ele aparece em 3D, com a lataria transparente, e cada
 ## O veículo em 3D (`src/components/twin/`)
 - `TwinScene`: a cena completa, com peças clicáveis, etiquetas e a fita "Viagem no tempo". Uma por tela, no Início e na visão geral do veículo.
 - `TwinShot`: retrato parado, para cartões e cabeçalhos. `solid` fecha a lataria e serve quando não há situação a mostrar. Uma lista longa só desenha o que está perto da tela.
+- `QuoteTwin` (`components/workshop`): o orçamento no veículo. Acende, no azul de programada (o mesmo da OS na oficina), as peças dos itens ligados ao catálogo e apaga a de quem o cliente desmarca.
 - `PartShot`: a peça sozinha, nas listas de manutenção.
 - `TwinIdle`: o veículo girando devagar, só na entrada.
 - O desenho é genérico por tipo de veículo. Não representa a marca nem o modelo, e a tela não promete isso.
@@ -36,7 +37,7 @@ O veículo é a interface. Ele aparece em 3D, com a lataria transparente, e cada
 - Movimento mostra de onde a coisa veio: a marca do menu desliza, a página entra de baixo, a peça escolhida vem para a frente.
 - Interface abaixo de meio segundo. Só a cena 3D tem tempos maiores.
 - Com "reduzir movimento" ligado, nada gira, desliza ou varre sozinho.
-- A cena para de desenhar fora da tela e baixa a resolução sozinha em aparelho lento.
+- A cena para de desenhar fora da tela. Em aparelho lento ela baixa a resolução e, se não bastar, troca o movimento por um quadro só: a página vem antes do efeito.
 
 ## Interação
 - A linha inteira da lista é clicável e a ação mais comum fica na própria linha.

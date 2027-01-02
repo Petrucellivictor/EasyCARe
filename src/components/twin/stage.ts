@@ -16,7 +16,7 @@ export class TwinStage {
   private offs: (() => void)[] = [];
   xray = true;
   /** Cai em aparelho lento, até o movimento ficar fluido. */
-  private ratio = Math.min(window.devicePixelRatio || 1, 2); private cost = 16;
+  private ratio = Math.min(window.devicePixelRatio || 1, 2); private cost = 16; private slow = 0; private frames = 0;
   constructor(private canvas: HTMLCanvasElement, private o: StageOptions) {
     this.renderer = new TwinRenderer(canvas, o.type, o.electric, o.look);
     this.renderer.inset = o.inset ?? 56; this.renderer.frame(null); this.renderer.step(1, true);
@@ -53,12 +53,25 @@ export class TwinStage {
   /** Uma faixa de luz percorre o veículo, como numa vistoria. */
   scan() { if (this.o.still) return; this.sweep = 1; this.sweepFrom = this.renderer.model.size[0] * 0.62; this.wake(); }
   private wake() { this.dirty = true; if (!this.raf && !this.gone) { this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); } }
+  /** Quadros seguidos acima de 80 ms: baixa a nitidez e, se não bastar, troca o movimento por um quadro só. A página vem antes do efeito. */
+  private pace(gap: number) {
+    // Parar o movimento não tem volta: pede mais de um segundo seguido de lentidão, ou quadros muito lentos.
+    this.slow = gap > 80 ? this.slow + (gap > 250 ? 3 : 1) : 0;
+    if (this.slow < (this.ratio > 0.75 ? 3 : 12)) return;
+    this.slow = 0;
+    if (this.ratio > 0.75) { this.ratio = 0.75; return; }
+    this.o.still = true; this.o.sway = false; this.sweep = 0; this.renderer.scan = 99; this.dirty = true;
+  }
   private tick = (now: number) => {
     this.raf = 0;
     if (!this.visible || document.hidden || this.gone) return;
-    const dt = Math.min(0.05, (now - this.last) / 1000), r = this.renderer, still = this.o.still;
-    this.cost += (Math.min(200, now - this.last) - this.cost) * 0.08; this.last = now;
+    const dt = Math.min(0.1, (now - this.last) / 1000), r = this.renderer;
+    this.cost += (Math.min(200, now - this.last) - this.cost) * 0.08;
+    // Os primeiros quadros pagam a montagem do desenho e não contam.
+    if (++this.frames > 3) this.pace(now - this.last);
+    this.last = now;
     if (this.cost > 34 && this.ratio > 0.8) { this.ratio = Math.max(0.75, this.ratio * 0.8); this.cost = 20; }
+    const still = this.o.still;
     let moving = r.step(dt, still);
     const ahead = this.travelTo - r.travel, k = still ? 1 : 1 - Math.exp(-dt * 5);
     if (Math.abs(ahead) > 0.002) { r.travel += ahead * k; moving = true; }

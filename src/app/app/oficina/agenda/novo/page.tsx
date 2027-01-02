@@ -5,17 +5,18 @@ import { requireWorkshop } from "@/lib/workshop";
 import { Card, EmptyState, LinkButton, Notice, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { Input } from "@/components/ui/form";
 import { WalkInBookingForm } from "@/components/workshop/WalkInBookingForm";
+import { TwinShot } from "@/components/twin/TwinShot";
 import { Plate } from "@/components/vehicle/Plate";
 import { mustData } from "@/lib/db-result";
 import { todayIso, vehicleLabel } from "@/lib/format";
 import { single } from "@/lib/search-params";
-import type { VehicleType } from "@/lib/types";
+import type { FuelType, VehicleType } from "@/lib/types";
 import { hasOpeningHours } from "@/lib/workshop-hours";
 
 export const metadata: Metadata = { title: "Marcar horário" };
 
-interface V { id: string; org_id: string; make_name: string; model_name: string; model_year: number | null; plate: string | null; hull_registration: string | null; vehicle_type: VehicleType }
-const VEHICLE = "id, org_id, make_name, model_name, model_year, plate, hull_registration, vehicle_type";
+interface V { id: string; org_id: string; make_name: string; model_name: string; model_year: number | null; plate: string | null; hull_registration: string | null; vehicle_type: VehicleType; fuel: FuelType | null }
+const VEHICLE = "id, org_id, make_name, model_name, model_year, plate, hull_registration, vehicle_type, fuel";
 const LIMIT = 20;
 
 export default async function NewBookingPage({ searchParams }: { searchParams: Promise<{ veiculo?: string; q?: string }> }) {
@@ -36,6 +37,7 @@ export default async function NewBookingPage({ searchParams }: { searchParams: P
         {head}
         <Card className="max-w-2xl p-5 sm:p-6">
           <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 pb-4">
+            <TwinShot type={v.vehicle_type} electric={v.fuel === "electric"} solid className="h-32 w-full sm:h-24 sm:w-44" />
             <Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} size="sm" />
             <p className="min-w-0 flex-1 basis-44 text-[15px]"><b className="block text-lg leading-tight font-semibold">{c.name}</b>{vehicleLabel(v)}</p>
             <Link href="/app/oficina/agenda/novo" className="link inline-flex min-h-11 items-center text-[15px]">Trocar</Link>
@@ -71,7 +73,7 @@ export default async function NewBookingPage({ searchParams }: { searchParams: P
                 <li key={c.id} className="px-4 py-3 sm:px-6">
                   <p className="text-lg font-semibold">{c.name}{c.phone && <span className="num ml-2 text-[15px] font-normal text-slate-600">{c.phone}</span>}</p>
                   {own.length === 0 && <Link href={`/app/oficina/clientes/novo?cliente=${c.id}&depois=agenda`} className="link inline-flex min-h-11 items-center text-[15px]">Adicionar veículo</Link>}
-                  {own.map((v) => <Link key={v.id} href={`/app/oficina/agenda/novo?veiculo=${v.id}`} className="-mx-2 flex min-h-12 flex-wrap items-center gap-3 rounded-[10px] px-2 py-1.5 text-[15px] hover:bg-slate-50"><Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} size="sm" /><span className="font-medium">{vehicleLabel(v)}</span></Link>)}
+                  {own.map((v) => <Link key={v.id} href={`/app/oficina/agenda/novo?veiculo=${v.id}`} className="-mx-2 flex min-h-12 flex-wrap items-center gap-3 rounded-[10px] px-2 py-1.5 text-[15px] hover:bg-slate-50"><TwinShot type={v.vehicle_type} electric={v.fuel === "electric"} solid className="h-12 w-20 shrink-0" /><Plate plate={v.plate} hull={v.hull_registration} type={v.vehicle_type} size="sm" /><span className="font-medium">{vehicleLabel(v)}</span></Link>)}
                 </li>
               );
             })}
