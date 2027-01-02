@@ -3,14 +3,14 @@ import type { ComponentProps, ReactNode } from "react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "accent";
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 dark:hover:bg-[#2c5190]",
+  primary: "bg-brand-600 text-white hover:bg-brand-700 dark:bg-[#7cc4f5] dark:text-[#07111f] dark:hover:bg-[#a6dcfb]",
   accent: "bg-accent-500 text-brand-950 hover:bg-[#43d3c6]",
-  secondary: "bg-panel text-ink ring-1 ring-inset ring-slate-200 hover:ring-slate-300 hover:bg-slate-50",
+  secondary: "bg-slate-100 text-ink hover:bg-slate-200",
   ghost: "text-slate-700 hover:bg-slate-100",
   danger: "bg-panel text-status-overdue-ink ring-1 ring-inset ring-red-200 hover:bg-red-50",
 };
 const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-semibold transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100";
 
 export function buttonClass(variant: Variant = "primary", extra = "") {
   return `${BASE} ${VARIANT[variant]} ${extra}`;
@@ -30,10 +30,10 @@ export function Card({ className = "", ...props }: ComponentProps<"div">) {
 
 export function PageHeader({ title, description, actions, eyebrow }: { title: string; description?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
   return (
-    <div className="mb-6 flex animate-fade-up flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-7 flex animate-fade-up flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow && <div className="mb-1 text-[15px] font-medium text-slate-600">{eyebrow}</div>}
-        <h1 className="text-[32px] leading-[1.05] font-bold sm:text-[40px]">{title}</h1>
+        <h1 className="text-[34px] leading-[1.02] font-semibold sm:text-[46px]">{title}</h1>
         {description && <p className="mt-2 max-w-2xl text-base text-slate-600">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -43,7 +43,7 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
 
 export function EmptyState({ icon, title, description, action }: { icon?: ReactNode; title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="flex animate-fade-up flex-col items-start rounded-xl border border-slate-200 bg-panel px-6 py-8 sm:px-8 sm:py-10">
+    <div className="flex animate-fade-up flex-col items-start card px-6 py-8 sm:px-8 sm:py-10">
       {icon && <div className="mb-4 text-brand-700 [&_svg]:size-8">{icon}</div>}
       <h3 className="text-[22px] leading-tight font-bold">{title}</h3>
       {description && <p className="mt-1.5 max-w-lg text-[15px] text-slate-600">{description}</p>}

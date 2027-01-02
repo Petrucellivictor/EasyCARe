@@ -15,9 +15,11 @@ export class TwinStage {
   private sweep = 0; private sweepFrom = 0; private gone = false; private travelTo = 0;
   private offs: (() => void)[] = [];
   xray = true;
+  /** Cai em aparelho lento, até o movimento ficar fluido. */
+  private ratio = Math.min(window.devicePixelRatio || 1, 2); private cost = 16;
   constructor(private canvas: HTMLCanvasElement, private o: StageOptions) {
     this.renderer = new TwinRenderer(canvas, o.type, o.electric, o.look);
-    this.renderer.inset = o.inset ?? 0; this.renderer.frame(null); this.renderer.step(1, true);
+    this.renderer.inset = o.inset ?? 56; this.renderer.frame(null); this.renderer.step(1, true);
     const on = <K extends keyof HTMLElementEventMap>(k: K, f: (e: HTMLElementEventMap[K]) => void) => { canvas.addEventListener(k, f); this.offs.push(() => canvas.removeEventListener(k, f)); };
     on("pointerdown", (e) => { this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
     on("pointermove", (e) => {
@@ -55,7 +57,8 @@ export class TwinStage {
     this.raf = 0;
     if (!this.visible || document.hidden || this.gone) return;
     const dt = Math.min(0.05, (now - this.last) / 1000), r = this.renderer, still = this.o.still;
-    this.last = now;
+    this.cost += (Math.min(200, now - this.last) - this.cost) * 0.08; this.last = now;
+    if (this.cost > 34 && this.ratio > 0.8) { this.ratio = Math.max(0.75, this.ratio * 0.8); this.cost = 20; }
     let moving = r.step(dt, still);
     const ahead = this.travelTo - r.travel, k = still ? 1 : 1 - Math.exp(-dt * 5);
     if (Math.abs(ahead) > 0.002) { r.travel += ahead * k; moving = true; }
@@ -64,7 +67,7 @@ export class TwinStage {
     if (this.sweep > 0) { this.sweep -= dt / 1.5; r.scan = this.sweepFrom * (this.sweep * 2 - 1); moving = true; if (this.sweep <= 0) r.scan = 99; }
     // A água continua se mexendo; no chão, sem movimento nada é redesenhado.
     if (r.model.water != null && !still) { r.time += dt; moving = true; }
-    if (moving || this.dirty || this.drag) { this.dirty = false; r.draw(Math.min(window.devicePixelRatio || 1, 2)); this.o.onPins(r.pins()); }
+    if (moving || this.dirty || this.drag) { this.dirty = false; r.draw(this.ratio); this.o.onPins(r.pins()); }
     if (moving || this.drag) this.raf = requestAnimationFrame(this.tick);
   };
   dispose() { cancelAnimationFrame(this.raf); this.gone = true; this.offs.forEach((f) => f()); this.renderer.dispose(); }

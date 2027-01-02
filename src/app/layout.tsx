@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow, Barlow_Semi_Condensed } from "next/font/google";
+import { Saira } from "next/font/google";
 import "./globals.css";
 
-// Barlow nasceu das placas de carro e da sinalização de estrada. A versão estreita faz títulos, placas e números.
-const sans = Barlow({ variable: "--font-barlow", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
-const display = Barlow_Semi_Condensed({ variable: "--font-barlow-condensed", subsets: ["latin"], weight: ["500", "600", "700"] });
+// Saira é variável também na largura: estreita nos títulos, números e placas, normal no texto.
+const sans = Saira({ variable: "--font-saira", subsets: ["latin"], axes: ["wdth"] });
 
 export const metadata: Metadata = {
   title: { default: "EasyCARe — Manutenção preventiva inteligente", template: "%s · EasyCARe" },
@@ -17,17 +16,17 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f6f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a1120" },
+    { media: "(prefers-color-scheme: light)", color: "#e6f0fa" },
+    { media: "(prefers-color-scheme: dark)", color: "#07111f" },
   ],
 };
 
-/** Aplica o tema salvo antes da primeira pintura (evita piscar). Sem tema salvo, segue o sistema. */
-const THEME_BOOT = `try{var t=localStorage.getItem("ec-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+/** Aplica o tema salvo antes da primeira pintura (evita piscar). Sem escolha, abre no escuro; "system" segue o aparelho. */
+const THEME_BOOT = `try{var t=localStorage.getItem("ec-theme");if(t!=="system")document.documentElement.dataset.theme=t==="light"?"light":"dark"}catch(e){document.documentElement.dataset.theme="dark"}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR" className={`${sans.variable} ${display.variable}`} suppressHydrationWarning>
+    <html lang="pt-BR" className={sans.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>

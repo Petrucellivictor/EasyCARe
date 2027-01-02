@@ -310,3 +310,27 @@ export function modelFor(type: TwinType, electric = false): Model {
   cache.set(key, m);
   return m;
 }
+
+export interface Kit { part: Geo; rest: Geo; center: V3; radius: number }
+const kits = new Map<Part, Kit>();
+/** Uma peça sozinha, para as listas. Pneu, freio e suspensão mostram uma roda só. */
+export function kitFor(part: Part): Kit {
+  const was = kits.get(part);
+  if (was) return was;
+  let part0 = geo(), rest = geo();
+  const one = blank([1, 1, 1], [], 0);
+  if (part === "tires" || part === "brakes") {
+    wheel(one, { c: [0, 0, 0], r: 0.34, w: 0.23 }, 1);
+    part0 = one.parts[part]; if (part === "tires") rest = one.spin;
+  } else if (part === "suspension_steering") {
+    spring(part0, [0, 0, 0], 0.09, 0.42, 6); tube(part0, [[0, -0.1, 0], [0, 0.56, 0]], 0.03, 12, 1);
+    for (const x of [-1, 1]) tube(part0, [[0, -0.06, 0], [x * 0.3, -0.12, -0.2]], 0.026, 8, 2);
+  } else if (part === "propulsion") { propeller(part0, [0, 0, 0], 0.3, 4); lathe(part0, [0, 0, 0], [[0.001, 0.02], [0.06, 0.01]], 12); tube(rest, [[0.1, 0, 0], [0.5, 0, 0]], 0.05, 14, 1); }
+  else if (part === "hull") { const b = modelFor("jetski"); part0 = b.body; rest = b.parts.hull; }
+  else part0 = modelFor("car", part === "high_voltage").parts[part];
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < part0.p.length; i++) { lo[i % 3] = Math.min(lo[i % 3], part0.p[i]); hi[i % 3] = Math.max(hi[i % 3], part0.p[i]); }
+  const kit = { part: part0, rest, center: lo.map((v, i) => (v + hi[i]) / 2) as V3, radius: Math.hypot(...lo.map((v, i) => hi[i] - v)) / 2 };
+  kits.set(part, kit);
+  return kit;
+}

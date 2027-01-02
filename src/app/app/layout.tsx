@@ -1,8 +1,7 @@
 import { ViewTransition } from "react";
-import { Sidebar } from "@/components/app/Sidebar";
+import { AppNav } from "@/components/app/AppNav";
 import { ForgetDrafts } from "@/components/chat/ForgetDrafts";
 import { QuickLog } from "@/components/app/QuickLog";
-import { TopBar } from "@/components/app/TopBar";
 import { canLog, canManage, getContext } from "@/lib/auth";
 import { signOut } from "@/app/(auth)/actions";
 import { getWorkshopMemberships } from "@/lib/workshop";
@@ -30,12 +29,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-dvh">
       <ForgetDrafts userId={ctx.user.id} />
-      <Sidebar orgName={ctx.org.name} planName={ctx.plan?.name ?? "Gratuito"} unread={count ?? 0}
+      <AppNav orgName={ctx.org.name} planName={ctx.plan?.name ?? "Gratuito"} unread={count ?? 0}
         isStaff={(ctx.profile?.platform_role ?? "user") !== "user"} workshopName={workshopName} signOutAction={doSignOut} vehicles={vehicles} canLog={logs} />
       <QuickLog vehicles={!rows || !blocked ? null : logs ? vehicles.filter((v) => !blocked.has(v.id)) : []} canAdd={canManage(ctx.role)} />
-      <div className="no-print sticky top-0 z-20 lg:ml-64"><TopBar vehicles={vehicles} hasWorkshop={!!workshopName} unread={count ?? 0} canLog={logs} /></div>
-      <main className="lg:pl-64">
-        <div className="mx-auto max-w-[1240px] px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:py-7">
+      <main>
+        <div className="mx-auto max-w-[1240px] px-4 pt-3 pb-32 sm:px-6 lg:px-8 lg:pt-6">
           <ViewTransition default="page">
             <div>{children}</div>
           </ViewTransition>

@@ -1,5 +1,5 @@
 import { clamp, mix, norm, cross, sub, type Geo, type V3 } from "./geometry";
-import { PARTS, modelFor, type Model, type Part, type TwinType } from "./models";
+import { PARTS, kitFor, modelFor, type Model, type Part, type TwinType } from "./models";
 
 export type RGB = [number, number, number];
 /** Cor de cada sistema. `null`: sem histórico, desenhado apagado. */
@@ -91,11 +91,14 @@ export class TwinRenderer {
   goal = { yaw: 0.62, pitch: 0.2, dist: 1, at: [0, 0, 0] as V3, shift: [0, 0, 0] as V3 };
   /** 0: carroceria fechada. 1: raio-X. */
   xray = 1; scan = 99; travel = 0; time = 0;
+  /** Tamanho fixo, para desenhar uma foto fora da tela. */
+  fixed: [number, number] | null = null; floorOn = true;
   /** Faixa de baixo ocupada por outros controles, em pixels: o veículo fica centrado no que sobra. */
   inset = 0;
   colors: PartColors = {}; focus: Part | null = null;
   private shown = new Map<Part, RGB>(); private glow = new Map<Part, number>();
-  constructor(private canvas: HTMLCanvasElement, type: TwinType, electric: boolean, public theme: Look) {
+  constructor(readonly canvas: HTMLCanvasElement, type: TwinType, electric: boolean, public theme: Look, fixed: [number, number] | null = null) {
+    this.fixed = fixed;
     const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "low-power" });
     if (!gl) throw new Error("WebGL2 indisponível");
     this.gl = gl;
@@ -134,13 +137,24 @@ export class TwinRenderer {
     for (const [k, g] of [["body", m.body], ["cabin", m.cabin], ["trace", m.trace], ["head", m.head], ["tail", m.tail], ["frame", m.frame], ["spin", m.spin], ...PARTS.map((p) => [p, m.parts[p]] as const)] as const) if (g.i.length) this.meshes.set(k, this.mesh(g, this.main));
     return m;
   }
+  private get w() { return this.fixed?.[0] ?? this.canvas.clientWidth; }
+  private get h() { return this.fixed?.[1] ?? this.canvas.clientHeight; }
   has(part: Part) { return this.meshes.has(part); }
+  /** Uma peça sozinha, já enquadrada. */
+  loadKit(part: Part) {
+    const k = kitFor(part);
+    this.meshes.forEach((m) => this.free(m)); this.meshes.clear();
+    this.meshes.set(part, this.mesh(k.part, this.main));
+    if (k.rest.i.length) this.meshes.set("frame", this.mesh(k.rest, this.main));
+    this.model = { ...this.model, wheels: [], arch: 0, water: null };
+    this.goal = { yaw: part === "tires" || part === "brakes" ? 0.5 : 0.75, pitch: 0.34, dist: k.radius * 4.3, at: k.center, shift: [0, 0, 0] };
+  }
   /** Aponta a câmera para uma parte, ou para o veículo inteiro. */
   frame(part: Part | null) {
-    const [L, H, W] = this.model.size, aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+    const [L, H, W] = this.model.size, aspect = this.w / Math.max(1, this.h);
     this.focus = part;
-    const free = 1 - this.inset / Math.max(1, this.canvas.clientHeight), yaw = aspect < 1 ? 0.95 : 0.62;
-    const fit = Math.max((Math.cos(yaw) * L + Math.sin(yaw) * W) / (0.41 * aspect), (H + 0.3 * W) / (0.4 * free));
+    const free = 1 - this.inset / Math.max(1, this.h), yaw = aspect < 1 ? 0.95 : 0.62;
+    const fit = Math.max((Math.cos(yaw) * L + Math.sin(yaw) * W) / (0.41 * aspect), (H + 0.45 * W) / (0.4 * free));
     if (!part) { this.goal = { shift: this.goal.shift, yaw, pitch: 0.2, dist: fit, at: [0, H * 0.46, 0] }; return; }
     const a = this.model.anchors[part] ?? [0, H / 2, 0], out = a[2] < -0.05 ? -1 : 1, ahead = a[0] > 0 ? 1 : -1;
     this.goal = { shift: this.goal.shift, yaw: out * (ahead > 0 ? 0.85 : 2.2), pitch: 0.3, dist: Math.max(fit * 0.5, 1.5), at: [a[0] * 0.86, a[1] * 0.8 + H * 0.08, a[2] * 0.5] };
@@ -166,13 +180,13 @@ export class TwinRenderer {
     return this.uniforms.get(key) ?? null;
   }
   draw(ratio: number) {
-    const { gl, canvas, cam, model, theme } = this, w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
+    const { gl, canvas, cam, model, theme } = this, w = Math.round(this.w * ratio), h = Math.round(this.h * ratio);
     if (!w || !h) return;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const cp = Math.cos(cam.pitch);
     this.eye = [cam.at[0] + cam.dist * cp * Math.sin(cam.yaw), cam.at[1] + cam.dist * Math.sin(cam.pitch), cam.at[2] + cam.dist * cp * Math.cos(cam.yaw)];
     this.vp = mul(perspective(0.5, w / h, cam.dist * 0.05, cam.dist * 8), look(this.eye, cam.at));
-    for (let c = 0; c < 4; c++) { this.vp[c * 4] += cam.shift[0] * this.vp[c * 4 + 3]; this.vp[c * 4 + 1] += (cam.shift[1] + this.inset / canvas.clientHeight) * this.vp[c * 4 + 3]; }
+    for (let c = 0; c < 4; c++) { this.vp[c * 4] += cam.shift[0] * this.vp[c * 4 + 3]; this.vp[c * 4 + 1] += (cam.shift[1] + this.inset / this.h) * this.vp[c * 4 + 3]; }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
@@ -181,7 +195,7 @@ export class TwinRenderer {
     gl.uniformMatrix4fv(this.u(f, "vp"), false, this.vp); gl.uniform1f(this.u(f, "R"), model.size[0] * 1.5); gl.uniform1f(this.u(f, "travel"), this.travel % 1000);
     gl.uniform3fv(this.u(f, "color"), theme.ground); gl.uniform3fv(this.u(f, "size"), model.size); gl.uniform1f(this.u(f, "lightTheme"), theme.light ? 1 : 0);
     gl.uniform1f(this.u(f, "water"), model.water == null ? 0 : 1); gl.uniform1f(this.u(f, "time"), this.time); gl.uniform1f(this.u(f, "y0"), model.water ?? 0);
-    gl.bindVertexArray(this.quad.vao); gl.drawElements(gl.TRIANGLES, this.quad.count, gl.UNSIGNED_INT, 0);
+    gl.bindVertexArray(this.quad.vao); if (this.floorOn) gl.drawElements(gl.TRIANGLES, this.quad.count, gl.UNSIGNED_INT, 0);
 
     const p = this.main; gl.useProgram(p); gl.depthMask(true);
     gl.uniformMatrix4fv(this.u(p, "vp"), false, this.vp); gl.uniform3fv(this.u(p, "eye"), this.eye); gl.uniform3fv(this.u(p, "rim"), theme.rim); gl.uniform3fv(this.u(p, "size"), model.size);
@@ -211,7 +225,7 @@ export class TwinRenderer {
   }
   /** Posição das etiquetas, em pixels da tela. */
   pins(): Pin[] {
-    const { clientWidth: W, clientHeight: H } = this.canvas, m = this.vp;
+    const W = this.w, H = this.h, m = this.vp;
     return PARTS.filter((p) => this.has(p) && this.model.anchors[p]).map((part) => {
       const [x, y, z] = this.model.anchors[part] ?? [0, 0, 0], k = m[3] * x + m[7] * y + m[11] * z + m[15];
       return { part, x: (((m[0] * x + m[4] * y + m[8] * z + m[12]) / k) * 0.5 + 0.5) * W, y: (0.5 - ((m[1] * x + m[5] * y + m[9] * z + m[13]) / k) * 0.5) * H, front: k > 0 };

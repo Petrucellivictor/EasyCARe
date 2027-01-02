@@ -9,7 +9,8 @@ import { STATUS_SEVERITY } from "@/lib/maintenance/engine";
 import { VehicleRows } from "@/components/vehicle/VehicleRows";
 import { Welcome } from "./Welcome";
 import { FirstSteps } from "./FirstSteps";
-import { RoadScene, type SceneVehicle } from "./RoadScene";
+import { HomeScene, type SceneVehicle } from "./HomeScene";
+import { toTwin } from "@/components/twin/from";
 import { MISSING_LAST, planGap, planGapHref, type FirstStepsState } from "./first-steps";
 import { STATUS_STYLE } from "@/lib/labels";
 import { deadlineStatus } from "@/lib/deadlines";
@@ -56,9 +57,7 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
       const first = due[0];
       const blind = Boolean(first && isUndated(first));
       return {
-        id: v.id, title: vehicleLabel(v), name: `${v.make_name} ${v.model_name}`, plate: v.plate, type: v.vehicle_type, km: v.current_km, photoUrl: v.photoUrl ?? null,
-        lead: first ? "Próxima manutenção" : driver?.shared ? "Veículo da conta" : "Seu veículo",
-        signs: due.slice(0, 4).map((s) => ({ id: s.catalog_id, name: s.maintenance_catalog.name, due: dueBy(s), status: s.status, href: `/app/veiculos/${v.id}?aba=manutencoes&item=${s.catalog_id}#item-${s.catalog_id}` })),
+        twin: toTwin(v, v.schedules, canLog), title: vehicleLabel(v), name: `${v.make_name} ${v.model_name}`, plate: v.plate,
         note: !first ? gap?.missing === "last" ? `${MISSING_LAST} de “${gap.itemName}” para ver a próxima parada.` : "Configure o plano de manutenção para ver a próxima parada."
           : blind ? "Por quilometragem. Sem a média semanal do veículo, não há data prevista."
           : `${first.maintenance_catalog.name}: ${first.status === "overdue" ? "previsão era" : "previsão para"} ${formatDate(first.estimated_due_date)}, por ${first.due_by === "km" ? "quilometragem" : "tempo"}, o que vier primeiro.`,
@@ -69,18 +68,22 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
   const stepsVehicle = vehicles.find((v) => v.id === steps?.vehicleId);
   const stepsCard = steps && <FirstSteps state={steps} vehicleName={stepsVehicle && vehicleLabel(stepsVehicle)} />;
 
+  const summary = attnCount ? <><b className="num font-semibold text-ink">{attnCount}</b> {plural(attnCount, "manutenção pede", "manutenções pedem")} atenção{late > 0 && <>, <b className="font-semibold text-status-overdue-ink"><span className="num">{late}</span> {plural(late, "vencida", "vencidas")}</b></>}</> : noPlan ? noPlanText : "Nada pede atenção agora";
+  const hello = firstName ? `Olá, ${firstName}` : "Sua garagem";
+
   return (
     <>
       {senha && <div className="mb-4"><Notice tone="success">Senha atualizada com sucesso.</Notice></div>}
-      <header className="mb-6 animate-fade-up">
-        <p className="text-[15px] text-slate-600 first-letter:uppercase">{today}</p>
-        <h1 className="text-[32px] leading-[1.05] font-bold sm:text-[40px]">{firstName ? `Olá, ${firstName}` : "Sua garagem"}</h1>
-        {vehicles.length > 0 && (
-          <p className="mt-2 text-lg text-slate-700">
-            {attnCount ? <><b className="num font-bold text-ink">{attnCount}</b> {plural(attnCount, "manutenção pede", "manutenções pedem")} atenção{late > 0 && <>, <b className="font-semibold text-status-overdue-ink"><span className="num">{late}</span> {plural(late, "vencida", "vencidas")}</b></>}.</> : noPlan ? noPlanText : "Nada pede atenção agora."}
-          </p>
-        )}
-      </header>
+      {vehicles.length === 0 ? (
+        <header className="mb-7 animate-fade-up">
+          <p className="text-[15px] text-slate-600 first-letter:uppercase">{today}</p>
+          <h1 className="text-[34px] leading-[1.02] font-semibold sm:text-[46px]">{hello}</h1>
+        </header>
+      ) : (
+        <div className="-mt-3 mb-8 lg:-mt-6">
+          <HomeScene vehicles={scene} canLog={canLog} greeting={<><h1 className="text-[15px] font-medium text-slate-600 [font-stretch:100%] sm:text-base">{hello}. {summary}.</h1></>} />
+        </div>
+      )}
 
       {vehicles.length === 0 && driver?.others ? (
         <EmptyState icon={<KeyRound className="size-6" />} title="Nenhum veículo está atribuído a você"
@@ -92,7 +95,6 @@ export function Dashboard({ senha, firstName, vehicles, awaiting, monthSpend, ca
         <div className="stagger space-y-5">
           {stepsCard}
           {driver?.shared && <Notice>Nenhum veículo está atribuído a você. Estes são os veículos da conta.</Notice>}
-          <RoadScene vehicles={scene} canLog={canLog} />
 
           <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
             <Card className="overflow-hidden">
